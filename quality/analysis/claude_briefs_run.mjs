@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 process.env.ANTHROPIC_API_KEY = fs.readFileSync(os.homedir() + '/.gp-anthropic-key.txt', 'utf8').trim();
 const require = createRequire(import.meta.url);
 const { chat, buildRequest, jsonText, stripCodeFence } = require('../../backend/shared/src/llm.js');
+const { MAX_NEW_TITLES } = require('../../backend/pipeline/newsThreadAnalysis/src/threadPolicy.js');
 const I = await import('./claude_briefs_inputs.mjs');
 
 const OUT = process.env.OUT; if (!OUT) throw new Error('set OUT');
@@ -97,7 +98,8 @@ function check(job, sample, content) {
     iss(!p.threadTitle || !p.storyArc, 'missing threadTitle/storyArc (Lambda would throw)');
     const tw = words(p.threadTitle); iss(tw < 6 || tw > 10, `threadTitle ${tw} words (6-10)`); iss(/:/.test(p.threadTitle || ''), 'threadTitle has a colon');
     const ids = sample.entries.map((e) => e.topicId);
-    iss((p.entryShortTitles || []).length !== ids.length, `entryShortTitles ${p.entryShortTitles?.length} for ${ids.length} entries`);
+    const asked = Math.min(ids.length, MAX_NEW_TITLES); // the sample has no stored analysis, so the newest MAX_NEW_TITLES entries are asked
+    iss((p.entryShortTitles || []).length !== asked, `entryShortTitles ${p.entryShortTitles?.length} for ${asked} asked (${ids.length} entries)`);
     iss((p.entryShortTitles || []).some((x) => !ids.includes(x.topicId)), 'entryShortTitles has a topicId not given');
     iss((p.watchQuestions || []).length !== 3 || p.watchQuestions.some((q) => !/\?$/.test(String(q).trim())), `watchQuestions ${p.watchQuestions?.length}, each must end with ?`);
     iss(p.inflectionTopicId != null && !ids.includes(p.inflectionTopicId), 'inflectionTopicId not one given');

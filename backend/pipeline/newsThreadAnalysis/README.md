@@ -2,6 +2,13 @@
 
 Daily thread-level AI analysis. Reads 30 days of topic archives, groups entries into narrative threads (2+ entries), and re-analyses up to `MAX_THREADS` (default 10) threads, but only those with a new event the stored analysis has not seen (`src/threadPolicy.js`). Each analysis carries a multi-axis risk vector reduced to a legacy score by `src/_shared/riskDimensions.js`. Event `{ dryRun: true }` returns the selection plan with no LLM call or writes.
 
+## Short titles and answer size
+- The answer must not grow with the story. `entryShortTitles` is asked only for entries the stored analysis has no title for, at most `MAX_NEW_TITLES` (20, `src/threadPolicy.js`) per run, the newest ones. From the answer only the asked ids are taken. Stored titles are kept and never rewritten. The stored list covers the thread's entries of the 30-day window, oldest first, in the shape `{topicId, shortTitle}` its readers know (thread page, story mode, map timeline, the front Worker's page description, `analysisContext.js`). An entry with no title yet is left out: readers show its own title, and it is asked at the story's next re-read.
+- Why (measured 2026-12-06 on seven stored analyses and the logs): asked for every entry, the title list took 163 to 189 characters per entry, of which 84 to 99 were the topic id copied back; the rest of the answer was 5,565 to 7,278 characters whatever the story's size. Answers cut off at the 6000-token cap ended at 14,192 to 14,460 characters. The 44-entry story `thread-saudi-arabia-and-yemen-call-fo-4e946d` was cut off at 6000 completion tokens on every daily run from 2026-11-30 to 2026-12-06, so its read stayed at 2026-11-29.
+- Checked 2026-12-06 07:16 UTC, one manual run of this code: the same story's answer was complete at 3,933 completion tokens (44 entries, 13 titles asked, 31 stored titles kept unchanged, none rewritten).
+- A cut-off answer (finish reason `length`) fails that thread with `Failed to analyze <threadId>: answer cut off at the token limit (<used> of <MAX_TOKENS> tokens, <n> entries, <n> short titles asked)`; nothing is stored for it.
+- `entryTopicIds` holds every entry id of the window. Until 2026-12-06 it kept at most 50 ids, so a story with more than 50 entries would have counted as changed on every run (`isStale`); the largest story on that day had 44.
+
 ## Deployment
 - Deployed name `newsThreadAnalysis` · runtime `nodejs24.x` · group `pipeline` (scripts/functions.json)
 - Trigger: `TriggerDailyAnalysis` `cron(40 4 * * ? *)` UTC, ENABLED, EventBridge rule
@@ -21,6 +28,7 @@ Daily thread-level AI analysis. Reads 30 days of topic archives, groups entries 
 - `ttl` attributes are set, but the SummarizeAndPredict table's TTL is disabled, so rows do not expire.
 - `riskDimensions`, `dayZero` and `llm` come from `backend/shared/src` through the `src/_shared` symlink (one copy, shared with newsCountryIntelligence and others); `scripts/lambda.sh` zips them as real files. Shared-module tests live in `backend/shared/test`.
 - Threads ageing out of the 30-day window never trigger a re-analysis.
+- A failed thread does not fail the run: it logs `Failed to analyze <threadId>: <reason>` and is counted in the summary line (`Thread analysis complete: N generated, N skipped ..., N failed`). `newsHealth` reads the Lambda `Errors` metric and the `[usage]` and `[archive-compare]` lines, not these two (checked 2026-12-06), so a failed re-read shows only in this log. The stored read stays as it was.
 
 ## Tests
 - `cd backend/pipeline/newsThreadAnalysis/src && npm test` (`node --test ../test/*.test.js`)

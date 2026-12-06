@@ -22,7 +22,7 @@ This folder is stage 9: the country pages. Timeline: reads the country views (br
 - `CountryListPage.jsx` - list with search, region filter and sort (risk, coverage, A-Z) over both blocks (inline above the map on a phone); asks the index for every country in the news, a briefing over 30 days old (`lib/briefingAge.js`, the card's and map's rule) goes under "Other countries", 14-30 days is labelled; a story arc = 2+ entries (`lib/countryArcs.js`, list and page); its coverage counts read `useWeeklyArchive()`, the record's weekly index (decision 0046; adopted 2026-11-03)
 - `CountryPage.jsx` - hero, map band, `CountryCardV2`, the three tabs, rails; phone gets Read / Map tabs
 - `components/CountryCardV2.jsx` - facts, summary, risk, change, stories, triggers; the name links out
-- `components/CountrySheet.jsx` (+css, print) - How it connects, What we don't know, Your view (localStorage only), Copy as text, Print
+- `components/CountrySheet.jsx` (+css, print) - How it connects (each row "A feeds into B"; a medium or strong row carries the shared `LinkSign`, its places from the links views of the rows' `from` stories, `useLinksViews`; a weak row has words only), What we don't know, Your view (localStorage only), Copy as text, Print
 - `components/CountryWhatChanged.jsx`, `BackgroundTimeline.jsx`, `CountryOverviewMap.jsx` (Google Maps; "Map unavailable" without
   `window.GOOGLE_MAPS_API_KEY`)
 - `hooks/` - `useCountryIntelligence`, `useCountryHistory`, `useCountryFacts`, `useCountryStories`

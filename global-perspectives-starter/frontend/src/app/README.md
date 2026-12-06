@@ -13,13 +13,13 @@ retired addresses. Every page itself lives in a folder under `features/`.
 - `pageViews.jsx` - `PageViewBridge` sends the Google Analytics `page_view` (`index.html` sets `send_page_view:false`): one per route,
   once the page has set `document.title` (or after 1.5 s if it keeps its title), so views carry the route's title.
   The Worker route list (`APP_ROUTES` in `cloudflare/front-worker/production/worker.mjs`) must match the `<Route path>` values here.
-- Lazy pages: every page except Today (`features/home`, eager) is `lazy(import(...))`, a chunk fetched on first visit.
+- Lazy pages: every page except Today (`features/home`, eager) is `lazy(import(...))`, a chunk fetched on first visit. The nav pages (Map, Stories, story, Briefings, Track record, country pages) use `lazyPage`, which renders directly once its code is here and is preloaded when the first page is idle.
   While a chunk loads, `RouteFallback` shows the shared `BootLoader` (full-screen sensor list on `/`, inline elsewhere).
   `removeStaticBoot()` hands off from the pre-JS boot screen in `index.html`.
-- `layout/Layout.jsx` - top nav (Map, Stories, Briefings, Track record), a "?" link to the map's About (the breaking-alert bell is unmounted since 2026-11-06),
-  a Board link (signed-in non-guest users, only when `boardAvailable()`), Account or Sign in; the
+- `layout/Layout.jsx` - top nav (Map, Today, Stories, Briefings, Track record), a "?" button that opens `HelpPanel.jsx` (how the site works, over the current page; the map's About stays one link away; the breaking-alert bell is unmounted since 2026-11-06),
+  a Board link (every visitor on desktop, a signed-in non-guest member on a phone, only when `boardAvailable()`; a signed-out phone visitor finds it in the "?" panel), an Ops link (only after the server's `ops` action answered 200 once this session, `useOpsAccess`), Account or Sign in; the
   paused-analysis status line (not on `/`), the footer (About, Membership, Privacy, Disclosures, Contact; hidden on the
-  desktop map console) and a phone tab bar with the four main items.
+  desktop map console) and a phone tab bar with the five main items.
 - `errors/ErrorHandling.jsx` - `ErrorBoundary` renders nothing on a crash on purpose (no "something went wrong" card)
   and reports the crash to `shared/api/errorSink.js`. The nav and footer sit outside it and survive. `/__boom` is the
   deliberate crash used by the smoke test.
@@ -35,7 +35,8 @@ retired addresses. Every page itself lives in a folder under `features/`.
 | `/weekly/countries`, `/weekly/country/:countryName` | `countries` | `CountryListPage`, `CountryPage` |
 | `/briefings` | `briefings` | `BriefingsPage` (modes read, weekly, present) |
 | `/track-record`, `/track-record/text` | `track-record` | `TrackRecordPage`, `TrackRecordText` |
-| `/board`, `/board/:boardId` | `board` | `BoardPage` (members' personal board) |
+| `/board`, `/board/:boardId` | `board` | `BoardPage` (a member's boards; signed out, the public boards) |
+| `/ops` | `ops` | `OpsPage` (operator only; `OPS_ROUTE` from the feature's `index.js`) |
 | `/analyze/s/:id` | `analysis-studio` | `SharedAnalysisPage` (read-only shared run) |
 | `/signin`, `/auth/callback`, `/account`, `/membership` | `account` | `SignIn`, `AuthCallback`, `Account`, `MembershipPage` |
 | `/about`, `/contact`, `/disclosures`, `/privacy`, `/whitepaper` | `static` | `AboutContact`, `Contact`, `Disclosures`, `PrivacyTerms`, `WhitepaperPage` |

@@ -23,7 +23,7 @@ This folder is stage 9: the home map (/). Timeline: reads world/latest.json from
 - `SituationHome.jsx` - the console: selection, boot sensors, layer and view state. Globe: `@/shared/map/SituationMap3D.jsx`
   (lazy); radar: `@/shared/map/RadarMap.jsx`
 - `components/` - `Hud*` panels (status line, brief, sensor, intel feed, country-risk feed), `AlertStack`,
-  `StoryCard`, `MapLegend`, `MapAbout`, `OrientationBanner` (the promise sentence, plus the kind chips on desktop only); phone uses `@/shared/ui/Tabs` and `BottomSheet`. The brief panel ("Map summary") and the sensor panel ("Data checks") are closed `FoldRow`s from `@/shared/ui`; the kind chips on a phone are in the Map key (`MapLegend`, `kinds`)
+  `StoryCard` (its "Linked stories" block: "→ Feeds into" / "← Fed by" rows, each medium or strong link with the shared `LinkSign`; places from `useLinksView` of the story), `MapLegend`, `MapAbout`, `OrientationBanner` (the promise sentence, plus the kind chips on desktop only); phone uses `@/shared/ui/Tabs` and `BottomSheet`. The brief panel ("Map summary") and the sensor panel ("Data checks") are closed `FoldRow`s from `@/shared/ui`; the kind chips on a phone are in the Map key (`MapLegend`, `kinds`)
 - `api/worldData.js` - the only fetch of the world bundle; `hooks/` - `useWorld` (the same file exports `useSituationDetail`),
   `useStoryCardData`, `useCountryRiskLayer`, `useGdacsStatus`, `usePausedSince`
 - `lib/` - pure helpers: alert stack, boot sensors, deep links, card mentions, layer mode, phone sheet, story shading, `threadKeys` (a situation's `threadId` plus `threadIds[]`; used by deep links and story shading, so a grouped situation shades its countries and hides its topics once)

@@ -19,7 +19,7 @@ This folder is stage 9: the today page (/today). Timeline: reads the record's to
 - No redirects point here. The masthead has no markets link (economy retired, decision 0049).
 
 ## Frontend
-- `Home.jsx` - the page: the promise sentence as its title (`ReaderPromise`), the count line, then cards grouped by kind, per-card Summary / Predict / Trace buttons, retry loop, trust strip. A card is one story (`StoryCard` pieces from `@/shared/ui`): kind chip, "since {date} · {n} steps", the story's first step, the steps in between and "Also today", the newest step, and "What we watch next" with a Track record link. The story's `name` (decision 0065), when set, is the title and the newest headline closes the step list; with no name the headline is the title. Groups: stories that moved, new stories that began, measured changes, then other items with no kind; on a phone a link jumps to the new stories. The old tagline and the figure boxes sit below the first group. Region grouping feeds the right rail only.
+- `Home.jsx` - the page: the promise sentence as its title (`ReaderPromise`), the count line, then cards grouped by kind, per-card Summary / Predict / Trace buttons, retry loop, trust strip. A card is one story (`StoryCard` pieces from `@/shared/ui`): kind chip, "since {date} · {n} steps", the story's first step, the steps in between and "Also today", the newest step, one link line (`StoryLinkLine` in `@/shared/ui`: the link sign, "→ feeds into" / "← fed by", the other story, strength bars; only a medium or strong judged link, read from the story's links view and the views of its merged stories), and "What we watch next" with a Track record link. The story's `name` (decision 0065), when set, is the title and the newest headline closes the step list; with no name the headline is the title. Groups: stories that moved, new stories that began, measured changes, then other items with no kind; on a phone a link jumps to the new stories. The old tagline and the figure boxes sit below the first group. Region grouping feeds the right rail only.
 - `lib/composeTopicsLede.js` - a pure function with no LLM call that picks the lead story and the lede meta line. It keeps relative imports because `quality/briefing/verify_lede.mjs` loads it in Node
 - `components/AiResultCard.jsx` - the one frame for a result (loading, unavailable, card); `SummaryDisplay`,
   `PredictionDisplay`, `TraceCauseDisplay` render inside it; `AiUnavailable` is the honest unavailable state with Retry / Close
@@ -41,7 +41,7 @@ This folder is stage 9: the today page (/today). Timeline: reads the record's to
 ## Backend
 - Group guides: [pipeline](../../../../../backend/pipeline/README.md), [predictions](../../../../../backend/predictions/README.md)
 - `newsIngest` (Scheduler `InvokeGoogleGemini`, 04:15 / 12:15 / 20:15 UTC) picks the topics;
-  `newsAgent` (Scheduler `InvokeNewsAgent`, 25 min later) writes summaries, trace causes and forecasts and
+  `newsAgent` (Scheduler `InvokeNewsAgent`, `:25`, ten minutes later) writes summaries, trace causes and forecasts and
   publishes the list; `newsReadApi` serves the list data (forecasts and the track record come from the record views, not the proxy).
 
 ## Data

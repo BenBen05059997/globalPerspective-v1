@@ -157,6 +157,60 @@ test('a reply missing threadTitle or storyArc is refused (required fields), what
   }
 });
 
+test('a cut-off answer (finish reason length) fails that thread with its own error: token count and sizes named, nothing stored', async () => {
+  const ddb = fakeDdb(archive());
+  const cut = { content: '{"threadTitle":"Half an ans', finishReason: 'length', usage: { prompt_tokens: 30145, completion_tokens: 3500 } };
+  await run({ ddb, s3: fakeS3(), llm: fakeLlm(cut), env: { MAX_THREADS: '1' } }, {}, ({ logs, s3 }, out) => {
+    assert.match(out.body, /0 generated, 2 skipped .*, 1 failed/);
+    const line = logs.error.find((l) => /Failed to analyze thr-c/.test(l));
+    assert.match(line, /answer cut off at the token limit \(3500 of 3500 tokens, 2 entries, 2 short titles asked\)/);
+    assert.doesNotMatch(line, /Failed to parse/);
+    assert.equal(s3.objs.size, 0);
+  });
+  assert.equal(ddb.puts.length, 0);
+});
+
+test('short titles: a new thread is asked for every entry; the row stores them by topicId, oldest entry first', async () => {
+  const ddb = fakeDdb(archive());
+  const answer = { ...GOOD, entryShortTitles: [{ topicId: 'c-2', shortTitle: 'Second day' }, { topicId: 'c-1', shortTitle: 'First day' }, { topicId: 'zzz', shortTitle: 'Not an entry' }] };
+  await run({ ddb, s3: fakeS3(), llm: fakeLlm(reply(answer)), env: { MAX_THREADS: '1' } }, {}, ({ llm }) => {
+    assert.match(llm.calls[0].user, /one for each of these 2 entries and no others.*Use these topicIds: "c-1", "c-2"\n/);
+  });
+  assert.deepEqual(threadRow(ddb, 'thr-c').entryShortTitles, [{ topicId: 'c-1', shortTitle: 'First day' }, { topicId: 'c-2', shortTitle: 'Second day' }]);
+});
+
+test('short titles: a re-read asks only for the new entry and keeps the stored titles, so the answer does not grow with the story', async () => {
+  const old = Array.from({ length: 30 }, (_, i) => `o-${String(i).padStart(2, '0')}`);
+  const rows = archiveRows({ 1: [entry('new-1', 'thr-big')], 2: old.map((id) => entry(id, 'thr-big')) });
+  const stored = {
+    PK: 'THREAD#thr-big', SK: 'THREAD_ANALYSIS', threadId: 'thr-big', entryCount: 31, entryTopicIds: [...old, 'gone'],
+    entryShortTitles: [{ topicId: 'gone', shortTitle: 'Aged out' }, ...old.map((id) => ({ topicId: id, shortTitle: `Kept ${id}` }))],
+  };
+  const ddb = fakeDdb([...rows, stored]);
+  const answer = { ...GOOD, entryShortTitles: [{ topicId: 'new-1', shortTitle: 'The new step' }, { topicId: 'o-00', shortTitle: 'Rewritten' }] };
+  await run({ ddb, s3: fakeS3(), llm: fakeLlm(reply(answer)) }, {}, ({ llm }, out) => {
+    assert.match(out.body, /1 generated/);
+    assert.match(llm.calls[0].user, /one for each of these 1 entries and no others.*Use these topicIds: "new-1"\n/);
+    assert.match(llm.calls[0].user, /Headline o-00/, 'every entry is still in the prompt for the read itself');
+  });
+  const row = threadRow(ddb, 'thr-big');
+  assert.equal(row.entryShortTitles.length, 31);
+  assert.deepEqual(row.entryShortTitles[0], { topicId: 'o-00', shortTitle: 'Kept o-00' });
+  assert.deepEqual(row.entryShortTitles.at(-1), { topicId: 'new-1', shortTitle: 'The new step' });
+  assert.equal(row.entryTopicIds.length, 31);
+});
+
+test('every entry id of the window is stored, so a story with more than 50 entries is not re-read daily without news', async () => {
+  const ids = Array.from({ length: 60 }, (_, i) => `e-${String(i).padStart(2, '0')}`);
+  const ddb = fakeDdb(archiveRows({ 1: ids.slice(30).map((id) => entry(id, 'thr-long')), 2: ids.slice(0, 30).map((id) => entry(id, 'thr-long')) }));
+  await run({ ddb, s3: fakeS3(), llm: fakeLlm(reply(GOOD)) }, {}, (_, out) => assert.match(out.body, /1 generated/));
+  assert.deepEqual(threadRow(ddb, 'thr-long').entryTopicIds, ids);
+  await run({ ddb, s3: fakeS3(), llm: fakeLlm(reply(GOOD)) }, {}, ({ llm }, out) => {
+    assert.equal(llm.calls.length, 0);
+    assert.match(out.body, /0 generated, 1 skipped .*, 0 failed/);
+  });
+});
+
 test('one thread failing does not stop the others (LLM error on the first, success on the second)', async () => {
   const ddb = fakeDdb(archive());
   const llm = fakeLlm([new Error('DeepSeek 503'), reply(GOOD)]);

@@ -1,6 +1,6 @@
 # 0028. One Briefings page; old addresses get real 301s
 
-Status: accepted (supersedes the client-only redirect part of 0017)
+Status: accepted (supersedes the client-only redirect part of 0017); the `/weekly-markets` 301 removed by 0049
 Date: 2026-10-19
 
 ## Context

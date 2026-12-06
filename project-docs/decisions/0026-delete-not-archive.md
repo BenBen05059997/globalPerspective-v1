@@ -1,6 +1,6 @@
 # 0026. Delete old docs instead of archiving them
 
-Status: accepted (supersedes the archive/ parts of 0021 and 0025)
+Status: accepted (supersedes the archive/ parts of 0021 and 0025); the docs tree layout superseded by 0041
 Date: 2026-10-19
 
 ## Context

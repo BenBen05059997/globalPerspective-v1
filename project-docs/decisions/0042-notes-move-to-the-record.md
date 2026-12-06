@@ -1,6 +1,6 @@
 # 0042. The daily model notes move to the record (`record/notes/`)
 
-Status: accepted (reason text amended by 0058; amends 0040 and ARCHITECTURE_TIMELINE.md "daily notes stay raw"; follows 0003); brief row amended by 0048
+Status: accepted (reason text amended by 0058; amends 0040 and ARCHITECTURE_TIMELINE.md "daily notes stay raw"; follows 0003); brief row amended by 0048; note subtypes `country_facts` and `story_history` added by 0053
 Date: 2026-10-31
 
 ## Context

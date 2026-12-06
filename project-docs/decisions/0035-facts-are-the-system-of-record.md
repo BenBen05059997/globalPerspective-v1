@@ -1,6 +1,6 @@
 # 0035. Facts are the system of record
 
-Status: accepted (supersedes 0010 and 0011, which lean on the retired Studio; 0034 stands)
+Status: accepted (supersedes 0010 and 0011, which lean on the retired Studio; 0034 stands); forecast cadence amended by 0038 (a weekly draw per story, not daily); the fold-in of the daily analysis and drift notes into the weekly review was not done, they stay daily note writers (0042)
 Date: 2026-10-21
 
 ## Context

@@ -1,6 +1,6 @@
 # 0039. The weekly review: readings by one model call per story, one view builder
 
-Status: accepted (operator, 2026-10-22; implements step 3 of 0035; amends 0036 kinds and 0037 section 2); amended by 0040; model amended by 0060
+Status: accepted (operator, 2026-10-22; implements step 3 of 0035; amends 0036 kinds and 0037 section 2); amended by 0040; model amended by 0060; the 'larger model' wording amended by 0056
 Date: 2026-10-22
 Amended 2026-11-17: the weekly review model is now Claude Sonnet 5.5 (live `REVIEW_MODEL=anthropic:claude-sonnet-5-5` on `newsRecordReview`, decision 0060); "DeepSeek" and "the larger model" below describe 2026-10-22. The DeepSeek provider code stays as the way back.
 

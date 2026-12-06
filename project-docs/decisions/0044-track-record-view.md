@@ -1,6 +1,6 @@
 # 0044. The track record page reads a record view (`views/track-record.json`)
 
-Status: accepted (operator, 2026-10-31; follows 0035, 0037 and 0043)
+Status: accepted (operator, 2026-10-31; follows 0035, 0037 and 0043); `settleHealth` and the draw pool moved into `track-record.json` and the old action retired by 0052
 Date: 2026-10-31
 
 ## Context

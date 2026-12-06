@@ -1,6 +1,6 @@
 # 0036. Facts file format: layout, fact object, content IDs, Run, backfill
 
-Status: accepted (implements step 1 of 0035; `ARCHITECTURE_TIMELINE.md` §2 to §5 are narrowed by this record where they differ); amended by 0039 (kinds), 0040 and 0061
+Status: accepted (implements step 1 of 0035; `ARCHITECTURE_TIMELINE.md` §2 to §5 are narrowed by this record where they differ); amended by 0039 (kinds), 0040 and 0061; fact kinds `question_commit`/`question_draw` added by 0043; `payload.regions` by 0047; the section 5 alarms superseded by 0067
 Date: 2026-10-21
 
 ## Context

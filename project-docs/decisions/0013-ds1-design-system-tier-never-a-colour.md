@@ -1,6 +1,6 @@
 # 13. One design system (DS1): hue means crisis type; risk tier is never a colour
 
-Status: accepted (crisis hue values amended by 0022)
+Status: accepted (crisis hue values amended by 0022); line texture amended by 0058 (a judged link is dashed until the weekly review confirms it)
 Date: 2026-09-26 (neutral tier tokens built 2026-10-01)
 
 ## Context

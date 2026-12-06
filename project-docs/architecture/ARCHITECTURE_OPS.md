@@ -5,7 +5,7 @@ Design of `newsHealth` (`backend/monitoring/newsHealth/`) and the `/ops` page (`
 ## Why
 Every older watcher looked at one stage from outside (the freshness monitor probes the topics file; the resolver logs one line a night; the record run writes a status file nobody read). The two failures of October passed all of them: the agent wrote nothing for four nights (21 to 24 Oct) while ingest ran, and the resolver settled nothing for five weeks while running every night. Both were failures of volume, not of liveness. And nothing showed what the machine costs, who reads what, or whether the output is any good.
 
-Operator decisions (2026-11-04): money and pipeline first, readers second; keep Google Analytics and Cloudflare Web Analytics; add Google Search Console; PostHog later, for member events only; no alarms (the operator removed them 2026-11-02). This page is where the operator looks, and what a coordinating session reads when asked "how is it now". It adds no alarms and sends no email.
+Operator decisions (2026-11-04): money and pipeline first, readers second; keep Google Analytics and Cloudflare Web Analytics; add Google Search Console; PostHog later, for member events only; no alarms (the operator removed them; decision 0067). This page is where the operator looks, and what a coordinating session reads when asked "how is it now". It adds no alarms and sends no email.
 
 ## Shape
 Two files, one Lambda, one page.

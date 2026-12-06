@@ -1,6 +1,6 @@
 # 0038. The forecast loop: few resolvable outcomes, nightly watch, verdict facts
 
-Status: accepted (operator, 2026-10-22; refines 0034 and 0036, keeps the sample of 0011; supersedes the forecast parts of the 2026-10-17 grounded-forecast task); amended by 0040
+Status: accepted (operator, 2026-10-22; refines 0034 and 0036, keeps the sample of 0011; supersedes the forecast parts of the 2026-10-17 grounded-forecast task); amended by 0040; amends 0035 (forecast cadence)
 Date: 2026-10-22
 
 ## Context

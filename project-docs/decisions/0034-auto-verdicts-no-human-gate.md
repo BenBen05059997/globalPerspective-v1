@@ -1,6 +1,6 @@
 # 0034. The resolver writes verdicts itself; no human gate
 
-Status: accepted (supersedes the "operator confirms verdicts" part of 0011; refines 0027)
+Status: accepted (supersedes the "operator confirms verdicts" part of 0011; refines 0027); the freshness-monitor alarm amended by 0067
 Date: 2026-10-20
 
 ## Context

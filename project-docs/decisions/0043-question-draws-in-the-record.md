@@ -1,6 +1,6 @@
 # 0043. The weekly question draws move to the record (`question_commit`, `question_draw`)
 
-Status: accepted (operator, 2026-10-31; follows 0035, 0036, 0038 and 0042)
+Status: accepted (operator, 2026-10-31; follows 0035, 0036, 0038 and 0042); eligibility window resolved by 0045
 Date: 2026-10-31
 
 ## Context

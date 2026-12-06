@@ -1,6 +1,6 @@
 # 27. The forecast resolver is unparked as the weekly settle job
 
-Status: accepted (supersedes the forecast-resolver part of 0015)
+Status: accepted (supersedes the forecast-resolver part of 0015); confirm step superseded by 0034
 Date: 2026-09-30 (recorded 2026-10-19)
 Amended 2026-11-17: the operator confirm step is superseded by 0034 (the resolver writes verdicts itself). In the 2026-11-16 AWS snapshot rule `TriggerPredictionResolver` is ENABLED, `cron(30 10 * * ? *)`.
 

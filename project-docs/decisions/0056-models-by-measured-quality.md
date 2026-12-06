@@ -1,6 +1,6 @@
 # 0056. Each job's model is chosen by a recorded Flash-versus-Pro test; four jobs moved to Flash, the rest stay on Pro
 
-Date: 2026-11-04. Status: accepted (operator decision 2026-11-04, "switch the four"); partly supersedes the "four high-leverage calls on Pro" consequence of 0014 and the "larger model" wording of 0039. Live 2026-11-04 for `newsRecordReview`, `newsSystemsAnalysis` and `newsDailyBrief`; `newsIngest` is planned, after its filter fixes are deployed.
+Date: 2026-11-04. Status: accepted (operator decision 2026-11-04, "switch the four"); partly supersedes the "four high-leverage calls on Pro" consequence of 0014 and the "larger model" wording of 0039. Live 2026-11-04 for `newsRecordReview`, `newsSystemsAnalysis` and `newsDailyBrief`; `newsIngest` is planned, after its filter fixes are deployed.; the DeepSeek model list amended by 0060
 Amended 2026-11-16: the models named below are the DeepSeek ones of 2026-11-04. DeepSeek ran out of credit on 2026-11-14; decision 0060 chooses Claude Haiku 5.5 or Sonnet 5.5 per job under this record's rule 1 (a recorded test) and moves all twelve model-calling jobs to Claude on 2026-11-16. For each job, read the live env value, not this list.
 Amended 2026-11-17: the golden-week script is `backend/record/newsRecordReview/scripts/golden-week.js`, not `scripts/golden-week.js`.
 

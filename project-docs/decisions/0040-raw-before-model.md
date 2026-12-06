@@ -1,6 +1,6 @@
 # 0040. Raw before model, recovered days, re-assignable stories, canonical actors
 
-Status: accepted (operator, 2026-10-22; amends 0036, 0037, 0038, 0039; refines 0035)
+Status: accepted (operator, 2026-10-22; amends 0036, 0037, 0038, 0039; refines 0035); amended by 0061 and 0063
 Date: 2026-10-22
 
 ## Context

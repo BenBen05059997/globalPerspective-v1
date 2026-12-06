@@ -1,6 +1,6 @@
 # 0032. The Signals API is parked
 
-Status: accepted (extends 0015's list of parked jobs)
+Status: accepted (extends 0015's list of parked jobs); trimmed by 0049
 Date: 2026-10-19
 Amended 2026-11-17: the Lambda `newsSignals` was removed on 2026-11-01 (commit 899af309; it is absent from the 2026-11-16 AWS snapshot and from `scripts/functions.json`, and no rule targets it). The key-table decision below stands as history.
 

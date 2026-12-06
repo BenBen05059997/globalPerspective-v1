@@ -1,6 +1,6 @@
 # 0055. The nightly watch checks the sampled questions first, and a question held open only by our own record gap settles void "record gap"
 
-Date: 2026-11-04. Status: accepted (operator decision 2026-11-04); follows 0034, 0038, 0044. Deployed 2026-11-04 about 20:00 JST (`newsPredictionResolver`, `newsStoryRecord`).
+Date: 2026-11-04. Status: accepted (operator decision 2026-11-04); follows 0034, 0038, 0044. Deployed 2026-11-04 about 20:00 JST (`newsPredictionResolver`, `newsStoryRecord`).; amended by 0061
 
 ## Context
 The public track record scores only the pre-registered weekly sample (0011). The 3 and 4 November resolver logs and `record/runs/` showed two things:

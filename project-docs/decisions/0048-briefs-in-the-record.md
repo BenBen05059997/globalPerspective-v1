@@ -1,6 +1,6 @@
 # 0048. The daily and weekly briefs move into the record (notes, views, page reads)
 
-Status: accepted (operator, 2026-10-31); follows 0035, 0037, 0042; amends the `brief` row of 0042's subtype table
+Status: accepted (operator, 2026-10-31); follows 0035, 0037, 0042; amends the `brief` row of 0042's subtype table; freshness guards amended by 0050
 Date: 2026-10-31
 
 ## Context

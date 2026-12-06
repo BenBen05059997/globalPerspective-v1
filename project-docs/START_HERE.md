@@ -50,10 +50,9 @@ Working model: one coordinator session reviews, merges and deploys; lanes (git w
 
 Waiting on the operator:
 1. Board decisions: a board summary writer (model and price), a schema field for alert choices, a coverage note in the board feed. Design canvas: https://claude.ai/artifact/6TnZPszLnubW6VBTzoN6qo; overview: https://claude.ai/artifact/69GUFsy8aSACTZYvMpvpyd. Delete the test board "QA test 2026-11-03" on the operator's account.
-2. Derive `iso3` from old `regions` for history ([0047](decisions/0047-history-before-record.md)).
-3. Selection go (P7d) and one ingest or two ([0057](decisions/0057-one-ingest-or-two.md), proposed); gap benchmark rebuild or drop; retiring GitHub Pages ([decision 0019](decisions/0019-frontend-hosting-two-worker-cloudflare.md), [front-worker README](../cloudflare/front-worker/README.md)); delete the leftover untracked `amplify/` in the main checkout.
-4. AWS CLI is signed in as the root user; an Identity Center or admin-user login is safer.
-5. `newsAnalyze` versus repo: the deployed zip differs from the repo (parked credits code); leave it or remove the Lambda (billing code: needs yes). `newsAnalyze` and `newsPolarBilling` stay on `nodejs20.x`.
+2. Selection go (P7d) and one ingest or two ([0057](decisions/0057-one-ingest-or-two.md), proposed); gap benchmark rebuild or drop; retiring GitHub Pages ([decision 0019](decisions/0019-frontend-hosting-two-worker-cloudflare.md), [front-worker README](../cloudflare/front-worker/README.md)); delete the leftover untracked `amplify/` in the main checkout.
+3. AWS CLI is signed in as the root user; an Identity Center or admin-user login is safer.
+4. `newsAnalyze` versus repo: the deployed zip differs from the repo (parked credits code); leave it or remove the Lambda (billing code: needs yes). `newsAnalyze` and `newsPolarBilling` stay on `nodejs20.x`.
 
 Open smaller items:
 - Foundation leftovers: [ARCHITECTURE_TIMELINE.md](architecture/ARCHITECTURE_TIMELINE.md) section 7.

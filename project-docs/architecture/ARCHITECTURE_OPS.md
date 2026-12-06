@@ -17,7 +17,7 @@ Two files, one Lambda, one page.
 | `newsHealth` | Hourly (rule `TriggerHealth`, `rate(1 hour)`, ENABLED), group `monitoring`, `nodejs24.x`, 120 s, 256 MB, no model. Writes both files. | |
 | `/ops` | `features/ops`, route constant `OPS_ROUTE` (not in `shared/lib/links.js`, whose core is mirrored into Lambdas). Four panels (Money, Pipeline, Readers, Quality), a 14-day strip per pipeline row. Signed out or guest: one sign-in line. The header "Ops" link (`app/layout/Layout.jsx`) shows only after `ops` answered 200 once this session (`useOpsAccess`). A row with no data says "no run", never a placeholder. | The operator |
 
-State, read 2026-12-06: `newsHealth` last modified 2026-11-16T16:50:48Z (it predates the `models` rename below); `HEAL=dry`; `OPS_OPERATOR_UIDS` is set on `newsReadApi`; `health.json` and `monitoring/ops.json` were written that morning.
+State, read 2026-12-06: `newsHealth` deployed 2026-12-06 with the `models` rename below; `HEAL=dry`; `OPS_OPERATOR_UIDS` is set on `newsReadApi`; `health.json` and `monitoring/ops.json` were written that morning.
 
 Alert email was cut back by the operator on 2026-11-06 because this page shows the same facts. Read 2026-12-06: `TriggerErrorDigest` DISABLED (the Quality panel's client-errors check replaces it); `TriggerFreshnessMonitor` still ENABLED (cron `30 0/2`) and `newsFreshnessMonitor` still has `SNS_TOPIC_ARN`; `newsSourceAudit` has no `SNS_TOPIC_ARN` (it still logs the `[audit]` lines the Quality panel reads); `newsModelGuard` (DeepSeek balance, rule `TriggerModelGuard`, daily 12:00 UTC) is the email kept.
 

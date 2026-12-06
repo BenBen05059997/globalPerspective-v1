@@ -64,8 +64,9 @@ The model providers (DeepSeek, Anthropic) are not on the AWS bill. Model spend i
   forecast) about $0.70 and the resolver's draft about $0.12; the Haiku jobs together are under $0.15. The weekly review ran on
   Sonnet on 2026-11-23 (488 calls, $5.22) and 2026-11-30 (285 calls, $3.31). Month to date to 2026-12-05: $7.93. That is below
   the $65 to $115 a month that decision 0060 estimated for all model calls from the test reports. The panel has no `newsIngest` or `newsAgent` lines on any day before 2026-11-29
-  ($0.15 to $0.28 a day on 2026-11-17 to 2026-11-28, with the review's Monday excepted), so the intake spend of those days is missing from it (cause
-  not investigated); do not read a month total across them.
+  ($0.15 to $0.28 a day on 2026-11-17 to 2026-11-28, with the review's Monday excepted), so the intake spend of those days is missing from it. Likely cause: the log groups of `newsAgent`, `newsIngest`,
+  `newsDailyBrief`, `newsSystemsAnalysis`, `newsThreadAnalysis` and `newsCountryIntelligence` keep 7 days while `newsHealth` re-queries
+  14 (read 2026-12-06), so their spend drops out of a day once its logs expire; do not read a month total across them.
 
 ## 2. Where each dollar comes from, and why
 

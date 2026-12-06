@@ -322,7 +322,7 @@ Global Perspectives has no CloudWatch alarms (read live with `aws cloudwatch des
 - No read paywall: content is free; membership buys following countries and deeper history.
 - No Amplify, no CI, no secrets manager (Lambda env holds secrets by choice).
 - No direct browser access to S3, and no public bucket.
-- No economy product (decision 0049): no `/economy` route, tab, FX box or markets read actions; `GlobalPerspectiveMarkets` is deleted. What remains is data with no writer, the `ECON#THREAD#`, `PAIR#` and `WEEKLY_MARKETS#` rows in `SummarizeAndPredict` (backup under `backup/economy-2026-10-31/`); they go on an operator yes.
+- No economy product (decision 0049): no `/economy` route, tab, FX box or markets read actions; `GlobalPerspectiveMarkets` is deleted. The `ECON#THREAD#`, `PAIR#` and `WEEKLY_MARKETS#` rows in `SummarizeAndPredict` are gone too (none in the key scan, read 2026-12-06); the backup is under `backup/economy-2026-10-31/`.
 
 ## Tables and storage
 DynamoDB holds the user tables, a few operational tables (`GlobalPerspectiveBreakingAlerts`, `GlobalPerspectiveClientErrors`, `NewsProject-linkedin-posts`, the `EMAILLOG#` rows) and the commitment state in `GlobalPerspectivePredictionLog`; those stay. The world tables (`NewsCache`, `SummarizeAndPredict`, the `PRED#` rows) are still live and read until step 5 retires them; `GlobalPerspectiveMarkets` was deleted 2026-11-01. The private S3 world bucket holds everything computed about the world. Rules and prefix owners: [DATA_STRATEGY.md](DATA_STRATEGY.md); per-table fate and order: [STEP5_AUDIT.md](STEP5_AUDIT.md).

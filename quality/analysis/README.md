@@ -1,10 +1,11 @@
-# Analysis output tests
+# Analysis output tests and prompt tests
 
-Offline checks of the analysis libraries that stay after the Analysis Studio was retired (decision 0033): the guardrail
+Two kinds of scripts live here. The first are offline checks of the analysis libraries that stay after the Analysis Studio was retired (decision 0033): the guardrail
 validator, the prompt layer and the gp-struct checker in `global-perspectives-starter/frontend/src/features/analysis-studio/lib/`.
 The honesty rules (cite real sources, never invent figures, refuse on thin data) are instructions in the system prompt;
 these scripts verify the model's output obeys them. Nothing here runs in the site; five of those library files are
 byte-identical copies in `backend/read-api/newsSharedAnalysis/src/` (`node scripts/check-shared-sync.mjs`).
+The second are the one-off model-comparison and prompt-fix tests of 2026-11-16 (see the end of this file).
 
 ## Pieces
 
@@ -69,3 +70,18 @@ the exit code.
 
 Exit code is non-zero if anything failed, so this can gate a manual pre-deploy
 check (it is **not** wired into CI — this repo is intentionally CI-free).
+
+## Model-comparison and prompt-fix tests (2026-11-16)
+
+One-off before/after scripts from the move to Claude models (decision 0060). They are kept so a run can be repeated;
+none is part of a check and none runs in the site. Each header comment has the usage line.
+
+| File | What it is |
+|------|------------|
+| `claude_briefs_fetch.mjs` | Reads the public record views (`/data/record/views/*`) once into a local cache directory. Read-only GET. |
+| `claude_briefs_inputs.mjs` | Rebuilds each job's prompt from the cached views with the Lambda's own prompt code (AWS SDK stubbed, no model call). |
+| `claude_briefs_run.mjs` | Runs each rebuilt input on Haiku and Sonnet through the shared `chat()` with the Lambda's options; saves the raw answer, finish reason, tokens, latency and the Lambda's own checks. `VIEW_CACHE` and `OUT` set the directories. |
+| `claude_briefs_judge.mjs` | Blind A/B judge: each pair in both orders, against the input the models were given. |
+| `claude_briefs_tally.mjs` | Tallies the saved runs and judge answers into the report numbers. Reads `OUT` only. |
+| `prompt_fixes_lib.mjs` | Shared helpers: calls go only through the shared `chat()` with an Anthropic model, the key is read from `~/.gp-anthropic-key.txt` and never printed, at most 2 calls in flight, a spend ledger with a hard stop. No AWS, no DeepSeek. |
+| `prompt_fixes_agent.mjs`, `_audit`, `_drift`, `_ingest`, `_prompts`, `_resolver` | Re-run the recorded inputs of one job each (newsAgent, newsSourceAudit, newsDriftCorrector, newsIngest, the briefs and analysis jobs, newsPredictionResolver) through the Lambda's own prompt builders and checks, to compare a prompt fix before and after. |

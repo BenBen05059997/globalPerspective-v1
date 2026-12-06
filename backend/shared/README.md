@@ -20,7 +20,7 @@ LLM and time
   `https://api.deepseek.com`, key `XAI_API_KEY`; legacy names, DeepSeek values), `anthropic` (native Messages API, key `ANTHROPIC_API_KEY`;
   decision 0059), `openrouter`, `gemini`, `other`. A model value with a known-provider prefix, `anthropic:claude-haiku-5-5`, picks the provider
   and the prefix is stripped; a bare model keeps the caller's `provider` (default `deepseek`). Each provider reads only its own key. Thinking is off
-  unless asked; Anthropic gets no temperature/top_p and, with `json`, a JSON instruction in the system text. Transport failures retry with
+  unless asked; Anthropic gets no temperature/top_p and, with `json`, a JSON instruction in the system text; `jsonText(text)` cuts the JSON part out of an answer for callers that ask for JSON in the prompt only. Transport failures retry with
   backoff, 4xx never; an Anthropic `json` answer that is complete but does not parse gets one more identical request (the second answer is returned as is; a cut-off answer is not retried); every request prints a `[usage]` line (Anthropic usage is mapped to `prompt_tokens` / `completion_tokens`). Used by the
   Lambdas that call a model, `newsAgent` included.
 - `dayZero.js`: `keepDayZero` (an entry counts as today only if it was archived today, UTC) and `archiveRowKey(date)` (`archive#YYYY-MM-DD`, UTC). Used by the analysis and brief Lambdas and the read API. `archiveEntries.js`: `readArchiveEntries({days, getRow, project, onError})`, the archive walk (`today-archive`, then `archive#<day>`) of the thread, country, systems and weekly Lambdas.
@@ -39,13 +39,14 @@ Countries and places
 - `situations-core.js`: GDACS observation and situation fold (`buildSituation`, `coolSituation`, `buildStorySituation`; a threaded
   story's situation is `news#<ISO3>#<threadId>` with absorbed old ids in `aliases[]`). Pure, no AWS. Used by the GDACS ingest and the tracker.
 - `links.js`: the site's page addresses for emails and posts, same rules as the frontend `shared/lib/links.js` (`storyHref`,
-  `countryHref`, `mapHref`, `briefingHref`, `forecastHref`, `todayHref`, `entityHref`) plus `absoluteUrl(path, site)`. `escapeHtml.js`: `escapeHtml(s)` (& < > "), the email renderers' text escape.
+  `countryHref`, `mapHref`, `briefingHref`, `forecastHref`, `forecastAnchorId`, `todayHref`, `breakingHref`, `entityHref`) plus `absoluteUrl(path, site)`. `escapeHtml.js`: `escapeHtml(s)` (& < > "), the email renderers' text escape.
 
 The record
 - `record.js`: the record's and board's pure rules: `canonicalUrl`, `entryIdentity`, `sourceIdOf`, `actorIdOf`, `factId`, `noteId`,
   `sha1`, `pairKey`, `normalizeActor`, `stringTexture`, `PIN_BUDGET`, `pinBudgetOk`, `normalizeBoard`, `cheapGrounds` (shared
   actors, places and outlets, and score co-movement; never 'strong'). Used by `newsBoard`, `newsStoryRecord`, the selector's raw
   capture, `newsRecover`, `notes.js` and the record CLIs. Frontend mirror of the board block: `shared/lib/board.js`.
+- `dropRedatedRepeats.js`: `dropRedatedRepeats(entries)`, the page's rule that a headline the archive re-wrote under a later date counts only on its earliest day. The same function text as the frontend's `shared/lib/dropRedatedRepeats.js` (checked by `scripts/check-shared-sync.mjs`); `newsStoryRecord` counts a story's steps after it.
 - `placement.js`: where a fact sits in the record: `currentAssignments`, `placeEntries`, `resolveAliases` (latest assignment wins,
   merged stories fold into the survivor). One implementation for the `newsStoryRecord` views, `newsPredictionResolver` gather and
   `newsRecordReview` select. Pure.

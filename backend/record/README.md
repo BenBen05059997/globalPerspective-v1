@@ -22,17 +22,18 @@ An agent working on the record does not write the other groups. Design: `project
 |---|---|---|
 | newsStoryRecord | The facts writer and the only view builder: appends the day's facts (no model), writes the Run, rebuilds `record/views/` from facts, readings and notes. | [README](newsStoryRecord/README.md) |
 | newsRecordReview | The weekly review: one boxed model call per active story; checked answers become readings with hindsight. | [README](newsRecordReview/README.md) |
-| newsRecover | Rebuilds one missed, closed day's raw articles from public records (GDELT GKG, Wayback), no model; invoked by `newsHealth`'s self-healing, never scheduled. Deployed (function last modified 2026-11-05, read live 2026-11-17). | [README](newsRecover/README.md) |
+| newsRecover | Rebuilds one missed, closed day's raw articles from public records (GDELT GKG, Wayback), no model; invoked by `newsHealth`'s self-healing, never scheduled. Deployed (function last modified 2026-11-05, read 2026-12-06). | [README](newsRecover/README.md) |
 
 Each is the only writer of its keys. None has a Function URL. `newsStoryRecord` has reserved concurrency 1, so a refresh and the nightly run never overlap: keep any new rule at least five minutes clear of 23:45.
 
 Inboxes under `record/inbox/` are how other writers hand input to the facts writer:
 - `articles/`: the selector's raw capture of every fetched article;
+- `entries/` and `forecasts/`: the agent's lines for each story and forecast it writes (decisions 0051 and 0052); `newsStoryRecord` reads them for the facts, the views and `index/today.json`;
 - `verdicts/` and `draws/`: the resolver's verdicts, and its weekly commit and draw lines;
 - `merges/`: the review's auto-merges;
 - `assignments/` and `splits/`: the operator, or approved review proposals (`splits/` has no file yet).
 
-`newsStoryRecord` reads each inbox for the run day and the six days before. The operator-owned who's who file `record/operator/aliases.json` is applied to actor ids in the views only (canonical ids are `wd:Q...`; entries marked generic never ground a link).
+`newsStoryRecord` reads the articles, verdicts, draws, merges, splits and assignments inboxes for the run day and the six days before, and the entries and forecasts inboxes as its `ENTRIES_SOURCE` and `FORECASTS_SOURCE` say (both `inbox` live, read 2026-12-06). The operator-owned who's who file `record/operator/aliases.json` is applied to actor ids in the views only (canonical ids are `wd:Q...`; entries marked generic never ground a link).
 
 Views are rebuilt in full by every nightly run and every refresh, and the manifest is written last, so a reader that sees a new manifest sees a complete set. Dated objects are create-only; latest and index objects are replaceable pointers. The pages treat the views as fresh while `manifest.json` `builtAt` is under 9 hours old.
 
@@ -44,10 +45,10 @@ Alongside facts and readings the record keeps notes, the text a model wrote abou
 - `drift`: `newsDriftCorrector`;
 - `country`: `newsCountryIntelligence`;
 - `link` and `web`: `newsSystemsAnalysis`;
-- `daily_brief` and `weekly_brief` (decision 0048): `newsPostDevTo` and `newsWeeklyBrief`;
+- `daily_brief` and `weekly_brief` (decision 0048): `newsDailyBrief` (code dir `newsPostDevTo`) and `newsWeeklyBrief`;
 - `country_facts` (decision 0053): `newsCountryFactsUpdater`, weekly, no model (Wikidata and ACLED); `story_history` (0053): no writer, backfill copies of `THREAD_HISTORY#` rows (every `story_analysis` note already carries the day's scalars). The read API and the Lambdas that used to read these DynamoDB families read these notes through shared `noteReads.js` (`NOTES_READS`).
 
-The writer's env `NOTES_PREFIX` decides where it writes. Live: `record/` on the first five Lambdas. The two brief writers have no `NOTES_PREFIX`, so they write no note, and their roles have no S3 write statement yet (the operator adds it, then sets the env). Until then the briefs reach the record only through `cli/backfill-brief-notes.mjs`. The backfill scripts in [cli](cli/README.md) wrote everything that existed before the writers. `newsStoryRecord` reads notes to build the views and writes none. Nothing in `record/notes/` is a fact; a view prefers an exact note over an archive copy (`model` null).
+The writer's env `NOTES_PREFIX` decides where it writes (unset: nothing is written). Live (read 2026-12-06): `record/` on `newsAgent`, `newsThreadAnalysis`, `newsDriftCorrector`, `newsCountryIntelligence`, `newsSystemsAnalysis`, `newsCountryFactsUpdater`, `newsDailyBrief` and `newsWeeklyBrief`, so every subtype except `story_history` has a live writer (the newest `daily_brief` note is of 2026-12-05, the newest `weekly_brief` of 2026-11-29). The old `newsPostDevTo` function, kept unscheduled for rollback, also has the value. The backfill scripts in [cli](cli/README.md) wrote everything that existed before the writers. `newsStoryRecord` reads notes to build the views and writes none. Nothing in `record/notes/` is a fact; a view prefers an exact note over an archive copy (`model` null).
 
 ## What it never writes
 

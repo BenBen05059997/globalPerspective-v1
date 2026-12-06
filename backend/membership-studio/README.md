@@ -22,7 +22,7 @@ This folder is stage 9: billing (Polar) and the retired Studio Lambda. Timeline:
 
 1. A signed-in visitor opens `/membership` and picks a plan. The page calls newsPolarBilling `create_checkout` (`window.POLAR_BILLING_ENDPOINT`) and is sent to Polar to pay.
 2. Polar posts a signed webhook to the same Function URL. newsPolarBilling verifies the signature and sets `tier` to member or free on the user's row.
-3. The page calls `get_membership` to show the tier. Other Lambdas (newsSensitiveData-dev, newsRecommend) read `tier` from the same row to cap depth or allow follows.
+3. The page calls `get_membership` to show the tier. Other Lambdas (newsReadApi, newsRecommend) read `tier` from the same row to cap depth or allow follows.
 4. newsAnalyze is still deployed but unreferenced by the frontend. Its deployed code refuses non-members (403), applies a per-day cap, calls DeepSeek, and returns the report.
 5. Share links for finished runs are a separate Lambda, newsSharedAnalysis, in the read-api group.
 
@@ -33,8 +33,8 @@ This folder is stage 9: billing (Polar) and the retired Studio Lambda. Timeline:
 ## Known limits
 
 - Deploy of newsAnalyze is blocked in `scripts/functions.json`. The live zip is the prompt-patched pre-credits build, kept byte-for-byte in `newsAnalyze/deployed-snapshot/`. The repo `src/` carries parked credits code and meters by monthly allowance plus credits instead.
-- Live newsAnalyze env has `ANALYZE_DAILY_CAP` set; the repo source does not read it. Its function code was last modified 2026-07-10.
-- Billing code, env and Polar config change only with a fresh operator yes. The live newsPolarBilling matches the repo package; its live env has no credit-pack setting, so credit packs are off.
+- Live newsAnalyze env has `ANALYZE_DAILY_CAP` set (100, read 2026-12-06); the repo source does not read it. Its function code was last modified 2026-07-10.
+- Billing code, env and Polar config change only with a fresh operator yes. The live newsPolarBilling matches the repo package (`scripts/lambda.sh newsPolarBilling diff`, read 2026-12-06); its live env has no credit-pack setting, so credit packs are off.
 - newsAnalyze and newsPolarBilling emit their own CORS headers, so their Function-URL CORS must stay empty; live it is.
 - `deploy-credits-prod.sh` in this folder would push the credits code to production. Do not run it without a go-live decision.
 - `_sandbox/` holds `deploy-sandbox.sh`, which creates the two `-sandbox` Lambdas; both exist live.

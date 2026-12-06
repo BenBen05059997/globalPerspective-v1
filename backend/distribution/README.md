@@ -16,7 +16,7 @@ This folder is stage 9: the weekly email, the old weekly brief, breaking alerts 
 | newsBreakingAlert | PAUSED (2026-11-06): rule disabled, `DRY_RUN=true`. When run: scores stories, proposes at most one breaking alert, emails the operator only with `DRY_RUN=false`. | [README](newsBreakingAlert/README.md) |
 | newsEmailSender | Sends email by `mode`: weekly brief, breaking alert or country drift note. | [README](newsEmailSender/README.md) |
 | newsDailyBrief (repo dir newsPostDevTo) | Builds the daily brief (no longer posts to Dev.to) from today's entries plus thread and country analysis. | [README](newsPostDevTo/README.md) |
-| newsPostLinkedin (folder newsPostLinkedIn) | Posts new topics to LinkedIn and Bluesky with a generated map image. | [README](newsPostLinkedIn/README.md) |
+| newsPostLinkedin (folder newsPostLinkedIn) | Posts new topics to LinkedIn and Bluesky, each with the topic's story card picture (the old map as fallback) and our story forecast in the text. | [README](newsPostLinkedIn/README.md) |
 | newsWeeklyBrief | Writes the weekly signals brief from seven days of archives; sends no email. | [README](newsWeeklyBrief/README.md) |
 
 ## Pipeline
@@ -25,7 +25,7 @@ This folder is stage 9: the weekly email, the old weekly brief, breaking alerts 
 2. Breaking alerts are paused (operator, 2026-11-06, "switch it off fully ... we rethink it later"; the feature is being redesigned). The rule `TriggerBreakingAlert` (`cron(45 4/8 * * ? *)`, three times a day when on) is DISABLED and the live `DRY_RUN` of newsBreakingAlert is `true`, so nothing is scored, proposed or emailed. Before the pause `DRY_RUN` was `false` and the Lambda emailed the operator 7 proposals (never subscribers), none confirmed.
 3. When it ran, a `sent` alert was NOT public: it reaches the site bell and strip (newsRecommend `list_alerts`, see the read-api group) only after the operator runs `node backend/distribution/cli/breaking/review.js` and confirms it, and none is confirmed. The bell and strip were unmounted in frontend release 9 (commit 431fc4b1, bundle index-De4cN7vP, served 2026-11-06 00:27 JST). Subscriber breaking and drift emails are DISABLED (`TriggerBreakingEmailSend`, `TriggerDriftEmailSend`), so they send nothing; the weekly subscriber email (step 7) is unchanged.
 4. At 23:00 Tokyo time newsDailyBrief writes the daily brief. The site reads it through `daily_brief` on the `/briefings` page (`/daily` redirects there).
-5. Every three hours newsPostLinkedin posts new topics to LinkedIn and Bluesky; a platform posts only when its credentials are set.
+5. Every three hours (Tokyo `cron(20 */3 * * ? *)`) newsPostLinkedin posts new topics to LinkedIn and Bluesky with the story card picture and the story's forecast line; a platform posts only when its credentials are set.
 6. Sunday 06:00 UTC newsWeeklyBrief writes and publishes the week's brief. The site serves it through `weekly_brief` on `/briefings`.
 7. Sunday 14:00 UTC newsEmailSender (weekly mode) emails the latest published brief to `digestOptIn` subscribers, once per `weekOf`. Its live `EMAIL_SEND_DRY_RUN` is `false`, so this is a real send; the schedule is ENABLED.
 
@@ -45,6 +45,7 @@ The two brief writers also copy each brief into the record as a `daily_brief` / 
 
 - Subscriber breaking emails (disabled) would only include alerts a human set to `confirmed`.
 - The live newsPostLinkedin env carries Mastodon, Telegram, Farcaster and Nostr settings, but the code posts only to LinkedIn and Bluesky.
+- The old `newsPostDevTo` function still exists live (unscheduled, `deployBlocked`) next to `newsDailyBrief`, which deploys from the same folder.
 
 ## How to check it
 

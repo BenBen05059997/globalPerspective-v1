@@ -19,9 +19,9 @@ prompt-patched and pre-credits (see "The deployed snapshot" below); `src/` carri
 - `XAI_API_KEY` / `GROK_API_URL` (default `https://api.deepseek.com`) / `GROK_MODEL` (repo fallback `deepseek-v4-pro`): legacy GROK/XAI names hold DeepSeek values. `MAX_TOKENS` default 1600.
 
 ## The deployed snapshot
-`deployed-snapshot/` (`index.js`, `package.json`) is a byte copy of the code DEPLOYED as `newsAnalyze` (the prompt-patched, pre-credits zip of 2026-07-10), taken 2026-09-30 from `CodeSha256 4pTSGsz5uwf/qy3ffklEwHxBXsqPudj2BFHvS20FXhg=` (still the live sha, read 2026-11-04). It is the only repo copy of the source that serves; `src/` carries the PARKED credits feature and must never be deployed over the live function. What the deployed code does (differs from `src/`):
+`deployed-snapshot/` (`index.js`, `package.json`) is a byte copy of the code DEPLOYED as `newsAnalyze` (the prompt-patched, pre-credits zip of 2026-07-10), taken 2026-09-30 from `CodeSha256 4pTSGsz5uwf/qy3ffklEwHxBXsqPudj2BFHvS20FXhg=` (still the live sha, read 2026-12-06). It is the only repo copy of the source that serves; `src/` carries the PARKED credits feature and must never be deployed over the live function. What the deployed code does (differs from `src/`):
 - Firebase JWT, requires `tier === 'member'` (403 `membership_required` otherwise).
-- Daily fair-use cap `ANALYZE_DAILY_CAP` (default 50) on `analyzeDay`/`analyzeCount` in `USERS_DDB_TABLE`; 429 `daily_limit` when hit. No credits, no monthly allowance.
+- Daily fair-use cap `ANALYZE_DAILY_CAP` (code default 50; live env value 100, read 2026-12-06) on `analyzeDay`/`analyzeCount` in `USERS_DDB_TABLE`; 429 `daily_limit` when hit. No credits, no monthly allowance.
 - DeepSeek call sends `thinking: { type: 'disabled' }`; `GROK_MODEL` fallback is `deepseek-chat`.
 - Emits `Access-Control-Allow-Origin` in code, so the Function-URL CORS config must stay empty.
 

@@ -1,25 +1,32 @@
 # newsPostLinkedIn
 
-Posts new topics from the `latest` topics item to LinkedIn and Bluesky. Each platform is active only when its credentials are set. Per platform: dedup by title fingerprint, enforce per-run and rolling-24h caps, post highest-significance topics first. LinkedIn posts include the topic SUMMARY and PREDICTION (structured prediction JSON is rendered as prose); Bluesky gets a short 300-char post. Both attach a generated world-map PNG (`mapImageGenerator.js`, sharp + bundled Inter fonts and SVG template).
+The social poster. Posts new topics from the latest topic pool to LinkedIn and Bluesky, each with a 1200 x 630 picture: the story card of the topic's story, or the old world map when there is no card. A platform is active only when its credentials are set. Per platform: dedup by title fingerprint, per-run and rolling-24h caps, highest significance first.
+
+## What a post holds
+- Picture: for a topic with a `threadId`, `storyCardPost.js` GETs the story's public record views from the site (`<SITE_URL>/data/record/views/stories`, `forecasts`, `links`, plus `world/latest.json` only to order countries; a merged story follows `aliasOf`, and the links views of merged stories are read too). `storyCardData.js` turns them into one plain object (the one medium/strong link line, the one forecast) and `storyCardImage.js` draws it as SVG; sharp rasterises it. The picture's headline is the topic title being posted. Fonts are bundled (`fonts/`: Fraunces SemiBold for the headline, Inter, set up by `fontSetup.js`; Fraunces carries its OFL licence).
+- Map fallback: no `threadId`, no story view, or the card fails -> `mapImageGenerator.js` (world-map SVG template, Inter). If that fails too the post goes text-only. A picture failure never blocks a post.
+- Forecast: `forecastSentence` makes one line from the story's forecast, "Our forecast: 55% by Jan 15 that ...". LinkedIn gets it after the summary; Bluesky gets it in the 300-character post as room allows (the forecast words are cut first, then the forecast is dropped, then the title is cut). In the picture the link block leads when the story has a medium or strong link to a story in other places (the forecast is then one short line above the footer); without such a link the forecast leads.
+- LinkedIn text: `[Category] title`, the topic SUMMARY (from `SUMMARIZE_PREDICT_TABLE`, markdown stripped, cut at a sentence), the forecast line, "Read full analysis: <story page>" and up to four hashtags; at most 3000 characters.
+- Bluesky text: `[Category] title`, forecast, the site's bare host as the link text, hashtags. The host is made a link to the story page by a link facet (UTF-8 byte range). The picture embed carries `aspectRatio` 1200 x 630 so the app shows it at its own size.
+- The story page link comes from `src/_shared/links.js` (`storyHref`, `absoluteUrl`) when the topic has a `threadId`, else the site root.
 
 ## Deployment
-- Deployed name `newsPostLinkedin` (lower-case "in") · runtime `nodejs24.x` · group `distribution` (scripts/functions.json)
-- Trigger: Scheduler `InvokeLinkedIn` `cron(20 */3 * * ? *)` (Asia/Tokyo, ENABLED)
+- Deployed name `newsPostLinkedin` (lower-case "in"; folder `newsPostLinkedIn`), handler `index.handler`, `nodejs24.x`, 512 MB, 90 s, group `distribution` (scripts/functions.json). Last deployed 2026-11-24 (read 2026-12-06).
+- Trigger: Scheduler `InvokeLinkedIn` `cron(20 */3 * * ? *)` Asia/Tokyo, ENABLED (read 2026-12-06).
 - Deploy: `scripts/lambda.sh newsPostLinkedIn diff|package|deploy` (deploy needs operator authorization per CLAUDE.md). The zip ships node_modules (sharp linux-x64 binaries).
 
 ## Reads / writes
-- DynamoDB `TOPICS_DDB_TABLE`: reads `id = latest`
-- DynamoDB `SUMMARIZE_PREDICT_TABLE`: reads `<SUMMARY_PREDICT_PK_PREFIX><topicId>` (default `TOPIC#`) with SK `SUMMARY` / `PREDICTION`
-- DynamoDB `SOCIAL_POSTS_TABLE` (or `LINKEDIN_POSTS_TABLE`): `POSTED#<PLATFORM>#<fingerprint>` (30-day `ttl`); legacy `POSTED#<fingerprint>` also checked for LinkedIn; daily count is a Scan
-- External APIs: `api.linkedin.com/rest/images` and `/rest/posts` (version `202601`); `bsky.social/xrpc` (createSession, uploadBlob, createRecord)
-- Env names: `LINKEDIN_ACCESS_TOKEN`, `LINKEDIN_PERSON_ID`, `BLUESKY_IDENTIFIER`, `BLUESKY_APP_PASSWORD`, `MAX_POSTS_PER_RUN` (default 5), `MAX_POSTS_PER_DAY` (default 100), `SITE_URL` (home link; a LinkedIn post links its story page via `src/_shared/links.js` `storyHref` when the topic has a `threadId`)
-- env `RECORD_READS` = `ddb` (default, unset = this) | `record` | `compare` (decision 0054). `record` reads the topic pool from `index/today.json` (the latest run, with the sources past ten kept whole) instead of `id = latest`, falling back to DynamoDB when the view is missing or older than 9 h; `compare` logs `[record-reads]` and posts from DynamoDB. The `TOPIC#` summaries and the dedupe table stay in DynamoDB. Needs `s3:GetObject` on `record/views/*`.
+- Topic pool: DynamoDB `TOPICS_DDB_TABLE` item `id = latest`; with `RECORD_READS=record` (live value, read 2026-12-06; `ddb` default | `record` | `compare`, decision 0054) it comes from the record view `index/today.json` instead, falling back to DynamoDB when the view is missing or older than 9 h. `compare` logs `[record-reads]` and posts from DynamoDB. Needs `s3:GetObject` on `record/views/*`.
+- DynamoDB `SUMMARIZE_PREDICT_TABLE`: `<SUMMARY_PREDICT_PK_PREFIX><topicId>` (default `TOPIC#`), SK `SUMMARY` (LinkedIn only).
+- DynamoDB `SOCIAL_POSTS_TABLE`, else `LINKEDIN_POSTS_TABLE` (live: only `LINKEDIN_POSTS_TABLE` is set): writes `POSTED#<PLATFORM>#<fingerprint>` (30-day `ttl`); the legacy `POSTED#<fingerprint>` is also checked for LinkedIn; the daily count is a Scan.
+- Site: GETs `<SITE_URL>/data/...` for the story card (8 s timeout). `SITE_URL` is unset live, so it defaults to `https://globalperspective.net/`.
+- External: LinkedIn `api.linkedin.com/rest/images` and `/rest/posts` (version `202601`); Bluesky `bsky.social/xrpc` (createSession, uploadBlob, createRecord).
+- Env the code reads: `TOPICS_DDB_TABLE`, `SUMMARIZE_PREDICT_TABLE`, `SOCIAL_POSTS_TABLE`/`LINKEDIN_POSTS_TABLE`, `SITE_URL`, `SUMMARY_PREDICT_PK_PREFIX`, `LINKEDIN_ACCESS_TOKEN`, `LINKEDIN_PERSON_ID`, `BLUESKY_IDENTIFIER`, `BLUESKY_APP_PASSWORD`, `MAX_POSTS_PER_RUN` (5), `MAX_POSTS_PER_DAY` (100), `RECORD_READS`.
 
 ## Gotchas
-- Throws if any of the three table env names is missing; with no platform credentials it returns `skipped`.
-- A map-image failure does not block the post.
-- A platform that attempted posts and posted none makes the run throw after all platforms run (`Every attempted post failed on <PLATFORM>`), so the Lambda Errors metric counts it (no alarm watches it); partial success returns normally.
-- `nostr-tools` and `ws` are dependencies but unused by the code.
+- Throws when a table env name is missing; with no platform credentials it returns `skipped`.
+- A platform that attempted posts and posted none makes the run throw after all platforms ran (`Every attempted post failed on <PLATFORM>`), so the Lambda Errors metric counts it; partial success returns normally. A 401/403/429 stops that platform's run.
+- The live env also carries Mastodon, Telegram, Farcaster and Nostr settings, and `nostr-tools` and `ws` are dependencies, but the code posts only to LinkedIn and Bluesky.
 
 ## Tests
-- `cd backend/distribution/newsPostLinkedIn/src && npm test` (`node --test ../test/*.test.js`, offline; DynamoDB, map image and fetch stubbed).
+- `cd backend/distribution/newsPostLinkedIn/src && npm test` (`node --test ../test/*.test.js`, offline: DynamoDB, site fetch, picture drawing and platform fetch stubbed). `test/renderStoryCards.js` is a helper that renders sample cards to look at.

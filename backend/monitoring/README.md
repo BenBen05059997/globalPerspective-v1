@@ -14,7 +14,7 @@ This folder is stage 10: model guard, freshness monitor, error digest (disabled)
 |---|---|---|
 | newsErrorDigest | DISABLED (2026-11-06): rule off; the `/ops` Quality panel covers client errors. Folds browser error rows into fingerprints and alerts on new or spiking ones. | [README](newsErrorDigest/README.md) |
 | newsFreshnessMonitor | Still ENABLED; planned to be disabled once newsHealth `HEAL=on` (not done). Alerts when the topics feed is stale or the proxy fails; once a day also checks the prediction-settling flow. | [README](newsFreshnessMonitor/README.md) |
-| newsHealth | Hourly: writes the public pipeline panel (`record/views/health.json`) and the private money panel (`monitoring/ops.json`); with `HEAL=on` it also re-runs a missing day's agent once and recovers the day from public records (phase 4). | [README](newsHealth/README.md) |
+| newsHealth | Hourly: writes the public pipeline panel (`record/views/health.json`) and the private money panel (`monitoring/ops.json`; AI model spend under the key `models`, "AI models"); with `HEAL=on` it also re-runs a missing day's agent once and recovers the day from public records (phase 4). | [README](newsHealth/README.md) |
 | newsModelGuard | The one alert email kept. Checks the DeepSeek balance and flags retired or unknown `deepseek-` model ids in other Lambdas' env; it does not look at Claude models or the Anthropic balance. | [README](newsModelGuard/README.md) |
 | newsSourceAudit | Compares the top live summaries against their source articles and counts drift; logs `[audit]` lines that `/ops` reads and, with no `SNS_TOPIC_ARN` (since 2026-11-06), emails nothing. | [README](newsSourceAudit/README.md) |
 

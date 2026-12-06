@@ -55,6 +55,7 @@ Waiting on the operator:
 4. `newsAnalyze` versus repo: the deployed zip differs from the repo (parked credits code); leave it or remove the Lambda (billing code: needs yes). `newsAnalyze` and `newsPolarBilling` stay on `nodejs20.x`.
 
 Open smaller items:
+- Known limit, accepted (operator 2026-12-06): `/ops` model spend for `newsAgent`, `newsIngest`, `newsDailyBrief`, `newsSystemsAnalysis`, `newsThreadAnalysis` and `newsCountryIntelligence` covers only their last 7 days, because their log groups keep 7 days and `newsHealth` re-reads 14; older days undercount (COSTS.md section 4). Log retention is not raised. The provider console is the real bill.
 - Foundation leftovers: [ARCHITECTURE_TIMELINE.md](architecture/ARCHITECTURE_TIMELINE.md) section 7.
 - Colour bugs unverified: map labels clip at the right edge and Europe labels overlap; Alerts list and Intel feed show the same stories on home; the country list "Highest Risk" rail should sort by score (`features/countries/CountryListPage.jsx`).
 - Record data: over-joined threads and duplicate stories the review cannot merge without neighbours; the review flags off-story entries as assignment proposals in the readings.

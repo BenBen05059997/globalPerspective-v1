@@ -6,9 +6,7 @@ const { iso3List } = require('./_shared/resolveIso3');
 // A thread is re-analysed only when it has a NEW event (a topicId the stored analysis has not seen).
 // Entries ageing out of the 30-day archive window never trigger one.
 
-// Short titles asked per run. The answer must not grow with the story: a 44-entry story asked for all 44 was cut off at the
-// token limit every day (2026-11-30 to 12-06). Entries beyond this keep their own title on the page until a later run.
-const MAX_NEW_TITLES = 20;
+const MAX_STORED_IDS = 50;
 
 function entryIds(thread) {
   return [...new Set((thread.entries || []).map((e) => e.topicId).filter(Boolean))].sort();
@@ -54,25 +52,4 @@ function threadIso3(entries) {
   return [...count.keys()].sort((a, b) => count.get(b) - count.get(a));
 }
 
-const titled = (x) => Boolean(x && x.topicId && typeof x.shortTitle === 'string' && x.shortTitle.trim());
-
-/** The entries the model is asked a short title for: those the stored analysis has none for, the newest MAX_NEW_TITLES (entries are oldest first). */
-function entriesToTitle(thread, existing) {
-  const seen = new Set(((existing && existing.entryShortTitles) || []).filter(titled).map((x) => x.topicId));
-  return thread.entries.filter((e) => e.topicId && !seen.has(e.topicId) && seen.add(e.topicId)).slice(-MAX_NEW_TITLES);
-}
-
-/**
- * The stored list after a run: [{topicId, shortTitle}] for the thread's entries, oldest first (the order the page description reads),
- * each with the title just written for it, else the stored one. An entry with neither is left out (readers show its own title) and is
- * asked again on a later run. From the answer only the asked ids are taken.
- */
-function mergeShortTitles(thread, existing, asked, answered) {
-  const title = new Map(((existing && existing.entryShortTitles) || []).filter(titled).map((x) => [x.topicId, x.shortTitle]));
-  const askedIds = new Set(asked.map((e) => e.topicId));
-  for (const x of Array.isArray(answered) ? answered : []) if (titled(x) && askedIds.has(x.topicId)) title.set(x.topicId, x.shortTitle.trim());
-  const inOrder = [...new Set(thread.entries.map((e) => e.topicId))];
-  return inOrder.filter((id) => title.has(id)).map((id) => ({ topicId: id, shortTitle: title.get(id) }));
-}
-
-module.exports = { MAX_NEW_TITLES, entryIds, isStale, selectThreads, threadIso3, entriesToTitle, mergeShortTitles };
+module.exports = { MAX_STORED_IDS, entryIds, isStale, selectThreads, threadIso3 };

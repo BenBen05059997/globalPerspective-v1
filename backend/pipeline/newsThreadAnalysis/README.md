@@ -2,12 +2,6 @@
 
 Daily thread-level AI analysis. Reads 30 days of topic archives, groups entries into narrative threads (2+ entries), and re-analyses up to `MAX_THREADS` (default 10) threads, but only those with a new event the stored analysis has not seen (`src/threadPolicy.js`). Each analysis carries a multi-axis risk vector reduced to a legacy score by `src/_shared/riskDimensions.js`. Event `{ dryRun: true }` returns the selection plan with no LLM call or writes.
 
-## Short titles and answer size
-- The answer must not grow with the story. `entryShortTitles` is asked only for entries the stored analysis has no title for, at most `MAX_NEW_TITLES` (20, `src/threadPolicy.js`) per run, the newest ones. Stored titles are kept and never rewritten; the stored list is the thread's entries of the 30-day window, oldest first. An entry with no title yet shows its own title on the site and is asked on the next re-read.
-- Why: asked for all entries, a 44-entry story needed more than the 6000-token cap and failed every day from 2026-11-30 to 2026-12-06 (about 175 characters per entry, the rest of the answer about 7,000 whatever the size).
-- An answer that still hits the cap fails that thread with `Failed to analyze <threadId>: answer cut off at the token limit (<used> of <MAX_TOKENS> tokens, <n> entries, <n> short titles asked)`; nothing is stored.
-- `entryTopicIds` holds every entry id of the window (no cap), so a story is re-read only when a new entry arrives.
-
 ## Deployment
 - Deployed name `newsThreadAnalysis` · runtime `nodejs24.x` · group `pipeline` (scripts/functions.json)
 - Trigger: `TriggerDailyAnalysis` `cron(40 4 * * ? *)` UTC, ENABLED, EventBridge rule

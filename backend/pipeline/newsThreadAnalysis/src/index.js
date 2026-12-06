@@ -74,8 +74,8 @@ exports.handler = async (event = {}) => {
     const thread = byId[p.threadId];
     try {
       if (INTER_CALL_DELAY_MS > 0 && generated + failed > 0) await sleep(INTER_CALL_DELAY_MS);
-      const analysis = await generateThreadAnalysis(thread, existingByThread[thread.threadId]);
-      const item = await writeAnalysis(thread.threadId, analysis, thread.entries.length, policy.entryIds(thread), policy.threadIso3(thread.entries));
+      const analysis = await generateThreadAnalysis(thread);
+      const item = await writeAnalysis(thread.threadId, analysis, thread.entries.length, policy.entryIds(thread).slice(-policy.MAX_STORED_IDS), policy.threadIso3(thread.entries));
       await writeStoryNote({ item, entries: thread.entries, runId });
       generated++;
       console.log(`Generated analysis for ${thread.threadId} [${p.reason}] (${thread.entries.length} entries, ${analysis.modelId})`);
@@ -138,10 +138,7 @@ async function readExistingAnalysis(threadId) {
   }
 }
 
-/** `existing` = the stored THREAD_ANALYSIS item or null: its short titles are kept, the model writes only the missing ones (threadPolicy). */
-async function generateThreadAnalysis(thread, existing = null) {
-  const toTitle = policy.entriesToTitle(thread, existing);
-  const titleIds = toTitle.map((e) => `"${e.topicId}"`).join(', ');
+async function generateThreadAnalysis(thread) {
   // Build rich entry context: full summaries, individual AI insights, source outlets
   const entryLines = thread.entries.map((e, i) => {
     const regions = (e.regions || []).join(', ') || 'Unknown';
@@ -169,9 +166,7 @@ Generate a JSON object with exactly these fields:
 
 1. "threadTitle": A sharp, journalistic title for the overall thread (6-10 words, no clickbait, no colons).
 
-2. "entryShortTitles": ${toTitle.length
-    ? `Array of objects {topicId, shortTitle}, one for each of these ${toTitle.length} entries and no others, where shortTitle is a 6-10 word micro-headline capturing that entry's specific new development. A topicId is the entry's title plus a number. Use these topicIds: ${titleIds}`
-    : 'An empty array [].'}
+2. "entryShortTitles": Array of objects {topicId, shortTitle} where shortTitle is a 6-10 word micro-headline capturing each day's specific new development in sequence. Use these topicIds: ${thread.entries.map(e => `"${e.topicId}"`).join(', ')}
 
 3. "storyArc": 2-3 paragraphs in analytical journalism style explaining how this story evolved. Include specific dates, key turning points, and the progression from the initial trigger to the latest development. Show the arc — how intensity, scope, or actors changed over time. Write in past tense like a coherent story, not a bullet list.
 
@@ -191,12 +186,8 @@ Generate a JSON object with exactly these fields:
 
 Return ONLY valid JSON. No markdown fences, no commentary, no extra keys.`;
 
-  const r = await chat({ step: 'thread_analysis', model: GROK_MODEL, user: prompt, maxTokens: MAX_TOKENS, temperature: TEMPERATURE, topP: TOP_P, json: true });
-  // A cut-off answer is half a JSON object: say so, instead of the parse error it would end in.
-  if (r.finishReason === 'length') {
-    throw new Error(`answer cut off at the token limit (${r.usage?.completion_tokens ?? '?'} of ${MAX_TOKENS} tokens, ${thread.entries.length} entries, ${toTitle.length} short titles asked)`);
-  }
-  const cleaned = stripCodeFence(r.content, { trailingCommas: true });
+  const { content, modelId, latencyMs } = await invokeGrok(prompt);
+  const cleaned = stripCodeFence(content, { trailingCommas: true });
 
   let parsed;
   try {
@@ -209,7 +200,7 @@ Return ONLY valid JSON. No markdown fences, no commentary, no extra keys.`;
     throw new Error(`Missing required fields in response: ${Object.keys(parsed).join(', ')}`);
   }
 
-  return { ...parsed, entryShortTitles: policy.mergeShortTitles(thread, existing, toTitle, parsed.entryShortTitles), modelId: r.model, latencyMs: r.latencyMs };
+  return { ...parsed, modelId, latencyMs };
 }
 
 async function writeAnalysis(threadId, analysis, entryCount, entryTopicIds = [], iso3 = []) {
@@ -228,7 +219,7 @@ async function writeAnalysis(threadId, analysis, entryCount, entryTopicIds = [],
       SK: THREAD_SK,
       threadId,
       threadTitle: analysis.threadTitle,
-      entryShortTitles: analysis.entryShortTitles,
+      entryShortTitles: analysis.entryShortTitles || [],
       storyArc: analysis.storyArc,
       trajectory: analysis.trajectory || null,
       rootCauseChain: analysis.rootCauseChain || null,
@@ -270,4 +261,9 @@ async function writeAnalysis(threadId, analysis, entryCount, entryTopicIds = [],
     },
   }));
   return item;
+}
+
+async function invokeGrok(prompt) {
+  const r = await chat({ step: 'thread_analysis', model: GROK_MODEL, user: prompt, maxTokens: MAX_TOKENS, temperature: TEMPERATURE, topP: TOP_P, json: true });
+  return { modelId: r.model, content: r.content, latencyMs: r.latencyMs };
 }

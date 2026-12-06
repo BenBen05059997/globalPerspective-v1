@@ -90,7 +90,7 @@ function fakeS3(initial = {}, opts = {}) {
 }
 
 /**
- * Scripted replacement for llm.js `chat`. `script` is a string, an Error (thrown), a function (opts, callNumber) -> string | Error | { content, finishReason?, usage? },
+ * Scripted replacement for llm.js `chat`. `script` is a string, an Error (thrown), a function (opts, callNumber) -> string | Error | { content },
  * or an array of those used in order (the last one repeats). Every call is kept in `calls` (the options chat got: step, model, user, ...).
  */
 function fakeLlm(script) {
@@ -101,7 +101,7 @@ function fakeLlm(script) {
     let r = items[Math.min(l.calls.length - 1, items.length - 1)];
     if (typeof r === 'function') r = await r(o, l.calls.length);
     if (r instanceof Error) throw r;
-    return { content: typeof r === 'string' ? r : r.content, model: (r && r.model) || 'fake-model', latencyMs: 7, finishReason: (r && r.finishReason) || 'stop', usage: r && r.usage };
+    return { content: typeof r === 'string' ? r : r.content, model: (r && r.model) || 'fake-model', latencyMs: 7 };
   };
   return l;
 }

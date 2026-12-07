@@ -173,3 +173,24 @@ test('failIfCutOff: an answer cut off at the token limit logs the one fixed line
   assert.throws(() => failIfCutOff({ finishReason: 'length' }), /answer cut off at the token limit \(\? tokens\)/);
   assert.deepEqual(warned, ['[llm] cut-off job=newsAgent item=topic-1', '[llm] cut-off job=newsAgent item=thread 2', '[llm] cut-off job=- item=-']);
 });
+
+test('failIfCutOff: the item is printed on one line, 80 characters at most; null, undefined and blank print "-"; the error is marked cutOff', (t) => {
+  const warned = [];
+  t.mock.method(console, 'warn', (...a) => warned.push(a.join(' ')));
+  const saved = process.env.AWS_LAMBDA_FUNCTION_NAME;
+  t.after(() => { if (saved === undefined) delete process.env.AWS_LAMBDA_FUNCTION_NAME; else process.env.AWS_LAMBDA_FUNCTION_NAME = saved; });
+  process.env.AWS_LAMBDA_FUNCTION_NAME = 'job';
+  const cut = { finishReason: 'length' };
+
+  for (const item of [null, undefined, '', ' \n\t ']) assert.throws(() => failIfCutOff(cut, item), (e) => e.cutOff === true);
+  assert.throws(() => failIfCutOff(cut, 'Will the\n  ceasefire\r\nhold?\tA question'));
+  assert.throws(() => failIfCutOff(cut, 'x'.repeat(200)));
+  assert.throws(() => failIfCutOff(cut, 42));
+  assert.deepEqual(warned, [
+    '[llm] cut-off job=job item=-', '[llm] cut-off job=job item=-', '[llm] cut-off job=job item=-', '[llm] cut-off job=job item=-',
+    '[llm] cut-off job=job item=Will the ceasefire hold? A question',
+    `[llm] cut-off job=job item=${'x'.repeat(80)}`,
+    '[llm] cut-off job=job item=42',
+  ]);
+  assert.ok(warned.every((l) => !/[\n\r\t]/.test(l)));
+});

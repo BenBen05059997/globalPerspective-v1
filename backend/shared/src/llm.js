@@ -131,12 +131,13 @@ function readOpenAi(data) {
   return { content: messageText(data), usage: data.usage, finishReason: data.choices?.[0]?.finish_reason };
 }
 
-const ANTHROPIC_FINISH = { end_turn: 'stop', stop_sequence: 'stop', max_tokens: 'length' };
+// Both ways Anthropic ends an answer early are a cut-off: at the request's max_tokens, or when the model's context window is full.
+const ANTHROPIC_FINISH = { end_turn: 'stop', stop_sequence: 'stop', max_tokens: 'length', model_context_window_exceeded: 'length' };
 
 /**
  * An Anthropic Messages response -> { content, usage, finishReason } in the OpenAI-style shape callers know:
  * the text blocks joined; usage as prompt_tokens (input incl. cache) / completion_tokens / prompt_cache_hit_tokens, the
- * names the [usage] readers (newsHealth) use; stop_reason end_turn -> 'stop', max_tokens -> 'length'.
+ * names the [usage] readers (newsHealth) use; stop_reason end_turn -> 'stop', max_tokens and model_context_window_exceeded -> 'length'.
  * stop_reason 'refusal' is HTTP 200 with no usable content: throws. With json, prose around the JSON is cut off
  * (the one place that does it); an answer cut off at the token limit is returned as is with finishReason 'length' (see failIfCutOff).
  */
@@ -252,12 +253,14 @@ async function chat(opts) {
 /**
  * For a job that stores what the model answered: an answer cut off at the token limit (finishReason 'length') is half a text or half a
  * JSON object, never something to publish. Logs the one line `[llm] cut-off job=<function> item=<id or ->` and throws, so the item fails
- * through the job's own handling of a model error. `r` is chat's result, `item` the id of what was being written, `detail` the error's detail.
+ * through the job's own handling of a model error. `r` is chat's result, `item` the id of what was being written (printed on one line,
+ * 80 characters at most), `detail` the error's detail. The error carries `cutOff: true` for a job that treats a cut-off apart from other errors.
  */
-function failIfCutOff(r, item = '-', detail = `${r.usage?.completion_tokens ?? '?'} tokens`) {
+function failIfCutOff(r, item, detail = `${r.usage?.completion_tokens ?? '?'} tokens`) {
   if (r.finishReason !== 'length') return;
-  console.warn(`[llm] cut-off job=${process.env.AWS_LAMBDA_FUNCTION_NAME || '-'} item=${item}`);
-  throw new Error(`answer cut off at the token limit (${detail})`);
+  const id = String(item ?? '').replace(/\s+/g, ' ').trim().slice(0, 80) || '-';
+  console.warn(`[llm] cut-off job=${process.env.AWS_LAMBDA_FUNCTION_NAME || '-'} item=${id}`);
+  throw Object.assign(new Error(`answer cut off at the token limit (${detail})`), { cutOff: true });
 }
 
 function parses(content) {

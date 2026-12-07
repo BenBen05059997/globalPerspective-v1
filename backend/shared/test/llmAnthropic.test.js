@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { chat, buildRequest, resolveProvider } = require('../src/llm');
+const { chat, failIfCutOff, buildRequest, resolveProvider } = require('../src/llm');
 
 const ANTHROPIC_KEY = 'sk-ant-TEST-KEY-123';
 const DEEPSEEK_KEY = 'sk-deepseek-TEST-KEY-456';
@@ -136,6 +136,17 @@ test('anthropic stop_reason max_tokens -> finishReason length, content kept (cal
   const r = await chat({ step: 's', model: 'anthropic:claude-haiku-5-5', user: 'u', maxTokens: 5, json: true });
   assert.equal(r.finishReason, 'length');
   assert.equal(r.content, '{"topics":[{"a":1},{"b":');
+});
+
+test('anthropic stop_reason model_context_window_exceeded is a cut-off too: finishReason length, not asked again, failIfCutOff fails it', async (t) => {
+  captureLogs(t);
+  t.mock.method(console, 'warn', () => {});
+  const calls = stubFetch(t, [reply('{"topics":[{"a":1},{"b":', { stop_reason: 'model_context_window_exceeded' }), reply('{"a":1}')]);
+  const r = await chat({ step: 's', model: 'anthropic:claude-haiku-5-5', user: 'u', maxTokens: 5, json: true });
+  assert.equal(r.finishReason, 'length');
+  assert.equal(r.content, '{"topics":[{"a":1},{"b":');
+  assert.equal(calls.length, 1);
+  assert.throws(() => failIfCutOff(r, 'item-1'), /answer cut off at the token limit/);
 });
 
 test('anthropic stop_reason stop_sequence -> stop; other reasons pass through', async (t) => {

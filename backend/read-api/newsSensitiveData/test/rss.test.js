@@ -104,3 +104,22 @@ test('record with the latest-run fallback: no today-archive entries -> topics of
   assert.equal(fromRecord, fromDdb);
   assert.equal((fromRecord.match(/<item>/g) || []).length, 2);
 });
+
+test('items of a story link to its page on the site with a stable guid and the public self link; an item without a story keeps its publisher link', async () => {
+  setup();
+  const noStory = { ...entry(4, 1), threadId: null };
+  const sameStory = { ...entry(5, 1), threadId: 'thread-t1' }; // a second topic of story 1: one item per story
+  const first = (xml) => xml.match(/<item>[\s\S]*?<\/item>/g);
+  items['today-archive'] = { id: 'today-archive', entries: [entry(1, 3), sameStory, noStory], updatedAt: hoursAgo(2) };
+  const xml = await run('ddb');
+  const [story, plain] = first(xml);
+  assert.equal(first(xml).length, 2);
+  assert.match(story, /<link>https:\/\/globalperspective\.net\/weekly\/thread\/thread-t1<\/link>/);
+  assert.match(story, /<guid isPermaLink="true">https:\/\/globalperspective\.net\/weekly\/thread\/thread-t1<\/guid>/);
+  assert.match(plain, /<link>https:\/\/outlet1\.com\/4<\/link>/);
+  assert.match(plain, /<guid isPermaLink="false">Topic 4-4<\/guid>/);
+  assert.match(xml, /<atom:link href="https:\/\/globalperspective\.net\/rss" rel="self"/);
+  // the guid does not move with the order
+  items['today-archive'].entries.reverse();
+  assert.ok((await run('ddb')).includes('<guid isPermaLink="true">https://globalperspective.net/weekly/thread/thread-t1</guid>'));
+});

@@ -1001,7 +1001,7 @@ async function buildRssFeed(event, { getToday, getLatest }) {
       console.warn('RSS: latest read failed:', err.message);
     }
   }
-  return { count: entries.length, xml: renderRss(event, entries, lastUpdated) };
+  return { count: entries.length, xml: renderRss(entries, lastUpdated) };
 }
 
 function firstDifference(a, b) {
@@ -1028,31 +1028,32 @@ async function generateRssFeed(event) {
   });
 }
 
-function renderRss(event, entries, lastUpdated) {
-  // Build self URL from request context
-  const domainName = event.requestContext?.domainName || '';
-  const stage = event.requestContext?.stage || '';
-  const selfUrl = domainName
-    ? `https://${domainName}${stage ? '/' + stage : ''}?action=rss`
-    : `${SITE_URL}/rss.xml`;
-
-  const items = entries.map(entry => {
+function renderRss(entries, lastUpdated) {
+  // One item per story: several topics of one story share its page and its guid.
+  const seenStories = new Set();
+  const firstOfStory = (entry) => {
+    if (!entry.threadId) return true;
+    if (seenStories.has(entry.threadId)) return false;
+    seenStories.add(entry.threadId);
+    return true;
+  };
+  const items = entries.filter(firstOfStory).map(entry => {
     const category = CATEGORY_LABEL[(entry.category || '').toLowerCase()] || 'World';
     const pubDate = toRfc2822(entry.archivedAt || lastUpdated);
-    const guid = entry.topicId || entry.title;
     const description = buildItemDescription(entry);
-    // Prefer the first source article URL; fall back to thread page, then site root
-    const firstSourceUrl = Array.isArray(entry.sources) && entry.sources[0]?.url
-      ? entry.sources[0].url
-      : null;
-    const link = firstSourceUrl
-      || (entry.threadId ? absoluteUrl(storyHref(entry.threadId), SITE_URL) : SITE_URL);
+    // An item of a story with its own page links to that page, and its guid is that address (stable when the order changes);
+    // an item with no story page keeps its publisher link.
+    const storyUrl = entry.threadId ? absoluteUrl(storyHref(entry.threadId), SITE_URL) : null;
+    const publisherUrl = Array.isArray(entry.sources) && entry.sources[0]?.url ? entry.sources[0].url : null;
+    const link = storyUrl || publisherUrl || SITE_URL;
+    const guid = storyUrl || entry.topicId || entry.title;
+    const guidIsLink = storyUrl ? 'true' : 'false';
 
     return `    <item>
       <title>${escapeXml(entry.title)}</title>
       <description><![CDATA[${description}]]></description>
       <link>${escapeXml(link)}</link>
-      <guid isPermaLink="false">${escapeXml(guid)}</guid>
+      <guid isPermaLink="${guidIsLink}">${escapeXml(guid)}</guid>
       <pubDate>${pubDate}</pubDate>
       <category>${escapeXml(category)}</category>
     </item>`;
@@ -1066,7 +1067,7 @@ function renderRss(event, entries, lastUpdated) {
     <description>${escapeXml(RSS_DESCRIPTION)}</description>
     <language>en</language>
     <lastBuildDate>${toRfc2822(lastUpdated)}</lastBuildDate>
-    <atom:link href="${escapeXml(selfUrl)}" rel="self" type="application/rss+xml"/>
+    <atom:link href="${SITE_URL}/rss" rel="self" type="application/rss+xml"/>
     <image>
       <url>${SITE_URL}/favicon.ico</url>
       <title>${escapeXml(RSS_TITLE)}</title>

@@ -16,8 +16,8 @@ const REGION = process.env.AWS_REGION || 'ap-northeast-1';
 const LASTUPDATE = process.env.GDELT_LASTUPDATE || 'http://data.gdeltproject.org/gdeltv2/lastupdate.txt';
 const MIN_MENTIONS = Number(process.env.GDELT_MIN_MENTIONS) || 10;
 const TOP_N = Number(process.env.GDELT_TOP_N) || 30;
-// Time limit of each of the two GDELT fetches (the small lastupdate file, then the export zip, body included). The function limit is
-// 120 s and a whole run took at most 2.7 s in the 30 days to 2026-12-08. A fetch past it fails in the handler's own catch (ok:false).
+// Time limit of each of the two GDELT fetches (the small lastupdate file, then the export zip, body included): far longer than a healthy
+// fetch takes, and both at their limit still end below the function limit (120 s). A fetch past it fails in the handler's own catch (ok:false).
 const FETCH_TIMEOUT_MS = 30000;
 
 const WORLD_BUCKET = process.env.WORLD_BUCKET || 'globalperspective-world-280362093938';

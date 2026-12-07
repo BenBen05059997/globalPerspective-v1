@@ -27,8 +27,8 @@ const THRESHOLD = parseInt(process.env.DRIFT_ALERT_THRESHOLD || '2', 10);
 
 const sns = new SNSClient({ region: REGION });
 
-// Time limit of one read from our own read API, reply body included; the function limit is 300 s and that API's whole run took at most 4.2 s in
-// the 30 days to 2026-12-08. Past the limit the read fails like any proxy failure: the topics read ends the run, a summary read is that topic's audit error.
+// Time limit of one read from our own read API, reply body included: far longer than that API takes for a healthy answer and far below the
+// function limit (300 s). Past the limit the read fails like any proxy failure: the topics read ends the run, a summary read is that topic's audit error.
 const PROXY_TIMEOUT_MS = 30000;
 
 async function proxy(action, payload = {}) {

@@ -39,8 +39,8 @@ function isDeepSeekId(v) {
   return typeof v === 'string' && /^deepseek-/.test(v);
 }
 
-// Time limit of each of the two DeepSeek reads (model list, balance), reply body included; the function limit is 60 s and a whole run took at
-// most 2.6 s in the 30 days to 2026-12-08. A read past the limit fails like any failed read: the model list is reported unverified, the balance check is skipped.
+// Time limit of each of the two DeepSeek reads (model list, balance), reply body included: far longer than a healthy read takes, and both at
+// their limit still end below the function limit (60 s). A read past the limit fails like any failed read: the model list is reported unverified, the balance check is skipped.
 const DEEPSEEK_TIMEOUT_MS = 15000;
 
 async function liveDeepSeekModels() {

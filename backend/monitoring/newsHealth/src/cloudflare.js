@@ -36,7 +36,7 @@ function parseGraphql(body) {
   };
 }
 
-// Time limit of the pull, reply body included; the function limit is 120 s and a whole run took at most 20.1 s in the 30 days to 2026-12-08.
+// Time limit of the pull, reply body included: longer than a whole healthy run takes and far below the function limit (120 s).
 const PULL_TIMEOUT_MS = 30000;
 
 /**

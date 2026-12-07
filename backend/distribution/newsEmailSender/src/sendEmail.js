@@ -11,7 +11,7 @@
 // so the sender can attach List-Unsubscribe / List-Unsubscribe-Post (RFC 8058) for
 // one-click unsubscribe + deliverability.
 
-// Time limit of one send, reply body included; the function limit is 120 s and a whole run took at most 3 s in the 30 days to 2026-12-08.
+// Time limit of one send, reply body included: far longer than a healthy send takes and far below the function limit (120 s).
 // A send past the limit throws like any failed send: that recipient is counted as an error and the next one is tried.
 const SEND_TIMEOUT_MS = 20000;
 

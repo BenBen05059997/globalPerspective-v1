@@ -224,12 +224,12 @@ test('a refusal names the status and the first 200 characters of what GDACS repl
   assert.equal(puts.length, 0);
 });
 
-test('a GDACS fetch that hangs ends at the 100 s limit, below the 120 s function limit: ok:false, logged, nothing written', async (t) => {
+test('a GDACS fetch that hangs ends at the 110 s limit, below the 120 s function limit: ok:false, logged, nothing written', async (t) => {
   const errors = logged(t);
   const asked = shortTimeouts(t);
   globalThis.fetch = hangingFetch();
   const out = await load().handler();
-  assert.deepEqual(asked, [100000]);
+  assert.deepEqual(asked, [110000]);
   assert.equal(out.ok, false);
   assert.match(out.error, /timeout/i);
   assert.match(errors[0], /^\[gdacs\] fetch failed: .*timeout/i);
@@ -240,7 +240,7 @@ test('a reply whose body stalls after the headers is cut by the same limit', asy
   const asked = shortTimeouts(t);
   globalThis.fetch = async (url, init) => ({ ok: true, status: 200, json: () => hangingFetch()(url, init) });
   const out = await load().handler();
-  assert.deepEqual(asked, [100000]);
+  assert.deepEqual(asked, [110000]);
   assert.equal(out.ok, false);
   assert.equal(puts.length, 0);
 });

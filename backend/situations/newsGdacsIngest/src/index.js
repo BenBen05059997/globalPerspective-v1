@@ -18,10 +18,11 @@ const {
 const REGION = process.env.AWS_REGION || 'ap-northeast-1';
 const FEED = process.env.GDACS_FEED || 'https://www.gdacs.org/gdacsapi/api/events/geteventlist/EVENTS4APP';
 const TTL_DAYS = Number(process.env.GDACS_TTL_DAYS) || 30;
-// Time limit of the feed fetch, reply body included; the function limit is 120 s. GDACS is often slow: of the runs that succeeded
-// from 2026-11-21 to 12-07, 44 took longer than 20 s and one longer than 100 s. A fetch past the limit fails in the handler's own
-// catch (logged, ok:false, no snapshot written) and not at the function limit.
-const FETCH_TIMEOUT_MS = 100000;
+// Time limit of the feed fetch, reply body included. GDACS is often slow and a slow answer is still a good one, so the limit is as
+// long as the function's own limit (120 s) allows: it leaves 10 s for what follows the fetch (building the items, two S3 writes),
+// which takes a few seconds. A fetch past the limit fails in the handler's own catch (logged, ok:false, no snapshot written) and
+// not at the function limit.
+const FETCH_TIMEOUT_MS = 110000;
 
 const WORLD_BUCKET = process.env.WORLD_BUCKET || 'globalperspective-world-280362093938';
 const INBOX_PREFIX = process.env.SITUATIONS_INBOX_PREFIX || 'situations/inbox';

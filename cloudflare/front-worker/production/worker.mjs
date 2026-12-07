@@ -53,17 +53,24 @@ async function s3Get(key, env) {
 async function isMemberAuthorized(_request, _env) { return false; }
 
 
-// Bots we want to serve pre-rendered HTML to
+// Bots we want to serve pre-rendered HTML to: lower-case substrings of the User-Agent. A token must not occur in an ordinary
+// browser's User-Agent (worker.test.mjs holds the near misses). Add one only from its vendor's own documentation page; the README
+// lists the pages the 2026-12-07 additions were read on.
 const BOT_PATTERNS = [
-  // Social preview bots
+  // Social and chat link-preview bots
   'twitterbot', 'facebookexternalhit', 'linkedinbot', 'slackbot',
   'discordbot', 'whatsapp', 'telegrambot', 'pinterest',
-  // AI crawlers (high value)
-  'gptbot', 'chatgpt-user', 'claude-web', 'claudebot', 'anthropic',
-  'perplexitybot', 'google-extended', 'ccbot', 'applebot-extended',
+  'googlemessages', 'snap url preview service',
+  // AI crawlers and fetchers (high value)
+  'gptbot', 'chatgpt-user', 'oai-searchbot',
+  'claude-web', 'claudebot', 'claude-user', 'claude-searchbot', 'anthropic',
+  'perplexitybot', 'perplexity-user', 'google-extended', 'google-gemininotebook', 'ccbot',
   'bytespider', 'cohere-ai',
-  // Search engines
-  'googlebot', 'bingbot', 'duckduckbot', 'yandexbot', 'baiduspider',
+  'mistralai-user', 'mistralai-index', 'mistralai-training',
+  'meta-externalagent', 'meta-externalfetcher', 'meta-webindexer',
+  'duckassistbot', 'amazonbot', 'amzn-searchbot', 'amzn-user',
+  // Search engines ('applebot' also covers Applebot-Extended, which is a robots.txt name and never a request)
+  'googlebot', 'google-inspectiontool', 'bingbot', 'duckduckbot', 'yandexbot', 'baiduspider', 'applebot',
 ];
 
 function isBotRequest(userAgent) {

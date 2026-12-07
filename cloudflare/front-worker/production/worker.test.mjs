@@ -468,6 +468,83 @@ test('bot country page prints each key development as its date and text, from th
   }
 });
 
+// ── The robot list (BOT_PATTERNS) ───────────────────────────────────────────────────────────────────────────────────
+// The robots added on 2026-12-07, each as its vendor's documentation page gives it (the pages are listed in ../README.md).
+// Anthropic's page gives names only; the Amazon strings carry Chrome/W.X.Y.Z as printed there.
+const LISTED_ROBOTS = [
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36; compatible; OAI-SearchBot/1.4; +https://openai.com/searchbot',
+  'Claude-User',
+  'Claude-SearchBot',
+  'Mozilla/5.0 (compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)',
+  'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; MistralAI-User/1.0; +https://docs.mistral.ai/robots)',
+  'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; MistralAI-Index/1.0; +https://docs.mistral.ai/robots)',
+  'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; MistralAI-Training/1.0; +https://docs.mistral.ai/robots)',
+  'meta-externalagent/1.1 (+/documentation/sharing/webmasters/web-crawlers)',
+  'meta-externalfetcher/1.1',
+  'meta-webindexer/1.1 (+/documentation/sharing/webmasters/web-crawlers)',
+  'DuckAssistBot/1.2; (+http://duckduckgo.com/duckassistbot.html)',
+  'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Amazonbot/0.1) Chrome/W.X.Y.Z Safari/537.36',
+  'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Amzn-SearchBot/0.1) Chrome/W.X.Y.Z Safari/537.36',
+  'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Amzn-User/0.1) Chrome/W.X.Y.Z Safari/537.36',
+  'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36 (compatible; Google-GeminiNotebook; +https://developers.google.com/crawling/docs/crawlers-fetchers/google-gemininotebook)',
+  'Mozilla/5.0 (compatible; Google-InspectionTool/1.0)',
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15 (Applebot/0.1; +http://www.apple.com/go/applebot)',
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4.1 Mobile/15E148 Safari/604.1 (Applebot/0.1; +http://www.apple.com/go/applebot)',
+  'GoogleMessages',
+  'Snap URL Preview Service; bot; snapchat; https://developers.snap.com/robots',
+];
+// Ordinary browsers. The first four are the browser strings some robots above wrap their name in (OpenAI, Apple, Google), with the
+// robot's own part taken off; then Firefox and Edge; the rest are typical in-app and vendor browsers (Facebook, Instagram, Snapchat,
+// the Slack desktop app, DuckDuckGo, Amazon Silk, the Google app) whose makers also run a listed robot.
+const BROWSERS = [
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15',
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4.1 Mobile/15E148 Safari/604.1',
+  'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36',
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0',
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0',
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/450.0.0.38.108;FBDV/iPhone15,2;FBMD/iPhone;FBSN/iOS;FBSV/17.4;FBLC/en_US]',
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 320.0.2.29.98 (iPhone15,2; iOS 17_4; en_US; en; scale=3.00; 1179x2556)',
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Snapchat/12.80.0.34 (like Safari/8617.2.4.10.7, panda)',
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Slack/4.41.105 Chrome/130.0.6723.152 Electron/33.2.1 Safari/537.36',
+  'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile DuckDuckGo/5 Safari/537.36',
+  'Mozilla/5.0 (Linux; Android 11; KFTRWI) AppleWebKit/537.36 (KHTML, like Gecko) Silk/131.3.1 like Chrome/131.0.6778.135 Safari/537.36',
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) GSA/345.0.698833211 Mobile/15E148 Safari/604.1',
+];
+const countryViews = () => ({ ...fresh(), 'index/countries.json': { countries: { ISR: { countryName: 'Israel' } } },
+  'countries/ISR.json': { intelligence: { headline: 'View headline', bluf: 'View bluf', riskLevel: 'high', keyDevelopments: KEY_DEVELOPMENTS } } });
+
+test(`each robot added to the list gets the readable page (${LISTED_ROBOTS.length} documented user agents)`, async () => {
+  const gptbot = await run(patched, `${H}/weekly/country/Israel`, { ua: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.4; +https://openai.com/gptbot', views: countryViews() });
+  assert.match(gptbot.body, /<h1>View headline<\/h1>/);
+  for (const ua of LISTED_ROBOTS) {
+    const r = await run(patched, `${H}/weekly/country/Israel`, { ua, views: countryViews() });
+    assert.equal(r.headers['x-rendered-by'], 'cf-worker-bot', ua);
+    assert.equal(r.body, gptbot.body, ua);
+  }
+});
+
+test(`ordinary browsers still get the app shell, with no view or API read (${BROWSERS.length} user agents)`, async () => {
+  for (const ua of BROWSERS) {
+    for (const path of ['/', '/weekly/country/Israel', '/today', '/briefings']) {
+      const r = await run(patched, `${H}${path}`, { ua, views: countryViews() });
+      assert.equal(r.headers['x-rendered-by'], 'cf-worker-spa-fallback', `${path} ${ua}`);
+      assert.equal(r.body, '<title>SHELL</title>');
+      assert.deepEqual(r.log, [`GET ${H}/index.html`], `${path} ${ua}`);
+    }
+  }
+});
+
+test('the robot list is lower-case (the User-Agent is lower-cased before the match), with no token repeated or contained in another', () => {
+  const src = readFileSync(new URL('./worker.mjs', import.meta.url), 'utf8');
+  const tokens = [...src.match(/const BOT_PATTERNS = \[([\s\S]*?)\];/)[1].replace(/\/\/.*$/gm, '').matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  assert.ok(tokens.length > 40, String(tokens.length));
+  for (const t of tokens) {
+    assert.equal(t, t.toLowerCase(), t);
+    assert.deepEqual(tokens.filter((o) => o.includes(t)), [t], `${t} is repeated or contained in another token`);
+  }
+});
+
 // --- POST /api/errors: client-error reports go through the Worker; data-centre networks are dropped ---------------
 const LAMBDA_URL = 'https://ooi55v2xlsgwyphl4bpyc7gwpu0lhhcq.lambda-url.ap-northeast-1.on.aws/';
 const REPORT = JSON.stringify({ kind: 'fetch', message: 'Request timed out after 15000ms', url: `${H}/`, userAgent: 'UA-in-body' });

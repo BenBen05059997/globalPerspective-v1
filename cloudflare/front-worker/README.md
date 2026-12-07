@@ -39,6 +39,30 @@ or `wrangler versions list`); it is not recorded here.
   The route list is `APP_ROUTES` in `worker.mjs`; `worker.test.mjs` fails when it differs from the `<Route path>` values in `src/app/App.jsx`,
   so adding or removing a route there means editing that list in the same commit.
 
+## The robot list (`BOT_PATTERNS`)
+
+A request whose User-Agent contains one of the lower-case tokens in `BOT_PATTERNS` gets the pre-rendered page; every other request gets the app.
+A token goes in only when its vendor's own documentation page names it and no ordinary browser's User-Agent can contain it; `worker.test.mjs`
+holds the documented strings and the browser near misses. Added 2026-12-07, each read that day on the page beside it:
+
+| Tokens | Read on |
+|---|---|
+| `oai-searchbot` | https://developers.openai.com/api/docs/bots |
+| `claude-user`, `claude-searchbot` | https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler |
+| `perplexity-user` | https://docs.perplexity.ai/docs/resources/perplexity-crawlers |
+| `mistralai-user`, `mistralai-index`, `mistralai-training` | https://docs.mistral.ai/robots |
+| `meta-externalagent`, `meta-externalfetcher`, `meta-webindexer` | https://developers.facebook.com/documentation/sharing/webmasters/web-crawlers |
+| `duckassistbot` | https://duckduckgo.com/duckduckgo-help-pages/results/duckassistbot |
+| `amazonbot`, `amzn-searchbot`, `amzn-user` | https://developer.amazon.com/docs/amazonbot/amazonbot |
+| `applebot` (in place of `applebot-extended`: a robots.txt name that, the page says, never crawls) | https://support.apple.com/en-us/119829 |
+| `google-inspectiontool` (Search Console's URL inspection and the Rich Results Test) | https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers |
+| `google-gemininotebook`, `googlemessages` | https://developers.google.com/crawling/docs/crawlers-fetchers/google-user-triggered-fetchers |
+| `snap url preview service` | https://developers.snap.com/robots |
+
+Read on those pages and on Bing's (https://www.bing.com/webmasters/help/which-crawlers-does-bing-use-8c184ec0) and left out: the ads checkers
+(`OAI-AdsBot`, `meta-externalads`, `adidxbot`), the browsers that act for a user and need the app (`Claude-Agent`, `Google-Agent`) and the
+makers of page snapshots (`MicrosoftPreview`, `BingVideoPreview`, Google Web Preview). The tokens listed before 2026-12-07 were not re-read.
+
 ## Tests
 
 Offline; each compares against the baseline.

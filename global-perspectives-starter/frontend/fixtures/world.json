@@ -1,206 +1,1556 @@
 {
   "schema": 1,
-  "generated_at": "2026-11-18T05:13:00.000Z",
-  "next_expected_at": "2026-11-18T05:43:00.000Z",
+  "generated_at": "2026-12-06T12:13:59.211Z",
+  "next_expected_at": "2026-12-06T12:43:59.211Z",
   "sources": {
-    "gdacs": "2026-11-18T05:05:00.000Z",
-    "news": "2026-11-18T04:50:00.000Z",
+    "gdacs": "2026-12-06T12:05:16.684Z",
+    "news": "2026-12-06T11:50:16.491Z",
     "newsDegraded": false,
     "gdacsDegraded": false
   },
   "stale": false,
   "situations": [
     {
-      "id": "news#NZL#thread-fixture-harbour-plan",
+      "id": "news#conflict#RUS#mi6",
       "source": "news",
-      "verb_label": "Fixture: harbour plan passes its first reading",
+      "verb_label": "UK spy chief says over 600,000 Russian troops killed",
+      "axis": "conflict",
+      "tier": "moderate",
+      "state": "peak",
+      "escalating": false,
+      "centroid": {
+        "lat": 50.6,
+        "lon": 30.5
+      },
+      "iso3_affected": [
+        "GBR",
+        "RUS",
+        "UKR"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-05T14:13:59.270Z",
+      "last_change_at": "2026-12-05T14:13:59.270Z",
+      "tier_changed_at": "2026-12-05T14:13:59.270Z",
+      "what_changed": "1 outlet",
+      "threadId": null,
+      "aliases": [
+        "news#conflict#GBR#uk-secret-intelligence-service"
+      ]
+    },
+    {
+      "id": "news#conflict#UKR#mark-rutte",
+      "source": "news",
+      "verb_label": "Russian strikes kill 12 in Ukraine, dam targeted",
+      "axis": "humanitarian",
+      "tier": "moderate",
+      "state": "peak",
+      "escalating": false,
+      "centroid": {
+        "lat": 48.5,
+        "lon": 35
+      },
+      "iso3_affected": [
+        "RUS",
+        "UKR"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-01T13:13:59.261Z",
+      "last_change_at": "2026-12-05T16:13:59.367Z",
+      "tier_changed_at": "2026-12-05T21:13:59.209Z",
+      "what_changed": "3 outlets",
+      "threadId": "thread-ukraine-launches-biggest-drone-83434b",
+      "leadThreadId": "thread-ukraine-launches-biggest-drone-83434b",
+      "aliases": [
+        "news#conflict#UKR#andy-burnham",
+        "news#humanitarian#UKR#starmer",
+        "news#UKR#thread-ukraine-launches-biggest-drone-83434b",
+        "news#conflict#UKR#war",
+        "news#humanitarian#UKR#zelensky",
+        "news#conflict#UKR#vitali-klitschko",
+        "news#conflict#RUS#war",
+        "news#RUS#thread-ukraine-launches-biggest-drone-83434b",
+        "news#conflict#RUS#zelensky",
+        "news#conflict#UKR#zelensky",
+        "news#humanitarian#UKR#war",
+        "news#conflict#UKR#russian-armed-forces",
+        "news#humanitarian#RUS#war",
+        "news#humanitarian#UKR#bbc",
+        "news#RUS#thread-suspected-drone-attack-hits-ru-eb7f98",
+        "news#conflict#RUS#russian-armed-forces",
+        "news#conflict#RUS#boris-pistorius",
+        "news#conflict#RUS#vitali-klitschko",
+        "news#conflict#UKR#boris-pistorius",
+        "news#RUS#thread-five-staff-killed-in-explosive-265e0b",
+        "news#humanitarian#RUS#disaster",
+        "news#conflict#UKR#kaja-kallas"
+      ],
+      "threadIds": [
+        "thread-ukraine-launches-biggest-drone-83434b",
+        "thread-suspected-drone-attack-hits-ru-eb7f98",
+        "thread-five-staff-killed-in-explosive-265e0b"
+      ],
+      "also_reported_as": [
+        "Zelensky says Ukraine holds front as Russia claims gains",
+        "Russian drones hit Christmas gathering in Zaporizhzhia",
+        "EU says Russian attacks on Ukraine may amount to war crimes",
+        "Kharkiv residents clear rubble daily after Russian bombing",
+        "Five killed in accident at Russian nuclear research centre in Sarov",
+        "Russian strikes kill four in Ukraine, target dam"
+      ]
+    },
+    {
+      "id": "news#ISR#thread-gadi-eisenkot-emerges-as-favou-b7fc57",
+      "source": "news",
+      "verb_label": "Eisenkot races to form Israeli government before Sunday deadline",
       "axis": "political",
       "tier": "elevated",
       "state": "escalating",
       "escalating": true,
       "centroid": {
-        "lat": -36.85,
-        "lon": 174.76
+        "lat": 31.61,
+        "lon": 35.08
       },
       "iso3_affected": [
-        "NZL",
+        "ISR"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-06T09:13:59.323Z",
+      "last_change_at": "2026-12-06T09:43:59.266Z",
+      "tier_changed_at": "2026-12-06T09:13:59.323Z",
+      "what_changed": "3 outlets · coverage 1.5× prior",
+      "threadId": "thread-gadi-eisenkot-emerges-as-favou-b7fc57",
+      "leadThreadId": "thread-gadi-eisenkot-emerges-as-favou-b7fc57",
+      "aliases": [
+        "news#political#ISR#gadi-eisenkot"
+      ],
+      "threadIds": [
+        "thread-gadi-eisenkot-emerges-as-favou-b7fc57"
+      ]
+    },
+    {
+      "id": "news#CHN#thread-blaze-in-fujian-expressway-tun-b27e9b",
+      "source": "news",
+      "verb_label": "Highway tunnel truck fire in China kills 26",
+      "axis": "humanitarian",
+      "tier": "moderate",
+      "state": "peak",
+      "escalating": false,
+      "centroid": {
+        "lat": 26.29,
+        "lon": 118.23
+      },
+      "iso3_affected": [
+        "CHN"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-05T06:13:59.214Z",
+      "last_change_at": "2026-12-05T06:43:59.245Z",
+      "tier_changed_at": "2026-12-05T16:13:59.367Z",
+      "what_changed": "4 outlets · coverage 2× prior",
+      "threadId": "thread-blaze-in-fujian-expressway-tun-b27e9b",
+      "leadThreadId": "thread-blaze-in-fujian-expressway-tun-b27e9b",
+      "aliases": [
+        "news#humanitarian#CHN#disaster"
+      ],
+      "threadIds": [
+        "thread-blaze-in-fujian-expressway-tun-b27e9b"
+      ],
+      "also_reported_as": [
+        "China tunnel fire kills 26, deadliest in years",
+        "Truck fire in Fujian tunnel kills 26 people"
+      ]
+    },
+    {
+      "id": "news#LBN#thread-hezbollah-supporters-block-bei-0ab9a3",
+      "source": "news",
+      "verb_label": "Hezbollah launches political campaign to defend its existence",
+      "axis": "political",
+      "tier": "elevated",
+      "state": "peak",
+      "escalating": false,
+      "centroid": {
+        "lat": 33.87,
+        "lon": 35.72
+      },
+      "iso3_affected": [
+        "LBN"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-04T13:13:59.217Z",
+      "last_change_at": "2026-12-06T08:13:59.293Z",
+      "tier_changed_at": "2026-12-04T13:13:59.217Z",
+      "what_changed": "3 outlets · coverage 1.5× prior",
+      "threadId": "thread-hezbollah-supporters-block-bei-0ab9a3",
+      "leadThreadId": "thread-hezbollah-supporters-block-bei-0ab9a3",
+      "aliases": [
+        "news#political#LBN#hezbollah"
+      ],
+      "threadIds": [
+        "thread-hezbollah-supporters-block-bei-0ab9a3"
+      ],
+      "also_reported_as": [
+        "Hezbollah chief vows more protests against Lebanese government",
+        "Hezbollah launches political movement amid protests in Lebanon",
+        "Hezbollah mobilizes supporters and hardens stance against Lebanese government",
+        "Lebanon protests as government moves to disarm Hezbollah",
+        "Hezbollah threatens anyone targeting its weapons in protests",
+        "Hezbollah and Lebanese state face collision over explosives"
+      ]
+    },
+    {
+      "id": "news#RUS#thread-russia-seeks-deal-only-after-s-f7052a",
+      "source": "news",
+      "verb_label": "CIA chief says Putin unlikely to accept peace before winter's end",
+      "axis": "conflict",
+      "tier": "elevated",
+      "state": "escalating",
+      "escalating": true,
+      "centroid": {
+        "lat": 54.07,
+        "lon": 35.04
+      },
+      "iso3_affected": [
+        "RUS",
+        "UKR",
+        "USA"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-06T04:13:59.565Z",
+      "last_change_at": "2026-12-06T12:13:59.211Z",
+      "tier_changed_at": "2026-12-06T06:13:59.305Z",
+      "what_changed": "3 outlets · coverage 1.5× prior",
+      "threadId": "thread-russia-seeks-deal-only-after-s-f7052a",
+      "leadThreadId": "thread-russia-seeks-deal-only-after-s-f7052a",
+      "aliases": [
+        "news#conflict#RUS#john-ratcliffe",
+        "news#USA#thread-russia-seeks-deal-only-after-s-f7052a",
+        "news#conflict#USA#john-ratcliffe"
+      ],
+      "threadIds": [
+        "thread-russia-seeks-deal-only-after-s-f7052a"
+      ],
+      "also_reported_as": [
+        "CIA chief says Putin likely won't end Ukraine war this winter",
+        "CIA chief says Russia unlikely to seek Ukraine deal before spring"
+      ]
+    },
+    {
+      "id": "news#USA#thread-federal-judge-temporarily-halt-5aeb2a",
+      "source": "news",
+      "verb_label": "US military executes Fort Hood attacker by firing squad",
+      "axis": "humanitarian",
+      "tier": "moderate",
+      "state": "peak",
+      "escalating": false,
+      "centroid": {
+        "lat": 36.25,
+        "lon": -96.93
+      },
+      "iso3_affected": [
+        "USA"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-05T19:13:59.250Z",
+      "last_change_at": "2026-12-06T03:13:59.257Z",
+      "tier_changed_at": "2026-12-06T11:13:59.405Z",
+      "what_changed": "6 outlets · coverage 2× prior",
+      "threadId": "thread-federal-judge-temporarily-halt-5aeb2a",
+      "leadThreadId": "thread-federal-judge-temporarily-halt-5aeb2a",
+      "aliases": [
+        "news#humanitarian#USA#nidal-hasan",
+        "news#political#USA#us-army",
+        "news#political#USA#us-military"
+      ],
+      "threadIds": [
+        "thread-federal-judge-temporarily-halt-5aeb2a"
+      ],
+      "also_reported_as": [
+        "Nidal Hasan executed by firing squad at Fort Hood",
+        "US Army executes Nidal Hasan by firing squad at Fort Hood",
+        "US military executes Nidal Hasan by firing squad",
+        "US Army executes Fort Hood gunman Nidal Hasan by firing squad",
+        "Supreme Court refuses to halt Nidal Hasan firing squad execution"
+      ]
+    },
+    {
+      "id": "news#conflict#ISR#netanyahu",
+      "source": "news",
+      "verb_label": "Netanyahu and Katz confirm Hamas armed wing chief targeted",
+      "axis": "conflict",
+      "tier": "high",
+      "state": "escalating",
+      "escalating": true,
+      "centroid": {
+        "lat": 31.5,
+        "lon": 34.48
+      },
+      "iso3_affected": [
+        "ISR",
+        "PSE"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-06T07:13:59.171Z",
+      "last_change_at": "2026-12-06T12:13:59.211Z",
+      "tier_changed_at": "2026-12-06T12:13:59.211Z",
+      "what_changed": "3 outlets · coverage 2× prior",
+      "threadId": null,
+      "aliases": [
+        "news#conflict#ISR#israeli-military",
+        "news#conflict#ISR#israeli-defense-forces",
+        "news#conflict#ISR#idf",
+        "news#conflict#ISR#israel-defense-forces"
+      ],
+      "also_reported_as": [
+        "Israel kills Hamas military wing chief in Gaza strike",
+        "Israel says it killed Hamas military chief in Gaza strike",
+        "Israel says Hamas military commander killed in airstrike",
+        "Israel says it struck Hamas military chief in Gaza",
+        "Israel says it killed Hamas commander Nafez Sabih in Gaza"
+      ]
+    },
+    {
+      "id": "news#humanitarian#IND#health",
+      "source": "news",
+      "verb_label": "Illicit alcohol kills 34 in Odisha, dozens hospitalised",
+      "axis": "humanitarian",
+      "tier": "elevated",
+      "state": "peak",
+      "escalating": false,
+      "centroid": {
+        "lat": 25.88,
+        "lon": 80.21
+      },
+      "iso3_affected": [
+        "IND"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-06T05:13:59.320Z",
+      "last_change_at": "2026-12-06T11:13:59.405Z",
+      "tier_changed_at": "2026-12-06T05:13:59.320Z",
+      "what_changed": "3 outlets · coverage 1.5× prior",
+      "threadId": null
+    },
+    {
+      "id": "news#political#FRA#marine-le-pen",
+      "source": "news",
+      "verb_label": "Le Pen meets Meloni seeking new European alliances",
+      "axis": "political",
+      "tier": "moderate",
+      "state": "emerging",
+      "escalating": false,
+      "centroid": {
+        "lat": 45.8,
+        "lon": 6.73
+      },
+      "iso3_affected": [
+        "FRA",
+        "ITA"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-06T12:13:59.211Z",
+      "last_change_at": "2026-12-06T12:13:59.211Z",
+      "tier_changed_at": "2026-12-06T12:13:59.211Z",
+      "what_changed": "3 outlets",
+      "threadId": null
+    },
+    {
+      "id": "news#political#LBN#joseph-aoun",
+      "source": "news",
+      "verb_label": "Lebanon's president urges calm amid pro-Hezbollah protests",
+      "axis": "political",
+      "tier": "moderate",
+      "state": "peak",
+      "escalating": false,
+      "centroid": {
+        "lat": 33.9,
+        "lon": 35.5
+      },
+      "iso3_affected": [
+        "LBN"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-06T11:13:59.405Z",
+      "last_change_at": "2026-12-06T11:43:59.269Z",
+      "tier_changed_at": "2026-12-06T11:13:59.405Z",
+      "what_changed": "3 outlets",
+      "threadId": null,
+      "also_reported_as": [
+        "Aoun urges de-escalation after Hezbollah supporters' protests"
+      ]
+    },
+    {
+      "id": "news#political#USA#pete-hegseth",
+      "source": "news",
+      "verb_label": "Hegseth urges Congress to fund $1.5 trillion military budget",
+      "axis": "political",
+      "tier": "moderate",
+      "state": "peak",
+      "escalating": false,
+      "centroid": {
+        "lat": 38.9,
+        "lon": -77
+      },
+      "iso3_affected": [
+        "USA"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-06T04:13:59.565Z",
+      "last_change_at": "2026-12-06T04:43:59.332Z",
+      "tier_changed_at": "2026-12-06T04:13:59.565Z",
+      "what_changed": "3 outlets · coverage 1.5× prior",
+      "threadId": null
+    },
+    {
+      "id": "news#USA#thread-iranian-navy-reports-tanker-on-efc81f",
+      "source": "news",
+      "verb_label": "Iran claims seizure of US sea drone used in pilot rescue",
+      "axis": "conflict",
+      "tier": "elevated",
+      "state": "peak",
+      "escalating": false,
+      "centroid": {
+        "lat": 26.6,
+        "lon": 56.3
+      },
+      "iso3_affected": [
+        "IRN",
+        "USA",
+        "ISR",
+        "OMN"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-04T20:13:59.318Z",
+      "last_change_at": "2026-12-06T11:13:59.405Z",
+      "tier_changed_at": "2026-12-06T11:13:59.405Z",
+      "what_changed": "2 outlets · coverage 2× prior",
+      "threadId": "thread-iranian-navy-reports-tanker-on-efc81f",
+      "leadThreadId": "thread-iranian-navy-reports-tanker-on-efc81f",
+      "aliases": [
+        "news#conflict#USA#war",
+        "news#conflict#USA#trump",
+        "news#conflict#USA#us-air-force",
+        "news#conflict#USA#us-military",
+        "news#IRN#thread-iranian-navy-reports-tanker-on-efc81f",
+        "news#conflict#IRN#irgc",
+        "news#conflict#IRN#war",
+        "news#conflict#IRN#irgc-navy",
+        "news#conflict#IRN#trump",
+        "news#conflict#IRN#iran-s-military-command",
+        "news#conflict#IRN#khatam-al-anbiya-central-headquarters",
+        "news#conflict#IRN#islamic-revolutionary-guard-corps",
+        "news#conflict#IRN#hezbollah"
+      ],
+      "threadIds": [
+        "thread-iranian-navy-reports-tanker-on-efc81f"
+      ],
+      "also_reported_as": [
+        "Iran says five tankers struck by explosions in Hormuz",
+        "US fighter downed in Strait of Hormuz; pilot rescued",
+        "US probes possible friendly fire in jet downed near Iran",
+        "Was friendly fire behind US F-16 crash near Hormuz?",
+        "US F-16 goes down near Strait of Hormuz, cause unclear",
+        "IRGC says five tankers hit on 'unauthorised route' in Hormuz"
+      ]
+    },
+    {
+      "id": "news#PAK#thread-armed-fighters-take-foreign-ho-4d42de",
+      "source": "news",
+      "verb_label": "What happened during deadly Reko Diq hostage crisis in Pakistan",
+      "axis": "conflict",
+      "tier": "elevated",
+      "state": "peak",
+      "escalating": false,
+      "centroid": {
+        "lat": 29.28,
+        "lon": 64.74
+      },
+      "iso3_affected": [
+        "PAK",
+        "CAN",
+        "AUS",
+        "ZAF"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-05T02:13:59.374Z",
+      "last_change_at": "2026-12-06T11:43:59.269Z",
+      "tier_changed_at": "2026-12-06T11:13:59.405Z",
+      "what_changed": "2 outlets · coverage 2× prior",
+      "threadId": "thread-armed-fighters-take-foreign-ho-4d42de",
+      "leadThreadId": "thread-armed-fighters-take-foreign-ho-4d42de",
+      "aliases": [
+        "news#conflict#PAK#barrick-mining",
+        "news#conflict#PAK#balochistan-provincial",
+        "news#conflict#PAK#barrick-gold",
+        "news#conflict#PAK#unrest",
+        "news#conflict#PAK#baloch-separatists",
+        "news#conflict#PAK#balochistan-liberation-front",
+        "news#humanitarian#PAK#baloch-separatists",
+        "news#conflict#PAK#war",
+        "news#conflict#PAK#baloch-liberation-army",
+        "news#conflict#PAK#reko-diq-mining-project"
+      ],
+      "threadIds": [
+        "thread-armed-fighters-take-foreign-ho-4d42de"
+      ],
+      "also_reported_as": [
+        "Militant attack on Pakistan mine kills eight, dozens held hostage",
+        "Five killed in Pakistan mine attack; hostages still held",
+        "Barrick suspends Pakistan Reko Diq operations after militant attack",
+        "Pakistan mine attack kills eight civilians, three foreigners",
+        "Gunmen kill five, seize 30 hostages at Pakistan mining camp",
+        "Pakistan says all attackers dead after eight hostages die"
+      ]
+    },
+    {
+      "id": "news#USA#thread-trump-issues-63-pardons-and-co-3b59f7",
+      "source": "news",
+      "verb_label": "Mike Waltz to become White House press secretary in January",
+      "axis": "political",
+      "tier": "low",
+      "state": "peak",
+      "escalating": false,
+      "centroid": {
+        "lat": 38.9,
+        "lon": -77.01
+      },
+      "iso3_affected": [
+        "USA"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-05T23:13:59.299Z",
+      "last_change_at": "2026-12-05T23:43:59.300Z",
+      "tier_changed_at": "2026-12-05T23:13:59.299Z",
+      "what_changed": "3 outlets · coverage 1.5× prior",
+      "threadId": "thread-trump-issues-63-pardons-and-co-3b59f7",
+      "leadThreadId": "thread-trump-issues-63-pardons-and-co-3b59f7",
+      "aliases": [
+        "news#political#USA#mike-waltz"
+      ],
+      "threadIds": [
+        "thread-trump-issues-63-pardons-and-co-3b59f7"
+      ]
+    },
+    {
+      "id": "news#COD#thread-thousands-flee-to-burundi-as-k-05151c",
+      "source": "news",
+      "verb_label": "Fighting nears Uvira in DRC, families flee toward Burundi",
+      "axis": "humanitarian",
+      "tier": "moderate",
+      "state": "peak",
+      "escalating": false,
+      "centroid": {
+        "lat": -3.37,
+        "lon": 29.14
+      },
+      "iso3_affected": [
+        "COD",
+        "BDI"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-06T04:13:59.565Z",
+      "last_change_at": "2026-12-06T04:13:59.565Z",
+      "tier_changed_at": "2026-12-06T04:13:59.565Z",
+      "what_changed": "1 outlet",
+      "threadId": "thread-thousands-flee-to-burundi-as-k-05151c",
+      "leadThreadId": "thread-thousands-flee-to-burundi-as-k-05151c",
+      "aliases": [
+        "news#humanitarian#COD#m23"
+      ],
+      "threadIds": [
+        "thread-thousands-flee-to-burundi-as-k-05151c"
+      ]
+    },
+    {
+      "id": "news#YEM#thread-saudi-arabia-and-yemen-call-fo-4e946d",
+      "source": "news",
+      "verb_label": "Saudi-led coalition launches new operation against Houthis in Yemen",
+      "axis": "conflict",
+      "tier": "moderate",
+      "state": "peak",
+      "escalating": false,
+      "centroid": {
+        "lat": 15.5,
+        "lon": 48.5
+      },
+      "iso3_affected": [
+        "YEM",
+        "SAU"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-05T13:13:59.348Z",
+      "last_change_at": "2026-12-05T19:43:59.307Z",
+      "tier_changed_at": "2026-12-06T06:13:59.305Z",
+      "what_changed": "2 outlets · coverage 2× prior",
+      "threadId": "thread-saudi-arabia-and-yemen-call-fo-4e946d",
+      "leadThreadId": "thread-saudi-arabia-and-yemen-call-fo-4e946d",
+      "aliases": [
+        "news#conflict#YEM#houthis"
+      ],
+      "threadIds": [
+        "thread-saudi-arabia-and-yemen-call-fo-4e946d"
+      ],
+      "also_reported_as": [
+        "Houthis report 91 Saudi strikes across Yemen in 24 hours",
+        "Houthis strike Saudi Red Sea port amid escalating attacks",
+        "Houthis launch drones at Saudi Red Sea port; coalition strikes Sanaa"
+      ]
+    },
+    {
+      "id": "news#conflict#IRN#doha-forum",
+      "source": "news",
+      "verb_label": "Iran says US war remains volatile at Doha Forum",
+      "axis": "conflict",
+      "tier": "moderate",
+      "state": "emerging",
+      "escalating": false,
+      "centroid": {
+        "lat": 25.3,
+        "lon": 51.5
+      },
+      "iso3_affected": [
+        "IRN",
+        "USA",
+        "QAT"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-06T12:13:59.211Z",
+      "last_change_at": "2026-12-06T12:13:59.211Z",
+      "tier_changed_at": "2026-12-06T12:13:59.211Z",
+      "what_changed": "1 outlet",
+      "threadId": null
+    },
+    {
+      "id": "news#conflict#PSE#war",
+      "source": "news",
+      "verb_label": "Israeli strike on Gaza apartment kills three Palestinians",
+      "axis": "conflict",
+      "tier": "moderate",
+      "state": "peak",
+      "escalating": false,
+      "centroid": {
+        "lat": 31.4,
+        "lon": 34.4
+      },
+      "iso3_affected": [
+        "PSE",
+        "ISR"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-06T07:13:59.171Z",
+      "last_change_at": "2026-12-06T07:13:59.171Z",
+      "tier_changed_at": "2026-12-06T07:13:59.171Z",
+      "what_changed": "1 outlet",
+      "threadId": null
+    },
+    {
+      "id": "news#humanitarian#PAK#barrick-mining",
+      "source": "news",
+      "verb_label": "Australian hostage named among eight killed in Pakistan mine attack",
+      "axis": "humanitarian",
+      "tier": "moderate",
+      "state": "peak",
+      "escalating": false,
+      "centroid": {
+        "lat": 29,
+        "lon": 66.9
+      },
+      "iso3_affected": [
+        "PAK",
         "AUS"
       ],
       "affected_names": [],
       "spread_arcs": [],
-      "opened_at": "2026-11-18T01:13:00.000Z",
-      "last_change_at": "2026-11-18T04:43:00.000Z",
-      "tier_changed_at": "2026-11-18T01:13:00.000Z",
-      "what_changed": "Fixture · 4 outlets · coverage 1.5× prior",
-      "threadId": "thread-fixture-harbour-plan",
-      "leadThreadId": "thread-fixture-harbour-plan",
-      "threadIds": [
-        "thread-fixture-harbour-plan"
-      ]
+      "opened_at": "2026-12-06T11:13:59.405Z",
+      "last_change_at": "2026-12-06T11:13:59.405Z",
+      "tier_changed_at": "2026-12-06T11:13:59.405Z",
+      "what_changed": "1 outlet",
+      "threadId": null
     },
     {
-      "id": "news#AUS#thread-fixture-harbour-plan",
+      "id": "news#humanitarian#PAK#unrest",
       "source": "news",
-      "verb_label": "Fixture: Australian ports watch the harbour plan vote",
+      "verb_label": "Militants kill eight, including foreigners, at Balochistan mine",
+      "axis": "humanitarian",
+      "tier": "moderate",
+      "state": "peak",
+      "escalating": false,
+      "centroid": {
+        "lat": 28.5,
+        "lon": 65.1
+      },
+      "iso3_affected": [
+        "PAK",
+        "AUS",
+        "ZAF"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-06T00:13:59.259Z",
+      "last_change_at": "2026-12-06T00:13:59.259Z",
+      "tier_changed_at": "2026-12-06T00:13:59.259Z",
+      "what_changed": "1 outlet",
+      "threadId": null
+    },
+    {
+      "id": "news#humanitarian#SDN#war",
+      "source": "news",
+      "verb_label": "Drone strikes kill seven civilians in Sudan's Blue Nile",
+      "axis": "humanitarian",
+      "tier": "moderate",
+      "state": "peak",
+      "escalating": false,
+      "centroid": {
+        "lat": 12.9,
+        "lon": 34
+      },
+      "iso3_affected": [
+        "SDN"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-05T18:13:59.361Z",
+      "last_change_at": "2026-12-05T18:13:59.361Z",
+      "tier_changed_at": "2026-12-05T18:13:59.361Z",
+      "what_changed": "1 outlet",
+      "threadId": null
+    },
+    {
+      "id": "news#political#IRN#antonio-guterres",
+      "source": "news",
+      "verb_label": "Guterres says Iran may reopen Hormuz if US accepts nuclear rights",
       "axis": "political",
       "tier": "moderate",
       "state": "peak",
       "escalating": false,
       "centroid": {
-        "lat": -33.87,
-        "lon": 151.21
+        "lat": 26.6,
+        "lon": 56.3
+      },
+      "iso3_affected": [
+        "IRN",
+        "USA"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-05T13:13:59.348Z",
+      "last_change_at": "2026-12-05T13:13:59.348Z",
+      "tier_changed_at": "2026-12-05T13:13:59.348Z",
+      "what_changed": "1 outlet",
+      "threadId": null
+    },
+    {
+      "id": "news#political#USA#ruben-gallego",
+      "source": "news",
+      "verb_label": "Democrats vow to end Trump's 'illegal war' using majority",
+      "axis": "political",
+      "tier": "moderate",
+      "state": "peak",
+      "escalating": false,
+      "centroid": {
+        "lat": 38.9,
+        "lon": -77
+      },
+      "iso3_affected": [
+        "USA"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-06T06:13:59.305Z",
+      "last_change_at": "2026-12-06T06:13:59.305Z",
+      "tier_changed_at": "2026-12-06T06:13:59.305Z",
+      "what_changed": "1 outlet",
+      "threadId": null
+    },
+    {
+      "id": "news#political#USA#nidal-hasan",
+      "source": "news",
+      "verb_label": "Reuters eyewitness account of Nidal Hasan's execution",
+      "axis": "political",
+      "tier": "moderate",
+      "state": "cooling",
+      "escalating": false,
+      "centroid": {
+        "lat": 31.04,
+        "lon": -98.89
+      },
+      "iso3_affected": [
+        "USA"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-06T11:13:59.405Z",
+      "last_change_at": "2026-12-06T12:13:59.211Z",
+      "tier_changed_at": "2026-12-06T11:13:59.405Z",
+      "what_changed": "No longer in active coverage",
+      "threadId": null
+    },
+    {
+      "id": "news#humanitarian#MRT#disaster",
+      "source": "news",
+      "verb_label": "Over 100 dead as migrant boat capsizes off Mauritania",
+      "axis": "humanitarian",
+      "tier": "moderate",
+      "state": "cooling",
+      "escalating": false,
+      "centroid": {
+        "lat": 21,
+        "lon": -10.9
+      },
+      "iso3_affected": [
+        "MRT"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-06T11:13:59.405Z",
+      "last_change_at": "2026-12-06T12:13:59.211Z",
+      "tier_changed_at": "2026-12-06T11:13:59.405Z",
+      "what_changed": "No longer in active coverage",
+      "threadId": null
+    },
+    {
+      "id": "news#political#RUS#dmitry-peskov",
+      "source": "news",
+      "verb_label": "Kremlin seeks European clarity on Ukraine talks after leaked call",
+      "axis": "political",
+      "tier": "moderate",
+      "state": "cooling",
+      "escalating": false,
+      "centroid": {
+        "lat": 55.75,
+        "lon": 37.62
+      },
+      "iso3_affected": [
+        "RUS",
+        "UKR",
+        "GBR",
+        "FRA"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-06T03:13:59.257Z",
+      "last_change_at": "2026-12-06T12:13:59.211Z",
+      "tier_changed_at": "2026-12-06T03:13:59.257Z",
+      "what_changed": "No longer in active coverage",
+      "threadId": null
+    },
+    {
+      "id": "news#conflict#IRN#iranian-military",
+      "source": "news",
+      "verb_label": "Iran blames friendly fire for US F-16 crash near Hormuz",
+      "axis": "conflict",
+      "tier": "moderate",
+      "state": "closed",
+      "escalating": false,
+      "centroid": {
+        "lat": 26.6,
+        "lon": 56.3
+      },
+      "iso3_affected": [
+        "IRN",
+        "USA"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-05T16:13:59.367Z",
+      "last_change_at": "2026-12-06T11:13:59.405Z",
+      "tier_changed_at": "2026-12-05T16:13:59.367Z",
+      "what_changed": "Closed — inactive",
+      "threadId": null
+    },
+    {
+      "id": "news#political#SAU#diplomacy",
+      "source": "news",
+      "verb_label": "Six nations' foreign ministers call for Iran de-escalation in Doha",
+      "axis": "political",
+      "tier": "elevated",
+      "state": "closed",
+      "escalating": false,
+      "centroid": {
+        "lat": 25.3,
+        "lon": 51.5
+      },
+      "iso3_affected": [
+        "SAU",
+        "IRN",
+        "QAT",
+        "TUR",
+        "PAK"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-06T06:13:59.305Z",
+      "last_change_at": "2026-12-06T11:13:59.405Z",
+      "tier_changed_at": "2026-12-06T06:13:59.305Z",
+      "what_changed": "Closed — inactive",
+      "threadId": null
+    },
+    {
+      "id": "news#conflict#UKR#diplomacy",
+      "source": "news",
+      "verb_label": "Europe pushes Ukraine peace talks amid Russia controversy",
+      "axis": "conflict",
+      "tier": "moderate",
+      "state": "closed",
+      "escalating": false,
+      "centroid": {
+        "lat": 48.4,
+        "lon": 31.2
+      },
+      "iso3_affected": [
+        "UKR",
+        "RUS"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-05T15:13:59.411Z",
+      "last_change_at": "2026-12-06T11:13:59.405Z",
+      "tier_changed_at": "2026-12-05T15:13:59.411Z",
+      "what_changed": "Closed — inactive",
+      "threadId": null
+    },
+    {
+      "id": "news#conflict#USA#lee-lipton",
+      "source": "news",
+      "verb_label": "US condemns China Coast Guard water cannon attack on Philippine vessel",
+      "axis": "conflict",
+      "tier": "moderate",
+      "state": "closed",
+      "escalating": false,
+      "centroid": {
+        "lat": 18.2,
+        "lon": 120.6
+      },
+      "iso3_affected": [
+        "USA",
+        "CHN",
+        "PHL"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-06T10:13:59.236Z",
+      "last_change_at": "2026-12-06T11:13:59.405Z",
+      "tier_changed_at": "2026-12-06T10:13:59.236Z",
+      "what_changed": "Closed — inactive",
+      "threadId": null
+    },
+    {
+      "id": "news#political#PHL#sara-duterte",
+      "source": "news",
+      "verb_label": "Live updates from Sara Duterte's Senate impeachment trial",
+      "axis": "political",
+      "tier": "moderate",
+      "state": "closed",
+      "escalating": false,
+      "centroid": {
+        "lat": 15.75,
+        "lon": 121.54
+      },
+      "iso3_affected": [
+        "PHL"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-06T08:13:59.293Z",
+      "last_change_at": "2026-12-06T11:13:59.405Z",
+      "tier_changed_at": "2026-12-06T08:13:59.293Z",
+      "what_changed": "Closed — inactive",
+      "threadId": null
+    },
+    {
+      "id": "news#conflict#IRN#islamic-revolutionary-guard-corps",
+      "source": "news",
+      "verb_label": "Iran claims five oil tankers caught fire in Hormuz",
+      "axis": "conflict",
+      "tier": "moderate",
+      "state": "closed",
+      "escalating": false,
+      "centroid": {
+        "lat": 26.5,
+        "lon": 56.3
+      },
+      "iso3_affected": [
+        "IRN",
+        "ARE"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-05T23:13:59.299Z",
+      "last_change_at": "2026-12-06T05:13:59.320Z",
+      "tier_changed_at": "2026-12-05T23:13:59.299Z",
+      "what_changed": "Closed — inactive",
+      "threadId": null
+    },
+    {
+      "id": "news#conflict#ARE#mt-desh-viraat",
+      "source": "news",
+      "verb_label": "Oil tanker struck near Fujairah; all Indian sailors safe",
+      "axis": "conflict",
+      "tier": "moderate",
+      "state": "closed",
+      "escalating": false,
+      "centroid": {
+        "lat": 25.1,
+        "lon": 56.4
+      },
+      "iso3_affected": [
+        "ARE",
+        "IND"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-06T00:13:59.259Z",
+      "last_change_at": "2026-12-06T04:13:59.565Z",
+      "tier_changed_at": "2026-12-06T00:13:59.259Z",
+      "what_changed": "Closed — inactive",
+      "threadId": null
+    },
+    {
+      "id": "news#political#ISR#guterres",
+      "source": "news",
+      "verb_label": "Guterres accuses Israel of seeking to destabilise Middle East",
+      "axis": "political",
+      "tier": "moderate",
+      "state": "closed",
+      "escalating": false,
+      "centroid": {
+        "lat": 31.5,
+        "lon": 34.8
+      },
+      "iso3_affected": [
+        "ISR",
+        "PSE"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-05T16:13:59.367Z",
+      "last_change_at": "2026-12-06T03:13:59.257Z",
+      "tier_changed_at": "2026-12-05T16:13:59.367Z",
+      "what_changed": "Closed — inactive",
+      "threadId": null
+    },
+    {
+      "id": "news#conflict#AUS#anthony-albanese",
+      "source": "news",
+      "verb_label": "Australian hostage killed by militants at Pakistan mine",
+      "axis": "conflict",
+      "tier": "moderate",
+      "state": "closed",
+      "escalating": false,
+      "centroid": {
+        "lat": 29.2,
+        "lon": 64.3
       },
       "iso3_affected": [
         "AUS",
-        "NZL"
+        "PAK"
       ],
       "affected_names": [],
       "spread_arcs": [],
-      "opened_at": "2026-11-18T02:13:00.000Z",
-      "last_change_at": "2026-11-18T04:13:00.000Z",
-      "tier_changed_at": "2026-11-18T02:13:00.000Z",
-      "what_changed": "Fixture · 2 outlets · coverage 1.2× prior",
-      "threadId": "thread-fixture-harbour-plan",
-      "leadThreadId": "thread-fixture-harbour-plan",
-      "threadIds": [
-        "thread-fixture-harbour-plan"
-      ]
+      "opened_at": "2026-12-06T03:13:59.257Z",
+      "last_change_at": "2026-12-06T07:13:59.171Z",
+      "tier_changed_at": "2026-12-06T03:13:59.257Z",
+      "what_changed": "Closed — inactive",
+      "threadId": null
     },
     {
-      "id": "news#NZL#thread-fixture-freight-rates",
+      "id": "news#GMB#thread-gambia-votes-in-presidential-e-90224e",
       "source": "news",
-      "verb_label": "Fixture: test ferry operator announces a new island route",
-      "axis": "economic",
+      "verb_label": "Gambians vote as incumbent Barrow seeks third term",
+      "axis": "political",
       "tier": "moderate",
-      "state": "peak",
+      "state": "closed",
       "escalating": false,
       "centroid": {
-        "lat": -41.29,
-        "lon": 174.78
+        "lat": 13.44,
+        "lon": -16.32
       },
       "iso3_affected": [
-        "NZL"
+        "GMB"
       ],
       "affected_names": [],
       "spread_arcs": [],
-      "opened_at": "2026-11-16T09:13:59.000Z",
-      "last_change_at": "2026-11-18T04:43:00.000Z",
-      "tier_changed_at": "2026-11-16T09:13:59.000Z",
-      "what_changed": "Fixture · 3 outlets · coverage 2× prior",
-      "threadId": "thread-fixture-freight-rates",
-      "leadThreadId": "thread-fixture-ferry-route",
+      "opened_at": "2026-12-05T07:13:59.297Z",
+      "last_change_at": "2026-12-06T09:13:59.323Z",
+      "tier_changed_at": "2026-12-05T07:13:59.297Z",
+      "what_changed": "Closed — inactive",
+      "threadId": "thread-gambia-votes-in-presidential-e-90224e",
+      "leadThreadId": "thread-gambia-votes-in-presidential-e-90224e",
       "aliases": [
-        "news#economic#NZL#freight",
-        "news#NZL#thread-fixture-ferry-route"
+        "news#political#GMB#adama-barrow"
       ],
       "threadIds": [
-        "thread-fixture-freight-rates",
-        "thread-fixture-ferry-route"
+        "thread-gambia-votes-in-presidential-e-90224e"
       ],
       "also_reported_as": [
-        "Fixture: test freight index edges up"
+        "Gambia votes as Barrow seeks third term",
+        "Gambia votes with Barrow leading for third term"
       ]
     },
     {
-      "id": "news#NZL#thread-fixture-port-strike",
+      "id": "news#political#PHL#rodrigo-duterte",
       "source": "news",
-      "verb_label": "Fixture: port workers weigh a second test strike",
-      "axis": "conflict",
+      "verb_label": "Live updates from Rodrigo Duterte's ICC trial",
+      "axis": "political",
       "tier": "moderate",
-      "state": "peak",
+      "state": "closed",
       "escalating": false,
       "centroid": {
-        "lat": -43.53,
-        "lon": 172.64
+        "lat": 52.1,
+        "lon": 4.3
       },
       "iso3_affected": [
-        "NZL"
+        "PHL",
+        "NLD"
       ],
       "affected_names": [],
       "spread_arcs": [],
-      "opened_at": "2026-11-17T10:13:59.000Z",
-      "last_change_at": "2026-11-18T03:13:00.000Z",
-      "tier_changed_at": "2026-11-17T10:13:59.000Z",
-      "what_changed": "Fixture · 2 outlets · coverage 1.1× prior",
-      "threadId": "thread-fixture-port-strike",
-      "leadThreadId": "thread-fixture-port-strike",
+      "opened_at": "2026-12-06T09:13:59.323Z",
+      "last_change_at": "2026-12-06T11:13:59.405Z",
+      "tier_changed_at": "2026-12-06T09:13:59.323Z",
+      "what_changed": "Closed — inactive",
+      "threadId": null
+    },
+    {
+      "id": "news#USA#thread-ex-trump-adviser-john-bolton-s-6a4900",
+      "source": "news",
+      "verb_label": "Ex-Trump adviser Bolton sentenced to six months in prison",
+      "axis": "political",
+      "tier": "moderate",
+      "state": "closed",
+      "escalating": false,
+      "centroid": {
+        "lat": 38.9,
+        "lon": -77.01
+      },
+      "iso3_affected": [
+        "USA"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-04T20:13:59.318Z",
+      "last_change_at": "2026-12-06T08:13:59.293Z",
+      "tier_changed_at": "2026-12-04T20:13:59.318Z",
+      "what_changed": "Closed — inactive",
+      "threadId": "thread-ex-trump-adviser-john-bolton-s-6a4900",
+      "leadThreadId": "thread-ex-trump-adviser-john-bolton-s-6a4900",
+      "aliases": [
+        "news#political#USA#john-bolton"
+      ],
       "threadIds": [
-        "thread-fixture-port-strike"
+        "thread-ex-trump-adviser-john-bolton-s-6a4900"
       ]
     },
     {
-      "id": "gdacs#FL#9000001",
-      "source": "gdacs",
-      "verb_label": "New Zealand — flood (fixture)",
-      "axis": "humanitarian",
+      "id": "news#humanitarian#IDN#prabowo-subianto",
+      "source": "news",
+      "verb_label": "Papua independence riots in Indonesia kill at least 64",
+      "axis": "conflict",
       "tier": "elevated",
-      "state": "emerging",
+      "state": "closed",
       "escalating": false,
       "centroid": {
-        "lat": -45.87,
-        "lon": 170.5
+        "lat": -4,
+        "lon": 138.2
       },
       "iso3_affected": [
-        "NZL"
+        "IDN"
       ],
-      "affected_names": [
-        "New Zealand"
-      ],
+      "affected_names": [],
       "spread_arcs": [],
-      "opened_at": "2026-11-18T03:43:00.000Z",
-      "last_change_at": "2026-11-18T03:43:00.000Z",
-      "tier_changed_at": null,
-      "what_changed": "Fixture GDACS Orange alert opened · flood · 1 country affected",
-      "threadId": null,
-      "listed": true
+      "opened_at": "2026-12-03T03:13:59.388Z",
+      "last_change_at": "2026-12-06T03:13:59.257Z",
+      "tier_changed_at": "2026-12-05T14:13:59.270Z",
+      "what_changed": "Closed — inactive",
+      "threadId": "thread-indonesia-s-papua-unrest-aroun-22aefa",
+      "leadThreadId": "thread-indonesia-s-papua-unrest-aroun-22aefa",
+      "aliases": [
+        "news#conflict#IDN#unrest",
+        "news#IDN#thread-indonesia-s-papua-unrest-aroun-22aefa",
+        "news#humanitarian#IDN#unrest",
+        "news#humanitarian#IDN#papua-independence-movement",
+        "news#humanitarian#IDN#indonesian-police"
+      ],
+      "threadIds": [
+        "thread-indonesia-s-papua-unrest-aroun-22aefa"
+      ],
+      "also_reported_as": [
+        "Deadly Papua riots in Indonesia kill at least 62",
+        "At least 62 killed in Papua independence riots in Indonesia",
+        "Over 60 killed in Indonesia's Papua region riots",
+        "Papua riots kill dozens, thousands displaced in Indonesia",
+        "At least 38 killed in Papua independence-anniversary violence",
+        "17 killed in Papua clashes following independence protests"
+      ]
+    },
+    {
+      "id": "news#USA#thread-luigi-mangione-asks-judge-for--753361",
+      "source": "news",
+      "verb_label": "Mangione says he is not a hero, apologizes for killing CEO",
+      "axis": "humanitarian",
+      "tier": "moderate",
+      "state": "closed",
+      "escalating": false,
+      "centroid": {
+        "lat": 40.71,
+        "lon": -74
+      },
+      "iso3_affected": [
+        "USA"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-05T20:13:59.300Z",
+      "last_change_at": "2026-12-06T05:13:59.320Z",
+      "tier_changed_at": "2026-12-05T20:13:59.300Z",
+      "what_changed": "Closed — inactive",
+      "threadId": "thread-luigi-mangione-asks-judge-for--753361",
+      "leadThreadId": "thread-luigi-mangione-asks-judge-for--753361",
+      "aliases": [
+        "news#humanitarian#USA#luigi-mangione"
+      ],
+      "threadIds": [
+        "thread-luigi-mangione-asks-judge-for--753361"
+      ],
+      "also_reported_as": [
+        "Mangione says he is not a hero, requests 25-year sentence"
+      ]
+    },
+    {
+      "id": "news#PSE#thread-thousands-of-gaza-tents-floode-bd8f6b",
+      "source": "news",
+      "verb_label": "Floods worsen health risks for displaced families in Gaza",
+      "axis": "humanitarian",
+      "tier": "elevated",
+      "state": "closed",
+      "escalating": false,
+      "centroid": {
+        "lat": 31.94,
+        "lon": 35.27
+      },
+      "iso3_affected": [
+        "PSE"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-05T12:13:59.259Z",
+      "last_change_at": "2026-12-06T09:13:59.323Z",
+      "tier_changed_at": "2026-12-05T12:13:59.259Z",
+      "what_changed": "Closed — inactive",
+      "threadId": "thread-thousands-of-gaza-tents-floode-bd8f6b",
+      "leadThreadId": "thread-thousands-of-gaza-tents-floode-bd8f6b",
+      "aliases": [
+        "news#humanitarian#PSE#disaster"
+      ],
+      "threadIds": [
+        "thread-thousands-of-gaza-tents-floode-bd8f6b"
+      ],
+      "also_reported_as": [
+        "Gaza floods leave displaced Palestinians exposed to cold, disease"
+      ]
+    },
+    {
+      "id": "news#IRN#thread-iran-s-supreme-leader-warns-us-25002c",
+      "source": "news",
+      "verb_label": "Iran open to diplomacy if US meets its demands",
+      "axis": "political",
+      "tier": "moderate",
+      "state": "closed",
+      "escalating": false,
+      "centroid": {
+        "lat": 30.22,
+        "lon": 48.92
+      },
+      "iso3_affected": [
+        "IRN",
+        "SAU",
+        "USA"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-05T16:13:59.367Z",
+      "last_change_at": "2026-12-06T05:13:59.320Z",
+      "tier_changed_at": "2026-12-06T00:13:59.259Z",
+      "what_changed": "Closed — inactive",
+      "threadId": "thread-iran-s-supreme-leader-warns-us-25002c",
+      "leadThreadId": "thread-iran-s-supreme-leader-warns-us-25002c",
+      "aliases": [
+        "news#conflict#IRN#abbas-araghchi",
+        "news#political#IRN#abbas-araghchi"
+      ],
+      "threadIds": [
+        "thread-iran-s-supreme-leader-warns-us-25002c"
+      ],
+      "also_reported_as": [
+        "Araghchi says Iran targets US bases, not US soil",
+        "Araghchi says US war goals failed, urges negotiated solution",
+        "Araghchi in Doha says God may have downed US F-16"
+      ]
+    },
+    {
+      "id": "news#political#FRA#unrest",
+      "source": "news",
+      "verb_label": "French protests against far-right-linked 'Canon français' banquets",
+      "axis": "political",
+      "tier": "low",
+      "state": "closed",
+      "escalating": false,
+      "centroid": {
+        "lat": 46.98,
+        "lon": 0.57
+      },
+      "iso3_affected": [
+        "FRA"
+      ],
+      "affected_names": [],
+      "spread_arcs": [],
+      "opened_at": "2026-12-06T05:13:59.320Z",
+      "last_change_at": "2026-12-06T09:13:59.323Z",
+      "tier_changed_at": "2026-12-06T05:13:59.320Z",
+      "what_changed": "Closed — inactive",
+      "threadId": null
     }
   ],
-  "lede": "5 situations are being tracked; the most severe is Fixture: harbour plan passes its first reading (elevated-severity). 1 of them is escalating.",
+  "lede": "27 situations are being tracked; the most severe is Netanyahu and Katz confirm Hamas armed wing chief targeted (high-severity). 3 of them are escalating.",
   "systemic": [],
   "ranked": [
     {
-      "id": "news#NZL#thread-fixture-harbour-plan",
-      "title": "Fixture: harbour plan passes its first reading",
+      "id": "news#conflict#ISR#netanyahu",
+      "title": "Netanyahu and Katz confirm Hamas armed wing chief targeted",
+      "tier": "high",
+      "axis": "conflict",
+      "escalating": true,
+      "href": "/?focus=news%23conflict%23ISR%23netanyahu"
+    },
+    {
+      "id": "news#RUS#thread-russia-seeks-deal-only-after-s-f7052a",
+      "title": "CIA chief says Putin unlikely to accept peace before winter's end",
+      "tier": "elevated",
+      "axis": "conflict",
+      "escalating": true,
+      "href": "/weekly/thread/thread-russia-seeks-deal-only-after-s-f7052a"
+    },
+    {
+      "id": "news#ISR#thread-gadi-eisenkot-emerges-as-favou-b7fc57",
+      "title": "Eisenkot races to form Israeli government before Sunday deadline",
       "tier": "elevated",
       "axis": "political",
       "escalating": true,
-      "href": "/weekly/thread/thread-fixture-harbour-plan"
+      "href": "/weekly/thread/thread-gadi-eisenkot-emerges-as-favou-b7fc57"
     },
     {
-      "id": "gdacs#FL#9000001",
-      "title": "New Zealand — flood (fixture)",
+      "id": "news#PAK#thread-armed-fighters-take-foreign-ho-4d42de",
+      "title": "What happened during deadly Reko Diq hostage crisis in Pakistan",
+      "tier": "elevated",
+      "axis": "conflict",
+      "escalating": false,
+      "href": "/weekly/thread/thread-armed-fighters-take-foreign-ho-4d42de"
+    },
+    {
+      "id": "news#humanitarian#IND#health",
+      "title": "Illicit alcohol kills 34 in Odisha, dozens hospitalised",
       "tier": "elevated",
       "axis": "humanitarian",
       "escalating": false,
-      "href": "/?focus=gdacs%23FL%239000001"
+      "href": "/?focus=news%23humanitarian%23IND%23health"
     },
     {
-      "id": "news#NZL#thread-fixture-freight-rates",
-      "title": "Fixture: test ferry operator announces a new island route",
-      "tier": "moderate",
-      "axis": "economic",
+      "id": "news#USA#thread-iranian-navy-reports-tanker-on-efc81f",
+      "title": "Iran claims seizure of US sea drone used in pilot rescue",
+      "tier": "elevated",
+      "axis": "conflict",
       "escalating": false,
-      "href": "/weekly/thread/thread-fixture-ferry-route"
+      "href": "/weekly/thread/thread-iranian-navy-reports-tanker-on-efc81f"
     },
     {
-      "id": "news#AUS#thread-fixture-harbour-plan",
-      "title": "Fixture: Australian ports watch the harbour plan vote",
+      "id": "news#LBN#thread-hezbollah-supporters-block-bei-0ab9a3",
+      "title": "Hezbollah launches political campaign to defend its existence",
+      "tier": "elevated",
+      "axis": "political",
+      "escalating": false,
+      "href": "/weekly/thread/thread-hezbollah-supporters-block-bei-0ab9a3"
+    },
+    {
+      "id": "news#political#FRA#marine-le-pen",
+      "title": "Le Pen meets Meloni seeking new European alliances",
       "tier": "moderate",
       "axis": "political",
       "escalating": false,
-      "href": "/weekly/thread/thread-fixture-harbour-plan"
+      "href": "/?focus=news%23political%23FRA%23marine-le-pen"
     },
     {
-      "id": "news#NZL#thread-fixture-port-strike",
-      "title": "Fixture: port workers weigh a second test strike",
+      "id": "news#conflict#IRN#doha-forum",
+      "title": "Iran says US war remains volatile at Doha Forum",
       "tier": "moderate",
       "axis": "conflict",
       "escalating": false,
-      "href": "/weekly/thread/thread-fixture-port-strike"
+      "href": "/?focus=news%23conflict%23IRN%23doha-forum"
+    },
+    {
+      "id": "news#political#USA#nidal-hasan",
+      "title": "Reuters eyewitness account of Nidal Hasan's execution",
+      "tier": "moderate",
+      "axis": "political",
+      "escalating": false,
+      "href": "/?focus=news%23political%23USA%23nidal-hasan"
+    },
+    {
+      "id": "news#humanitarian#MRT#disaster",
+      "title": "Over 100 dead as migrant boat capsizes off Mauritania",
+      "tier": "moderate",
+      "axis": "humanitarian",
+      "escalating": false,
+      "href": "/?focus=news%23humanitarian%23MRT%23disaster"
+    },
+    {
+      "id": "news#political#RUS#dmitry-peskov",
+      "title": "Kremlin seeks European clarity on Ukraine talks after leaked call",
+      "tier": "moderate",
+      "axis": "political",
+      "escalating": false,
+      "href": "/?focus=news%23political%23RUS%23dmitry-peskov"
+    },
+    {
+      "id": "news#political#LBN#joseph-aoun",
+      "title": "Lebanon's president urges calm amid pro-Hezbollah protests",
+      "tier": "moderate",
+      "axis": "political",
+      "escalating": false,
+      "href": "/?focus=news%23political%23LBN%23joseph-aoun"
+    },
+    {
+      "id": "news#humanitarian#PAK#barrick-mining",
+      "title": "Australian hostage named among eight killed in Pakistan mine attack",
+      "tier": "moderate",
+      "axis": "humanitarian",
+      "escalating": false,
+      "href": "/?focus=news%23humanitarian%23PAK%23barrick-mining"
+    },
+    {
+      "id": "news#conflict#PSE#war",
+      "title": "Israeli strike on Gaza apartment kills three Palestinians",
+      "tier": "moderate",
+      "axis": "conflict",
+      "escalating": false,
+      "href": "/?focus=news%23conflict%23PSE%23war"
+    },
+    {
+      "id": "news#political#USA#ruben-gallego",
+      "title": "Democrats vow to end Trump's 'illegal war' using majority",
+      "tier": "moderate",
+      "axis": "political",
+      "escalating": false,
+      "href": "/?focus=news%23political%23USA%23ruben-gallego"
+    },
+    {
+      "id": "news#political#USA#pete-hegseth",
+      "title": "Hegseth urges Congress to fund $1.5 trillion military budget",
+      "tier": "moderate",
+      "axis": "political",
+      "escalating": false,
+      "href": "/?focus=news%23political%23USA%23pete-hegseth"
+    },
+    {
+      "id": "news#COD#thread-thousands-flee-to-burundi-as-k-05151c",
+      "title": "Fighting nears Uvira in DRC, families flee toward Burundi",
+      "tier": "moderate",
+      "axis": "humanitarian",
+      "escalating": false,
+      "href": "/weekly/thread/thread-thousands-flee-to-burundi-as-k-05151c"
+    },
+    {
+      "id": "news#USA#thread-federal-judge-temporarily-halt-5aeb2a",
+      "title": "US military executes Fort Hood attacker by firing squad",
+      "tier": "moderate",
+      "axis": "humanitarian",
+      "escalating": false,
+      "href": "/weekly/thread/thread-federal-judge-temporarily-halt-5aeb2a"
+    },
+    {
+      "id": "news#humanitarian#PAK#unrest",
+      "title": "Militants kill eight, including foreigners, at Balochistan mine",
+      "tier": "moderate",
+      "axis": "humanitarian",
+      "escalating": false,
+      "href": "/?focus=news%23humanitarian%23PAK%23unrest"
+    },
+    {
+      "id": "news#YEM#thread-saudi-arabia-and-yemen-call-fo-4e946d",
+      "title": "Saudi-led coalition launches new operation against Houthis in Yemen",
+      "tier": "moderate",
+      "axis": "conflict",
+      "escalating": false,
+      "href": "/weekly/thread/thread-saudi-arabia-and-yemen-call-fo-4e946d"
+    },
+    {
+      "id": "news#humanitarian#SDN#war",
+      "title": "Drone strikes kill seven civilians in Sudan's Blue Nile",
+      "tier": "moderate",
+      "axis": "humanitarian",
+      "escalating": false,
+      "href": "/?focus=news%23humanitarian%23SDN%23war"
+    },
+    {
+      "id": "news#conflict#UKR#mark-rutte",
+      "title": "Russian strikes kill 12 in Ukraine, dam targeted",
+      "tier": "moderate",
+      "axis": "humanitarian",
+      "escalating": false,
+      "href": "/weekly/thread/thread-ukraine-launches-biggest-drone-83434b"
+    },
+    {
+      "id": "news#conflict#RUS#mi6",
+      "title": "UK spy chief says over 600,000 Russian troops killed",
+      "tier": "moderate",
+      "axis": "conflict",
+      "escalating": false,
+      "href": "/?focus=news%23conflict%23RUS%23mi6"
+    },
+    {
+      "id": "news#political#IRN#antonio-guterres",
+      "title": "Guterres says Iran may reopen Hormuz if US accepts nuclear rights",
+      "tier": "moderate",
+      "axis": "political",
+      "escalating": false,
+      "href": "/?focus=news%23political%23IRN%23antonio-guterres"
+    },
+    {
+      "id": "news#CHN#thread-blaze-in-fujian-expressway-tun-b27e9b",
+      "title": "Highway tunnel truck fire in China kills 26",
+      "tier": "moderate",
+      "axis": "humanitarian",
+      "escalating": false,
+      "href": "/weekly/thread/thread-blaze-in-fujian-expressway-tun-b27e9b"
+    },
+    {
+      "id": "news#USA#thread-trump-issues-63-pardons-and-co-3b59f7",
+      "title": "Mike Waltz to become White House press secretary in January",
+      "tier": "low",
+      "axis": "political",
+      "escalating": false,
+      "href": "/weekly/thread/thread-trump-issues-63-pardons-and-co-3b59f7"
     }
   ],
   "_counts": {
-    "open": 5,
-    "total": 5
+    "open": 27,
+    "total": 44
   }
 }

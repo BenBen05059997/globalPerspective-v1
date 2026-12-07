@@ -114,11 +114,19 @@ export function StorySteps({ role, story, newest = null }) {
   );
 }
 
+/** One question: a string as written, or a stamped dated one `{q, by}` (`watchDated`): the question as written, then " · by Dec 31". */
+function WatchQuestion({ item }) {
+  if (typeof item === 'string') return item;
+  const by = shortDay(item.by);
+  return <>{item.q}{by ? <span className="gp-scard__date"> · by {by}</span> : null}</>;
+}
+const hasText = (s) => typeof s === 'string' && s.trim();
+
 /** What we watch next: the questions (the first only, unless `all`), then the public Track record line. None -> nothing. */
 export function WatchNext({ questions, all = false, className = '' }) {
-  const list = (Array.isArray(questions) ? questions : []).filter((q) => typeof q === 'string' && q.trim());
+  const list = (Array.isArray(questions) ? questions : []).filter((q) => hasText(q) || hasText(q?.q));
   if (!list.length) return null;
-  const shown = all ? list : list.slice(0, 1);
+  const shown = (all ? list : list.slice(0, 1)).map((q, i) => <WatchQuestion key={i} item={q} />);
   return (
     <div className={`gp-watch ${className}`.trim()}>
       <div className="gp-watch__label">What we watch next</div>

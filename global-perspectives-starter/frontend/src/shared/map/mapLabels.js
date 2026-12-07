@@ -16,6 +16,11 @@ const GAP = 6;                 // marker edge -> label
 const EDGE = 8;                // keep this far inside the map
 const MAX_TEXT_W = 220;        // longer labels are ellipsized (full text stays in a <title>)
 
+/** Under this map height (px), the phone's short map, neither map draws pin labels nor an on-map credit:
+ *  the pins and the list carry the names (first-screen SPEC 11.4). The globe's required imagery credit
+ *  then goes on one line under the map. */
+export const SHORT_MAP_PX = 240;
+
 /** A measure(text) -> px function from a canvas 2D context, or the char-count fallback. */
 export function canvasMeasure(font) {
   let ctx = null;

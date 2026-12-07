@@ -93,6 +93,26 @@ export function freshnessLook(state) {
   }
 }
 
+// Lead lighting (features/map/lib/leadLighting.js): a country wash's `strength` is brightness only,
+// the same crisis-type hue, never a level colour (decision 0013). The one source for both maps and the
+// Map key swatches (first-screen SPEC 11.3):
+//   fill  = multiplier on the map's own wash fill alpha (0 = no fill)
+//   line  = multiplier on the map's own outline alpha
+//   width = outline width in px, or null = the map's own width
+// 'strong' (the newest step's country): the wash doubled plus a near-full 2 px outline in the hue; the
+// radar also draws that outline above the pin halos. 'faint' (the story's other countries): an outline
+// only, today's alpha, 1.5 px, no fill, so a large faint country never outweighs the strong one. No
+// `strength`: { 1, 1, null }, exactly as before.
+const SHADE_STRENGTH = {
+  strong: { fill: 2, line: 1.8, width: 2 },
+  faint: { fill: 0, line: 1, width: 1.5 },
+  none: { fill: 1, line: 1, width: null },
+};
+/** shadeStrength(strength) -> { fill, line, width } for a country wash ('strong' | 'faint' | none); see above. */
+export function shadeStrength(strength) {
+  return SHADE_STRENGTH[strength] || SHADE_STRENGTH.none;
+}
+
 /** hexToRgb('#rrggbb') -> [r, g, b]; null for anything unparseable. */
 export function hexToRgb(hex) {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());

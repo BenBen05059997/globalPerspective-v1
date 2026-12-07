@@ -1,5 +1,6 @@
-// Desktop: Esc closes the open situation card (?focus= dropped like the back button does) and
-// returns focus to that situation's Alerts row. Esc in a text field, or with nothing open, does nothing.
+// Desktop: Esc closes the open situation card (?focus= dropped like the back button does) and returns focus where the card was
+// opened from (first screen SPEC §7): an alert of no listed story -> the "Other alerts on the map" fold's summary; a card with no
+// row at all -> the list. Esc in a text field, or with nothing open, does nothing. (The story-row cases: firstScreenConsole.)
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -17,7 +18,7 @@ vi.mock('@/shared/hooks/useDailyBrief.js', () => ({
   MAX_LOOKBACK_DAYS: 30,
 }));
 vi.mock('@/shared/data/useGeminiTopics.js', () => ({
-  useGeminiTopics: () => ({ topics: [], loading: false, error: null, isStale: false, updatedAt: null, generatedDate: null }),
+  useGeminiTopics: () => ({ topics: [], settled: true, loading: false, error: null, isStale: false, updatedAt: '2026-09-26T04:00:00Z', generatedDate: null }),
 }));
 
 const base = { iso3_affected: [], affected_names: [], threadId: null, centroid: { lat: 10, lon: 10 } };
@@ -31,28 +32,29 @@ async function renderHome(url = '/') {
   return render(<MemoryRouter initialEntries={[url]}><Loc /><SituationHome /></MemoryRouter>);
 }
 const search = () => screen.getByTestId('loc').textContent;
-const rowOf = (name) => within(screen.getByRole('region', { name: 'Alerts' })).getByRole('button', { name: new RegExp(name) });
+const fold = () => document.querySelector('.sh-otheralerts');
+const rowOf = (name) => within(fold()).getByRole('button', { name: new RegExp(name) });
 
 describe('map: Escape closes the open card', () => {
   beforeEach(() => { localStorage.clear(); vi.resetModules(); SITUATIONS = [A, B]; });
 
-  it("closes the card, drops ?focus=, and focuses that situation's Alerts row", async () => {
+  it('closes the card, drops ?focus=, and focuses the "Other alerts" fold that holds the alert', async () => {
     await renderHome();
     const row = rowOf('Mexico');
-    row.focus();
     fireEvent.click(row);
     expect(search()).toContain('focus=');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '← Today’s stories' }));
     fireEvent.keyDown(document.activeElement, { key: 'Escape' });
     expect(search()).not.toContain('focus=');
-    expect(document.activeElement).toBe(rowOf('Mexico'));
+    expect(document.activeElement).toBe(fold().querySelector('summary'));
     expect(rowOf('Mexico')).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('falls back to the first Alerts row when the card has no row (deep link to an unlisted id)', async () => {
+  it('falls back to the list when the card has no row (deep link to an unlisted id)', async () => {
     await renderHome('/?focus=news%23gone');
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(search()).not.toContain('focus=');
-    expect(document.activeElement).toBe(rowOf('Sudan'));
+    expect(document.activeElement).toBe(document.querySelector('.sh-list'));
   });
 
   it('Escape inside a text field does not close the card', async () => {

@@ -10,7 +10,6 @@ import HudStatusLine from '@/features/map/components/HudStatusLine.jsx';
 import { gdacsStatus } from '@/features/map/lib/gdacsStatus.js';
 import HudBriefPanel from '@/features/map/components/HudBriefPanel.jsx';
 import HudSensorPanel from '@/features/map/components/HudSensorPanel.jsx';
-import HudIntelFeed from '@/features/map/components/HudIntelFeed.jsx';
 import Tabs, { tabPanelProps } from '@/shared/ui/Tabs.jsx';
 import Button from '@/shared/ui/Button.jsx';
 import TierChip from '@/shared/ui/TierChip.jsx';
@@ -37,13 +36,20 @@ import { deriveBootSensors } from '@/features/map/lib/bootSensors.js';
 import StoryCard from '@/features/map/components/StoryCard.jsx';
 import OrientationBanner from '@/features/map/components/OrientationBanner.jsx';
 import FoldRow from '@/shared/ui/FoldRow.jsx';
-import AlertStack from '@/features/map/components/AlertStack.jsx';
+import StoryList from '@/features/map/components/StoryList.jsx';
+import OtherAlerts, { RedAlertLines } from '@/features/map/components/OtherAlerts.jsx';
 import MapLegend from '@/features/map/components/MapLegend.jsx';
 import { useWebIndex, deriveFromIndex } from '@/features/threads';
 import { linkedStoryLines } from '@/features/map/lib/cardMentions.js';
 import { buildLinkArcs } from '@/shared/map/storyLinkArcs.js';
 import MapAbout from '@/features/map/components/MapAbout.jsx';
-import { alertStackItems, alertEmptyText, alertStackNote, alertStoryId } from '@/features/map/lib/alertStack.js';
+import { alertStackItems, alertEmptyText, alertStackNote, alertRows } from '@/features/map/lib/alertStack.js';
+import {
+  threadStoryMap, storyIdOfAlert, withStoryLevels, storyRows, leadIdOf, pinGroups, isoDay,
+} from '@/features/map/lib/firstScreen.js';
+import { withLeadLighting } from '@/features/map/lib/leadLighting.js';
+import { crisisHueForCategory } from '@/shared/lib/crisisHue.js';
+import { storyName } from '@/shared/ui/StoryCard.jsx';
 import { markerKind, situationFreshness } from '@/shared/map/legend.js';
 import { storyHref, countryHref } from '@/shared/lib/links.js';
 import EntityLink from '@/shared/ui/EntityLink.jsx';
@@ -58,6 +64,13 @@ import { normalizeLayer, DEFAULT_LAYER } from '@/features/map/lib/layerMode.js';
 import '@/features/map/SituationHome.css';
 
 const KINDS_IN_KEY_BELOW = 1100; // px: below it the promise box takes the phone form (see kindsInKey)
+// Phone map height: a share of the screen height with a floor (first-screen BOARD ruling: the card's level, title and last-change
+// line must show without scrolling at 360 x 640). One pair, so a change is one line.
+const PHONE_MAP_SHARE = 0.25;
+const PHONE_MAP_MIN = 150; // px
+const phoneMapHeight = (h) => Math.max(PHONE_MAP_MIN, Math.round(h * PHONE_MAP_SHARE));
+// A desktop viewport this tall or less has a short column: the lead's card takes its compact form (SPEC §11.1).
+const SHORT_COLUMN_MAX = 820; // px
 
 // deck.gl is heavy — code-split so it loads only on this route.
 const SituationMap3D = lazy(() => import('@/shared/map/SituationMap3D.jsx'));
@@ -82,6 +95,8 @@ const GONE_TEXT = 'That situation is no longer being tracked — it may have clo
 const FEED_UNAVAILABLE_TEXT = 'The situation feed is unavailable right now.';
 const STORY_UNAVAILABLE_TEXT = 'Stories could not be loaded right now, so this link cannot be opened.';
 const STORY_GONE_TEXT = 'That story is not on the map: it is not in today’s stories, has no situation, and is not in the story-web index.';
+const BACK_TEXT = '← Today’s stories';
+const ALL_IN_STORIES_TEXT = 'Every alert on the map is linked to a story in the list.';
 const STATE_LABEL = { emerging: 'New', escalating: 'Getting worse', peak: 'Ongoing', cooling: 'Easing', closed: 'Ended' };
 const TIER_WEIGHT = { high: 3, elevated: 2, moderate: 1, low: 0 };
 
@@ -153,11 +168,11 @@ function AlsoReported({ titles }) {
 // SituationDetail — the situation half of the rail (M2–M6), factored out in M7 so the exact same
 // markup can render inside the phone bottom sheet (showBack=false there — the sheet's own
 // Collapse/Close buttons replace the "back" affordance) without duplicating it.
-function SituationDetail({ selected, fromStoryTitle = null, fromStoryId = null, ev, isGdacs, m, affected, detailStatus = 'ready', activeCount = 0, onBack, showBack = true }) {
+function SituationDetail({ selected, fromStoryTitle = null, fromStoryId = null, ev, isGdacs, m, affected, detailStatus = 'ready', onBack, showBack = true }) {
   return (
     <div className="sh-detail">
       {showBack ? (
-        <button className="sh-back" onClick={onBack}>← All situations{activeCount ? ` (${activeCount})` : ''}</button>
+        <button className="sh-back" onClick={onBack}>{BACK_TEXT}</button>
       ) : null}
       <div className="sh-detail-head">
         <span className="sh-meta-row">
@@ -239,7 +254,7 @@ function SituationDetail({ selected, fromStoryTitle = null, fromStoryId = null, 
 }
 
 export default function SituationHome() {
-  const { world, situations, loading, error, stale, retry: retryWorld } = useWorld();
+  const { world, situations: trackerSituations, loading, error, stale, retry: retryWorld } = useWorld();
   const [params, setParams] = useSearchParams();
   useEffect(() => { document.title = 'Global Perspectives™ — AI-Powered News Intelligence'; }, []);
   const focus = params.get('focus');
@@ -276,6 +291,22 @@ export default function SituationHome() {
     }, { replace: true });
   }, [setParams]);
 
+  // M5a — stories (current topics feed) reused as-is from the existing public hook; no re-fetch. The first screen reads the
+  // builder's stamps from the same file (index/today.json): `stories`, `firstScreen` (lead and order), the view's build time.
+  const {
+    topics, updatedAt: topicsUpdatedAt, generatedDate: topicsGeneratedDate,
+    settled: topicsSettled, error: topicsError, refetch: refetchTopics, stories: editionStories,
+    firstScreen, viewUpdatedAt, threadStories: viewThreadStories,
+  } = useGeminiTopics();
+  const rows = useMemo(() => storyRows({ stories: editionStories, firstScreen, topics }), [editionStories, firstScreen, topics]);
+  // A map pin's story (CONTRACT "per map alert"): its story id, else the story of the edition entry that carries its thread.
+  const knownStories = useMemo(() => new Set([...Object.keys(editionStories || {}), ...rows.map((r) => r.id)]), [editionStories, rows]);
+  const threadMap = useMemo(() => threadStoryMap(topics, viewThreadStories), [topics, viewThreadStories]);
+  const storyIdOf = useCallback((s) => storyIdOfAlert(s, knownStories, threadMap), [knownStories, threadMap]);
+  const storyOfAlert = useCallback((s) => editionStories?.[storyIdOf(s)] || null, [editionStories, storyIdOf]);
+  // One level on this screen (first-screen decision 5): a pin of a story with a read shows the story's level, everywhere below.
+  const situations = useMemo(() => withStoryLevels(trackerSituations, storyIdOf, editionStories), [trackerSituations, storyIdOf, editionStories]);
+
   // R4a: brightness = freshness — a situation not updated in 30+ days is hidden from the map and
   // every list that mirrors it, and counted instead (alertStack.hiddenCount), never dropped silently.
   const open = useMemo(
@@ -283,9 +314,11 @@ export default function SituationHome() {
     [situations],
   );
   const alertStack = useMemo(() => alertStackItems(situations), [situations]);
-  // ONE open count for every "All situations (N)", "N open" and badge: the Alerts rows. Same filter
-  // as `open` (tier chips, list), so they agree; don't recount elsewhere.
-  const openCount = alertStack.items.length;
+  // Every open pin has one button (SPEC §3f): Red official alerts on their line, a listed story's pins in its row's fold, the
+  // rest under "Other alerts on the map".
+  const listedIds = useMemo(() => new Set(rows.map((r) => r.id)), [rows]);
+  const pins = useMemo(() => pinGroups(alertStack.items, storyIdOf, listedIds), [alertStack.items, storyIdOf, listedIds]);
+  const otherRowCount = useMemo(() => alertRows(pins.other).length, [pins.other]);
   const ranked = useMemo(() => {
     return [...open].sort((a, b) => {
       const t = (TIER_WEIGHT[b.tier] || 0) - (TIER_WEIGHT[a.tier] || 0);
@@ -309,21 +342,6 @@ export default function SituationHome() {
     return s.size ? s : null;
   }, [open, lastSeen]);
   const newCount = newIds ? newIds.size : 0;
-
-  // M5a — stories (current topics feed) reused as-is from the existing public hook; no re-fetch.
-  const {
-    topics, updatedAt: topicsUpdatedAt, generatedDate: topicsGeneratedDate,
-    settled: topicsSettled, error: topicsError, refetch: refetchTopics, stories: editionStories,
-  } = useGeminiTopics();
-  // An alert's story stamp (CONTRACT "per map alert"): today.json `stories[leadThreadId ?? threadId]`, else the story of an edition item that
-  // carries that threadId (`storyId`). None: the row shows no kind and no step text. Nothing is computed here.
-  const storyOfAlert = useCallback((s) => {
-    const id = alertStoryId(s);
-    if (!editionStories || !id) return null;
-    if (editionStories[id]) return editionStories[id];
-    const item = topics.find((t) => t.threadId === id && t.storyId);
-    return (item && editionStories[item.storyId]) || null;
-  }, [editionStories, topics]);
 
   // Boot screen (shared BootLoader): three sensors, each ticked ONLY by real data — News desk =
   // the stories feed settled, Disaster alerts = world/latest.json arrived with a checked GDACS
@@ -374,6 +392,16 @@ export default function SituationHome() {
   const topicsAsOf = topicsUpdatedAt || topicsGeneratedDate || null;
   const topicsAgeDays = topicsAsOf ? (Date.now() - new Date(topicsAsOf).getTime()) / 86400000 : null;
   const topicsFreshness = topicsAgeDays != null ? freshnessState(topicsAgeDays) : null;
+  // The edition day: the day today.json was built (`updatedAt`), else the latest run's. The header's date and the strip's right end.
+  const editionDay = isoDay(viewUpdatedAt || topicsUpdatedAt);
+  // The lead story's card (first-screen decision 2): the builder's `leadId` with its stamp, unless the edition is hidden (30+ days).
+  const leadId = leadIdOf(firstScreen, editionStories);
+  const leadStory = leadId && topicsFreshness !== 'hidden' ? editionStories[leadId] : null;
+  const lead = useMemo(() => (leadStory ? { id: leadId, story: leadStory } : null), [leadId, leadStory]);
+  // No lead though the edition has high or elevated stories: every one of them is behind its read (SPEC §6), said plainly.
+  const noLead = Boolean(firstScreen && !leadId && rows.some((r) => r.story?.tier === 'high' || r.story?.tier === 'elevated'));
+  // The list's state: still loading (nothing to draw yet), failed (nothing to draw), else ready.
+  const listStatus = rows.length || editionStories ? 'ready' : (topicsError ? 'failed' : (topicsSettled ? 'ready' : 'loading'));
   const shading = useMemo(() => storiesForShading(topics, situations), [topics, situations]);
   const visibleShading = useMemo(
     () => (topicsFreshness === 'hidden' ? [] : shading.map((e) => ({ ...e, dim: topicsFreshness === 'older' }))),
@@ -382,7 +410,7 @@ export default function SituationHome() {
   // ?story=<id> (features/map/lib/deepLinks.js): today's topic first; else the situation carrying that
   // thread (shown as the situation); else the thread from the story-web index (any thread, not only
   // today's). Each fallback waits for its own data so a slow feed never flashes the wrong card.
-  const storyTopic = useMemo(() => topicForStory(topics, storyParam), [topics, storyParam]);
+  const storyTopic = useMemo(() => topicForStory(topics, storyParam, editionStories), [topics, storyParam, editionStories]);
   const storySituation = useMemo(
     () => (storyParam && !storyTopic && topicsSettled ? situationForThread(situations, storyParam) : null),
     [storyParam, storyTopic, topicsSettled, situations],
@@ -425,8 +453,8 @@ export default function SituationHome() {
     return buildLinkArcs({ threadId: selectedStory.threadId, links: [...d.fedInto, ...d.fedFrom], threads: webIndex.threads, focalIso3: storyFocusIso3 });
   }, [webIndex, selectedStory, storyFocusIso3]);
 
-  // One shared hover/focus preview instance for the map's shaded countries (feed rows carry their
-  // own — see HudIntelFeed). Story selection from a shaded country reuses selectStory above.
+  // One shared hover/focus preview instance for the map's shaded countries and today's story rows. Story selection from a
+  // shaded country reuses selectStory above.
   // R4b: the SITUATIONS / COUNTRY RISK layer switch. `?layer=` in the URL wins (a shareable deep
   // link), else the remembered choice (this browser only), else SITUATIONS.
   // The URL is read on every render, so back/forward and same-page links to another ?layer= switch it.
@@ -462,11 +490,19 @@ export default function SituationHome() {
     if (entry?.name) selectCountryName(entry.name);
   }, [selectCountryName, mapPeek]);
 
-  // The focused country (story or ?country=) is outlined even when no story of today's feed shades it.
-  const mapShading = useMemo(
-    () => withFocusOutline(visibleShading, mapFocusIso3, selectedStory?.title || countryFocus?.name),
-    [visibleShading, mapFocusIso3, selectedStory, countryFocus],
-  );
+  // The map lights the lead story (first-screen decision 6) while the card shows, on the stories layer, with nothing selected:
+  // its newest step's country strongly, its other countries faintly (lib/leadLighting.js). A selection takes over.
+  const lit = Boolean(lead && !riskMode && !focus && !storyParam && !countryParam);
+  const lightLead = useMemo(() => (lit ? {
+    storyId: lead.id, title: storyName(lead.story.name, lead.story.title) || lead.story.title, category: lead.story.category,
+    primaryIso3: lead.story.newestStep?.primaryIso3 || null, iso3: lead.story.iso3,
+  } : null), [lit, lead]);
+  // The focused country (story or ?country=) is outlined even when no story of today's feed shades it. While the lead is lit,
+  // every other story's country is dimmed (the existing `dim` channel), so the lit countries read as the lead's.
+  const mapShading = useMemo(() => {
+    const base = lightLead ? visibleShading.map((e) => (e.dim ? e : { ...e, dim: true })) : visibleShading;
+    return withLeadLighting(withFocusOutline(base, mapFocusIso3, selectedStory?.title || countryFocus?.name), lightLead);
+  }, [visibleShading, mapFocusIso3, selectedStory, countryFocus, lightLead]);
   const shadingByIso3 = useMemo(() => new Map(mapShading.map((e) => [e.iso3, e])), [mapShading]);
   const hoveredCountry = !riskMode && mapPeek.openId ? shadingByIso3.get(mapPeek.openId) : null;
   const hoveredRiskCountry = riskMode && mapPeek.openId ? riskByIso3.get(mapPeek.openId) : null;
@@ -624,9 +660,13 @@ export default function SituationHome() {
   // switch at `<= 900` while useIsPhone and the CSS switched at `< 900` (i.e. `max-width: 900px`),
   // so at exactly 900px this panel sized itself for phone while the phone tab bar/CSS still
   // thought it was desktop, and neither nav rendered.
-  const [phoneMapH, setPhoneMapH] = useState(() => (typeof window !== 'undefined' ? Math.round(window.innerHeight * 0.6) : 500));
+  const [phoneMapH, setPhoneMapH] = useState(() => phoneMapHeight(typeof window !== 'undefined' ? window.innerHeight : 640));
+  const [shortViewport, setShortViewport] = useState(() => typeof window !== 'undefined' && window.innerHeight <= SHORT_COLUMN_MAX);
   useEffect(() => {
-    const onResize = () => { if (window.innerWidth < PHONE_BREAKPOINT) setPhoneMapH(Math.round(window.innerHeight * 0.6)); };
+    const onResize = () => {
+      setShortViewport(window.innerHeight <= SHORT_COLUMN_MAX);
+      if (window.innerWidth < PHONE_BREAKPOINT) setPhoneMapH(phoneMapHeight(window.innerHeight));
+    };
     window.addEventListener('resize', onResize); return () => window.removeEventListener('resize', onResize);
   }, []);
   // R4a desktop console: the map fills the band between the HUD columns, so its size is measured
@@ -657,6 +697,16 @@ export default function SituationHome() {
   // (design round 8). Box closed (or empty): the band uses the full height, as before.
   const toplineRef = useRef(null);
   const [mapTop, setMapTop] = useState(0);
+  // The view bar's height: the Map key panel and the map's own foot (credit, spin / scan) sit above it, however it wraps.
+  const viewbarRef = useRef(null);
+  const [viewbarH, setViewbarH] = useState(38);
+  useEffect(() => {
+    const el = viewbarRef.current;
+    if (isPhone || !el || typeof ResizeObserver !== 'function') return undefined;
+    const ro = new ResizeObserver(() => setViewbarH(Math.round(el.offsetHeight) || 38));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [isPhone]);
   useEffect(() => {
     const el = toplineRef.current;
     if (isPhone || !el || typeof ResizeObserver !== 'function') return undefined;
@@ -703,6 +753,16 @@ export default function SituationHome() {
     setParams((p) => { const n = new URLSearchParams(p); n.delete('about'); return n; }, { replace: true });
   }, [aboutParam, openAbout, setParams]);
   const [phoneTab, setPhoneTab] = useState('map');
+  // Phones: "Scan again" in the Map key sheet runs the radar's sweep again (RadarMap `scanSignal`).
+  const [scanSignal, setScanSignal] = useState(0);
+  // "All N stories →" on the phone MAP tab: the LIST tab from its top, with focus on its panel.
+  const showList = useCallback(() => {
+    setPhoneTab('list');
+    requestAnimationFrame(() => {
+      window.scrollTo?.({ top: 0, behavior: 'auto' });
+      document.getElementById(tabPanelProps('sh', 'list').id)?.focus?.({ preventScroll: true });
+    });
+  }, []);
   const [sheetStop, setSheetStop] = useState('half');
   const selectionId = focus || storyParam || countryParam || null;
   const prevSelectionRef = useRef(null);
@@ -733,27 +793,50 @@ export default function SituationHome() {
     else if (storyParam) selectStory(null);
     else if (countryParam) selectCountryName(null);
   }, [focus, storyParam, countryParam, select, selectStory, selectCountryName]);
-  // Desktop: Esc closes the open card (situation, story or country) through the same close action as
-  // its back button, and puts focus back on that situation's Alerts row (the first row when the
-  // card has no row, e.g. a deep link to an unlisted situation or a story with no situation). Phone:
-  // the BottomSheet already closes on Esc, so this stays out of its way. Anything else that owns
-  // Esc (inputs, dialogs/menus, the Key legend, the About drawer, a handler that already ran) wins.
-  const escSelectedId = selected ? selected.id : null;
+  // Desktop focus (SPEC §7). Selecting from the column moves focus to the detail's back button (a pin clicked on the map does
+  // not move focus). Closing (back or Escape) returns it to the story's row, else the fold that holds the pin (the lead card's
+  // own fold), else the Red line of the alert, else the "Other alerts" fold, else the list. Phone: the BottomSheet owns its focus.
+  const focusDetailRef = useRef(false);
+  const fromColumn = useCallback((fn) => (arg) => { focusDetailRef.current = true; fn(arg); }, []);
+  const focusAfterCloseRef = useRef(null);
+  const closeAndReturn = useCallback(() => {
+    const sid = storyParam || (selected ? storyIdOf(selected) : null);
+    focusAfterCloseRef.current = { storyId: sid && listedIds.has(sid) ? sid : null, pinId: selected?.id || null };
+    closeSelection();
+  }, [storyParam, selected, storyIdOf, listedIds, closeSelection]);
+  useEffect(() => {
+    if (isPhone || !selectionId || !focusDetailRef.current) return;
+    focusDetailRef.current = false;
+    document.querySelector('.sh-rail .sh-back, .sh-rail .ccv2-back')?.focus?.();
+  }, [isPhone, selectionId]);
+  useEffect(() => {
+    const want = focusAfterCloseRef.current;
+    if (isPhone || selectionId || !want) return;
+    focusAfterCloseRef.current = null;
+    const col = document.querySelector('.sh-col');
+    const byAttr = (attr, v) => (v ? [...(col?.querySelectorAll(`[${attr}]`) || [])].find((el) => el.getAttribute(attr) === v) : null);
+    const target = byAttr('data-story-id', want.storyId) || byAttr('data-pins-of', want.storyId)
+      || [...(col?.querySelectorAll('.sh-redline') || [])].find((el) => el.getAttribute('data-situation-id') === want.pinId)
+      || (want.pinId && pins.other.some((p) => p.id === want.pinId) ? col?.querySelector('.sh-otheralerts > summary') : null)
+      || col?.querySelector('.sh-list');
+    target?.focus?.();
+  }, [isPhone, selectionId, pins.other]);
+  // Desktop: Esc closes the open card (situation, story or country) through the same close action as its back button. Phone:
+  // the BottomSheet already closes on Esc, so this stays out of its way. Anything else that owns Esc (inputs, dialogs/menus,
+  // the Key legend, the About drawer, a handler that already ran) wins.
   useEffect(() => {
     if (isPhone || !selectionId) return undefined;
     const onKey = (e) => {
       if (e.key !== 'Escape' || e.defaultPrevented || legendOpen || aboutOpen) return;
       const t = e.target;
       if (t && t.closest && t.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="dialog"], [role="menu"], [role="listbox"]')) return;
-      closeSelection();
-      const rows = Array.from(document.querySelectorAll('.al-stack [data-situation-id]'));
-      const row = rows.find((r) => r.getAttribute('data-situation-id') === escSelectedId) || rows[0];
-      row?.focus?.();
+      closeAndReturn();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isPhone, selectionId, escSelectedId, closeSelection, legendOpen, aboutOpen]);
-  const sheetTitle = selected ? selected.verb_label : (selectedStory ? selectedStory.title : (countryName || null));
+  }, [isPhone, selectionId, closeAndReturn, legendOpen, aboutOpen]);
+  const selectedStoryTitle = selectedStory ? (storyName(selectedStory.name, selectedStory.title) || selectedStory.title) : null;
+  const sheetTitle = selected ? selected.verb_label : (selectedStoryTitle || countryName || null);
   const sheetSubtitle = selected
     ? (AXIS_LABELS[selected.axis] || selected.axis)
     : (selectedStory ? (selectedStory.category || null) : null);
@@ -762,7 +845,10 @@ export default function SituationHome() {
   // resolves to something the sheet has content for — a live situation, a live story, the country
   // card, or the honest "no longer tracked" message for an expired `?focus=`.
   const phoneSheetOpen = isPhone && phoneTab === 'map' && !!(selected || selectedStory || countryParam || focusMissing || storyMissing || storyUnavailable);
-  const hudSummary = useMemo(() => hudCompactSummary(tierCounts, sensorRows, paused), [tierCounts, sensorRows, paused]);
+  const hudSummary = useMemo(
+    () => hudCompactSummary(world ? tierCounts : null, sensorRows, paused, worldUnavailable),
+    [world, tierCounts, sensorRows, paused, worldUnavailable],
+  );
 
   // Legend "present" flags: which token items are actually on the map right now (the Key dims the
   // rest with "none now" instead of describing things that aren't drawn).
@@ -780,11 +866,20 @@ export default function SituationHome() {
     return { kinds, tiers, fresh, axes, neutral };
   }, [open, visibleShading, topicsFreshness]);
 
-  // Situation brief's LEAD line: the top-ranked open situation; else the first
-  // story in the latest stories feed, labelled as exactly that and dated (never "lead by severity"
-  // — the stories feed carries no rank). A story page link when one exists, else select it here.
+  // Situation brief's LEAD line: the lead story when the card shows one (the screen never names two leads); else the top-ranked
+  // open situation; else the first story in the latest stories feed, labelled as exactly that and dated (never "lead by
+  // severity" — the stories feed carries no rank). A story page link when one exists, else select it here.
   const storiesDateLabel = fmtShortDate(topicsAsOf);
-  const lead = useMemo(() => {
+  const briefLead = useMemo(() => {
+    if (lead) {
+      const place = lead.story.newestStep?.primaryIso3 ? iso3Name(lead.story.newestStep.primaryIso3) : null;
+      return {
+        kicker: ['Lead story', TIER_LABEL[lead.story.tier], place].filter(Boolean).join(' · '),
+        title: storyName(lead.story.name, lead.story.title) || lead.story.title,
+        href: storyHref(lead.id),
+        onOpen: () => selectStory({ threadId: lead.id }),
+      };
+    }
     if (hero) {
       const place = hero.affected_names?.[0] || (hero.iso3_affected?.[0] ? iso3Name(hero.iso3_affected[0]) : null);
       return {
@@ -804,7 +899,7 @@ export default function SituationHome() {
       href: t.threadId ? storyHref(t.threadId) : null,
       onOpen: () => selectStory(t),
     };
-  }, [hero, topics, topicsFreshness, storiesDateLabel, select, selectStory]);
+  }, [lead, hero, topics, topicsFreshness, storiesDateLabel, select, selectStory]);
 
   const firstReadable = topicsFreshness !== 'hidden' && topics.find((t) => t?.title && t.threadId);
   const readingFallback = firstReadable ? { title: firstReadable.title, href: storyHref(firstReadable.threadId) } : null;
@@ -816,20 +911,34 @@ export default function SituationHome() {
     : null;
   const worldDateLabel = fmtShortDate(world?.generated_at);
 
-  // Map controls: GLOBE | RADAR, layer, Key. On the phone they float over the map's
-  // top-right corner; on the desktop console they sit in the bottom view bar with "About".
-  const controls = (
+  // Map controls: GLOBE | RADAR, layer, Key. On the desktop console they sit in the bottom view bar with "About". On the phone
+  // only Map key floats over the map; the two switches open at the top of the Map key sheet (first-screen BOARD ruling: on a
+  // short map they would cover the lead's countries).
+  // In the phone's Map key sheet a switch (or "Scan again") applies, closes the sheet and returns focus to the Map key button, so
+  // the change is seen on the map (SPEC §11.5, C15). On the desktop view bar the switches only switch.
+  const closeKeySheet = useCallback(() => { setLegendPersist(false); legendBtnRef.current?.focus?.(); }, [setLegendPersist]);
+  const fromSheet = (fn) => (isPhone ? (v) => { fn(v); closeKeySheet(); } : fn);
+  const switches = (
     <>
       {USE_3D ? (
         <Tabs
-          variant="segmented" idBase="sh-mode" label="Map mode" className="sh-onmap" active={view} onChange={setView}
+          variant="segmented" idBase="sh-mode" label="Map mode" className="sh-onmap" active={view} onChange={fromSheet(setView)}
           tabs={[{ key: 'globe', label: 'Globe' }, { key: 'radar', label: 'Radar' }]}
         />
       ) : null}
       <Tabs
-        variant="segmented" idBase="sh-layer" label="Map layer" className="sh-onmap sh-layer" active={riskMode ? 'risk' : 'situations'} onChange={setLayer}
+        variant="segmented" idBase="sh-layer" label="Map layer" className="sh-onmap sh-layer" active={riskMode ? 'risk' : 'situations'} onChange={fromSheet(setLayer)}
         tabs={[{ key: 'situations', label: 'Stories & alerts' }, { key: 'risk', label: 'How serious, by country' }]}
       />
+      {/* Phones: the radar's "Scan again" lives in the sheet, not on the short map (SPEC §11.4). */}
+      {isPhone && !showGlobe && !riskMode ? (
+        <Button compact className="sh-onmap sh-scan" onClick={fromSheet(() => setScanSignal((n) => n + 1))}>Scan again</Button>
+      ) : null}
+    </>
+  );
+  // Map key: the four crisis dots and the words; where room is short (phones, a desktop under 1180 px) a 44 px square with the
+  // dots only, named "Map key" for assistive tech.
+  const keyButton = (
       <Button
         ref={legendBtnRef}
         compact
@@ -837,10 +946,11 @@ export default function SituationHome() {
         onClick={() => setLegendPersist(!legendOpen)}
         aria-expanded={legendOpen}
         aria-controls="sh-legend-panel"
+        aria-label="Map key"
       >
-        {AXES.map((a) => <span key={a} className="sh-key-dot" style={{ background: `var(--hue-${a})` }} />)} Map key
+        {AXES.map((a) => <span key={a} className="sh-key-dot" style={{ background: `var(--hue-${a})` }} />)}
+        <span className="sh-key-word"> Map key</span>
       </Button>
-    </>
   );
 
   // The map itself (globe/radar + legend) is identical on desktop and the phone MAP tab — built
@@ -850,7 +960,7 @@ export default function SituationHome() {
       <div className="sh-mapinner">
         {/* Focus order (low, review): on the phone the controls render before the map itself so
             Tab reaches them before the map's own focusable content. */}
-        {isPhone ? <div className="sh-controls">{controls}</div> : null}
+        {isPhone ? <div className="sh-controls">{keyButton}</div> : null}
 
         {showGlobe ? (
           <Suspense fallback={<div className="sh-maploading" style={{ height: mapH }}><BootLoader variant="inline" /></div>}>
@@ -875,6 +985,7 @@ export default function SituationHome() {
             key={mapAttempt} onFirstDraw={onMapFirstDraw}
             situations={riskMode ? NO_ITEMS : situations} focusId={focusId}
             onSelect={select} onScan={markScanned} height={mapH} beamCards={!isPhone}
+            scanControl={!isPhone} scanSignal={scanSignal}
             shading={riskMode ? NO_ITEMS : mapShading} linkArcs={riskMode ? NO_ITEMS : linkArcs} storyFocusIso3={mapFocusIso3}
             onSelectCountry={selectStoryByCountry}
             onHoverCountry={(iso3, anchor) => mapPeek.openOnHover(iso3, anchor)}
@@ -916,6 +1027,8 @@ export default function SituationHome() {
             layer={layer}
             riskHiddenOld={countryRiskLayer.hiddenOld}
             linksNow={linkArcs.length}
+            lead={{ hue: lead ? crisisHueForCategory(lead.story.category) : null, on: lit }}
+            controls={isPhone ? switches : null}
           />
         ) : null}
       </div>
@@ -930,31 +1043,56 @@ export default function SituationHome() {
     <div className="sh-detail-foot"><Link to={countryHrefNow}>Open the country page →</Link></div>
   ) : null;
 
+  // Today's stories (first screen SPEC §3): the same props for the desktop column, the phone MAP card and the phone LIST.
+  const selectStoryId = useCallback((id) => selectStory({ threadId: id }), [selectStory]);
+  const listProps = {
+    rows, lead, noLead, status: listStatus, freshness: topicsFreshness, editionDay, pinsByStory: world ? pins.byStory : null,
+    focusId, activeId: storyParam, onSelectStory: fromColumn(selectStoryId), onSelectPin: fromColumn(select), peek: mapPeek, asOf: topicsAsOf,
+    short: !isPhone && shortViewport,
+  };
+  const redLines = world ? <RedAlertLines alerts={pins.red} focusId={focusId} onSelect={fromColumn(select)} /> : null;
+  // Phone ALERTS in the "How serious, by country" layer: a pin is a story-layer thing, so the layer switches back first.
+  // One address change (two calls would each start from the same old address).
+  const selectPinFromAlerts = useCallback((id) => {
+    if (!riskMode) { select(id); return; }
+    setLayerState(DEFAULT_LAYER);
+    try { localStorage.setItem('gp_map_layer', DEFAULT_LAYER); } catch { /* storage blocked */ }
+    setParams((p) => {
+      const n = new URLSearchParams(p);
+      n.delete('layer'); n.set('focus', id); n.delete('story'); n.delete('country');
+      return n;
+    }, { replace: true });
+  }, [riskMode, select, setParams]);
+  const otherAlertsProps = {
+    items: world ? pins.other : [], hiddenCount: alertStack.hiddenCount, note: alertNote, focusId, newIds, scannedIds,
+    onSelect: fromColumn(select), storyOf: storyOfAlert, failed: listStatus === 'failed',
+  };
+
   // The rail's content (desktop) and the sheet's body (phone) share the exact same branches —
   // only the situation/story detail's "back" affordance differs (the sheet has Collapse/Close).
   const railContent = focusMissing ? (
     <div className="sh-detail sh-gone">
-      <button className="sh-back" onClick={() => select(null)}>← All situations{openCount ? ` (${openCount})` : ''}</button>
-      <p className="sh-muted sh-gone-text">{GONE_TEXT} Browse the active situations instead.</p>
+      <button className="sh-back" onClick={closeAndReturn}>{BACK_TEXT}</button>
+      <p className="sh-muted sh-gone-text">{GONE_TEXT}</p>
     </div>
   ) : (storyMissing || storyUnavailable) ? (
     <div className="sh-detail sh-gone">
-      <button className="sh-back" onClick={() => selectStory(null)}>← All situations{openCount ? ` (${openCount})` : ''}</button>
+      <button className="sh-back" onClick={closeAndReturn}>{BACK_TEXT}</button>
       <p className="sh-muted sh-gone-text">{storyMissing ? STORY_GONE_TEXT : STORY_UNAVAILABLE_TEXT}</p>
     </div>
   ) : selected ? (
-    <SituationDetail selected={selected} fromStoryTitle={fromStoryTitle} fromStoryId={fromStoryId} ev={ev} isGdacs={isGdacs} m={m} affected={affected} detailStatus={detailStatus} activeCount={openCount} onBack={closeSelection} />
+    <SituationDetail selected={selected} fromStoryTitle={fromStoryTitle} fromStoryId={fromStoryId} ev={ev} isGdacs={isGdacs} m={m} affected={affected} detailStatus={detailStatus} onBack={closeAndReturn} />
   ) : selectedStory ? (
-    <StoryCard key={storyFocusId} topic={selectedStory} asOf={selectedStory.fromIndex ? null : topicsAsOf} activeCount={openCount} webThreads={webIndex?.threads || null} linked={cardLinks} onBack={() => selectStory(null)} />
+    <StoryCard key={storyFocusId} topic={selectedStory} asOf={selectedStory.fromIndex ? null : topicsAsOf} webThreads={webIndex?.threads || null} linked={cardLinks} onBack={closeAndReturn} />
   ) : countryParam ? (
     countryUnknown ? (
       <div className="sh-detail sh-gone">
-        <button className="sh-back" onClick={() => selectCountryName(null)}>← All situations{openCount ? ` (${openCount})` : ''}</button>
+        <button className="sh-back" onClick={closeAndReturn}>{BACK_TEXT}</button>
         <p className="sh-muted sh-gone-text">{unknownCountryText}</p>
       </div>
     ) : (
       <>
-        <CountryCardV2 key={countryParam} name={countryName} situations={open} onBack={() => selectCountryName(null)} />
+        <CountryCardV2 key={countryParam} name={countryName} situations={open} onBack={closeAndReturn} />
         {countryPageLink}
       </>
     )
@@ -964,10 +1102,9 @@ export default function SituationHome() {
       focusIso3={mapPeek.openId} onSelect={openCountryPage} peek={mapPeek}
     />
   ) : (
-    <HudIntelFeed
-      situations={situations} topics={topics} topicsAsOf={topicsAsOf} storyFocusId={storyFocusId}
-      onSelectStory={selectStory} peek={mapPeek} stories={editionStories}
-    />
+    <StoryList variant="column" {...listProps}>
+      <OtherAlerts {...otherAlertsProps} />
+    </StoryList>
   );
 
   const sheetBody = focusMissing ? (
@@ -975,9 +1112,9 @@ export default function SituationHome() {
   ) : (storyMissing || storyUnavailable) ? (
     <p className="sh-muted sh-gone-text">{storyMissing ? STORY_GONE_TEXT : STORY_UNAVAILABLE_TEXT}</p>
   ) : selected ? (
-    <SituationDetail selected={selected} fromStoryTitle={fromStoryTitle} fromStoryId={fromStoryId} ev={ev} isGdacs={isGdacs} m={m} affected={affected} detailStatus={detailStatus} activeCount={openCount} onBack={closeSelection} showBack={false} />
+    <SituationDetail selected={selected} fromStoryTitle={fromStoryTitle} fromStoryId={fromStoryId} ev={ev} isGdacs={isGdacs} m={m} affected={affected} detailStatus={detailStatus} onBack={closeSelection} showBack={false} />
   ) : selectedStory ? (
-    <StoryCard key={storyFocusId} topic={selectedStory} asOf={selectedStory.fromIndex ? null : topicsAsOf} activeCount={openCount} webThreads={webIndex?.threads || null} linked={cardLinks} onBack={closeSelection} />
+    <StoryCard key={storyFocusId} topic={selectedStory} asOf={selectedStory.fromIndex ? null : topicsAsOf} webThreads={webIndex?.threads || null} linked={cardLinks} onBack={closeSelection} />
   ) : countryParam ? (
     countryUnknown ? (
       <p className="sh-muted sh-gone-text">{unknownCountryText}</p>
@@ -1004,20 +1141,16 @@ export default function SituationHome() {
   const staleBanner = stale ? <div className="sh-banner">The situation feed hasn’t updated recently — showing the last known state.</div> : null;
 
   if (!isPhone) {
-    // R4a · desktop full-bleed console: the map is the page. HUD panels float
-    // over it — brief + alert stack on the left, sensor status + intel feed (or the selected
-    // card) on the right, the orientation line at the top of the free band, view controls
-    // at its bottom. Nothing below the fold: "About this map" opens the old fold as a drawer.
+    // R4a · desktop full-bleed console: the map is the page. One HUD column floats over its left (first screen SPEC §1): the
+    // Red official alert lines, then today's stories (the lead's card, the rows, the other alerts) or the selected detail,
+    // then Map summary and Data checks. The promise line sits at the top of the free band, view controls at its bottom.
+    // Nothing below the fold: "About this map" opens the old fold as a drawer. DOM order = Tab order: the column before the map.
     return (
-      <div className={`sh-root gp-console sh-console${stale ? ' sh-stale' : ''}`} style={{ '--sh-map-top': `${mapTop}px` }}>
+      <div className={`sh-root gp-console sh-console${stale ? ' sh-stale' : ''}`} style={{ '--sh-map-top': `${mapTop}px`, '--sh-viewbar-h': `${viewbarH}px` }}>
         <h1 className="sh-sr-only">Situation map — Global Perspectives</h1>
         <div className="sh-sr-only" role="status" aria-live="polite">{announcement}</div>
         {bootOverlay}
         {statusSlot ? createPortal(statusLine, statusSlot) : <div className="sh-status-inline">{statusLine}</div>}
-
-        <div className="sh-band" ref={bandRef}>
-          <div className="sh-mapwrap">{mapPane}</div>
-        </div>
 
         <div className="sh-topline" ref={toplineRef}>
           <OrientationBanner phone={kindsInKey} />
@@ -1025,26 +1158,17 @@ export default function SituationHome() {
         </div>
 
         <div className="sh-col sh-col-left">
-          {world ? (
-            <AlertStack
-              className="sh-alertstack"
-              items={alertStack.items} hiddenCount={alertStack.hiddenCount} focusId={focusId} newIds={newIds} scannedIds={scannedIds}
-              onSelect={select} emptyText={alertEmpty} note={alertNote} storyOf={storyOfAlert}
-            />
-          ) : null}
-          {/* SPEC §2: the situation brief folds into a closed row under the alerts; opened, it is the same panel. */}
+          {redLines}
+          <aside className="sh-rail">{railContent}</aside>
+          {/* SPEC §2: the situation brief folds into a closed row; opened, it is the same panel. */}
           <FoldRow className="sh-fold-brief" title="Map summary" hint="lead story and counts by level">
             <HudBriefPanel
               heading={worldDateLabel ? `Situation brief · ${worldDateLabel}` : 'Situation brief'}
               counts={world ? tierCounts : null}
               lede={worldUnavailable ? FEED_UNAVAILABLE_TEXT : (world ? lede : 'Loading the world…')}
-              lead={world ? lead : null} readingFallback={readingFallback}
+              lead={world ? briefLead : null} readingFallback={readingFallback}
             />
           </FoldRow>
-        </div>
-
-        <div className="sh-col sh-col-right">
-          <aside className="sh-rail">{railContent}</aside>
           {/* SPEC §2: sensor status folds into a closed row; its hint carries the two ages, the panel stays the same inside. */}
           {sensorRows.length ? (
             <FoldRow className="sh-fold-checks" title="Data checks" hint={dataChecksHint}>
@@ -1053,8 +1177,13 @@ export default function SituationHome() {
           ) : null}
         </div>
 
-        <div className="sh-viewbar" role="toolbar" aria-label="Map controls">
-          {controls}
+        <div className="sh-band" ref={bandRef}>
+          <div className="sh-mapwrap">{mapPane}</div>
+        </div>
+
+        <div className="sh-viewbar" role="toolbar" aria-label="Map controls" ref={viewbarRef}>
+          {switches}
+          {keyButton}
           <Button
             ref={aboutBtnRef} compact className="sh-onmap" onClick={() => setAboutOpen((v) => !v)}
             aria-expanded={aboutOpen} aria-controls="sh-about-panel"
@@ -1100,15 +1229,27 @@ export default function SituationHome() {
         tabs={[
           { key: 'map', label: 'Map' },
           { key: 'list', label: 'List' },
-          { key: 'alerts', label: 'Alerts', count: openCount || undefined },
+          { key: 'alerts', label: 'Alerts', count: (!riskMode && otherRowCount) || undefined },
         ]}
       />
 
       {phoneTab === 'map' ? (
         <div {...tabPanelProps('sh', 'map')} className="sh-phone-panel">
-          {/* The map first, so the MAP tab shows a map on its first screen (design round 8); Top stories follow. */}
+          {/* The map first, so the MAP tab shows a map on its first screen (design round 8); then the lead's card and a way to
+              the whole list (first screen SPEC §4). */}
           <div className="sh-mapwrap">{mapPane}</div>
-          <HudIntelFeed topics={topics} topicsAsOf={topicsAsOf} label="Top stories" directLimit={3} stories={editionStories} />
+          {redLines}
+          {/* The "How serious, by country" layer draws countries, not stories: no card; LIST holds the country list (SPEC §11.5). */}
+          {riskMode ? (
+            <Button className="sh-allstories" onClick={showList}>Countries by level →</Button>
+          ) : (
+            <>
+              <StoryList variant="lead" {...listProps} />
+              {listStatus === 'ready' && rows.length && topicsFreshness !== 'hidden' ? (
+                <Button className="sh-allstories" onClick={showList}>All {rows.length} {rows.length === 1 ? 'story' : 'stories'} →</Button>
+              ) : null}
+            </>
+          )}
           <FoldRow className="sh-fold-brief" title="Map summary" hint={hudSummary}>
             <div className="sh-lede">{worldUnavailable ? FEED_UNAVAILABLE_TEXT : (world ? lede : 'Loading the world…')}</div>
             <div className="sh-sub">Global news intelligence, scored and mapped.{world?.next_expected_at ? ` Next update ${fmtIn(world.next_expected_at)}.` : ''}</div>
@@ -1118,7 +1259,7 @@ export default function SituationHome() {
               {world?.next_expected_at && !stale ? <span className="sh-next"> · next {fmtIn(world.next_expected_at)}</span> : null}
             </div>
             <div className="sh-hud-row">
-              {world ? <HudBriefPanel counts={tierCounts} lead={lead} readingFallback={readingFallback} /> : null}
+              {world ? <HudBriefPanel counts={tierCounts} lead={briefLead} readingFallback={readingFallback} /> : null}
               {sensorRows.length ? <HudSensorPanel rows={sensorRows} /> : null}
             </div>
           </FoldRow>
@@ -1138,25 +1279,24 @@ export default function SituationHome() {
         </div>
       ) : phoneTab === 'list' ? (
         <div {...tabPanelProps('sh', 'list')} className="sh-phone-panel">
+          {redLines}
           {riskMode ? (
             <HudCountryRiskFeed
               drawn={countryRiskLayer.drawn} hiddenOld={countryRiskLayer.hiddenOld} loading={countryRiskLayer.loading}
               focusIso3={mapPeek.openId} onSelect={openCountryPage} peek={mapPeek}
             />
           ) : (
-            <HudIntelFeed
-              situations={situations} topics={topics} topicsAsOf={topicsAsOf} storyFocusId={storyFocusId}
-              onSelectStory={selectStory} peek={mapPeek}
-            />
+            <StoryList variant="list" {...listProps} />
           )}
         </div>
       ) : (
         <div {...tabPanelProps('sh', 'alerts')} className="sh-phone-panel">
-          {/* R4a: the ALERTS tab reuses the desktop alert stack's cards. */}
+          {/* The pins that belong to no story of the list (the stories' own pins are in their rows on LIST). */}
+          {redLines}
           {world ? (
-            <AlertStack
-              items={alertStack.items} hiddenCount={alertStack.hiddenCount} focusId={focusId} newIds={newIds} scannedIds={scannedIds}
-              onSelect={select} emptyText={alertEmpty} note={alertNote} storyOf={storyOfAlert}
+            <OtherAlerts
+              {...otherAlertsProps} folded={false} onSelect={selectPinFromAlerts}
+              emptyText={alertStack.items.length ? ALL_IN_STORIES_TEXT : alertEmpty}
             />
           ) : (
             worldUnavailable ? <p className="sh-muted">{FEED_UNAVAILABLE_TEXT}</p> : <BootLoader variant="inline" className="gp-boot--tight" label="Loading alerts" text="Loading alerts" />

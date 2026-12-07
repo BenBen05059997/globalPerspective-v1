@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "builtFrom": {
-    "factsThrough": "2026-11-18",
+    "factsThrough": "2026-12-06",
     "readingsThrough": null
   },
   "threadId": "thread-fixture-freight-rates",
@@ -19,10 +19,10 @@
   "riskScore": null,
   "riskAt": null,
   "tierReason": "no analysis yet",
-  "lastFactAt": "2026-11-18T01:00:00.000Z",
-  "lastEntryAt": "2026-11-18T01:00:00.000Z",
+  "lastFactAt": "2026-12-06T01:00:00.000Z",
+  "lastEntryAt": "2026-12-06T01:00:00.000Z",
   "category": "economy",
-  "born": "2026-11-16",
+  "born": "2026-12-04",
   "themeId": null,
   "aliasOf": null,
   "actorIds": [],
@@ -34,13 +34,13 @@
   "stepDays": 2,
   "firstStep": {
     "eventId": "fx-d1",
-    "date": "2026-11-16",
+    "date": "2026-12-04",
     "title": "Fixture: test freight index holds steady",
     "role": "start"
   },
   "newestStep": {
     "eventId": "124c252ab0548cba45d6cac61a482117fce4a151",
-    "date": "2026-11-18",
+    "date": "2026-12-06",
     "title": "Fixture: test freight index edges up",
     "role": "move",
     "sourceCount": 1
@@ -48,8 +48,8 @@
   "entries": [
     {
       "eventId": "fx-d1",
-      "date": "2026-11-16",
-      "at": "2026-11-16T09:00:00.000Z",
+      "date": "2026-12-04",
+      "at": "2026-12-04T09:00:00.000Z",
       "precision": "exact",
       "title": "Fixture: test freight index holds steady",
       "summary": null,
@@ -73,8 +73,8 @@
     },
     {
       "eventId": "124c252ab0548cba45d6cac61a482117fce4a151",
-      "date": "2026-11-18",
-      "at": "2026-11-18T01:00:00.000Z",
+      "date": "2026-12-06",
+      "at": "2026-12-06T01:00:00.000Z",
       "precision": "exact",
       "title": "Fixture: test freight index edges up",
       "summary": null,

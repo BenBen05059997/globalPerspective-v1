@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "builtFrom": {
-    "factsThrough": "2026-11-18",
+    "factsThrough": "2026-12-06",
     "readingsThrough": null
   },
   "threadId": "thread-fixture-harbour-plan",
@@ -22,11 +22,11 @@
       "cited": [
         {
           "topicId": "fx-e6-topic",
-          "date": "2026-11-17",
+          "date": "2026-12-05",
           "title": "Fixture: harbour plan passes its first reading"
         }
       ],
-      "generatedAt": "2026-11-17T05:00:00.000Z",
+      "generatedAt": "2026-12-05T05:00:00.000Z",
       "model": "fixture-model"
     },
     {
@@ -42,11 +42,11 @@
       "cited": [
         {
           "topicId": "fx-u1-topic",
-          "date": "2026-11-03",
+          "date": "2026-11-21",
           "title": "Fixture: port workers stage a test strike"
         }
       ],
-      "generatedAt": "2026-11-17T05:00:00.000Z",
+      "generatedAt": "2026-12-05T05:00:00.000Z",
       "model": "fixture-model"
     }
   ],
@@ -64,7 +64,7 @@
       {
         "iso3": "NZL",
         "country": "New Zealand",
-        "generatedAt": "2026-11-17T05:00:00.000Z",
+        "generatedAt": "2026-12-05T05:00:00.000Z",
         "nodes": 3
       }
     ],

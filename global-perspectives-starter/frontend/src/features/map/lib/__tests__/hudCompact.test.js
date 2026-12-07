@@ -16,6 +16,11 @@ describe('hudCompactSummary (M7)', () => {
     expect(summary).toBe('quiet · news live');
   });
 
+  it('says the feed is unavailable (never "quiet") when the map file failed, and "loading" while it is on its way', () => {
+    expect(hudCompactSummary(null, [], null, true)).toBe('situation feed unavailable');
+    expect(hudCompactSummary(null, [], null, false)).toBe('loading');
+  });
+
   it('never says "news live" once analysis is paused', () => {
     const tierCounts = { high: 1, elevated: 0, moderate: 0, low: 0 };
     const paused = { beyondLookback: true, text: 'no analysis in the last 30 days' };

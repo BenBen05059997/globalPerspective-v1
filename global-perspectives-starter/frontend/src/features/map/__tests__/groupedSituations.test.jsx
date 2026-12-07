@@ -1,6 +1,6 @@
 // Grouped news situations (tracker NEWS_GROUPING): one situation carries the ids and threads of the
 // stories it absorbed (`aliases[]`, `threadIds[]`) and lists their other titles (`also_reported_as[]`).
-// Old ?focus= and ?story= links still land on it, Alerts shows it once, and the card shows
+// Old ?focus= and ?story= links still land on it, the alert list shows it once, and the card shows
 // "Also reported as" collapsed by default (nothing when empty).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
@@ -54,12 +54,12 @@ describe('grouped situations — pure lookups', () => {
     expect(situationForThread(WORLD.situations, 'thread-b').id).toBe(GROUPED.id);
     expect(situationForThread(WORLD.situations, 'thread-none')).toBeNull();
   });
-  it('Alerts keeps a separate row for a situation that only shares a thread through threadIds[]', () => {
+  it('the alert list keeps a separate pin for a situation that only shares a thread through threadIds[]', () => {
     const other = { ...LONE, id: 'news#USA#thread-b', threadId: 'thread-b', last_change_at: '2026-11-01T00:00:00.000Z', tier: 'moderate' };
     const { items } = alertStackItems([GROUPED, other, LONE], Date.parse('2026-11-03T06:00:00Z'));
     expect(items.map((s) => s.id).sort()).toEqual([GROUPED.id, LONE.id, other.id].sort());
   });
-  it('Intel drops a topic whose thread a grouped situation carries in threadIds[]', () => {
+  it('the map shading drops a topic whose thread a grouped situation carries in threadIds[]', () => {
     const topics = [{ topicId: 't1', threadId: 'thread-b', title: 'x' }, { topicId: 't2', threadId: 'thread-z', title: 'y' }];
     expect(topicsWithoutSituation(topics, WORLD.situations).map((t) => t.topicId)).toEqual(['t2']);
   });

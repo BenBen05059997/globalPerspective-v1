@@ -11,7 +11,7 @@ import { textureUrl, spinStep, spinControlState, globeZoomForHeight, globeFitFra
 import {
   ICON_MAPPING, CORNER_SIZE, BRACKET_GAP, diamondSize, bracketCorners, getIconAtlas,
 } from '@/shared/map/globeIcons.js';
-import { canvasMeasure, placeMapLabels } from '@/shared/map/mapLabels.js';
+import { canvasMeasure, placeMapLabels, SHORT_MAP_PX } from '@/shared/map/mapLabels.js';
 import { GLOBE_HORIZON } from '@/shared/map/globeHorizon.js';
 import { statusGlyph } from '@/shared/lib/statusGlyph.js';
 import { CRISIS_RGB } from '@/shared/lib/crisisHue.js';
@@ -21,7 +21,7 @@ import '@/shared/map/mapKit.css';
 import { pulseSet, MOTION_BUDGET } from '@/shared/map/pulse.js';
 import { gdacsLevelBadge } from '@/shared/map/gdacsLevel.js';
 import {
-  tierSize, markerKind, situationFreshness, freshnessLook, desaturateRgb, hexToRgb,
+  tierSize, markerKind, situationFreshness, freshnessLook, desaturateRgb, hexToRgb, shadeStrength,
 } from '@/shared/map/legend.js';
 
 // M3 · night-lights globe (operator's option B) — NASA Black Marble, taken from the MIT-licensed
@@ -243,7 +243,8 @@ export default function SituationMap3D({
 
   // Country shading (H2, M5a): a story with no exact place shades its country instead of getting
   // a made-up pin. `shading` entries are pre-computed upstream (storyShading.js) and already
-  // exclude stories that have a real situation pin or no resolvable ISO3.
+  // exclude stories that have a real situation pin or no resolvable ISO3. The lead story's countries
+  // carry a `strength` (leadLighting.js): brightness only, scaled by legend.shadeStrength.
   const countryAnchor = useCallback((x, y) => {
     const rect = wrapRef.current?.getBoundingClientRect();
     if (!rect) return null;
@@ -252,15 +253,15 @@ export default function SituationMap3D({
   const storyShadeFeatures = useMemo(() => (shading || []).map((e) => {
     const feat = iso3Feature(e.iso3);
     if (!feat) return null;
-    return { ...feat, properties: { ...feat.properties, __iso3: e.iso3, __count: e.count, __dim: e.dim, __rgb: rgbOf(e.crisisType) } };
+    return { ...feat, properties: { ...feat.properties, __iso3: e.iso3, __count: e.count, __dim: e.dim, __k: shadeStrength(e.strength), __rgb: rgbOf(e.crisisType) } };
   }).filter(Boolean), [shading]);
   const storyShadeLayer = useMemo(() => (
     storyShadeFeatures.length
       ? new GeoJsonLayer({
         id: 'story-shade', data: storyShadeFeatures, stroked: true, filled: true, pickable: true,
-        getFillColor: (f) => [...f.properties.__rgb, f.properties.__dim ? 26 : 46],
-        getLineColor: (f) => (f.properties.__iso3 === storyFocusIso3 ? [...OUTLINE_RGB, 230] : [...f.properties.__rgb, 130]),
-        getLineWidth: (f) => (f.properties.__iso3 === storyFocusIso3 ? 2.5 : 1),
+        getFillColor: (f) => [...f.properties.__rgb, Math.round((f.properties.__dim ? 26 : 46) * f.properties.__k.fill)],
+        getLineColor: (f) => (f.properties.__iso3 === storyFocusIso3 ? [...OUTLINE_RGB, 230] : [...f.properties.__rgb, Math.min(255, Math.round(130 * f.properties.__k.line))]),
+        getLineWidth: (f) => (f.properties.__iso3 === storyFocusIso3 ? 2.5 : f.properties.__k.width ?? 1),
         lineWidthUnits: 'pixels', lineWidthMinPixels: 1,
         onClick: (info) => info.object && onSelectCountry && onSelectCountry(info.object.properties.__iso3),
         onHover: (info) => {
@@ -601,7 +602,7 @@ export default function SituationMap3D({
   // Project labels into the same pixel space as the canvas. Match the marker horizon
   // test so names on the far side never show through the globe.
   const labels = (() => {
-    if (dims.width <= 1 || (!focusId && !labelIds.length)) return [];
+    if (dims.width <= 1 || height < SHORT_MAP_PX || (!focusId && !labelIds.length)) return [];
     const viewport = new GlobeViewport({ ...viewStateRef.current, ...dims });
     const { cameraPosition } = viewport;
     const obstacles = marks.flatMap((m) => {
@@ -633,7 +634,11 @@ export default function SituationMap3D({
     };
   }, []);
 
-  return (
+  // The imagery credit is a required attribution: on the short map it goes on one line under the map
+  // instead of over the globe (first-screen SPEC 11.4).
+  const short = height < SHORT_MAP_PX;
+  const credit = 'Earth at night: NASA Black Marble';
+  const globe = (
     <div className="sm-wrap" style={{ height }} ref={wrapRef} onPointerDownCapture={(e) => pointersDown.current.add(e.pointerId)}>
       <DeckGL
         ref={deckRef}
@@ -670,7 +675,7 @@ export default function SituationMap3D({
         </svg>
       ) : null}
       <div className="sm-globe-foot">
-        <span className="sm-attrib">Earth at night: NASA Black Marble</span>
+        {short ? null : <span className="sm-attrib">{credit}</span>}
         {(() => {
           const sc = spinControlState(reduceMotion, spinOn);
           return (
@@ -685,4 +690,5 @@ export default function SituationMap3D({
       </div>
     </div>
   );
+  return short ? <>{globe}<p className="sm-attrib-under">{credit}</p></> : globe;
 }

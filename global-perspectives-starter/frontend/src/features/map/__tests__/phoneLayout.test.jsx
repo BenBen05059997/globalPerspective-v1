@@ -1,6 +1,6 @@
-// M7 phone pattern (P1): under 900px, /map shows one tab switch — MAP (radar, default) · LIST ·
-// ALERTS — instead of the desktop map+rail grid. Selecting a situation from LIST switches to MAP
-// and opens the detail as a bottom sheet at the half stop.
+// M7 phone pattern (P1): under 900px, /map shows one tab switch — MAP (radar, default) · LIST (today's stories) ·
+// ALERTS (the alerts of no story) — instead of the desktop console. Selecting from LIST or ALERTS switches to MAP
+// and opens the detail as a bottom sheet at the half stop. (The first screen on phones, real data: firstScreenPhone.)
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -33,7 +33,7 @@ vi.mock('@/shared/hooks/useDailyBrief.js', () => ({
 }));
 
 vi.mock('@/shared/data/useGeminiTopics.js', () => ({
-  useGeminiTopics: () => ({ topics: [], loading: false, error: null, isStale: false, updatedAt: null, generatedDate: null }),
+  useGeminiTopics: () => ({ topics: [], settled: true, loading: false, error: null, isStale: false, updatedAt: '2026-09-26T04:00:00Z', generatedDate: null }),
 }));
 
 // Deterministic "phone" — the harness can't shrink jsdom's window, so SituationHome reads its
@@ -71,23 +71,23 @@ describe('map console — phone layout (M7)', () => {
     expect(document.querySelector('.sheet')).not.toBeInTheDocument();
   });
 
-  it('LIST tab shows the stories feed full width (no situations) with no map/sheet', async () => {
+  it('LIST tab shows today\'s stories full width (no alert of no story) with no map/sheet', async () => {
     await renderHome();
     fireEvent.click(screen.getByRole('tab', { name: /^list$/i }));
     expect(screen.getByRole('tab', { name: /^list$/i })).toHaveAttribute('aria-selected', 'true');
     const panel = screen.getByRole('tabpanel');
-    expect(within(panel).getByLabelText('Intel feed')).toBeInTheDocument();
+    expect(within(panel).getByRole('region', { name: /Today’s stories/ })).toBeInTheDocument();
     expect(within(panel).queryByText('Mexico — tropical cyclone')).not.toBeInTheDocument();
     expect(document.querySelector('.sh-mapinner')).not.toBeInTheDocument();
   });
 
-  it('ALERTS tab shows situations with an honest empty line when there are none', async () => {
+  it('ALERTS tab shows the alerts that belong to no story, under its own header', async () => {
     await renderHome();
     fireEvent.click(screen.getByRole('tab', { name: /alerts/i }));
     expect(screen.getByRole('tab', { name: /alerts/i })).toHaveAttribute('aria-selected', 'true');
     const panel = screen.getByRole('tabpanel');
     expect(within(panel).getByText('Mexico — tropical cyclone')).toBeInTheDocument();
-    expect(screen.getByLabelText('Alerts')).toBeInTheDocument();
+    expect(within(panel).getByRole('heading', { level: 2, name: /Other alerts on the map/ })).toBeInTheDocument();
   });
 
   it('the ALERTS tab badge is the number of rows its list shows', async () => {

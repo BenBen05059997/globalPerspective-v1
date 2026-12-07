@@ -24,6 +24,7 @@ import BootLoader from '@/shared/ui/boot/BootLoader.jsx';
 import { freshnessState } from '@/shared/lib/freshness.js';
 import { storyHref } from '@/shared/lib/links.js';
 import EntityLink from '@/shared/ui/EntityLink.jsx';
+import { StoryName, storyName } from '@/shared/ui/StoryCard.jsx';
 import LinkSign from '@/shared/ui/LinkSign.jsx';
 import { useLinksView } from '@/shared/api/linksView.js';
 import { pairPlaces, signEligible } from '@/shared/lib/linkLine.js';
@@ -45,7 +46,7 @@ function Mentions({ text, known }) {
     : <span key={i}>{seg.text}</span>));
 }
 
-export default function StoryCard({ topic, asOf, onBack, activeCount = 0, webThreads = null, linked = null }) {
+export default function StoryCard({ topic, asOf, onBack, webThreads = null, linked = null }) {
   const { loading, summary, analysis, summaryError, analysisError } = useStoryCardData(topic);
   const known = useMemo(() => knownStoryTitles(webThreads, topic?.threadId || null), [webThreads, topic?.threadId]);
   // The story's own links view (one cached GET, the story page's key) holds the places of every pair the sign shows.
@@ -55,6 +56,8 @@ export default function StoryCard({ topic, asOf, onBack, activeCount = 0, webThr
   // F1.7 (review R2): show the topic's real category word (e.g. "climate", "energy") — the
   // crisis-type mapping stays for the hue dot only (CategoryTag), never as the visible label.
   const category = topic.category ? String(topic.category) : null;
+  // The story's name with its MODEL JUDGMENT tag when today's stamp has one (as every list and the lead card show it).
+  const name = storyName(topic.name, topic.title);
   const primaryCountry = topic.primaryCountry || (Array.isArray(topic.regions) ? topic.regions[0] : null);
   // F2.18: `asOf` is the whole feed batch's date, shared by every topic — showing it as "updated"
   // on one story implies a per-story check that never happened. Prefer a real per-topic date when
@@ -85,7 +88,7 @@ export default function StoryCard({ topic, asOf, onBack, activeCount = 0, webThr
 
   return (
     <div className="sh-detail sc-card">
-      <button className="sh-back" onClick={onBack}>← All{activeCount ? ` (${activeCount})` : ''}</button>
+      <button className="sh-back" onClick={onBack}>← Today’s stories</button>
 
       <div className="sc-head">
         <div className="sc-head-row">
@@ -94,7 +97,7 @@ export default function StoryCard({ topic, asOf, onBack, activeCount = 0, webThr
           {ownDateLabel ? <span className="sc-updated">updated {ownDateLabel}</span> : feedDateLabel ? <span className="sc-updated">stories from {feedDateLabel}</span> : null}
           {isOlder ? <span className="sh-older">older</span> : null}
         </div>
-        <h2 className="sc-title">{topic.title}</h2>
+        <h2 className="sc-title">{name ? <StoryName name={name} /> : topic.title}</h2>
       </div>
 
       {loading ? (

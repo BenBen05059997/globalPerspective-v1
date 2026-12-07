@@ -42,6 +42,11 @@ export function topicsPayload(view, now = Date.now()) {
       // edition's counts by kind come here. Absent until newsStoryRecord stamps them: the page then shows none of those lines.
       stories: view.stories && typeof view.stories === 'object' ? view.stories : null,
       roles: latest.roles && typeof latest.roles === 'object' ? latest.roles : null,
+      // The home page's first screen (CONTRACT `firstScreen`: lead and order), the view's own build time (the edition day), and
+      // the story of every thread the view's entries carry (an alert whose thread was merged away still finds its story).
+      firstScreen: view.firstScreen && typeof view.firstScreen === 'object' ? view.firstScreen : null,
+      viewUpdatedAt: view.updatedAt || null,
+      threadStories: Object.fromEntries(view.entries.filter((e) => e.threadId && e.storyId).map((e) => [e.threadId, e.storyId])),
     },
   };
 }

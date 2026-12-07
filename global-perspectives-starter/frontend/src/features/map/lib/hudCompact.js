@@ -5,11 +5,14 @@ import { TIER_LABEL } from '@/shared/lib/situationLabels.js';
 
 const TIERS = ['high', 'elevated', 'moderate', 'low'];
 
-export function hudCompactSummary(tierCounts, sensorRows, paused) {
+// `tierCounts` null = the map file has not arrived: "loading", or, once it failed (`unavailable`), "situation feed unavailable",
+// so the hint never says "quiet" about a map it could not read.
+export function hudCompactSummary(tierCounts, sensorRows, paused, unavailable = false) {
   const counts = tierCounts || {};
   const openCount = TIERS.reduce((n, t) => n + (counts[t] || 0), 0);
   const leadTier = TIERS.find((t) => counts[t] > 0);
-  const headline = leadTier ? `${counts[leadTier]} ${(TIER_LABEL[leadTier] || leadTier).toLowerCase()}` : (openCount ? `${openCount} open` : 'quiet');
+  const headline = !tierCounts ? (unavailable ? 'situation feed unavailable' : 'loading')
+    : leadTier ? `${counts[leadTier]} ${(TIER_LABEL[leadTier] || leadTier).toLowerCase()}` : (openCount ? `${openCount} open` : 'quiet');
 
   const bits = [headline];
   const gdacs = (sensorRows || []).find((r) => r.key === 'gdacs');

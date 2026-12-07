@@ -25,7 +25,10 @@ describe('topics', () => {
     expect(got.data.topics.every((t) => t.urgency && typeof t.x_trending === 'boolean' && t.primaryCountry)).toBe(true);
     const { topics: _a, ...gotRun } = got.data;
     const { topics: _b, ...wantRun } = want.data;
-    expect(gotRun).toEqual({ ...wantRun, activatedAt: undefined, updatedAt: wantRun.updatedAt, stories: null, roles: null });
+    expect(gotRun).toEqual({
+      ...wantRun, activatedAt: undefined, updatedAt: wantRun.updatedAt, stories: null, roles: null,
+      firstScreen: null, viewUpdatedAt: view.updatedAt, threadStories: {},
+    });
   });
   it('passes the builder stamps through: role and storyId on each topic, the stories map and latest.roles', () => {
     const stampedView = clone(view);
@@ -36,6 +39,17 @@ describe('topics', () => {
     expect(out.data.topics.every((t) => t.role === 'move' && t.storyId === 'thread-s')).toBe(true);
     expect(out.data.stories).toEqual(stampedView.stories);
     expect(out.data.roles).toEqual(stampedView.latest.roles);
+  });
+  it('passes the first screen through, with the view\'s build time and the story of each entry\'s thread', () => {
+    const stampedView = clone(view);
+    stampedView.entries.forEach((e, i) => { e.storyId = i ? 'thread-s' : null; });
+    stampedView.firstScreen = { leadId: 'thread-s', order: ['thread-s'] };
+    const out = topicsPayload(stampedView, NOW);
+    expect(out.data.firstScreen).toEqual(stampedView.firstScreen);
+    expect(out.data.viewUpdatedAt).toBe(stampedView.updatedAt);
+    const withThread = stampedView.entries.slice(1).filter((e) => e.threadId);
+    expect(Object.keys(out.data.threadStories)).toHaveLength(new Set(withThread.map((e) => e.threadId)).size);
+    expect(Object.values(out.data.threadStories).every((v) => v === 'thread-s')).toBe(true);
   });
   it('the envelope: success, cached, stale (older than the 9 h limit), asOf', () => {
     expect([got.success, got.cached, got.stale, got.asOf]).toEqual([want.success, want.cached, want.stale, want.asOf]);

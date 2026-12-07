@@ -4,6 +4,11 @@ import { reportAnalysisAt } from '@/shared/lib/analysisFreshness';
 
 const CACHE_KEY = 'gemini_topics_cache_v2';
 const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+const NO_EDITION = { stories: null, roles: null, firstScreen: null, viewUpdatedAt: null, threadStories: null };
+const editionOf = (d) => ({
+  stories: d?.stories || null, roles: d?.roles || null, firstScreen: d?.firstScreen || null,
+  viewUpdatedAt: d?.viewUpdatedAt || null, threadStories: d?.threadStories || null,
+});
 
 export function useGeminiTopics() {
   const [topics, setTopics] = useState([]);
@@ -12,8 +17,9 @@ export function useGeminiTopics() {
   const [isStale, setIsStale] = useState(false);
   const [updatedAt, setUpdatedAt] = useState(null);
   const [generatedDate, setGeneratedDate] = useState(null);
-  // The edition's story stamps (`stories` by storyId, `roles` counts by kind); null until the builder stamps them.
-  const [edition, setEdition] = useState({ stories: null, roles: null });
+  // The edition's story stamps (`stories` by storyId, `roles` counts by kind), the home page's `firstScreen` (lead and order),
+  // the view's own build time and the story of each entry's thread; null until the builder stamps them (or on the fallback path).
+  const [edition, setEdition] = useState(NO_EDITION);
   const [hasNewData, setHasNewData] = useState(false);
   // true once a load attempt has finished (success or failure) — lets a caller tell "still
   // fetching" from "fetched, nothing came back" (the map's boot sensors need that).
@@ -35,7 +41,7 @@ export function useGeminiTopics() {
           setTopics(list);
           setUpdatedAt(cached?.updatedAt || null);
           setGeneratedDate(cached?.generatedDate || null);
-          setEdition({ stories: cached?.stories || null, roles: cached?.roles || null });
+          setEdition(editionOf(cached));
           reportAnalysisAt('topics', cached?.updatedAt);
           setIsStale(!isFresh);
           hadCachedTopics = true;
@@ -56,7 +62,7 @@ export function useGeminiTopics() {
       setIsStale(Boolean(data?.stale));
       setUpdatedAt(data?.updatedAt || null);
       setGeneratedDate(data?.generatedDate || null);
-      setEdition({ stories: data?.stories || null, roles: data?.roles || null });
+      setEdition(editionOf(data));
       reportAnalysisAt('topics', data?.updatedAt);
       setHasNewData(false);
       try {
@@ -67,8 +73,7 @@ export function useGeminiTopics() {
             timestamp: Date.now(),
             updatedAt: data?.updatedAt || null,
             generatedDate: data?.generatedDate || null,
-            stories: data?.stories || null,
-            roles: data?.roles || null,
+            ...editionOf(data),
           })
         );
       } catch {
@@ -108,5 +113,5 @@ export function useGeminiTopics() {
     return () => clearInterval(intervalId);
   }, [updatedAt]);
 
-  return { topics, loading, error, settled, refetch: loadTopics, isStale, updatedAt, generatedDate, hasNewData, stories: edition.stories, roles: edition.roles };
+  return { topics, loading, error, settled, refetch: loadTopics, isStale, updatedAt, generatedDate, hasNewData, ...edition };
 }

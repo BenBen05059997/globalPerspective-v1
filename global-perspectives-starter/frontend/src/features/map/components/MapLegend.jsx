@@ -7,7 +7,7 @@ import { CRISIS_HUE } from '@/shared/lib/crisisHue.js';
 import { TOKENS } from '@/shared/styles/tokens.js';
 import { TIER_LABEL } from '@/shared/lib/situationLabels.js';
 import { AXES, AXIS_LABELS } from '@/shared/lib/riskTiers.js';
-import { tierSize, TIERS, markerHex } from '@/shared/map/legend.js';
+import { tierSize, TIERS, markerHex, shadeStrength } from '@/shared/map/legend.js';
 import { outlineForTier } from '@/shared/map/countryRiskLayer.js';
 import { MOTION_BUDGET } from '@/shared/map/pulse.js';
 import Button from '@/shared/ui/Button.jsx';
@@ -33,8 +33,15 @@ function SoftDotMark({ color = CRISIS_HUE.political }) {
     </Swatch>
   );
 }
-function WashMark({ color = CRISIS_HUE.political }) {
-  return <Swatch><path d="M3 7L9 3L17 4L20 11L16 19L7 19L3 13Z" fill={color} fillOpacity="0.22" stroke={color} strokeOpacity="0.5" /></Swatch>;
+// A country wash; `strength` ('strong' | 'faint') draws it with the maps' own multipliers (legend.shadeStrength), so the key and
+// the lit lead story agree.
+function WashMark({ color = CRISIS_HUE.political, strength = null }) {
+  const k = shadeStrength(strength);
+  return (
+    <Swatch>
+      <path d="M3 7L9 3L17 4L20 11L16 19L7 19L3 13Z" fill={color} fillOpacity={Math.min(1, 0.22 * k.fill)} stroke={color} strokeOpacity={Math.min(1, 0.5 * k.line)} strokeWidth={k.width} />
+    </Swatch>
+  );
 }
 function BracketsMark() {
   return (
@@ -85,6 +92,8 @@ function OutlineMark({ width, double }) {
 }
 
 /**
+ * lead: { hue, on } — the lead story's crisis hue and whether the map lights it now (nothing selected); null: the row is dimmed.
+ * controls: on a phone, the map's Globe | Radar and layer switches, drawn at the top of the key (they do not float on the map).
  * present: { kinds:Set('alert'|'situation'|'story'), tiers:Set, fresh:Set(state),
  *            axes:Set, neutral:boolean }
  * layer: 'situations' (default) | 'risk' — in COUNTRY RISK mode the Key describes exactly that
@@ -93,7 +102,7 @@ function OutlineMark({ width, double }) {
  */
 export default function MapLegend({
   id = 'sh-legend-panel', present, hiddenCount = 0, storiesOlderLabel = null, onClose,
-  layer = 'situations', riskHiddenOld = 0, linksNow = 0, kinds = false,
+  layer = 'situations', riskHiddenOld = 0, linksNow = 0, kinds = false, lead = null, controls = null,
 }) {
   const has = (set, k) => !!set && set.has(k);
 
@@ -101,6 +110,7 @@ export default function MapLegend({
     return (
       <div id={id} className="sh-legend sh-legend-open" role="region" aria-label="How to read the country risk map">
         <Button variant="icon" className="sh-legend-close" onClick={onClose} label="Close">×</Button>
+        {controls ? <div className="sh-legend-controls">{controls}</div> : null}
         <div className="sh-legrow">
           <b>Colour = worst-axis crisis type</b>
           {AXES.map((a) => (
@@ -136,6 +146,7 @@ export default function MapLegend({
   return (
     <div id={id} className="sh-legend sh-legend-open" role="region" aria-label="How to read the map">
       <Button variant="icon" className="sh-legend-close" onClick={onClose} label="Close">×</Button>
+      {controls ? <div className="sh-legend-controls">{controls}</div> : null}
       {/* `kinds`: on a phone the Map box is the sentence only, so the kind chips are read here (design round 8). */}
       {kinds ? <div className="sh-legrow"><b>Story kinds</b><KindKey /></div> : null}
       <div className="sh-legrow">
@@ -144,6 +155,12 @@ export default function MapLegend({
         <Item on={has(present?.kinds, 'situation')} mark={<SoftDotMark />}>News situation · approximate place</Item>
         <Item on={has(present?.kinds, 'story')} mark={<WashMark />} note={storiesOlderLabel || undefined}>Shaded country · story with no exact place</Item>
         <Item mark={<BracketsMark />}>Selected</Item>
+      </div>
+      <div className="sh-legrow">
+        <b>Lead story</b>
+        <Item on={!!lead?.on} mark={<WashMark color={lead?.hue || GREY} strength="strong" />}>Strong · where its newest step happened</Item>
+        <Item on={!!lead?.on} mark={<WashMark color={lead?.hue || GREY} strength="faint" />}>Faint · its other countries</Item>
+        <span className="sh-leg"><i>other stories are dimmed while it is shown</i></span>
       </div>
       <div className="sh-legrow">
         <b>Colour = crisis type</b>

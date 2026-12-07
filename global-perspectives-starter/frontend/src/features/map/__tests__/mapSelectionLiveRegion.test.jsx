@@ -63,11 +63,11 @@ describe('map console — selection live region (F2.12)', () => {
     expect(live).toBeInTheDocument();
     expect(live.textContent).toBe('');
 
-    const feedRow = document.querySelector('.al-list li button');
-    fireEvent.click(feedRow);
+    const alertRow = document.querySelector('.sh-otheralerts .al-list li button');
+    fireEvent.click(alertRow);
     expect(live.textContent).toBe('Selected: Mexico — tropical cyclone');
 
-    fireEvent.click(screen.getByRole('button', { name: /all situations/i }));
+    fireEvent.click(screen.getByRole('button', { name: /today’s stories/i }));
     expect(live.textContent).toBe('Selection cleared');
   });
 });

@@ -2,14 +2,16 @@
 //   ?focus=<situation id>   a situation by its id, or by an old id it absorbed (`aliases[]`: news
 //                           situations are keyed `news#<ISO3>#<threadId>` since L2-JOINS; the tracker
 //                           keeps the per-story ids they replaced so old links still land)
-//   ?story=<threadId>       today's topic with that thread (or topic) id; else the situation that
-//                           carries the thread; else the thread in the story-web index
+//   ?story=<threadId>       today's topic with that thread (or topic) id, or today's story with that
+//                           story id (an item's `storyId`, else its stamp in today.json `stories`);
+//                           else the situation that carries the thread; else the thread in the story-web index
 //                           (`web_index.threads[threadId]`: title + places), shown as a story card
 //   ?country=<ISO3 | name>  the country (resolveCountry / parentCountry), flown to and outlined
 // Pure: no fetches, no React.
 import { parentCountry, COUNTRIES } from '@/shared/lib/countries.js';
 import { crisisHueForCategory } from '@/shared/lib/crisisHue.js';
 import { threadKeys } from '@/features/map/lib/threadKeys.js';
+import { iso3Name } from '@/shared/lib/situationLabels.js';
 
 /** The situation a ?focus= id names: its own id, else the situation that absorbed it. */
 export function situationForFocus(situations, focus) {
@@ -19,10 +21,30 @@ export function situationForFocus(situations, focus) {
     || null;
 }
 
-/** Today's topic a ?story= id names (thread id, or the topic id of an unthreaded topic). */
-export function topicForStory(topics, storyId) {
+/** A story stamp of today.json (`stories[storyId]`) as the topic shape the story card, the peek and the map read: the newest
+ *  step's country first in `iso3`. Nothing is added that the stamp does not hold. */
+export function stampTopic(storyId, story) {
+  if (!storyId || !story?.title) return null;
+  const primary = story.newestStep?.primaryIso3 || null;
+  const iso3 = [...new Set([primary, ...(Array.isArray(story.iso3) ? story.iso3 : [])].filter(Boolean))];
+  return {
+    threadId: storyId, storyId, title: story.title, name: story.name || null, category: story.category || null, iso3,
+    ...(iso3.length ? { primaryCountry: iso3Name(iso3[0]) } : {}),
+  };
+}
+
+/** Today's story a ?story= id names: the topic with that thread (or topic) id; else an edition item whose `storyId` is that id
+ *  (its thread may be one merged into the story); else the story's own stamp in `stories` (a story of today's view with no item in
+ *  the latest run). The story's name rides along when its stamp has one. */
+export function topicForStory(topics, storyId, stories = null) {
   if (!storyId || !Array.isArray(topics)) return null;
-  return topics.find((t) => (t.threadId || t.topicId) === storyId) || null;
+  const stamp = stories?.[storyId] || null;
+  const named = (t) => (stamp?.name && !t.name ? { ...t, name: stamp.name } : t);
+  const own = topics.find((t) => (t.threadId || t.topicId) === storyId);
+  if (own) return named(own);
+  const item = topics.find((t) => t.storyId === storyId);
+  if (item) return named({ ...item, threadId: storyId });
+  return stampTopic(storyId, stamp);
 }
 
 /** The situation that carries a thread: its own `threadId`, or one of the `threadIds[]` of the stories it grouped. */

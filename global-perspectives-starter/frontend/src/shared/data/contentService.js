@@ -64,6 +64,9 @@ class ContentService {
       generatedYear: item.generatedYear || null,
       stories: item.stories || null,
       roles: item.roles || null,
+      firstScreen: item.firstScreen || null,
+      viewUpdatedAt: item.viewUpdatedAt || null,
+      threadStories: item.threadStories || null,
     };
   }
 

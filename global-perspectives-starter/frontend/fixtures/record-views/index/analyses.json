@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "builtFrom": {
-    "factsThrough": "2026-11-18",
+    "factsThrough": "2026-12-06",
     "readingsThrough": null
   },
   "analyses": {
@@ -19,12 +19,12 @@
       ],
       "tier": "moderate",
       "riskScore": 30,
-      "riskAt": "2026-11-17T06:00:00.000Z",
+      "riskAt": "2026-12-05T06:00:00.000Z",
       "tierReason": null,
-      "lastFactAt": "2026-11-17T04:00:00.000Z",
-      "lastEntryAt": "2026-11-17T04:00:00.000Z",
+      "lastFactAt": "2026-12-05T04:00:00.000Z",
+      "lastEntryAt": "2026-12-05T04:00:00.000Z",
       "category": "politics",
-      "born": "2026-11-06",
+      "born": "2026-11-24",
       "themeId": null,
       "line": null,
       "threadTitle": "Fixture: the harbour plan",
@@ -34,7 +34,7 @@
       ],
       "dimensions": null,
       "riskLevel": null,
-      "generatedAt": "2026-11-17T06:00:00.000Z"
+      "generatedAt": "2026-12-05T06:00:00.000Z"
     }
   }
 }

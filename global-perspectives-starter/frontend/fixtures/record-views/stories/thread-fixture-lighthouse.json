@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "builtFrom": {
-    "factsThrough": "2026-11-18",
+    "factsThrough": "2026-12-06",
     "readingsThrough": null
   },
   "threadId": "thread-fixture-lighthouse",
@@ -19,10 +19,10 @@
   "riskScore": null,
   "riskAt": null,
   "tierReason": "no analysis yet",
-  "lastFactAt": "2026-11-18T01:30:00.000Z",
-  "lastEntryAt": "2026-11-18T01:30:00.000Z",
+  "lastFactAt": "2026-12-06T01:30:00.000Z",
+  "lastEntryAt": "2026-12-06T01:30:00.000Z",
   "category": "disaster",
-  "born": "2026-11-18",
+  "born": "2026-12-06",
   "themeId": null,
   "aliasOf": null,
   "actorIds": [],
@@ -33,13 +33,13 @@
   "stepDays": 1,
   "firstStep": {
     "eventId": "0b14d2e2826cfd94099087f11cdc69fedb323e91",
-    "date": "2026-11-18",
+    "date": "2026-12-06",
     "title": "Fixture: test lighthouse closes for repairs after storm damage",
     "role": "start"
   },
   "newestStep": {
     "eventId": "0b14d2e2826cfd94099087f11cdc69fedb323e91",
-    "date": "2026-11-18",
+    "date": "2026-12-06",
     "title": "Fixture: test lighthouse closes for repairs after storm damage",
     "role": "start",
     "sourceCount": 1
@@ -47,8 +47,8 @@
   "entries": [
     {
       "eventId": "0b14d2e2826cfd94099087f11cdc69fedb323e91",
-      "date": "2026-11-18",
-      "at": "2026-11-18T01:30:00.000Z",
+      "date": "2026-12-06",
+      "at": "2026-12-06T01:30:00.000Z",
       "precision": "exact",
       "title": "Fixture: test lighthouse closes for repairs after storm damage",
       "summary": null,

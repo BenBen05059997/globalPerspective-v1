@@ -134,6 +134,7 @@
 .gp-fold__mark { color: var(--accent); transition: transform var(--fast); }
 .gp-fold[open] .gp-fold__mark { transform: rotate(90deg); }
 .gp-fold__body { padding: 0 var(--space-2) var(--space-2); }
+.gp-fold--hint-below .gp-fold__hint { order: 1; flex-basis: 100%; } /* after the title and its mark, on a line of its own */
 
 /* ---- JudgmentTip (MODEL JUDGMENT tag with its one line; SPEC §0, §6b) ---- */
 button.gp-jtip {
@@ -147,6 +148,8 @@ button.gp-jtip:focus-visible { outline: 2px solid var(--focus-ring); outline-off
 .gp-jtip .claim-tag { font-size: var(--text-xs); }
 @media (max-width: 640px) { .gp-jtip .claim-tag { font-size: var(--text-sm); } }
 .gp-sname__tag { margin-left: var(--space-2); }
+/* text as the trigger ("84 → 80"): the same words, a dotted underline, no added width or height */
+button.gp-jtip--text { display: inline; vertical-align: baseline; text-decoration: underline dotted; text-underline-offset: 2px; }
 
 /* ---- SiteGuide and HowWeRead (the "?" panel and the Map's About drawer; SPEC §5, R7) ---- */
 .gp-guide { display: flex; flex-direction: column; gap: var(--space-3); font-size: var(--text-ui); line-height: 1.5; color: var(--text-muted); }
@@ -195,3 +198,36 @@ button.gp-jtip:focus-visible { outline: 2px solid var(--focus-ring); outline-off
 .gp-sign__arr { color: var(--h); font-family: var(--sans); font-size: var(--text-base); font-weight: 700; line-height: 1; }
 .gp-sign__places { min-width: 0; }
 .gp-sign__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---- DayStrip: one unit per day from born to the edition day (first screen SPEC §2f) ----
+   A day with a step is a full-height bar in the story's hue, a day without is only the baseline: shape, not colour alone. */
+.gp-days { margin: 0; }
+.gp-days__svg { display: block; width: 100%; height: var(--space-4); }
+.gp-days__base { fill: var(--hairline-strong); }
+.gp-days__bar { fill: var(--days-hue, var(--text-muted)); }
+.gp-days__ends { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-2); margin-top: var(--space-1); }
+.gp-days__ends, .gp-days--one { font-family: var(--mono); font-size: var(--text-xs); line-height: 1.4; color: var(--text-dim); }
+.gp-days__end { margin-left: auto; } /* wraps to its own line, still at the right end, when both labels do not fit */
+
+/* ---- LastChange and ReadSince: the last change of our read, the read's date (first screen SPEC §2c, §2d) ---- */
+.gp-lc { display: flex; flex-direction: column; gap: var(--space-1); }
+.gp-lc p { margin: 0; }
+.gp-lc__k { font-family: var(--mono); font-size: var(--text-xs); color: var(--text-muted); }
+.gp-lc__span { white-space: nowrap; } /* "84 → 80 on Dec 6" never breaks inside itself */
+.gp-lc__line { font-size: var(--text-base); line-height: 1.5; color: var(--text-head); }
+.gp-lc__line--clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 900px) { .gp-lc__line--clamp { -webkit-line-clamp: 2; } }
+.gp-lc__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.gp-lc__note { font-size: var(--text-ui); line-height: 1.5; color: var(--text-body); }
+.gp-lc__event, .gp-lc__newest { font-size: var(--text-ui); line-height: 1.4; color: var(--text-body); }
+.gp-lc__newest { color: var(--text-head); }
+.gp-lc__toggle {
+  padding: 0; margin: 0; border: 0; background: none; font: inherit; font-size: var(--text-ui); color: var(--accent);
+  cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
+}
+.gp-lc__toggle:focus-visible, .gp-lc__since:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; border-radius: var(--r-xs); }
+.gp-lc__since { color: var(--accent); }
+
+/* The text trigger keeps its line: inline, no 44 px box of its own; on touch the .gp-hit area gives the target instead. */
+button.gp-jtip.gp-jtip--text { display: inline; min-height: 0; margin-block: 0; }
+button.gp-jtip.gp-jtip--text::before { content: none; }

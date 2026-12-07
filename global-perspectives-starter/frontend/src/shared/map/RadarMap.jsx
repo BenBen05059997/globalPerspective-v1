@@ -3,7 +3,7 @@ import * as d3 from 'd3';
 import { CRISIS_HUE } from '@/shared/lib/crisisHue.js';
 import { TOKENS } from '@/shared/styles/tokens.js';
 import { statusGlyph } from '@/shared/lib/statusGlyph.js';
-import { placeMapLabels, canvasMeasure } from '@/shared/map/mapLabels.js';
+import { placeMapLabels, canvasMeasure, SHORT_MAP_PX } from '@/shared/map/mapLabels.js';
 import { land, FRAME } from '@/shared/map/landGeometry.js';
 import { TIER_LABEL, iso3Name } from '@/shared/lib/situationLabels.js';
 import {
@@ -14,7 +14,7 @@ import { ISO3_TO_NUM, ISO3_CENTROID_FALLBACK } from '@/shared/map/countryGeo.js'
 import { pulseSet, MOTION_BUDGET } from '@/shared/map/pulse.js';
 import { gdacsLevelBadge } from '@/shared/map/gdacsLevel.js';
 import {
-  tierSize, markerKind, kindLabel, situationFreshness, freshnessLook, freshnessClass, markerHex,
+  tierSize, markerKind, kindLabel, situationFreshness, freshnessLook, freshnessClass, markerHex, shadeStrength,
 } from '@/shared/map/legend.js';
 import '@/shared/ui/primitives.css';
 import '@/shared/map/mapKit.css';
@@ -125,6 +125,10 @@ function useCardQueue(place) {
  * lap runs on a requestAnimationFrame loop that only rewrites the beam element's `background` —
  * no React re-render, no re-drawing land, per frame. Reduced motion: no lap, no cards, no
  * breathing (a still halo instead). The lap clock pauses while the tab is hidden.
+ *
+ * `scanControl` (default true): false hides the on-map "Scan again" / "Scanning…" box. `scanSignal`:
+ * a number; each change runs one more lap (the phone puts "Scan again" in its Map key sheet). Under
+ * SHORT_MAP_PX tall: no pin labels and no "Radar · real coastlines" credit.
  */
 // Stable defaults: the draw effect lists `shading`, `linkArcs` and `countryRisk` as dependencies, and a
 // `= []` default parameter is a NEW array every render (a caller that omits one re-ran the draw on every render).
@@ -133,6 +137,7 @@ export default function RadarMap({
   situations = NONE, focusId, onSelect, onScan, height = 560,
   shading = NONE, linkArcs = NONE, storyFocusIso3 = null, onSelectCountry, onHoverCountry, onFocusCountry, onLeaveCountry,
   countryRisk = NONE, onSelectCountryRisk, onHoverCountryRisk, onFocusCountryRisk, onLeaveCountryRisk, onFirstDraw, beamCards = true,
+  scanControl = true, scanSignal,
 }) {
   const onFirstDrawRef = useRef(onFirstDraw);
   onFirstDrawRef.current = onFirstDraw;
@@ -247,21 +252,22 @@ export default function RadarMap({
       // Country shading (H2, M5a): a story with no exact place shades its whole country instead
       // of getting a made-up pin — low-alpha wash in the crisis hue, a count badge when >1, a
       // brighter outline for the currently-selected story's country. Freshness (`dim`) is
-      // computed once upstream (SituationHome) from the shared topics timestamp.
+      // computed once upstream (SituationHome) from the shared topics timestamp. The lead story's
+      // countries carry a `strength` (leadLighting.js): brightness only, scaled by legend.shadeStrength.
       const shadeData = (shading || [])
-        .map((e) => ({ ...e, feature: shadeFeature(e.iso3) }))
+        .map((e) => ({ ...e, feature: shadeFeature(e.iso3), k: shadeStrength(e.strength) }))
         .filter((e) => e.feature);
       root.append('g').selectAll('path.rd-shade').data(shadeData, (d) => d.iso3).join('path')
         .attr('class', 'rd-shade')
         .attr('d', (d) => path(d.feature))
         .attr('fill', (d) => d.hue)
-        .attr('fill-opacity', (d) => (d.dim ? 0.10 : 0.20))
+        .attr('fill-opacity', (d) => (d.dim ? 0.10 : 0.20) * d.k.fill)
         .attr('stroke', (d) => (d.iso3 === storyFocusIso3 ? TOKENS['text-head'] : d.hue))
-        .attr('stroke-opacity', (d) => (d.iso3 === storyFocusIso3 ? 0.9 : 0.5))
-        .attr('stroke-width', (d) => (d.iso3 === storyFocusIso3 ? 2 : 0.8))
+        .attr('stroke-opacity', (d) => (d.iso3 === storyFocusIso3 ? 0.9 : 0.5 * d.k.line))
+        .attr('stroke-width', (d) => (d.iso3 === storyFocusIso3 ? 2 : d.k.width ?? 0.8))
         .attr('tabindex', 0)
         .attr('role', 'button')
-        .attr('aria-label', (d) => `${d.top?.title || d.iso3}${d.count > 1 ? `, ${d.count} stories` : ''}`)
+        .attr('aria-label', (d) => `${d.top?.title || d.iso3}${d.count > 1 ? `, ${d.count} stories` : ''}${d.lead ? ', lead story' : ''}${d.strength === 'strong' ? ', newest step here' : ''}`)
         .style('cursor', 'pointer')
         .on('click', (_e, d) => onSelectCountryRef.current && onSelectCountryRef.current(d.iso3))
         .on('keydown', (e, d) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelectCountryRef.current && onSelectCountryRef.current(d.iso3); } })
@@ -378,10 +384,30 @@ export default function RadarMap({
       };
       const hideTip = () => { tip.style.opacity = 0; };
 
+      // Pin halos (happening-now light, soft approximate-place halo) are their own layer, so the lead
+      // story's strong outline can sit above them and below the pin dots (first-screen C9).
+      const translateOf = (s) => { const p = proj(s); return `translate(${p[0]},${p[1]})`; };
+      const halos = root.append('g').attr('class', 'rd-halos').attr('pointer-events', 'none')
+        .selectAll('g').data(active, (s) => s.id).join('g').attr('transform', translateOf);
+      // Happening now (C6 R2): a soft breathing light under the marker (RadarMap.css .rd-now);
+      // a still halo under reduced motion. No other marker moves.
+      halos.filter((s) => nowIds.has(s.id)).append('circle').attr('class', 'rd-now')
+        .attr('r', (s) => (tierSize(s.tier).ringR || tierSize(s.tier).r) + 8)
+        .attr('fill', (s) => hue(s));
+      halos.filter((s) => markerKind(s) === 'situation').append('circle').attr('class', 'rd-soft')
+        .attr('r', (s) => tierSize(s.tier).r + 11)
+        .attr('fill', (s) => `url(#${softId(markerHex(hue(s), freshOf(s)))})`);
+
+      root.append('g').attr('class', 'rd-lead-edge').attr('pointer-events', 'none')
+        .selectAll('path').data(shadeData.filter((d) => d.strength === 'strong' && d.iso3 !== storyFocusIso3), (d) => d.iso3).join('path')
+        .attr('d', (d) => path(d.feature))
+        .attr('fill', 'none').attr('stroke', (d) => d.hue)
+        .attr('stroke-opacity', (d) => 0.5 * d.k.line).attr('stroke-width', (d) => d.k.width);
+
       markerElsRef.current = new Map();
       const nodes = root.append('g').selectAll('g.rd-marker').data(active, (s) => s.id).join('g')
         .attr('class', (s) => `rd-marker ${freshnessClass(freshOf(s))}${s.id === focusId ? ' rd-selected' : ''}`)
-        .attr('transform', (s) => { const p = proj(s); return `translate(${p[0]},${p[1]})`; })
+        .attr('transform', translateOf)
         .attr('tabindex', 0)
         .attr('role', 'button')
         .attr('aria-label', (s) => markerAriaLabel(s, freshOf(s)))
@@ -392,17 +418,6 @@ export default function RadarMap({
         })
         .on('mouseenter', showTip).on('mousemove', showTip).on('mouseleave', hideTip)
         .on('focus', showTip).on('blur', hideTip);
-
-      // Happening now (C6 R2): a soft breathing light under the marker (RadarMap.css .rd-now);
-      // a still halo under reduced motion. No other marker moves.
-      nodes.filter((s) => nowIds.has(s.id)).append('circle').attr('class', 'rd-now')
-        .attr('r', (s) => (tierSize(s.tier).ringR || tierSize(s.tier).r) + 8)
-        .attr('fill', (s) => hue(s));
-
-      nodes.filter((s) => markerKind(s) === 'situation').append('circle').attr('class', 'rd-soft')
-        .attr('r', (s) => tierSize(s.tier).r + 11)
-        .attr('fill', (s) => `url(#${softId(markerHex(hue(s), freshOf(s)))})`)
-        .attr('pointer-events', 'none');
 
       // Size + double ring = HIGH only (legend §2).
       nodes.filter((s) => tierSize(s.tier).doubleRing).append('circle').attr('class', 'rd-ring')
@@ -443,7 +458,7 @@ export default function RadarMap({
       // the map, clear of other labels and of every marker, measured text width).
       const ts = (v) => { const t = v ? new Date(v).getTime() : NaN; return Number.isFinite(t) ? t : 0; };
       const markerR = (s) => (tierSize(s.tier).ringR || tierSize(s.tier).r) + (s.id === focusId ? 7 : 4);
-      const labelable = active.filter((s) => focusId ? s.id === focusId : s.tier === 'high' || s.tier === 'elevated')
+      const labelable = height < SHORT_MAP_PX ? [] : active.filter((s) => focusId ? s.id === focusId : s.tier === 'high' || s.tier === 'elevated')
         .sort((a, b) => (markerR(b) - markerR(a)) || ((b.escalating ? 1 : 0) - (a.escalating ? 1 : 0)) || (ts(b.last_change_at) - ts(a.last_change_at)));
       const measure = canvasMeasure(`11px ${getComputedStyle(svg.node()).fontFamily || 'sans-serif'}`);
       const labelG = svg.append('g').attr('class', 'sm-labels').attr('pointer-events', 'none');
@@ -493,6 +508,15 @@ export default function RadarMap({
     ro.observe(wrap);
     return () => ro.disconnect();
   }, [active, nowIds, focusId, height, shading, linkArcs, storyFocusIso3, countryRisk]);
+
+  // `scanSignal` (phone: "Scan again" lives in the Map key sheet): each new value runs one more lap,
+  // like the on-map control. The value on mount runs nothing.
+  const scanSignalRef = useRef(scanSignal);
+  useEffect(() => {
+    if (scanSignalRef.current === scanSignal) return;
+    scanSignalRef.current = scanSignal;
+    setLap((n) => n + 1);
+  }, [scanSignal]);
 
   // One sweep lap (C6 R1) each time `lap` is bumped: a rAF loop that only rewrites the beam's
   // `background` (no setState per frame), fires `onScan` for every marker the beam passes and
@@ -552,8 +576,8 @@ export default function RadarMap({
       ) : null}
 
       <div className="sm-globe-foot">
-        <span className="sm-attrib">Radar · real coastlines</span>
-        {!reduceMotion ? (
+        {height >= SHORT_MAP_PX ? <span className="sm-attrib">Radar · real coastlines</span> : null}
+        {scanControl && !reduceMotion ? (
           <button className="sm-spin-ctl rd-scan-ctl" onClick={() => setLap((n) => n + 1)}>
             {scanControlLabel(scanning)}
           </button>

@@ -1,6 +1,6 @@
 // Map fix round (2026-11-03): honest loading/unavailable/gone texts, the detail fetch keyed by the
-// resolved situation, ?layer= followed after mount, ?country=<ISO2>, one freshness stamp, one situations
-// list (Alerts) with Intel keeping only stories, and no outlet-count contradiction in the card header.
+// resolved situation, ?layer= followed after mount, ?country=<ISO2>, one freshness stamp, one
+// place per pin (a listed story's fold or Other alerts), and no outlet-count contradiction in the card header.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter, useNavigate } from 'react-router';
@@ -184,31 +184,25 @@ describe('one freshness stamp and one count', () => {
     await renderAt('/');
     expect(screen.getByText(/Map file updated 1h ago/)).toBeInTheDocument();
   });
-  it('the phone Alerts badge equals the rows in the Alerts list', async () => {
+  it('the phone ALERTS badge equals the rows its list shows', async () => {
     S.isPhone = true;
     S.world = world([UKR, sit({ id: 'b', verb_label: 'B', tier: 'moderate' }), sit({ id: 'c', verb_label: 'C', tier: 'low' })]);
     await renderAt('/');
     expect(screen.getByRole('tab', { name: /alerts/i }).textContent).toMatch(/3$/);
     fireEvent.click(screen.getByRole('tab', { name: /alerts/i }));
     expect(within(screen.getByRole('tabpanel')).getAllByRole('button').filter((b) => b.classList.contains('al-card'))).toHaveLength(3);
-    expect(within(screen.getByLabelText('Alerts')).getByText(/^· 3 stories · 3 on the map$/)).toBeInTheDocument();
+    expect(within(screen.getByRole('tabpanel')).getByRole('heading', { level: 2, name: /Other alerts on the map\s?· 3/ })).toBeInTheDocument();
   });
 
-  it('two alerts of one story: one row, and the header counts both (design round 8: "{s} stories, {g} official alerts · {a} on the map")', async () => {
+  it('two alerts of one thread that is no listed story: one row with a fold; the header counts both pins, the badge the rows', async () => {
     S.isPhone = true;
     S.world = world([sit({ id: 'a', verb_label: 'A', threadId: 'thread-one' }), sit({ id: 'b', verb_label: 'B', tier: 'moderate', threadId: 'thread-one' }), sit({ id: 'c', verb_label: 'C', tier: 'low' })]);
     await renderAt('/');
-    expect(screen.getByRole('tab', { name: /alerts/i }).textContent).toMatch(/3$/);
+    expect(screen.getByRole('tab', { name: /alerts/i }).textContent).toMatch(/2$/);
     fireEvent.click(screen.getByRole('tab', { name: /alerts/i }));
-    expect(within(screen.getByLabelText('Alerts')).getByText(/^· 2 stories · 3 on the map$/)).toBeInTheDocument();
-  });
-
-  it('official-alert-only rows are counted apart from stories, with right plurals; a zero part is left out', async () => {
-    S.isPhone = true;
-    S.world = world([sit({ id: 'a', verb_label: 'A', threadId: 'thread-one' }), sit({ id: 'g1', verb_label: 'G1', source: 'gdacs', kind: 'alert' }), sit({ id: 'g2', verb_label: 'G2', source: 'gdacs', kind: 'alert' })]);
-    await renderAt('/');
-    fireEvent.click(screen.getByRole('tab', { name: /alerts/i }));
-    expect(within(screen.getByLabelText('Alerts')).getByText(/^· 1 story, 2 official alerts · 3 on the map$/)).toBeInTheDocument();
+    const panel = screen.getByRole('tabpanel');
+    expect(within(panel).getByRole('heading', { level: 2, name: /Other alerts on the map\s?· 3/ })).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: '2 alerts on the map ▾' })).toBeInTheDocument();
   });
 });
 
@@ -236,7 +230,7 @@ describe('card header', () => {
   });
 });
 
-describe('Alerts is the one situations list; Intel keeps only stories', () => {
+describe('one place per pin: a listed story\'s fold, or "Other alerts on the map"', () => {
   const T = (threadId, title) => ({ topicId: `t-${threadId}`, threadId, title, iso3: ['FRA'], category: 'politics' });
   beforeEach(() => {
     S.world = world([
@@ -247,46 +241,35 @@ describe('Alerts is the one situations list; Intel keeps only stories', () => {
     ]);
     S.topics = [T('thread-a', 'Topic that is a situation'), T('thread-b', 'A plain story')];
   });
-  const intel = () => screen.getByLabelText('Intel feed');
-  const alerts = () => screen.getByLabelText('Alerts');
+  const list = () => screen.getByRole('region', { name: /Today’s stories/ });
+  const fold = () => document.querySelector('.sh-otheralerts');
 
-  it('no situation is listed in Intel', async () => {
+  it('the stories are the list\'s rows (the fallback path: one per story of the edition), no situation is a row', async () => {
     await renderAt('/');
+    const rows = [...list().querySelectorAll('[data-story-id]')];
+    expect(rows.map((r) => r.getAttribute('data-story-id'))).toEqual(['thread-a', 'thread-b']);
     for (const label of ['Ukraine — fighting spreads', 'Mexico — tropical cyclone', 'A quiet one']) {
-      expect(within(intel()).queryByText(label)).toBeNull();
+      expect(rows.some((r) => r.textContent.includes(label))).toBe(false);
     }
   });
-  it('a topic whose thread a situation carries is not in Intel (it has a pin and an Alerts row); other stories are', async () => {
+  it('every plotted situation is a keyboard-reachable button: a story\'s pins in its fold, the rest under Other alerts', async () => {
     await renderAt('/');
-    expect(within(intel()).queryByText('Topic that is a situation')).toBeNull();
-    expect(within(intel()).getByText('A plain story')).toBeInTheDocument();
-  });
-  it('every plotted situation is in Alerts as a keyboard-reachable button; alerts of one story are one row with a fold (SPEC §2)', async () => {
-    await renderAt('/');
-    const cards = within(alerts()).getAllByRole('button').filter((b) => b.classList.contains('al-card'));
-    const titles = cards.map((b) => within(b).getByText(/—|quiet/).textContent);
-    expect(titles).toEqual(expect.arrayContaining(['Mexico — tropical cyclone', 'Ukraine — fighting spreads', 'A quiet one']));
-    expect(titles).not.toContain('Ukraine — dup of the same thread'); // same story: one row
-    for (const b of cards) { expect(b.tabIndex).toBeGreaterThanOrEqual(0); expect(b.tagName).toBe('BUTTON'); }
-    fireEvent.click(within(alerts()).getByRole('button', { name: '2 alerts on the map ▾' }));
-    const sub = within(alerts()).getAllByRole('button').filter((x) => x.classList.contains('al-sub-btn'));
+    const storyRow = list().querySelector('[data-story-id="thread-a"]').closest('li');
+    fireEvent.click(within(storyRow).getByRole('button', { name: '2 alerts on the map ▾' }));
+    const sub = within(storyRow).getAllByRole('button').filter((x) => x.classList.contains('al-sub-btn'));
     expect(sub.map((x) => x.querySelector('.al-sub-label').textContent)).toEqual(['Ukraine — fighting spreads', 'Ukraine — dup of the same thread']);
+    expect(within(fold()).getByText('Other alerts on the map (2)')).toBeInTheDocument();
+    const cards = within(fold()).getAllByRole('button').filter((b) => b.classList.contains('al-card'));
+    expect(cards.map((b) => b.querySelector('.al-title').textContent)).toEqual(['Mexico — tropical cyclone', 'A quiet one']);
+    for (const b of [...sub, ...cards]) { expect(b.tabIndex).toBeGreaterThanOrEqual(0); expect(b.tagName).toBe('BUTTON'); }
     fireEvent.click(sub[1]); // each alert in the fold selects its own pin
     expect(document.querySelector('.sh-detail-title')).toHaveTextContent('Ukraine — dup of the same thread');
-    fireEvent.click(cards[0]);
-    expect(document.querySelector('.sh-detail-title')).toHaveTextContent('Ukraine — fighting spreads');
   });
-  it('a quiet day is a dated header with zero or few stories, no placeholder text', async () => {
+  it('a quiet day is a dated header with zero stories, no placeholder text', async () => {
     S.topics = [];
-    const none = await renderAt('/');
-    expect(within(intel()).getByText('More from today')).toBeInTheDocument();
-    expect(within(intel()).getByText(/from NOV 3/i)).toBeInTheDocument();
-    expect(within(intel()).queryAllByRole('button')).toHaveLength(0);
-    expect(intel().textContent).not.toMatch(/quiet|no stories|nothing/i);
-    none.unmount();
-    S.topics = [T('thread-b', 'A plain story')];
-    vi.resetModules();
     await renderAt('/');
-    expect(within(intel()).getAllByRole('button')).toHaveLength(1);
+    expect(within(list()).getByRole('heading', { level: 2, name: /Today’s stories\s?· 0 · Nov 3/ })).toBeInTheDocument();
+    expect(list().querySelectorAll('[data-story-id]')).toHaveLength(0);
+    expect(list().querySelector('.sh-list-head').textContent).not.toMatch(/quiet|no stories|nothing/i);
   });
 });

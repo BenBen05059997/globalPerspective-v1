@@ -30,11 +30,12 @@ import '@/shared/ui/blocks.css';
 //   dim                     de-emphasise (older stories)
 //   id, peek, peekData      StoryPeek on hover/focus: `peek` is the usePeek() result, `peekData` the peekData() record
 //   as                      wrapper element, default 'li'
+//   controlProps            extra attributes for the one control (e.g. `data-story-id`, so a page can return focus to the row)
 export default function StoryRow({
   title, place = null, crisis = null, hue = null, tier = null, score = null, chip = null,
   status = null, situation = null, changedAt = null, now = Date.now(), meta = null, summary = null, watching = null, newest = null,
   to = null, href = null, onClick = null, active = false, dim = false,
-  id = null, peek = null, peekData = null, as: Wrapper = 'li', className = '',
+  id = null, peek = null, peekData = null, as: Wrapper = 'li', className = '', controlProps = null,
 }) {
   const days = ageDaysFrom(changedAt, now);
   const age = ageShortFrom(changedAt, now);
@@ -43,6 +44,7 @@ export default function StoryRow({
   const peekOpen = !!(peek && id != null && peek.openId === id);
 
   const common = {
+    ...controlProps,
     className: 'gp-row__link',
     'aria-describedby': peekOpen ? `peek-${id}` : undefined,
     onMouseEnter: peek && id != null ? (e) => peek.openOnHover(id, e.currentTarget) : undefined,

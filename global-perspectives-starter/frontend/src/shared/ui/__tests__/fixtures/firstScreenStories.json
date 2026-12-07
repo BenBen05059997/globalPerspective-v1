@@ -1,0 +1,453 @@
+{
+  "_source": "Real builder output, .board/first-screen/sample/today.json (newsStoryRecord dry run, 6 Dec 2026 12:35 UTC refresh state); stamps copied unchanged (move.note.otherWay added later as the fixed builder stamps it), other fields left out.",
+  "updatedAt": "2026-12-06T12:26:44.064Z",
+  "leadId": "thread-iranian-navy-reports-tanker-on-efc81f",
+  "stories": {
+    "hormuz": {
+      "id": "thread-iranian-navy-reports-tanker-on-efc81f",
+      "name": "Tanker fires in the Strait of Hormuz",
+      "title": "Iran Says Five Tankers Struck by Explosions in Strait of Hormuz",
+      "tier": "high",
+      "born": "2026-11-05",
+      "stepCount": 17,
+      "firstStep": {
+        "role": "start"
+      },
+      "newestStep": {
+        "date": "2026-12-05",
+        "title": "Iran Says Five Tankers Struck by Explosions in Strait of Hormuz"
+      },
+      "read": {
+        "at": "2026-12-06T04:41:00.281Z",
+        "stepsSince": 0,
+        "behind": false
+      },
+      "move": {
+        "from": 84,
+        "to": 80,
+        "on": "2026-12-06",
+        "tierFrom": "high",
+        "tierTo": "high",
+        "recent": true,
+        "note": {
+          "why": "Risk fell from 84 to 80 even as Iran reported five tankers struck by explosions in the Strait of Hormuz on 2026-12-06, a worsening that would normally push risk up. The listed events do not establish a single clear driver for the decline, so this attribution is tentative; event 4 is cited only because it is the most recent escalation, and it cannot by itself explain a downward move.",
+          "noSingleDriver": true,
+          "otherWay": false,
+          "event": null
+        }
+      },
+      "stepDates": [
+        "2026-11-05",
+        "2026-11-06",
+        "2026-11-08",
+        "2026-11-10",
+        "2026-11-14",
+        "2026-11-20",
+        "2026-11-24",
+        "2026-11-25",
+        "2026-11-26",
+        "2026-11-29",
+        "2026-12-04",
+        "2026-12-05"
+      ],
+      "watchDated": [
+        {
+          "q": "Will Oman or Qatar host direct US-Iran talks to ease the naval blockade before the end of December?",
+          "by": "2026-12-31"
+        }
+      ]
+    },
+    "houthi": {
+      "id": "thread-houthi-attacks-on-saudi-arabia-ed2d26",
+      "name": "Houthi–Saudi war over Riyadh and Red Sea",
+      "title": "Saudi Air Defences Intercept Houthi Missile and Drone Targeting Riyadh as Coalition Launches 'Decisive' Operation",
+      "tier": "high",
+      "born": "2026-09-08",
+      "stepCount": 84,
+      "firstStep": {
+        "role": "start"
+      },
+      "newestStep": {
+        "date": "2026-12-05",
+        "title": "Saudi Air Defences Intercept Houthi Missile and Drone Targeting Riyadh as Coalition Launches 'Decisive' Operation"
+      },
+      "read": {
+        "at": "2026-12-06T07:16:09.670Z",
+        "stepsSince": 0,
+        "behind": false
+      },
+      "move": {
+        "from": 88,
+        "to": 82,
+        "on": "2026-12-06",
+        "tierFrom": "high",
+        "tierTo": "high",
+        "recent": true,
+        "note": null
+      },
+      "stepDates": [
+        "2026-09-08",
+        "2026-09-09",
+        "2026-09-10",
+        "2026-09-11",
+        "2026-09-12",
+        "2026-09-13",
+        "2026-09-30",
+        "2026-10-02",
+        "2026-10-03",
+        "2026-10-04",
+        "2026-10-05",
+        "2026-10-06",
+        "2026-10-07",
+        "2026-10-08",
+        "2026-10-09",
+        "2026-10-10",
+        "2026-10-11",
+        "2026-10-12",
+        "2026-10-15",
+        "2026-10-18",
+        "2026-10-19",
+        "2026-10-24",
+        "2026-10-25",
+        "2026-11-02",
+        "2026-11-04",
+        "2026-11-05",
+        "2026-11-06",
+        "2026-11-07",
+        "2026-11-09",
+        "2026-11-11",
+        "2026-11-14",
+        "2026-11-15",
+        "2026-11-16",
+        "2026-11-17",
+        "2026-11-18",
+        "2026-11-19",
+        "2026-11-20",
+        "2026-11-24",
+        "2026-11-25",
+        "2026-11-26",
+        "2026-11-27",
+        "2026-11-28",
+        "2026-11-29",
+        "2026-11-30",
+        "2026-12-01",
+        "2026-12-02",
+        "2026-12-03",
+        "2026-12-05"
+      ],
+      "watchDated": [
+        {
+          "q": "Will Oman accept the Houthi peace proposal and convene direct Saudi-Houthi talks before the end of December?",
+          "by": "2026-12-31"
+        }
+      ]
+    },
+    "ukraine": {
+      "id": "thread-ukraine-launches-biggest-drone-83434b",
+      "name": "Russian-Ukrainian bridge and air strikes",
+      "title": "Five Killed and 40 Injured in Russian Strikes on Southeastern Ukraine",
+      "tier": "high",
+      "born": "2026-11-16",
+      "stepCount": 31,
+      "firstStep": {
+        "role": "start"
+      },
+      "newestStep": {
+        "date": "2026-12-05",
+        "title": "Five Killed and 40 Injured in Russian Strikes on Southeastern Ukraine"
+      },
+      "read": {
+        "at": "2026-12-06T04:41:41.044Z",
+        "stepsSince": 1,
+        "behind": false
+      },
+      "move": {
+        "from": 88,
+        "to": 84,
+        "on": "2026-12-06",
+        "tierFrom": "high",
+        "tierTo": "high",
+        "recent": true,
+        "note": null
+      },
+      "stepDates": [
+        "2026-11-16",
+        "2026-11-17",
+        "2026-11-18",
+        "2026-11-19",
+        "2026-11-20",
+        "2026-11-22",
+        "2026-11-23",
+        "2026-11-25",
+        "2026-11-28",
+        "2026-11-30",
+        "2026-12-01",
+        "2026-12-02",
+        "2026-12-03",
+        "2026-12-05"
+      ],
+      "watchDated": [
+        {
+          "q": "Will Russia publicly confirm a completed repair timeline for the Kerch Bridge road section before the end of December?",
+          "by": "2026-12-31"
+        }
+      ]
+    },
+    "eisenkot": {
+      "id": "thread-gadi-eisenkot-emerges-as-favou-b7fc57",
+      "name": "Eisenkot's bid to form Israel's government",
+      "title": "Eisenkot's Yashar Party Gains Six Knesset Members From Bennett's B'Yachad, Level With Likud",
+      "tier": "elevated",
+      "born": "2026-11-05",
+      "stepCount": 22,
+      "firstStep": {
+        "role": "start"
+      },
+      "newestStep": {
+        "date": "2026-12-06",
+        "title": "Eisenkot's Yashar Party Gains Six Knesset Members From Bennett's B'Yachad, Level With Likud"
+      },
+      "read": {
+        "at": "2026-12-06T04:40:45.117Z",
+        "stepsSince": 0,
+        "behind": false
+      },
+      "move": {
+        "from": 62,
+        "to": 68,
+        "on": "2026-12-05",
+        "tierFrom": "elevated",
+        "tierTo": "elevated",
+        "recent": true,
+        "note": {
+          "why": "Risk rose from 62 to 68 because the December 6 government deadline became imminent, with Eisenkot preparing to tell the President he has a government, which raises time pressure on the bid to oust Netanyahu. This is the event that most directly accounts for the move toward a more urgent 'races against deadline' framing.",
+          "noSingleDriver": false,
+          "otherWay": false,
+          "event": {
+            "title": "Israel's December 6 Government Deadline Looms as Eisenkot Prepares to Tell President He Has a Government",
+            "date": "2026-12-05"
+          }
+        }
+      },
+      "stepDates": [
+        "2026-11-05",
+        "2026-11-06",
+        "2026-11-07",
+        "2026-11-10",
+        "2026-11-11",
+        "2026-11-14",
+        "2026-11-21",
+        "2026-11-24",
+        "2026-11-25",
+        "2026-11-27",
+        "2026-11-28",
+        "2026-11-29",
+        "2026-12-01",
+        "2026-12-02",
+        "2026-12-03",
+        "2026-12-05",
+        "2026-12-06"
+      ],
+      "watchDated": [
+        {
+          "q": "Will President Herzog formally receive a coalition agreement from Gadi Eisenkot by the December 6 deadline or within the 14-day extension?",
+          "by": "2026-12-06"
+        }
+      ]
+    },
+    "straitConf": {
+      "id": "thread-saudi-arabia-and-qatar-foreign-06325f",
+      "name": "Strait of Hormuz confrontation",
+      "title": "Iran Seizes US Sea Drone That Rescued Downed F-16 Pilot in Strait of Hormuz",
+      "tier": "high",
+      "born": "2026-11-16",
+      "stepCount": 8,
+      "firstStep": {
+        "role": "start"
+      },
+      "newestStep": {
+        "date": "2026-12-05",
+        "title": "Iran Seizes US Sea Drone That Rescued Downed F-16 Pilot in Strait of Hormuz"
+      },
+      "read": {
+        "at": "2026-11-21T04:41:11.764Z",
+        "stepsSince": 3,
+        "behind": true
+      },
+      "move": {
+        "from": 82,
+        "to": 80,
+        "on": "2026-11-21",
+        "tierFrom": "high",
+        "tierTo": "high",
+        "recent": false,
+        "note": {
+          "why": "Risk fell from 82 to 80 between the two reads, a small easing. The only listed event, the IRGC claim of shooting down a US MQ-9 drone over the Strait of Hormuz, is an escalatory incident, so it does not account for a decline and cannot be cited as the driver of this move.",
+          "noSingleDriver": true,
+          "otherWay": false,
+          "event": null
+        }
+      },
+      "stepDates": [
+        "2026-11-16",
+        "2026-11-17",
+        "2026-11-19",
+        "2026-11-27",
+        "2026-12-05"
+      ],
+      "watchDated": []
+    },
+    "congo": {
+      "id": "thread-thousands-flee-to-burundi-as-k-05151c",
+      "name": null,
+      "title": "Fighting Nears Uvira in DR Congo as Families Flee to Burundi Amid Fears of Another Rebel Takeover",
+      "tier": "elevated",
+      "born": "2026-12-01",
+      "stepCount": 2,
+      "firstStep": {
+        "role": "start"
+      },
+      "newestStep": {
+        "date": "2026-12-06",
+        "title": "Fighting Nears Uvira in DR Congo as Families Flee to Burundi Amid Fears of Another Rebel Takeover"
+      },
+      "read": {
+        "at": "2026-12-06T04:41:10.811Z",
+        "stepsSince": 0,
+        "behind": false
+      },
+      "move": null,
+      "stepDates": [
+        "2026-12-01",
+        "2026-12-06"
+      ],
+      "watchDated": [
+        {
+          "q": "Will the African Union or the East African Community convene emergency talks on the DR Congo fighting before the end of the year?",
+          "by": "2026-12-31"
+        }
+      ]
+    },
+    "usIran": {
+      "id": "thread-iran-s-supreme-leader-warns-us-25002c",
+      "name": "US-Iran war and mediated talks",
+      "title": "Iran's Foreign Minister Says Tehran Ready for Diplomacy if US Meets Seven Demands; Pakistan, Saudi, Turkiye, Egypt Back Mediation",
+      "tier": "elevated",
+      "born": "2026-10-31",
+      "stepCount": 11,
+      "firstStep": {
+        "role": "start"
+      },
+      "newestStep": {
+        "date": "2026-12-05",
+        "title": "Iran's Foreign Minister Says Tehran Ready for Diplomacy if US Meets Seven Demands; Pakistan, Saudi, Turkiye, Egypt Back Mediation"
+      },
+      "read": {
+        "at": "2026-12-06T04:42:15.954Z",
+        "stepsSince": 0,
+        "behind": false
+      },
+      "move": {
+        "from": 68,
+        "to": 62,
+        "on": "2026-12-06",
+        "tierFrom": "elevated",
+        "tierTo": "elevated",
+        "recent": true,
+        "note": null
+      },
+      "stepDates": [
+        "2026-10-31",
+        "2026-11-04",
+        "2026-11-06",
+        "2026-11-09",
+        "2026-11-20",
+        "2026-11-23",
+        "2026-12-04",
+        "2026-12-05"
+      ],
+      "watchDated": [
+        {
+          "q": "Will Qatar's Prime Minister secure a scheduled round of direct US-Iran negotiations in Doha before the end of December?",
+          "by": "2026-12-31"
+        }
+      ]
+    },
+    "rekoDiq": {
+      "id": "thread-armed-fighters-take-foreign-ho-4d42de",
+      "name": null,
+      "title": "Pakistan Blames India for Reko Diq Mine Attack as Barrick Suspends Operations",
+      "tier": "high",
+      "born": "2026-12-05",
+      "stepCount": 4,
+      "firstStep": {
+        "role": "start"
+      },
+      "newestStep": {
+        "date": "2026-12-05",
+        "title": "Pakistan Blames India for Reko Diq Mine Attack as Barrick Suspends Operations"
+      },
+      "read": {
+        "at": "2026-12-06T07:16:46.012Z",
+        "stepsSince": 1,
+        "behind": false
+      },
+      "move": null,
+      "stepDates": [
+        "2026-12-05"
+      ],
+      "watchDated": []
+    },
+    "mangione": {
+      "id": "thread-luigi-mangione-asks-judge-for--753361",
+      "name": null,
+      "title": "Luigi Mangione's Lawyers Ask for 25-Year Maximum Sentence for UnitedHealthcare CEO Killing",
+      "tier": "moderate",
+      "born": "2026-12-05",
+      "stepCount": 2,
+      "firstStep": {
+        "role": "start"
+      },
+      "newestStep": {
+        "date": "2026-12-05",
+        "title": "Luigi Mangione's Lawyers Ask for 25-Year Maximum Sentence for UnitedHealthcare CEO Killing"
+      },
+      "read": {
+        "at": "2026-12-06T04:41:18.977Z",
+        "stepsSince": 0,
+        "behind": false
+      },
+      "move": null,
+      "stepDates": [
+        "2026-12-05"
+      ],
+      "watchDated": [
+        {
+          "q": "Will the federal judge in Mangione's case impose a sentence of 25 years or less at the December 2026 sentencing hearing?",
+          "by": "2026-12-31"
+        }
+      ]
+    },
+    "russiaSpring": {
+      "id": "thread-russia-seeks-deal-only-after-s-f7052a",
+      "name": null,
+      "title": "Russia Seeks Deal Only After Spring, CIA Chief Says Putin Banking on Another Winter Offensive",
+      "tier": null,
+      "born": "2026-12-06",
+      "stepCount": 1,
+      "firstStep": {
+        "role": "start"
+      },
+      "newestStep": {
+        "date": "2026-12-06",
+        "title": "Russia Seeks Deal Only After Spring, CIA Chief Says Putin Banking on Another Winter Offensive"
+      },
+      "read": null,
+      "move": null,
+      "stepDates": [
+        "2026-12-06"
+      ],
+      "watchDated": []
+    }
+  }
+}

@@ -21,8 +21,9 @@ const respond = (url) => {
   if (/P1082/.test(q)) return { results: { bindings: [{ c: { value: WD + 'Q17' }, pop: { value: '123802000' }, time: { value: '2024-10-01T00:00:00Z' } }] } };
   return { results: { bindings: [{ role: { value: 'head_of_government' }, officeholder: { value: WD + 'Q1' }, startTime: { value: '2025-10-21T00:00:00Z' } }] } };
 };
+// Answers on the next tick (before any timer, so a call's time limit never ends a call here) and, as Node does, emits 'close' when the answer is complete.
 const fakeHttps = { get: (opts, cb) => { const req = new EventEmitter(); const res = new EventEmitter(); res.statusCode = 200; res.headers = {};
-  setImmediate(() => { cb(res); res.emit('data', JSON.stringify(respond(opts.hostname + opts.path))); res.emit('end'); }); return req; } };
+  process.nextTick(() => { cb(res); res.emit('data', JSON.stringify(respond(opts.hostname + opts.path))); res.emit('end'); req.emit('close'); }); return req; } };
 
 test('handler: a D2 country (Japan) stores capital + population with source and as-of and NO leadership', async () => {
   const orig = Module._load;

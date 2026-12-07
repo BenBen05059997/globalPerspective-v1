@@ -48,42 +48,54 @@ const TARGET_COUNTRIES = [
   { name: 'Nigeria', iso3: 'NGA' }, { name: 'Taiwan', iso3: 'TWN' }, { name: 'Australia', iso3: 'AUS' },
 ];
 
-// Stop starting new countries after this many ms (Lambda timeout is 183 s); the rest are simply
-// not updated this run and keep their previous record (the order puts the original 12 first).
+// Stop starting new countries after this many ms; the rest are simply not updated this run and
+// keep their previous record (the order puts the original 12 first).
 const TIME_BUDGET_MS = parseInt(process.env.FACTS_TIME_BUDGET_MS || '150000', 10);
 
 // ─── HTTP helpers ─────────────────────────────────────────────────────────────
 
-// Time limits of the Wikidata and ACLED calls: how long a connection may stay silent (no answer yet, or an answer that stops arriving)
-// before the call fails. Without one a silent connection held the run until the Lambda timeout. The per-country calls get 30 s, so a
-// country started just inside the 150 s time budget still ends before 183 s; the batched capital / population / QID queries run before
-// the country loop and are slower (five of them took 43 s together on 2026-12-06), so they get 60 s.
-const CALL_TIMEOUT_MS = 30000;
-const BATCH_QUERY_TIMEOUT_MS = 60000;
+// Time limits of the Wikidata and ACLED calls, each for the whole call: connecting, the first byte of the answer and the rest of it.
+// The per-country calls get 30 s; the batched capital / population / QID queries, which run before the country loop and are slower, 60 s.
+const CALL_LIMIT_MS = 30000;
+const BATCH_QUERY_LIMIT_MS = 60000;
 
-// Node only reports a silent connection ('timeout'); the request has to be ended by hand. Destroying it with an error makes the call
-// fail through 'error', like any network failure, so each caller's existing failure handling applies.
-function endWhenSilent(req, { hostname, timeout }) {
-  return req.on('timeout', () => req.destroy(new Error(`no answer from ${hostname} for ${timeout / 1000} s`)));
+// The run's hard stop, set when a run starts: HARD_STOP_MARGIN_MS before the function's own time limit. No call runs past it: each
+// call gets min(its own limit, the time left to the hard stop), a call that would start after it fails at once, and no country is
+// started after it. A Wikidata or ACLED that never answers therefore ends the run with failed and skipped countries and cannot get
+// the function killed. The margin is for what follows the last call: one country's DynamoDB read and write, its record note and the
+// pacing sleeps (the AWS calls carry no limit of their own).
+const HARD_STOP_MARGIN_MS = 15000;
+let hardStopAt = Infinity;
+
+// Starts a request (`start` returns it) and makes sure the call ends: `reject` is the call's own. When its time is up the request is
+// destroyed with an error, so the call fails through 'error', like any network failure, and each caller's existing failure handling
+// applies. 'close' comes when a call is over either way: a complete answer has resolved the call by then, so the reject there only
+// fails a call whose answer broke off (the server closed the connection halfway), which Node reports on the request in no other way.
+function limited(start, hostname, reject, ownLimitMs = CALL_LIMIT_MS) {
+  const ms = Math.min(ownLimitMs, hardStopAt - Date.now());
+  if (ms <= 0) throw new Error(`no time left in this run to ask ${hostname}`);
+  const req = start();
+  const timer = setTimeout(() => req.destroy(new Error(`no complete answer from ${hostname} in ${Math.ceil(ms / 1000)} s`)), ms);
+  req.on('error', reject);
+  return req.on('close', () => { clearTimeout(timer); reject(new Error(`the answer from ${hostname} broke off`)); });
 }
 
-function httpsGet(options) {
-  const opts = { timeout: CALL_TIMEOUT_MS, ...options };
+function httpsGet(options, limitMs) {
   return new Promise((resolve, reject) => {
-    endWhenSilent(https.get(opts, (res) => {
+    limited(() => https.get(options, (res) => {
       if (res.statusCode === 301 || res.statusCode === 302) {
+        res.resume(); // nothing to read here: lets this request end
         const redirectUrl = new URL(res.headers.location);
         return resolve(httpsGet({
           hostname: redirectUrl.hostname,
           path: redirectUrl.pathname + redirectUrl.search,
-          headers: opts.headers,
-          timeout: opts.timeout,
-        }));
+          headers: options.headers,
+        }, limitMs));
       }
       let data = '';
       res.on('data', c => data += c);
       res.on('end', () => resolve({ status: res.statusCode, body: data }));
-    }), opts).on('error', reject);
+    }), options.hostname, reject, limitMs);
   });
 }
 
@@ -117,12 +129,13 @@ async function sparql(query) {
     hostname: 'query.wikidata.org',
     path: `/sparql?query=${encodeURIComponent(query)}&format=json`,
     headers: { 'User-Agent': 'GlobalPerspective/1.0 (benlai310@gmail.com)', 'Accept': 'application/sparql-results+json' },
-    timeout: BATCH_QUERY_TIMEOUT_MS,
-  });
+  }, BATCH_QUERY_LIMIT_MS);
   if (res.status !== 200) throw new Error(`Wikidata ${res.status}`);
   return JSON.parse(res.body).results.bindings;
 }
 
+// The officeholder's name. A name that cannot be read (no answer in time, any error, no English label or page title) throws, which
+// fails the country for this run: its stored record stays as it is, and the Wikidata id is never stored in place of a name.
 async function resolveEntityLabel(qid) {
   try {
     const res = await httpsGet({
@@ -131,9 +144,11 @@ async function resolveEntityLabel(qid) {
       headers: { 'User-Agent': 'GlobalPerspective/1.0 (benlai310@gmail.com)' },
     });
     const ent = JSON.parse(res.body).entities[qid];
-    return ent.labels?.en?.value || ent.sitelinks?.enwiki?.title || qid;
-  } catch {
-    return qid;
+    const name = ent.labels?.en?.value || ent.sitelinks?.enwiki?.title;
+    if (!name) throw new Error('no English label or page title');
+    return name;
+  } catch (e) {
+    throw new Error(`name of officeholder ${qid} not read: ${e.message}`);
   }
 }
 
@@ -170,7 +185,6 @@ function httpsPostForm(hostname, path, formData) {
   return new Promise((resolve, reject) => {
     const body = new URLSearchParams(formData).toString();
     const opts = {
-      timeout: CALL_TIMEOUT_MS,
       hostname,
       path,
       method: 'POST',
@@ -180,12 +194,11 @@ function httpsPostForm(hostname, path, formData) {
         'User-Agent': 'GlobalPerspective/1.0 (benlai310@gmail.com)',
       },
     };
-    const req = endWhenSilent(https.request(opts, (res) => {
+    const req = limited(() => https.request(opts, (res) => {
       let data = '';
       res.on('data', c => data += c);
       res.on('end', () => resolve({ status: res.statusCode, body: data }));
-    }), opts);
-    req.on('error', reject);
+    }), hostname, reject);
     req.write(body);
     req.end();
   });
@@ -242,7 +255,6 @@ async function fetchAcledConflicts(countryName) {
   try {
     const res = await new Promise((resolve, reject) => {
       const opts = {
-        timeout: CALL_TIMEOUT_MS,
         hostname: 'acleddata.com',
         path: `/api/acled/read?${params.toString()}`,
         headers: {
@@ -251,11 +263,11 @@ async function fetchAcledConflicts(countryName) {
           'User-Agent': 'GlobalPerspective/1.0 (benlai310@gmail.com)',
         },
       };
-      endWhenSilent(https.get(opts, (r) => {
+      limited(() => https.get(opts, (r) => {
         let data = '';
         r.on('data', c => data += c);
         r.on('end', () => resolve({ status: r.statusCode, body: data }));
-      }), opts).on('error', reject);
+      }), opts.hostname, reject);
     });
 
     if (res.status !== 200) {
@@ -406,7 +418,7 @@ async function loadCapPop(countries) {
   return { capitals, populations };
 }
 
-exports.handler = async (event) => {
+exports.handler = async (event, context) => {
   console.log('newsCountryFactsUpdater started', JSON.stringify(event));
 
   if (!SUMMARY_TABLE) {
@@ -414,6 +426,7 @@ exports.handler = async (event) => {
   }
 
   const started = Date.now();
+  hardStopAt = context?.getRemainingTimeInMillis ? started + context.getRemainingTimeInMillis() - HARD_STOP_MARGIN_MS : Infinity;
   const countries = (event?.countries
     ? TARGET_COUNTRIES.filter(c => event.countries.includes(c.name))
     : TARGET_COUNTRIES).map((c) => ({ ...c }));
@@ -422,7 +435,7 @@ exports.handler = async (event) => {
   const results = { updated: [], failed: [], skipped: [], leadershipChanges: [], noCapital: [], noPopulation: [] };
 
   for (const country of countries) {
-    if (Date.now() - started > TIME_BUDGET_MS) { results.skipped.push(country.name); continue; }
+    if (Date.now() - started > TIME_BUDGET_MS || Date.now() >= hardStopAt) { results.skipped.push(country.name); continue; }
     if (!country.wikiQid) { console.error(`No Wikidata QID for ${country.name}`); results.failed.push(country.name); continue; }
     try {
       const { name, leadershipChanged, capital, population } = await updateCountry(country, capPop);

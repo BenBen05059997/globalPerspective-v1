@@ -19,8 +19,10 @@ without an end time; unparseable values dropped). Optional `event.countries` lim
 ## Gotchas
 - Leadership only for the original 12: Wikidata leadership was stale or wrong for others (Australia, Sudan, DR Congo, Taiwan).
 - Capital/population-only countries are written with a Put, so leadership fields are never carried forward for them.
-- Time budget `FACTS_TIME_BUDGET_MS` (default 150000; Lambda timeout 183 s): countries not reached are skipped and keep their old record.
-- Every Wikidata and ACLED call fails when its connection stays silent too long: 60 s for the batched QID / capital / population queries, 30 s for the per-country calls. It then fails like any network error (a batched query keeps the stored values, a leadership query fails that country, ACLED keeps the stored data). Several silent calls in a row can still add up to the Lambda timeout.
+- Time budget `FACTS_TIME_BUDGET_MS` (default 150000): countries not reached are skipped and keep their old record.
+- Every Wikidata and ACLED call has a time limit for the whole call (connect, first byte, full answer): 60 s for the batched QID / capital / population queries, 30 s for the per-country calls. A call that runs out, or whose answer breaks off because the server closes the connection halfway, fails like any network error (a batched query keeps the stored values, a leadership query fails that country, ACLED keeps the stored data).
+- Hard stop: 15 s before the function's own time limit (read from the Lambda context when the run starts). A call gets min(its own limit, the time left to the hard stop), a call that would start after it fails at once, and no country is started after it. A Wikidata or ACLED that never answers therefore ends the run with failed and skipped countries; it cannot get the function killed. The DynamoDB and S3 calls carry no limit of their own; the 15 s are their room.
+- An officeholder's name that cannot be read (no answer in time, any error, no English label or page title) fails that country for the run: its stored record stays as it is, no leadership change is flagged, and the Wikidata id is never stored in place of a name. The country's capital, population and ACLED data are not refreshed in that run either.
 - A failed ACLED login is not retried per country. 600 ms sleep between countries for Wikidata rate limits.
 - Missing `SUMMARIZE_PREDICT_TABLE` throws.
 

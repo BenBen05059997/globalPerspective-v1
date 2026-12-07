@@ -38,9 +38,10 @@ const NOW = '2026-10-22T12:00:00.000Z';
 
 /**
  * Runs the handler once. opts: env, s3 (FakeS3), failPuts, topics(urls, prompt) -> model topics, archive: {[date]: [title | entry]},
- * archiveError (every archive read throws), seen: [titles]. -> { result, events, prompts, written, reads (the DynamoDB keys read), s3 }.
+ * archiveError (every archive read throws), seen: [titles], feedReply(feed, fetchOptions) -> a fetch response for that feed in place of
+ * its fixture (undefined = the fixture). -> { result, events, prompts, written, reads (the DynamoDB keys read), s3 }.
  */
-async function runHandler({ feedXml, env = {}, s3 = new FakeS3(), topics, archive = {}, archiveError, seen = [], modelError } = {}) {
+async function runHandler({ feedXml, feedReply, env = {}, s3 = new FakeS3(), topics, archive = {}, archiveError, seen = [], modelError } = {}) {
   const events = s3.events;
   const { client, GetObjectCommand, PutObjectCommand } = s3.makeClient();
   const prompts = [];
@@ -58,9 +59,11 @@ async function runHandler({ feedXml, env = {}, s3 = new FakeS3(), topics, archiv
       return {};
     },
   };
-  const fetchMock = async (url) => {
+  const fetchMock = async (url, opts) => {
     const { RSS_FEEDS } = mod._internal;
     const feed = RSS_FEEDS.find((f) => f.url === url);
+    const reply = feedReply && feedReply(feed, opts);
+    if (reply) return reply;
     const xml = feedXml ? feedXml(feed) : fs.readFileSync(path.join(FIXTURES, `${feed.name.replace(/\W+/g, '_')}.xml`), 'utf8');
     return { ok: true, status: 200, text: async () => xml };
   };

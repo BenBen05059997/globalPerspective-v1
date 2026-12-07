@@ -50,11 +50,12 @@ export function makeProxyFetchers({ proxyUrl, token = null, fetchImpl = fetch, t
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     let res;
+    let body;
     try {
       res = await fetchImpl(proxyUrl, { method: 'POST', headers, body: JSON.stringify({ action, payload }), signal: ctrl.signal });
+      // The limit covers the answer's body too: a body that is not JSON reads as null, a body that did not arrive in time fails the call.
+      try { body = await res.json(); } catch (e) { if (ctrl.signal.aborted) throw e; body = null; }
     } finally { clearTimeout(timer); }
-    let body;
-    try { body = await res.json(); } catch { body = null; }
     if (!res.ok) throw new Error(`proxy HTTP ${res.status}`);
     if (body && typeof body === 'object' && 'statusCode' in body && 'body' in body) {
       try { return typeof body.body === 'string' ? JSON.parse(body.body) : body.body; } catch { return body.body; }

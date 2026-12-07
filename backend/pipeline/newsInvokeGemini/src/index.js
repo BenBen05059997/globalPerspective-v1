@@ -96,17 +96,13 @@ async function fetchRssFeeds() {
   const results = await Promise.allSettled(
     RSS_FEEDS.map(async (feed) => {
       try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 10000);
-
         const response = await fetch(feed.url, {
           headers: {
             'Accept': 'application/rss+xml, application/xml, text/xml',
             'User-Agent': 'GlobalPerspectives/1.0'
           },
-          signal: controller.signal,
+          signal: AbortSignal.timeout(10000), // the limit covers the whole call, the feed's body included
         });
-        clearTimeout(timeoutId);
 
         if (!response.ok) {
           console.warn(`RSS ${feed.name} failed: HTTP ${response.status}`);

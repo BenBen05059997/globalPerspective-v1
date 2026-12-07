@@ -20,7 +20,7 @@ function loadIndex({ env = {}, overrides = {}, now } = {}) {
   };
   const context = {
     exports: {}, process: { env }, console, Date: now ? class extends Date { constructor(...a) { super(...(a.length ? a : [now])); } static now() { return new Date(now).getTime(); } } : Date,
-    setTimeout, clearTimeout, URL, AbortController, fetch: (...a) => (overrides.fetch || globalThis.fetch)(...a),
+    setTimeout, clearTimeout, URL, AbortSignal, fetch: (...a) => (overrides.fetch || globalThis.fetch)(...a),
     require: (n) => (n in overrides ? overrides[n] : (sdk(n) || real(n))),
   };
   vm.runInNewContext(fs.readFileSync(INDEX, 'utf8'), context);

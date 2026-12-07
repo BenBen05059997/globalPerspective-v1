@@ -88,9 +88,8 @@ async function fetchGdelt() {
     if (i > 0) await sleep(5200); // GDELT limit: 1 request / 5s
     const url = `https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(GDELT_QUERIES[i])}&mode=artlist&format=json&maxrecords=${GDELT_PER_QUERY}&timespan=24h&sort=datedesc`;
     try {
-      const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 12000);
-      const r = await fetch(url, { headers: { 'User-Agent': 'globalperspective/1.0' }, signal: ctl.signal });
-      clearTimeout(to);
+      // the limit covers the whole call, the reply body included
+      const r = await fetch(url, { headers: { 'User-Agent': 'globalperspective/1.0' }, signal: AbortSignal.timeout(12000) });
       if (!r.ok) { console.warn(`[ingest][gdelt] q${i} HTTP ${r.status}`); continue; }
       const txt = await r.text();
       let arts = [];
@@ -106,13 +105,12 @@ async function fetchGdelt() {
 
 async function fetchRss() {
   const results = await Promise.allSettled(RSS_FEEDS.map(async (f) => {
-    const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 10000);
     try {
-      const r = await fetch(f.url, { headers: { Accept: 'application/rss+xml, application/xml, text/xml', 'User-Agent': 'GlobalPerspectives/1.0' }, signal: ctl.signal });
-      clearTimeout(to);
+      // the limit covers the whole call, the feed's body included
+      const r = await fetch(f.url, { headers: { Accept: 'application/rss+xml, application/xml, text/xml', 'User-Agent': 'GlobalPerspectives/1.0' }, signal: AbortSignal.timeout(10000) });
       if (!r.ok) return [];
       return parseRss(await r.text(), f.source).slice(0, 30);
-    } catch { clearTimeout(to); return []; }
+    } catch { return []; }
   }));
   const all = results.filter((r) => r.status === 'fulfilled').flatMap((r) => r.value);
   const seen = new Set();

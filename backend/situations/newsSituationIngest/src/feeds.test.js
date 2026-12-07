@@ -4,6 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
+const { shortTimeouts } = require('../../../shared/test/hangingFetch');
 
 // ── fake @aws-sdk/client-s3 ──────────────────────────────────────────────────
 const store = new Map();
@@ -43,13 +44,17 @@ const NOW = Date.parse('2026-10-31T12:00:00.000Z');
 const realFetch = globalThis.fetch;
 const realSetTimeout = globalThis.setTimeout;
 const fetched = [];
+let limits; // the ms of every fetch time limit the code asked for in this test
+// A reply whose headers came and whose body never arrives: it ends only when the call's own time limit fires.
+const stalledBody = (opts) => ({ ok: true, status: 200, text: () => new Promise((_, rej) => opts.signal.addEventListener('abort', () => rej(opts.signal.reason), { once: true })) });
 function fakeFetch(impl) { globalThis.fetch = async (url, opts) => { fetched.push(String(url)); return impl(String(url), opts); }; }
 const xmlRes = (xml) => ({ ok: true, status: 200, text: async () => xml });
 
 test.beforeEach((t) => {
   fetched.length = 0; puts.length = 0; store.clear(); getError = null;
   t.mock.timers.enable({ apis: ['Date'], now: NOW });
-  // Collapse the 10s abort timers and GDELT's 5.2s politeness sleeps so failure paths run instantly.
+  // The fetch time limits fire after 5 ms, and GDELT's 5.2s politeness sleeps are collapsed, so failure paths run instantly.
+  limits = shortTimeouts(t);
   globalThis.setTimeout = (fn, ms, ...a) => realSetTimeout(fn, ms >= 5000 ? 1 : ms, ...a);
   t.mock.method(console, 'log', () => {});
   t.mock.method(console, 'warn', () => {});
@@ -246,6 +251,19 @@ test('fetchRss tolerates dead feeds: non-200, network error and abort timeout gi
   assert.equal(fetched.length, 25); // every configured feed was tried; none threw out of fetchRss
 });
 
+test('fetchRss: the 10 s limit covers the feed body too: a feed whose body stalls after the headers gives [] for that feed only', { timeout: 5000 }, async () => {
+  const { fetchRss } = load()._internal;
+  fakeFetch(async (url, opts) => {
+    if (url.includes('bbci.co.uk')) return xmlRes(feedFor('bbc'));
+    if (url.includes('aljazeera')) return stalledBody(opts);
+    return xmlRes('');
+  });
+  const out = await fetchRss();
+  assert.deepEqual(out.map((a) => [a.title, a.source]), [['Story bbc', 'bbc.com']]);
+  assert.deepEqual(limits, fetched.map(() => 10000));
+  assert.equal(fetched.length, 25);
+});
+
 test('fetchRss reads the configured RDF feeds (DW English, AllAfrica) and attributes them to their source', async () => {
   const { fetchRss } = load()._internal;
   fakeFetch(async (url) => (url.includes('rss.dw.com') ? xmlRes(DW_RDF) : xmlRes('')));
@@ -302,11 +320,25 @@ test('fetchGdelt (enabled) skips HTTP errors, HTML overload pages and network er
   });
   const out = await fetchGdelt();
   assert.equal(call, 4); // one failure never stops the remaining queries
+  assert.deepEqual(limits, [12000, 12000, 12000, 12000]);
   assert.deepEqual(out.map((a) => [a.title, a.url, a.source]), [
     ['Flood & fury', 'https://news.example/a', 'news.example'],
     ['No domain', 'https://news.example/b', 'gdelt'],
   ]);
   assert.equal(out[0].ageH, 0);
+});
+
+test('fetchGdelt: the 12 s limit covers the reply body too: a query whose body stalls is skipped and the remaining queries still run', { timeout: 5000 }, async () => {
+  const { fetchGdelt } = load({ GDELT_ENABLED: 'true' })._internal;
+  let call = 0;
+  fakeFetch(async (url, opts) => {
+    call++;
+    if (call === 1) return stalledBody(opts);
+    return { ok: true, status: 200, text: async () => JSON.stringify({ articles: call === 2 ? [{ url: 'https://news.example/a', title: 'Flood', domain: 'news.example' }] : [] }) };
+  });
+  const out = await fetchGdelt();
+  assert.equal(call, 4);
+  assert.deepEqual(out.map((a) => a.url), ['https://news.example/a']);
 });
 
 // ── getJson / putObj ─────────────────────────────────────────────────────────

@@ -63,6 +63,17 @@ test('the proxy client sends {action,payload}, adds the reader\'s token only for
   assert.equal(calls[1].init.headers.Authorization, undefined);
 });
 
+test('the proxy client\'s time limit covers the answer body: a body that stalls after the headers fails the call; a body that is not JSON still reads as null', { timeout: 5000 }, async () => {
+  const stalled = async (url, init) => ({ ok: true, status: 200, json: () => new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(init.signal.reason), { once: true })) });
+  const f = makeProxyFetchers({ proxyUrl: 'https://proxy.example/x', fetchImpl: stalled, timeoutMs: 5 });
+  await assert.rejects(f.summary('t'), (e) => e.name === 'AbortError');
+
+  const notJson = async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('Unexpected token <'); } });
+  assert.equal(await makeProxyFetchers({ proxyUrl: 'https://proxy.example/x', fetchImpl: notJson }).summary('t'), null);
+  const refused = async () => ({ ok: false, status: 502, json: async () => { throw new SyntaxError('Unexpected token <'); } });
+  await assert.rejects(makeProxyFetchers({ proxyUrl: 'https://proxy.example/x', fetchImpl: refused }).summary('t'), /proxy HTTP 502/);
+});
+
 // ---- decision 0052: the forecast from the record's forecasts view, the action as fallback ----
 const fork = (topic, day) => ({ forkId: `PRED#${topic}/${day}`, drawnAt: `${day}T05:00:00.000Z`, branches: [{ branchId: `PRED#${topic}/${day}/0-0`, text: 'Likely', p: 40, trigger: 'Will it', resolutionSource: 'R', due: '2026-12-01', question: true, qid: 'q1', scenarioP: 60, scoring: 'sampled', state: 'awaiting' }] });
 const viewsFetch = (files, calls = []) => async (url) => {

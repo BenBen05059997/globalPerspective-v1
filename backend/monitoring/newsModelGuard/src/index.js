@@ -39,9 +39,13 @@ function isDeepSeekId(v) {
   return typeof v === 'string' && /^deepseek-/.test(v);
 }
 
+// Time limit of each of the two DeepSeek reads (model list, balance), reply body included; the function limit is 60 s and a whole run took at
+// most 2.6 s in the 30 days to 2026-12-08. A read past the limit fails like any failed read: the model list is reported unverified, the balance check is skipped.
+const DEEPSEEK_TIMEOUT_MS = 15000;
+
 async function liveDeepSeekModels() {
   if (!DEEPSEEK_KEY) return null; // can't verify the /models list → skip the "missing" check
-  const res = await fetch(MODELS_URL, { headers: { Authorization: `Bearer ${DEEPSEEK_KEY}` } });
+  const res = await fetch(MODELS_URL, { headers: { Authorization: `Bearer ${DEEPSEEK_KEY}` }, signal: AbortSignal.timeout(DEEPSEEK_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`deepseek /models ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const j = await res.json();
   return (j?.data || []).map((m) => m.id);
@@ -60,7 +64,7 @@ async function checkDeepSeekBalance({ fetchImpl = fetch, publish = defaultPublis
   if (!DEEPSEEK_KEY) { console.warn('newsModelGuard: no DEEPSEEK_API_KEY, balance check skipped'); return null; }
   let body;
   try {
-    const res = await fetchImpl(BALANCE_URL, { headers: { Authorization: `Bearer ${DEEPSEEK_KEY}` } });
+    const res = await fetchImpl(BALANCE_URL, { headers: { Authorization: `Bearer ${DEEPSEEK_KEY}` }, signal: AbortSignal.timeout(DEEPSEEK_TIMEOUT_MS) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     body = await res.json();
   } catch (e) {

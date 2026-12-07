@@ -5,6 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
+const { hangingFetch, shortTimeouts } = require('../../../shared/test/hangingFetch');
 
 const puts = [];
 let failPut = false;
@@ -154,6 +155,32 @@ test('fetch failures return ok:false with the reason and write nothing', async (
     fakeFetch(opts);
     assert.deepEqual(await load().handler(), { ok: false, error });
   }
+  assert.equal(puts.length, 0);
+});
+
+test('a GDELT fetch that hangs ends at its 30 s limit, below the 120 s function limit: ok:false, nothing written', async (t) => {
+  const hang = hangingFetch();
+  // the lastupdate file never answers
+  let asked = shortTimeouts(t);
+  globalThis.fetch = hang;
+  let out = await load().handler();
+  assert.deepEqual(asked, [30000]);
+  assert.equal(out.ok, false);
+  assert.match(out.error, /timeout/i);
+  // lastupdate answers, the export zip never does
+  asked.length = 0;
+  globalThis.fetch = async (url, init) => (String(url).includes('lastupdate') ? { ok: true, status: 200, text: async () => LASTUPDATE } : hang(url, init));
+  out = await load().handler();
+  assert.deepEqual(asked, [30000, 30000]);
+  assert.equal(out.ok, false);
+  assert.match(out.error, /timeout/i);
+  // the export answers and its body stalls
+  asked.length = 0;
+  globalThis.fetch = async (url, init) => (String(url).includes('lastupdate') ? { ok: true, status: 200, text: async () => LASTUPDATE } : { ok: true, status: 200, arrayBuffer: () => hang(url, init) });
+  out = await load().handler();
+  assert.deepEqual(asked, [30000, 30000]);
+  assert.equal(out.ok, false);
+  assert.match(out.error, /timeout/i);
   assert.equal(puts.length, 0);
 });
 

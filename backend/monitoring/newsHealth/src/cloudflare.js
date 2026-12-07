@@ -36,9 +36,12 @@ function parseGraphql(body) {
   };
 }
 
+// Time limit of the pull, reply body included; the function limit is 120 s and a whole run took at most 20.1 s in the 30 days to 2026-12-08.
+const PULL_TIMEOUT_MS = 30000;
+
 /**
  * -> { pages:[{date,path,views,visits}], referrers:[{host,views,visits}], countries:[{country,views,visits}] }.
- * Throws with the API's own message on an HTTP, GraphQL or shape failure.
+ * Throws with the API's own message on an HTTP, GraphQL or shape failure, and when the API has not answered within the time limit.
  */
 async function pullCloudflare({ token, days, now, fetchFn = fetch }) {
   const from = `${days[0]}T00:00:00Z`;
@@ -47,6 +50,7 @@ async function pullCloudflare({ token, days, now, fetchFn = fetch }) {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ query: QUERY, variables: { accountTag: READERS.accountId, host: READERS.siteHost, from, to, limit: READERS.rowLimit } }),
+    signal: AbortSignal.timeout(PULL_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`Cloudflare GraphQL HTTP ${res.status}`);
   return parseGraphql(await res.json());

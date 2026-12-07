@@ -16,6 +16,9 @@ const REGION = process.env.AWS_REGION || 'ap-northeast-1';
 const LASTUPDATE = process.env.GDELT_LASTUPDATE || 'http://data.gdeltproject.org/gdeltv2/lastupdate.txt';
 const MIN_MENTIONS = Number(process.env.GDELT_MIN_MENTIONS) || 10;
 const TOP_N = Number(process.env.GDELT_TOP_N) || 30;
+// Time limit of each of the two GDELT fetches (the small lastupdate file, then the export zip, body included). The function limit is
+// 120 s and a whole run took at most 2.7 s in the 30 days to 2026-12-08. A fetch past it fails in the handler's own catch (ok:false).
+const FETCH_TIMEOUT_MS = 30000;
 
 const WORLD_BUCKET = process.env.WORLD_BUCKET || 'globalperspective-world-280362093938';
 const CORPUS_PREFIX = process.env.GDELT_CORPUS_PREFIX || 'corpus/gdelt';
@@ -29,7 +32,7 @@ function s3() {
 }
 
 async function latestExportUrl() {
-  const res = await fetch(LASTUPDATE);
+  const res = await fetch(LASTUPDATE, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`lastupdate HTTP ${res.status}`);
   const txt = await res.text();
   for (const line of txt.trim().split('\n')) {
@@ -44,7 +47,7 @@ exports.handler = async () => {
   try {
     exportUrl = await latestExportUrl();
     if (!exportUrl) throw new Error('no export URL in lastupdate');
-    const res = await fetch(exportUrl);
+    const res = await fetch(exportUrl, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
     if (!res.ok) throw new Error(`export HTTP ${res.status}`);
     buf = Buffer.from(await res.arrayBuffer());
   } catch (e) { console.error('[gdelt] fetch failed:', e.message); return { ok: false, error: e.message }; }

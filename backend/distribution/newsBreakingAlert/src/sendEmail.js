@@ -9,6 +9,10 @@
 // read from RESEND_API_KEY (a plaintext env var, matching the project's chosen secret
 // store — see feedback-no-secrets-manager).
 
+// Time limit of the send, reply body included; the function limit is 120 s. A send past the limit throws like any failed send, so the caller
+// logs it and keeps the proposal unsent.
+const SEND_TIMEOUT_MS = 20000;
+
 async function sendEmail({ apiKey, from, to, subject, text, html, replyTo }) {
   const key = apiKey || process.env.RESEND_API_KEY;
   if (!key) throw new Error('RESEND_API_KEY missing');
@@ -31,6 +35,7 @@ async function sendEmail({ apiKey, from, to, subject, text, html, replyTo }) {
       ...(html ? { html } : {}),
       ...(replyTo ? { reply_to: replyTo } : {}),
     }),
+    signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
   });
 
   const raw = await res.text();

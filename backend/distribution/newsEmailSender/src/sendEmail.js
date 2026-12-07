@@ -11,6 +11,10 @@
 // so the sender can attach List-Unsubscribe / List-Unsubscribe-Post (RFC 8058) for
 // one-click unsubscribe + deliverability.
 
+// Time limit of one send, reply body included; the function limit is 120 s and a whole run took at most 3 s in the 30 days to 2026-12-08.
+// A send past the limit throws like any failed send: that recipient is counted as an error and the next one is tried.
+const SEND_TIMEOUT_MS = 20000;
+
 async function sendEmail({ apiKey, from, to, subject, text, html, replyTo, headers }) {
   const key = apiKey || process.env.RESEND_API_KEY;
   if (!key) throw new Error('RESEND_API_KEY missing');
@@ -34,6 +38,7 @@ async function sendEmail({ apiKey, from, to, subject, text, html, replyTo, heade
       ...(replyTo ? { reply_to: replyTo } : {}),
       ...(headers && Object.keys(headers).length ? { headers } : {}),
     }),
+    signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
   });
 
   const raw = await res.text();

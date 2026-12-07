@@ -75,3 +75,20 @@ test('a malformed token logs logLabel with the error message when given, and is 
   assert.equal(r2, null);
   assert.deepEqual(w2, []);
 });
+
+test('a certs fetch that hangs ends at the 10 s limit: the token is refused, the reason is logged, and the next request fetches again', async (t) => {
+  const { hangingFetch, shortTimeouts } = require('./hangingFetch');
+  const asked = shortTimeouts(t);
+  delete require.cache[require.resolve('../src/firebaseAuth')]; // a fresh copy: no certs kept by the tests above
+  const verify = require('../src/firebaseAuth').makeFirebaseVerifier({ projectId: PROJECT, logLabel: 'verifyFirebaseToken failed' });
+  global.fetch = hangingFetch();
+  const [r, warns] = await withLogs(() => verify(`Bearer ${token(claims())}`));
+  assert.equal(r, null);
+  assert.deepEqual(asked, [10000]); // below the shortest Lambda timeout of the callers (15 s)
+  assert.equal(warns[0][0], 'verifyFirebaseToken failed');
+  assert.match(warns[0][1], /timeout/i);
+  // nothing was kept from the failed fetch
+  global.fetch = async () => ({ json: async () => ({ k1: pem(good) }) });
+  const c = claims();
+  assert.deepEqual(await verify(`Bearer ${token(c)}`), c);
+});

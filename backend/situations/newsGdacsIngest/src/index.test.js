@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
+const { hangingFetch, shortTimeouts } = require('../../../shared/test/hangingFetch');
 
 // ── fake @aws-sdk/client-s3 (works with or without the SDK installed) ────────
 const puts = [];
@@ -182,7 +183,7 @@ test('a feed with no Orange/Red events still writes an empty inbox snapshot (sta
 
 test('fetch failure returns ok:false and writes nothing (non-200, network error, bad JSON)', async () => {
   const cases = [
-    async () => ({ ok: false, status: 503, json: async () => ({}) }),
+    async () => ({ ok: false, status: 503, text: async () => 'Service Unavailable', json: async () => ({}) }),
     async () => { throw new Error('ECONNRESET'); },
     async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('Unexpected token <'); } }),
   ];
@@ -203,9 +204,45 @@ test('an empty or malformed event list is a failed run: no corpus or inbox write
   assert.equal(puts.length, 0);
 });
 
-test('non-200 error names the status', async () => {
-  fakeFetch(async () => ({ ok: false, status: 503 }));
-  assert.deepEqual(await load().handler(), { ok: false, error: 'GDACS HTTP 503' });
+// The [gdacs] lines the handler prints with console.error (Node's own warnings go the same way and are left out).
+function logged(t) {
+  const lines = [];
+  t.mock.method(console, 'error', (...a) => { if (String(a[0]).startsWith('[gdacs]')) lines.push(a.join(' ')); });
+  return lines;
+}
+
+test('a refusal names the status and the first 200 characters of what GDACS replied, and writes nothing', async (t) => {
+  const errors = logged(t);
+  const reply = `Bad Request: ${'x'.repeat(300)}`;
+  fakeFetch(async () => ({ ok: false, status: 400, text: async () => reply }));
+  const out = await load().handler();
+  assert.deepEqual(out, { ok: false, error: `GDACS HTTP 400: ${reply.slice(0, 200)}` });
+  assert.deepEqual(errors, [`[gdacs] fetch failed: GDACS HTTP 400: ${reply.slice(0, 200)}`]);
+  // a refusal whose body cannot be read still names the status
+  fakeFetch(async () => ({ ok: false, status: 503, text: async () => { throw new Error('socket closed'); } }));
+  assert.deepEqual(await load().handler(), { ok: false, error: 'GDACS HTTP 503: ' });
+  assert.equal(puts.length, 0);
+});
+
+test('a GDACS fetch that hangs ends at the 100 s limit, below the 120 s function limit: ok:false, logged, nothing written', async (t) => {
+  const errors = logged(t);
+  const asked = shortTimeouts(t);
+  globalThis.fetch = hangingFetch();
+  const out = await load().handler();
+  assert.deepEqual(asked, [100000]);
+  assert.equal(out.ok, false);
+  assert.match(out.error, /timeout/i);
+  assert.match(errors[0], /^\[gdacs\] fetch failed: .*timeout/i);
+  assert.equal(puts.length, 0);
+});
+
+test('a reply whose body stalls after the headers is cut by the same limit', async (t) => {
+  const asked = shortTimeouts(t);
+  globalThis.fetch = async (url, init) => ({ ok: true, status: 200, json: () => hangingFetch()(url, init) });
+  const out = await load().handler();
+  assert.deepEqual(asked, [100000]);
+  assert.equal(out.ok, false);
+  assert.equal(puts.length, 0);
 });
 
 test('SITUATIONS_INBOX_DISABLED=true skips the inbox but still mirrors the corpus', async () => {

@@ -29,7 +29,7 @@ ingest (`record/runs/DAY.json` `inputs.rawDay`) · agent (line count of `record/
 
 ## Readers (ops.json `readers`)
 Built once per UTC day (again each hour while Cloudflare is not `ok`). Code: `src/cloudflare.js`, `src/readers.js`, `src/pageFamilies.json` (path -> family -> features).
-- Cloudflare Web Analytics GraphQL `rumPageloadEventsAdaptiveGroups`, 14 days, by date and path, referrer host, country, filtered by `requestHost: globalperspective.net`. No `CF_ANALYTICS_TOKEN` -> `{status: 'not_connected'}` and no call; an API failure -> `{status: 'error', error}`.
+- Cloudflare Web Analytics GraphQL `rumPageloadEventsAdaptiveGroups`, 14 days, by date and path, referrer host, country, filtered by `requestHost: globalperspective.net`. No `CF_ANALYTICS_TOKEN` -> `{status: 'not_connected'}` and no call; an API failure, or no answer within 30 s -> `{status: 'error', error}`.
 - Own tables, counts only (projected Scan): `GlobalPerspectiveUserTable`, `GlobalPerspectiveSavedItems`, `GlobalPerspectiveShares`.
 - Env: `CF_ANALYTICS_TOKEN` (secret), `CF_ACCOUNT_ID` (defaults to the account id in `scripts/site-release.config.json`, not a secret). Event flag `{"skipReaders": true}`.
 - To set or rotate the token: Cloudflare dashboard, My Profile, API Tokens, custom token, Account / Account Analytics / Read, this account only. Then fetch the function's env, merge `CF_ANALYTICS_TOKEN` through a private temp file (`umask 077`, `mktemp`), write the full map with `aws lambda update-function-configuration`, delete the file, and invoke once to read `readers` in the answer. Needs the operator's yes.

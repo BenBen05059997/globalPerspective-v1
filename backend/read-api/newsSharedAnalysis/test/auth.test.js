@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { verifyFirebaseToken } from '../src/auth.js';
 import { PROJECT, getCerts, makeToken, otherKey } from './helpers.js';
+import hang from '../../../shared/test/hangingFetch.js';
 
 const v = (token, o = {}) => verifyFirebaseToken(token && `Bearer ${token}`, { projectId: PROJECT, getCerts, ...o });
 
@@ -26,4 +27,13 @@ test('no header, a non-Bearer header, or no configured project id (fail closed) 
 });
 test('a token with no subject is refused', async () => {
   assert.equal(await v(makeToken({ uid: '' })), null);
+});
+test('the certs fetch has a 10 s limit, below the 30 s function limit: a fetch that hangs refuses the token', async (t) => {
+  const asked = hang.shortTimeouts(t);
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = hang.hangingFetch();
+  try {
+    assert.equal(await verifyFirebaseToken(`Bearer ${makeToken()}`, { projectId: PROJECT }), null); // no getCerts: the real cert reader
+  } finally { globalThis.fetch = realFetch; }
+  assert.deepEqual(asked, [10000]);
 });

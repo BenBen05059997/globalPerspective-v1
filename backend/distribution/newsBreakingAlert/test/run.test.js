@@ -6,6 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { stubAws } = require('../../../shared/test/stubAws');
+const { hangingFetch, shortTimeouts } = require('../../../shared/test/hangingFetch');
 
 const INDEX = path.resolve(__dirname, '../src/index.js');
 const DAY = 86400000;
@@ -285,6 +286,21 @@ test('Resend rejecting the email: the proposal row stays proposed (not marked se
     assert.equal(store.updates.length, 0);
     assert.equal(store.alerts['big'].status, 'proposed');
   }, 422);
+});
+
+test('Resend never answering: the send is cut at its 20 s limit and fails like a rejected send (proposal kept, not marked sent)', async (t) => {
+  const asked = shortTimeouts(t);
+  await withRun({ DRY_RUN: 'false', RESEND_API_KEY: 'k' }, (s) => { s.topics = strong('big'); }, async (handler, { store }) => {
+    const hung = hangingFetch();
+    globalThis.fetch = hung; // withRun puts the real fetch back
+    const r = await handler();
+    assert.deepEqual([r.ok, r.proposed, r.sent], [true, 1, false]);
+    assert.match(r.error, /timeout/);
+    assert.deepEqual(asked, [20000]);
+    assert.equal(hung.calls.length, 1);
+    assert.equal(store.updates.length, 0);
+    assert.equal(store.alerts['big'].status, 'proposed');
+  });
 });
 
 test('a failed send leaves the dedupe row, so the same story is not proposed again on the next run (current behaviour)', async () => {

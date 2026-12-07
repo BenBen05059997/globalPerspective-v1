@@ -8,7 +8,7 @@ Scheduled source-truth audit for the summarizer. For the top `AUDIT_N` (default 
 - Deploy: `scripts/lambda.sh newsSourceAudit diff|package|deploy` (deploy needs operator authorization per CLAUDE.md). Zip does not ship node_modules.
 
 ## Reads / writes
-- `PROXY_ENDPOINT` (public proxy actions `topics`, `summary`)
+- `PROXY_ENDPOINT` (public proxy actions `topics`, `summary`; 30 s limit per read)
 - External: each topic's source URLs (article fetch, 15s timeout)
 - SNS: publishes to `SNS_TOPIC_ARN` only when that env is set (live: not set since 2026-11-06, so no send)
 - CloudWatch Logs: the `[audit]` lines in `/aws/lambda/newsSourceAudit`, read by newsHealth

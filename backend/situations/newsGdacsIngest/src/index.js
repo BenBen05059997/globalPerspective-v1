@@ -18,6 +18,10 @@ const {
 const REGION = process.env.AWS_REGION || 'ap-northeast-1';
 const FEED = process.env.GDACS_FEED || 'https://www.gdacs.org/gdacsapi/api/events/geteventlist/EVENTS4APP';
 const TTL_DAYS = Number(process.env.GDACS_TTL_DAYS) || 30;
+// Time limit of the feed fetch, reply body included; the function limit is 120 s. GDACS is often slow: of the runs that succeeded
+// from 2026-11-21 to 12-07, 44 took longer than 20 s and one longer than 100 s. A fetch past the limit fails in the handler's own
+// catch (logged, ok:false, no snapshot written) and not at the function limit.
+const FETCH_TIMEOUT_MS = 100000;
 
 const WORLD_BUCKET = process.env.WORLD_BUCKET || 'globalperspective-world-280362093938';
 const INBOX_PREFIX = process.env.SITUATIONS_INBOX_PREFIX || 'situations/inbox';
@@ -95,8 +99,9 @@ async function writeCorpusSnapshot(items, nowIso) {
 exports.handler = async () => {
   let feats;
   try {
-    const res = await fetch(FEED, { headers: { 'User-Agent': 'globalperspective-gdacs/1.0' } });
-    if (!res.ok) throw new Error(`GDACS HTTP ${res.status}`);
+    const res = await fetch(FEED, { headers: { 'User-Agent': 'globalperspective-gdacs/1.0' }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+    // A refusal is logged with what GDACS said (the first 200 characters of its reply).
+    if (!res.ok) throw new Error(`GDACS HTTP ${res.status}: ${(await res.text().catch(() => '')).slice(0, 200)}`);
     const data = await res.json();
     feats = data.features;
     // A reply with no events at all (not even Green ones) is a broken feed, not a calm world: write

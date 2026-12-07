@@ -10,6 +10,9 @@
 const { createVerify } = require('crypto');
 
 const CERT_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+// Time limit of the certs fetch, below the shortest Lambda timeout of the callers (newsRecommend, 15 s). A fetch past it throws inside
+// the verifier's try, so the token is refused (null) like any other verify failure and the request does not hang to the function limit.
+const CERT_TIMEOUT_MS = 10000;
 
 let _certCache = null;
 let _certCacheExpiry = 0;
@@ -17,7 +20,7 @@ let _certCacheExpiry = 0;
 async function getGoogleCerts() {
   const now = Date.now();
   if (_certCache && now < _certCacheExpiry) return _certCache;
-  const res = await fetch(CERT_URL);
+  const res = await fetch(CERT_URL, { signal: AbortSignal.timeout(CERT_TIMEOUT_MS) });
   _certCache = await res.json();
   _certCacheExpiry = now + 3600 * 1000;
   return _certCache;

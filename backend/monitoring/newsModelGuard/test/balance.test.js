@@ -17,7 +17,8 @@ Module._load = function (request, ...rest) {
 };
 process.env.DEEPSEEK_API_KEY = 'test-key-not-real';
 process.env.SNS_TOPIC_ARN = 'arn:test';
-const { checkDeepSeekBalance } = require(path.join(__dirname, '..', 'src', 'index.js'));
+const { checkDeepSeekBalance, handler } = require(path.join(__dirname, '..', 'src', 'index.js'));
+const { hangingFetch, shortTimeouts } = require('../../../shared/test/hangingFetch');
 Module._load = origLoad;
 
 const quiet = () => { console.warn = () => {}; console.log = () => {}; };
@@ -76,4 +77,22 @@ test('fetch error publishes nothing and does not throw', async () => {
   const r2 = await checkDeepSeekBalance({ fetchImpl: balanceFetch({}, false, 500), publish: rec.publish });
   assert.equal(rec.published.length, 0);
   assert.equal(r2, null);
+});
+
+test('a DeepSeek read that never answers is cut at its 15 s limit: no balance alert, and the run reports the model list as unverified', async (t) => {
+  const asked = shortTimeouts(t);
+  const rec = recorder();
+  assert.equal(await checkDeepSeekBalance({ fetchImpl: hangingFetch(), publish: rec.publish }), null);
+  assert.equal(rec.published.length, 0);
+  assert.deepEqual(asked, [15000]);
+
+  asked.length = 0;
+  const hung = hangingFetch();
+  t.mock.method(globalThis, 'fetch', hung);
+  const summary = await handler();
+  assert.deepEqual(hung.calls.map((c) => c.url), ['https://api.deepseek.com/user/balance', 'https://api.deepseek.com/models']);
+  assert.deepEqual(asked, [15000, 15000]);
+  assert.equal(summary.liveModels, null);
+  assert.match(summary.liveErr, /timeout/);
+  assert.equal(summary.findingsCount, 0);
 });

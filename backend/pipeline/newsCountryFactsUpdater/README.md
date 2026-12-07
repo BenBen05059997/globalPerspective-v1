@@ -20,6 +20,7 @@ without an end time; unparseable values dropped). Optional `event.countries` lim
 - Leadership only for the original 12: Wikidata leadership was stale or wrong for others (Australia, Sudan, DR Congo, Taiwan).
 - Capital/population-only countries are written with a Put, so leadership fields are never carried forward for them.
 - Time budget `FACTS_TIME_BUDGET_MS` (default 150000; Lambda timeout 183 s): countries not reached are skipped and keep their old record.
+- Every Wikidata and ACLED call fails when its connection stays silent too long: 60 s for the batched QID / capital / population queries, 30 s for the per-country calls. It then fails like any network error (a batched query keeps the stored values, a leadership query fails that country, ACLED keeps the stored data). Several silent calls in a row can still add up to the Lambda timeout.
 - A failed ACLED login is not retried per country. 600 ms sleep between countries for Wikidata rate limits.
 - Missing `SUMMARIZE_PREDICT_TABLE` throws.
 

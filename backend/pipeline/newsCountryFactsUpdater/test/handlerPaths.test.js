@@ -13,7 +13,11 @@ const ENV = { SUMMARIZE_PREDICT_TABLE: 'summary', ACLED_USERNAME: undefined, ACL
 const WD = 'http://www.wikidata.org/entity/';
 const LABELS = { Q1: 'Alice Head', Q2: 'Bob Gov' };
 
-// Wikidata + ACLED over a fake `https`. `override(info)` may answer first: return { status, body } (object bodies are JSON-encoded) or throw to simulate a network error.
+// Wikidata + ACLED over a fake `https`. `override(info)` may answer first: return { status, body } (object bodies are JSON-encoded), throw to simulate a
+// network error, or return SILENT for a connection that never answers: as in Node, the request then emits 'timeout' (only when it was given a `timeout`)
+// and nothing else, and ends only if the caller destroys it.
+const SILENT = Symbol('silent');
+const fakeRequest = () => { const req = new EventEmitter(); req.destroy = (err) => req.emit('error', err); return req; };
 function fakeHttps(override = () => undefined) {
   const calls = [];
   const qidsIn = (q) => [...q.matchAll(/wd:(Q\d+)/g)].map((m) => m[1]);
@@ -36,10 +40,14 @@ function fakeHttps(override = () => undefined) {
     let r;
     try {
       const q = decodeURIComponent(opts.path || '');
-      const info = { hostname: opts.hostname, path: opts.path || '', q, method: opts.method || 'GET', ...extra };
+      const info = { hostname: opts.hostname, path: opts.path || '', q, method: opts.method || 'GET', timeout: opts.timeout, ...extra };
       calls.push(info);
       r = answer(info);
     } catch (err) { req.emit('error', err); return; }
+    if (r === SILENT) {
+      if (opts.timeout) req.emit('timeout'); else req.emit('error', new Error('fake https: a silent connection and no timeout option, this call would never end'));
+      return;
+    }
     const res = new EventEmitter();
     res.statusCode = r.status; res.headers = {};
     cb(res);
@@ -48,8 +56,8 @@ function fakeHttps(override = () => undefined) {
   });
   return {
     calls,
-    get: (opts, cb) => { const req = new EventEmitter(); respond(req, opts, cb); return req; },
-    request: (opts, cb) => { const req = new EventEmitter(); let sent = ''; req.write = (b) => { sent += b; }; req.end = () => respond(req, opts, cb, { form: new URLSearchParams(sent) }); return req; },
+    get: (opts, cb) => { const req = fakeRequest(); respond(req, opts, cb); return req; },
+    request: (opts, cb) => { const req = fakeRequest(); let sent = ''; req.write = (b) => { sent += b; }; req.end = () => respond(req, opts, cb, { form: new URLSearchParams(sent) }); return req; },
   };
 }
 const wdCalls = (https, re) => https.calls.filter((c) => c.hostname === 'query.wikidata.org' && re.test(c.q));
@@ -320,6 +328,64 @@ test('a network error talking to ACLED (login or read) keeps the stored ACLED da
       assert.ok(logs.error.some((l) => /ACLED (auth )?error.*ECONNRESET/.test(l)), logs.error.join('\n'));
     });
     assert.deepEqual(facts(ddb, 'Iran').acledData, old, failOn);
+  }
+});
+
+// ─── time limits: a connection that never answers ─────────────────────────────
+
+test('every Wikidata and ACLED call is given a time limit: 60 s for the batched queries, 30 s for the per-country calls', async () => {
+  const https = fakeHttps(acled([]));
+  await run({ https, env: CREDS }, { countries: ['Iran', 'Japan'] }, async (_, out) => { await out; });
+  const batched = (c) => c.hostname === 'query.wikidata.org' && (/P298/.test(c.q) || /p:P36/.test(c.q) || /P1082/.test(c.q));
+  assert.ok(https.calls.filter(batched).length >= 3);
+  for (const c of https.calls) assert.equal(c.timeout, batched(c) ? 60000 : 30000, `${c.method} ${c.hostname}${c.path.slice(0, 40)}`);
+  for (const kind of [(c) => c.method === 'POST', (c) => c.hostname === 'acleddata.com' && c.method === 'GET', (c) => /Special:EntityData/.test(c.path), (c) => /p:P35/.test(c.q)]) assert.ok(https.calls.some(kind));
+});
+
+test('a silent batched query fails like any failed query: the stored capital is kept and the run goes on', async () => {
+  const oldCap = { names: ['Old Capital'], source: 'wikidata', checkedAt: '2026-08-01T00:00:00.000Z' };
+  const ddb = fakeDdb([existing('Japan', { capital: oldCap })]);
+  const https = fakeHttps((i) => (i.hostname === 'query.wikidata.org' && /p:P36/.test(i.q) ? SILENT : undefined));
+  await run({ https, ddb }, { countries: ['Japan'] }, async ({ logs }, out) => {
+    const r = JSON.parse((await out).body);
+    assert.deepEqual([r.updated, r.failed, r.noCapital], [['Japan'], [], ['Japan']]);
+    assert.ok(logs.error.some((l) => /capital query failed: no answer from query\.wikidata\.org for 60 s/.test(l)), logs.error.join('\n'));
+  });
+  assert.deepEqual(facts(ddb, 'Japan').capital, oldCap);
+  assert.ok(facts(ddb, 'Japan').population);
+});
+
+test('a silent leadership query fails that country only (the old record stays untouched); a silent label read shows the QID, as an unreadable label does', async () => {
+  const old = existing('Iran', { leadershipString: 'Old Person', capital: { names: ['Tehran'] } });
+  const ddb = fakeDdb([old]);
+  const https = fakeHttps((i) => (i.hostname === 'query.wikidata.org' && /p:P35/.test(i.q) && /Q794/.test(i.q) ? SILENT : undefined));
+  await run({ https, ddb }, { countries: ['Iran', 'Israel'] }, async ({ logs }, out) => {
+    const r = JSON.parse((await out).body);
+    assert.deepEqual([r.updated, r.failed], [['Israel'], ['Iran']]);
+    assert.ok(logs.error.some((l) => /Failed to update Iran: no answer from query\.wikidata\.org for 30 s/.test(l)), logs.error.join('\n'));
+  });
+  assert.deepEqual(facts(ddb, 'Iran'), old);
+  assert.ok(facts(ddb, 'Israel').leadershipString);
+
+  const labels = fakeDdb();
+  await run({ https: fakeHttps((i) => (/Special:EntityData/.test(i.path) ? SILENT : undefined)), ddb: labels }, { countries: ['Iran'] }, async (_, out) => { await out; });
+  assert.equal(facts(labels, 'Iran').leadershipString, 'Head of State: Q1 (since 2024-05-01). Head of Government: Q2 (since 2025-10-21)');
+});
+
+test('a silent ACLED login or read keeps the stored ACLED data and does not fail the country', async () => {
+  const old = { eventCount30d: 99, source: 'ACLED', retrievedAt: '2026-09-01T00:00:00.000Z' };
+  for (const silentOn of ['POST', 'GET']) {
+    const ddb = fakeDdb([existing('Iran', { acledData: old })]);
+    const https = fakeHttps((i) => {
+      if (i.hostname !== 'acleddata.com') return undefined;
+      if (i.method === silentOn) return SILENT;
+      return i.method === 'POST' ? TOKEN_OK : { status: 200, body: { data: [] } };
+    });
+    await run({ https, ddb, env: CREDS }, { countries: ['Iran'] }, async ({ logs }, out) => {
+      assert.deepEqual(JSON.parse((await out).body).updated, ['Iran']);
+      assert.ok(logs.error.some((l) => /ACLED (auth )?error.*no answer from acleddata\.com for 30 s/.test(l)), logs.error.join('\n'));
+    });
+    assert.deepEqual(facts(ddb, 'Iran').acledData, old, silentOn);
   }
 });
 

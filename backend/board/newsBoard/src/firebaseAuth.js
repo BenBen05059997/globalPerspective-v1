@@ -7,6 +7,8 @@
 const { createVerify } = require('crypto');
 
 const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID;
+// Time limit of the certs fetch, below the Lambda timeout (15 s). A fetch past it throws inside verifyFirebaseToken's try: the token is refused (null).
+const CERT_TIMEOUT_MS = 10000;
 
 let _certCache = null;
 let _certCacheExpiry = 0;
@@ -14,7 +16,7 @@ let _certCacheExpiry = 0;
 async function getGoogleCerts() {
   const now = Date.now();
   if (_certCache && now < _certCacheExpiry) return _certCache;
-  const res = await fetch('https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com');
+  const res = await fetch('https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com', { signal: AbortSignal.timeout(CERT_TIMEOUT_MS) });
   _certCache = await res.json();
   _certCacheExpiry = now + 3600 * 1000;
   return _certCache;

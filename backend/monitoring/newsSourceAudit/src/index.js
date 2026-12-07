@@ -27,8 +27,12 @@ const THRESHOLD = parseInt(process.env.DRIFT_ALERT_THRESHOLD || '2', 10);
 
 const sns = new SNSClient({ region: REGION });
 
+// Time limit of one read from our own read API, reply body included; the function limit is 300 s and that API's whole run took at most 4.2 s in
+// the 30 days to 2026-12-08. Past the limit the read fails like any proxy failure: the topics read ends the run, a summary read is that topic's audit error.
+const PROXY_TIMEOUT_MS = 30000;
+
 async function proxy(action, payload = {}) {
-  const r = await fetch(PROXY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, payload }) });
+  const r = await fetch(PROXY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, payload }), signal: AbortSignal.timeout(PROXY_TIMEOUT_MS) });
   if (!r.ok) throw new Error(`proxy ${action} HTTP ${r.status}`);
   let b = await r.json();
   if (b && Number(b.statusCode) >= 400) throw new Error(`proxy ${action} HTTP ${b.statusCode}`);

@@ -54,21 +54,36 @@ const TIME_BUDGET_MS = parseInt(process.env.FACTS_TIME_BUDGET_MS || '150000', 10
 
 // ─── HTTP helpers ─────────────────────────────────────────────────────────────
 
+// Time limits of the Wikidata and ACLED calls: how long a connection may stay silent (no answer yet, or an answer that stops arriving)
+// before the call fails. Without one a silent connection held the run until the Lambda timeout. The per-country calls get 30 s, so a
+// country started just inside the 150 s time budget still ends before 183 s; the batched capital / population / QID queries run before
+// the country loop and are slower (five of them took 43 s together on 2026-12-06), so they get 60 s.
+const CALL_TIMEOUT_MS = 30000;
+const BATCH_QUERY_TIMEOUT_MS = 60000;
+
+// Node only reports a silent connection ('timeout'); the request has to be ended by hand. Destroying it with an error makes the call
+// fail through 'error', like any network failure, so each caller's existing failure handling applies.
+function endWhenSilent(req, { hostname, timeout }) {
+  return req.on('timeout', () => req.destroy(new Error(`no answer from ${hostname} for ${timeout / 1000} s`)));
+}
+
 function httpsGet(options) {
+  const opts = { timeout: CALL_TIMEOUT_MS, ...options };
   return new Promise((resolve, reject) => {
-    https.get(options, (res) => {
+    endWhenSilent(https.get(opts, (res) => {
       if (res.statusCode === 301 || res.statusCode === 302) {
         const redirectUrl = new URL(res.headers.location);
         return resolve(httpsGet({
           hostname: redirectUrl.hostname,
           path: redirectUrl.pathname + redirectUrl.search,
-          headers: options.headers,
+          headers: opts.headers,
+          timeout: opts.timeout,
         }));
       }
       let data = '';
       res.on('data', c => data += c);
       res.on('end', () => resolve({ status: res.statusCode, body: data }));
-    }).on('error', reject);
+    }), opts).on('error', reject);
   });
 }
 
@@ -102,6 +117,7 @@ async function sparql(query) {
     hostname: 'query.wikidata.org',
     path: `/sparql?query=${encodeURIComponent(query)}&format=json`,
     headers: { 'User-Agent': 'GlobalPerspective/1.0 (benlai310@gmail.com)', 'Accept': 'application/sparql-results+json' },
+    timeout: BATCH_QUERY_TIMEOUT_MS,
   });
   if (res.status !== 200) throw new Error(`Wikidata ${res.status}`);
   return JSON.parse(res.body).results.bindings;
@@ -153,7 +169,8 @@ async function fetchWikidataLeadership(qid) {
 function httpsPostForm(hostname, path, formData) {
   return new Promise((resolve, reject) => {
     const body = new URLSearchParams(formData).toString();
-    const req = https.request({
+    const opts = {
+      timeout: CALL_TIMEOUT_MS,
       hostname,
       path,
       method: 'POST',
@@ -162,11 +179,12 @@ function httpsPostForm(hostname, path, formData) {
         'Content-Length': Buffer.byteLength(body),
         'User-Agent': 'GlobalPerspective/1.0 (benlai310@gmail.com)',
       },
-    }, (res) => {
+    };
+    const req = endWhenSilent(https.request(opts, (res) => {
       let data = '';
       res.on('data', c => data += c);
       res.on('end', () => resolve({ status: res.statusCode, body: data }));
-    });
+    }), opts);
     req.on('error', reject);
     req.write(body);
     req.end();
@@ -223,7 +241,8 @@ async function fetchAcledConflicts(countryName) {
 
   try {
     const res = await new Promise((resolve, reject) => {
-      https.get({
+      const opts = {
+        timeout: CALL_TIMEOUT_MS,
         hostname: 'acleddata.com',
         path: `/api/acled/read?${params.toString()}`,
         headers: {
@@ -231,11 +250,12 @@ async function fetchAcledConflicts(countryName) {
           'Accept': 'application/json',
           'User-Agent': 'GlobalPerspective/1.0 (benlai310@gmail.com)',
         },
-      }, (r) => {
+      };
+      endWhenSilent(https.get(opts, (r) => {
         let data = '';
         r.on('data', c => data += c);
         r.on('end', () => resolve({ status: r.statusCode, body: data }));
-      }).on('error', reject);
+      }), opts).on('error', reject);
     });
 
     if (res.status !== 200) {

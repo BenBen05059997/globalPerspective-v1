@@ -6,6 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { stubAws } = require('../../../shared/test/stubAws');
+const { hangingFetch, shortTimeouts } = require('../../../shared/test/hangingFetch');
 
 const INDEX = path.resolve(__dirname, '../src/index.js');
 const NOW = Date.now();
@@ -303,6 +304,21 @@ test('weekly: with some sends failing, the failures are listed and the week mark
     assert.equal(marker(store).recipients, 2);
     assert.equal(marker(store).weekOf, '2026-11-01');
     assert.equal(typeof marker(store).ttl, 'number');
+  });
+});
+
+test('weekly: a send that never answers is cut at its 20 s limit and counted like a failed send; the other recipients still get the email', async (t) => {
+  const asked = shortTimeouts(t);
+  await withSender({}, { fill: fillWeekly(3) }, async (handler, { store, resend }) => {
+    const hung = hangingFetch();
+    globalThis.fetch = (url, opts) => (JSON.parse(opts.body).to[0] === 'r1@example.test' ? hung(url, opts) : resend.fn(url, opts)); // withSender puts the real fetch back
+    const r = await handler({ mode: 'weekly' });
+    assert.equal(r.sent, 2);
+    assert.deepEqual(r.errors.map((e) => e.email), ['r1@example.test']);
+    assert.match(r.errors[0].error, /timeout/);
+    assert.deepEqual(asked, [20000, 20000, 20000]);
+    assert.deepEqual(sentList(resend), ['r0@example.test', 'r2@example.test']);
+    assert.deepEqual([...marker(store).sentTo].sort(), ['u0', 'u2']); // u1 was not reached, so a later run sends to u1
   });
 });
 

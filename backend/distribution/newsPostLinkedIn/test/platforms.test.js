@@ -6,6 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { stubAws } = require('../../../shared/test/stubAws');
+const { hangingFetch, shortTimeouts } = require('../../../shared/test/hangingFetch');
 
 const INDEX = path.resolve(__dirname, '../src/index.js');
 const DAY = 86400000;
@@ -38,16 +39,16 @@ function makeStore() {
   return s;
 }
 
-// A fake of the LinkedIn and Bluesky APIs. `behave` can override a call: (url) -> response | undefined.
+// A fake of the LinkedIn and Bluesky APIs. `behave` can override a call: (url, call, opts) -> response | undefined.
 function fakeApis(behave = () => undefined) {
   const calls = [];
   const res = (status, body, headers = {}) => ({
     ok: status < 400, status, json: async () => body, text: async () => JSON.stringify(body), headers: { get: (h) => headers[h.toLowerCase()] || null },
   });
   const fn = async (url, opts = {}) => {
-    const call = { url, method: opts.method, headers: opts.headers || {}, body: opts.body };
+    const call = { url, method: opts.method, headers: opts.headers || {}, body: opts.body, signal: opts.signal };
     calls.push(call);
-    const custom = behave(url, call);
+    const custom = behave(url, call, opts);
     if (custom) return custom;
     if (url.includes('api.linkedin.com/rest/images?action=initializeUpload')) return res(200, { value: { uploadUrl: 'https://upload.li.example/u1', image: 'urn:li:image:1' } });
     if (url === 'https://upload.li.example/u1') return res(201, {});
@@ -356,4 +357,42 @@ test('Bluesky: the post carries our forecast and the story\'s own link, made cli
     assert.ok([...text].length <= 300);
     assert.match(text, /Our forecast: 55% by Jan 15 that a a .*…\n\nsite\.example/);
   });
+});
+
+// ── time limits ─────────────────────────────────────────────────────────────
+
+// The named call never answers; only the caller's own time limit ends it.
+function hangOn(part) {
+  const hung = hangingFetch();
+  return (url, call, opts) => (url.includes(part) ? hung(url, opts) : undefined);
+}
+
+test('every LinkedIn and Bluesky call carries the 20 s limit: a hung post fails that topic and the next is tried, a hung picture upload leaves a text-only post', async (t) => {
+  const asked = shortTimeouts(t);
+  const run = async (env, part, image) => {
+    asked.length = 0;
+    return withHandler({ env: { ...env, MAX_POSTS_PER_RUN: '2' }, behave: hangOn(part), image }, async (handler, { api, store }) => {
+      const out = await handler({}).then((r) => JSON.parse(r.body), (e) => e);
+      assert.ok(api.calls.every((c) => c.signal), 'a call went out without a time limit');
+      assert.deepEqual(asked, api.calls.map(() => 20000));
+      return { out, api, store };
+    });
+  };
+
+  // A post that never answers: both topics are tried, none is recorded as posted, and the run throws as for any platform that landed no post.
+  for (const [env, part, name] of [[LI, 'rest/posts', 'LINKEDIN'], [BSKY, 'createRecord', 'BLUESKY'], [BSKY, 'createSession', 'BLUESKY']]) {
+    const { out, api, store } = await run(env, part, null);
+    assert.match(out.message, new RegExp(`Every attempted post failed on ${name}`));
+    assert.equal(api.calls.filter((c) => c.url.includes(part)).length, 2);
+    assert.equal(store.puts.length, 0);
+  }
+
+  // A picture upload that never answers: the post still goes out, without the picture.
+  for (const [env, part, name] of [[LI, 'images?action=initializeUpload', 'LINKEDIN'], [LI, 'upload.li.example', 'LINKEDIN'], [BSKY, 'uploadBlob', 'BLUESKY']]) {
+    const { out, api, store } = await run(env, part, Buffer.from('png'));
+    assert.equal(out.platforms[name].posted, 2);
+    assert.equal(store.puts.length, 2);
+    for (const c of liPosts(api)) assert.equal('content' in JSON.parse(c.body), false);
+    for (const c of bskyRecords(api)) assert.equal('embed' in JSON.parse(c.body).record, false);
+  }
 });

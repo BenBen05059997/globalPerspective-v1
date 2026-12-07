@@ -8,7 +8,7 @@ Keyless ingest of GDELT 2.0 material-conflict events, used as the open replaceme
 - Deploy: `scripts/lambda.sh newsGdeltConflict diff|package|deploy` (deploy needs operator authorization per CLAUDE.md). The zip ships node_modules (`adm-zip`).
 
 ## Reads / writes
-- External: `GDELT_LASTUPDATE` (default `data.gdeltproject.org/gdeltv2/lastupdate.txt`), then the `.export.CSV.zip` it lists.
+- External: `GDELT_LASTUPDATE` (default `data.gdeltproject.org/gdeltv2/lastupdate.txt`), then the `.export.CSV.zip` it lists (30 s limit on each fetch; the function limit is 120 s).
 - S3 `WORLD_BUCKET`: overwrites `corpus/gdelt/<YYYY-MM-DD>.json` (`GDELT_CORPUS_PREFIX`). Last run of the day wins.
 - DynamoDB: none at runtime. The GlobalPerspectiveGdeltConflict mirror was dropped in S8·T2 (2026-09-09).
 

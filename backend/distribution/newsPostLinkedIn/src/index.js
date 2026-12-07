@@ -35,6 +35,11 @@ const LINKEDIN_API_VERSION = '202601';
 const BLUESKY_IDENTIFIER = process.env.BLUESKY_IDENTIFIER || '';
 const BLUESKY_APP_PASSWORD = process.env.BLUESKY_APP_PASSWORD || '';
 
+// Time limit of each LinkedIn and Bluesky call; the function limit is 90 s and a whole run took at most 29.5 s in the 30 days to 2026-12-08.
+// A call past the limit fails like any other platform error: a picture upload falls back to a text-only post, a post is logged and the
+// next topic is tried, and a platform that landed no post makes the run throw.
+const PLATFORM_TIMEOUT_MS = 20000;
+
 const MAX_POSTS_PER_RUN = parseInt(process.env.MAX_POSTS_PER_RUN || '5', 10);
 const MAX_POSTS_PER_DAY = parseInt(process.env.MAX_POSTS_PER_DAY || '100', 10);
 
@@ -531,6 +536,7 @@ async function uploadLinkedInImage(accessToken, personId, imageBuffer) {
         owner: `urn:li:person:${personId}`,
       },
     }),
+    signal: AbortSignal.timeout(PLATFORM_TIMEOUT_MS),
   });
 
   if (!initRes.ok) {
@@ -554,6 +560,7 @@ async function uploadLinkedInImage(accessToken, personId, imageBuffer) {
       'Content-Type': 'image/png',
     },
     body: imageBuffer,
+    signal: AbortSignal.timeout(PLATFORM_TIMEOUT_MS),
   });
 
   if (!uploadRes.ok) {
@@ -608,6 +615,7 @@ async function postToLinkedIn(accessToken, personId, commentary, imageBuffer) {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(postBody),
+    signal: AbortSignal.timeout(PLATFORM_TIMEOUT_MS),
   });
 
   if (!res.ok) {
@@ -641,6 +649,7 @@ async function postToBluesky(identifier, appPassword, text, imageBuffer, links =
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ identifier, password: appPassword }),
+    signal: AbortSignal.timeout(PLATFORM_TIMEOUT_MS),
   });
 
   if (!sessionRes.ok) {
@@ -662,6 +671,7 @@ async function postToBluesky(identifier, appPassword, text, imageBuffer, links =
           'Content-Type': 'image/png',
         },
         body: imageBuffer,
+        signal: AbortSignal.timeout(PLATFORM_TIMEOUT_MS),
       });
 
       if (blobRes.ok) {
@@ -705,6 +715,7 @@ async function postToBluesky(identifier, appPassword, text, imageBuffer, links =
       collection: 'app.bsky.feed.post',
       record,
     }),
+    signal: AbortSignal.timeout(PLATFORM_TIMEOUT_MS),
   });
 
   if (!postRes.ok) {

@@ -4,13 +4,15 @@
 import { createVerify } from 'node:crypto';
 
 const CERT_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+// Time limit of the certs fetch, below the Lambda timeout (30 s). A fetch past it throws inside verifyFirebaseToken's try: the token is refused (null).
+const CERT_TIMEOUT_MS = 10000;
 let certCache = null;
 let certExpiry = 0;
 
 async function defaultCerts(fetchImpl = fetch) {
   const now = Date.now();
   if (certCache && now < certExpiry) return certCache;
-  const res = await fetchImpl(CERT_URL);
+  const res = await fetchImpl(CERT_URL, { signal: AbortSignal.timeout(CERT_TIMEOUT_MS) });
   certCache = await res.json();
   certExpiry = now + 3600 * 1000;
   return certCache;

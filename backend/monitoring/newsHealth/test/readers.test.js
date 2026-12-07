@@ -8,6 +8,7 @@ const { familyOf, normalizePath, summarize, ownCounts, attention, buildReaders, 
 const { buildOps } = require('../src/ops');
 const prices = require('../src/prices.json');
 const functions = require('../../../../scripts/functions.json').functions;
+const { hangingFetch, shortTimeouts } = require('../../../shared/test/hangingFetch');
 
 const NOW = Date.parse('2026-11-04T12:00:00Z');
 const DAYS = lastDays(NOW, 14);
@@ -133,6 +134,17 @@ test('pull: no token is not_connected with no network call, own data still count
 
   const ownErr = await pullReaders({ aws: fakeAws({ ownRows: async () => { throw new Error('AccessDenied'); } }), now: NOW, days: DAYS, env: {} });
   assert.deepEqual(ownErr.own, { status: 'error', error: 'AccessDenied' });
+});
+
+test('pull: a Cloudflare API that never answers is cut at its 30 s limit and reported as an error, own data still counted', async (t) => {
+  const asked = shortTimeouts(t);
+  const hung = hangingFetch();
+  const r = await pullReaders({ aws: fakeAws(), now: NOW, days: DAYS, env: { CF_ANALYTICS_TOKEN: 't' }, fetchFn: hung });
+  assert.deepEqual(asked, [30000]);
+  assert.equal(hung.calls.length, 1);
+  assert.equal(r.cloudflare.status, 'error');
+  assert.match(r.cloudflare.error, /timeout/);
+  assert.equal(r.own.status, 'ok');
 });
 
 test('pull: an unreadable story index leaves titles empty, it does not fail the pull', async () => {

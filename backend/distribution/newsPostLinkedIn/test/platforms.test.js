@@ -367,32 +367,78 @@ function hangOn(part) {
   return (url, call, opts) => (url.includes(part) ? hung(url, opts) : undefined);
 }
 
-test('every LinkedIn and Bluesky call carries the 20 s limit: a hung post fails that topic and the next is tried, a hung picture upload leaves a text-only post', async (t) => {
+// One run with up to three topics per platform and a picture for each. -> what the handler returned (or the error it threw), the calls, the store.
+// Every call must carry the 20 s limit.
+async function hungRun(t, env, behave) {
   const asked = shortTimeouts(t);
-  const run = async (env, part, image) => {
-    asked.length = 0;
-    return withHandler({ env: { ...env, MAX_POSTS_PER_RUN: '2' }, behave: hangOn(part), image }, async (handler, { api, store }) => {
-      const out = await handler({}).then((r) => JSON.parse(r.body), (e) => e);
-      assert.ok(api.calls.every((c) => c.signal), 'a call went out without a time limit');
-      assert.deepEqual(asked, api.calls.map(() => 20000));
-      return { out, api, store };
-    });
-  };
+  return withHandler({ env: { ...env, MAX_POSTS_PER_RUN: '3' }, behave, image: Buffer.from('png') }, async (handler, { api, store }) => {
+    const out = await handler({}).then((r) => JSON.parse(r.body), (e) => e);
+    assert.ok(api.calls.every((c) => c.signal), 'a call went out without a time limit');
+    assert.deepEqual(asked, api.calls.map(() => 20000));
+    return { out, api, store };
+  });
+}
+const callsTo = (api, host) => api.calls.filter((c) => c.url.includes(host));
+const LI_HOSTS = ['linkedin.com', 'upload.li.example'];
 
-  // A post that never answers: both topics are tried, none is recorded as posted, and the run throws as for any platform that landed no post.
-  for (const [env, part, name] of [[LI, 'rest/posts', 'LINKEDIN'], [BSKY, 'createRecord', 'BLUESKY'], [BSKY, 'createSession', 'BLUESKY']]) {
-    const { out, api, store } = await run(env, part, null);
-    assert.match(out.message, new RegExp(`Every attempted post failed on ${name}`));
-    assert.equal(api.calls.filter((c) => c.url.includes(part)).length, 2);
-    assert.equal(store.puts.length, 0);
+test('a LinkedIn or Bluesky call that never answers ends that platform for the run: one call waits out the 20 s limit, no further call goes to that platform, nothing is recorded as posted, the run throws', { timeout: 5000 }, async (t) => {
+  const cases = [
+    [LI, 'images?action=initializeUpload', 'LINKEDIN', 1], // the first call of the first topic
+    [LI, 'upload.li.example', 'LINKEDIN', 2],              // init answered, the picture upload hung: no text-only post either
+    [LI, 'rest/posts', 'LINKEDIN', 3],                     // picture uploaded, the post hung
+    [BSKY, 'createSession', 'BLUESKY', 1],
+    [BSKY, 'uploadBlob', 'BLUESKY', 2],                    // signed in, the picture upload hung: no text-only post either
+    [BSKY, 'createRecord', 'BLUESKY', 3],
+  ];
+  for (const [env, part, name, calls] of cases) {
+    const { out, api, store } = await hungRun(t, env, hangOn(part));
+    assert.match(out.message, new RegExp(`^Every attempted post failed on ${name}$`), part);
+    assert.equal(api.calls.length, calls, `${part}: ${api.calls.map((c) => c.url).join(' ')}`);
+    assert.ok(api.calls.at(-1).url.includes(part), part);
+    assert.equal(store.puts.length, 0, part);
   }
+});
 
-  // A picture upload that never answers: the post still goes out, without the picture.
+test('LinkedIn and Bluesky both silent: each waits out one 20 s limit and gets no second call, then the run throws naming both', { timeout: 5000 }, async (t) => {
+  const { out, api, store } = await hungRun(t, {}, hangOn(''));
+  assert.match(out.message, /^Every attempted post failed on LINKEDIN, BLUESKY$/);
+  assert.deepEqual(api.calls.map((c) => c.url), ['https://api.linkedin.com/rest/images?action=initializeUpload', 'https://bsky.social/xrpc/com.atproto.server.createSession']);
+  assert.equal(store.puts.length, 0);
+});
+
+test('one platform silent, the other healthy: the healthy one posts every topic with its picture and records them, whichever comes first', { timeout: 5000 }, async (t) => {
+  for (const [silent, name, other] of [['linkedin.com', 'LINKEDIN', 'BLUESKY'], ['bsky.social', 'BLUESKY', 'LINKEDIN']]) {
+    const { out, api, store } = await hungRun(t, {}, hangOn(silent));
+    // posted 0 of 3 on the silent platform still makes the run throw; the healthy platform's posts are recorded before that
+    assert.match(out.message, new RegExp(`^Every attempted post failed on ${name}$`));
+    assert.equal(callsTo(api, silent).length, 1, name);
+    assert.deepEqual(store.puts.map((p) => p.Item.platform), [other, other, other], name);
+    if (other === 'BLUESKY') for (const c of bskyRecords(api)) assert.ok(JSON.parse(c.body).record.embed);
+    else for (const c of liPosts(api)) assert.ok(JSON.parse(c.body).content);
+  }
+});
+
+test('a timeout after earlier posts landed stops the platform without undoing them: the run returns normally with what was posted', { timeout: 5000 }, async (t) => {
+  let posts = 0;
+  const hung = hangingFetch();
+  const secondPostHangs = (url, call, opts) => (url.includes('rest/posts') && ++posts === 2 ? hung(url, opts) : undefined);
+  const { out, api, store } = await hungRun(t, LI, secondPostHangs);
+  assert.equal(out.status, 'ok');
+  assert.deepEqual([out.platforms.LINKEDIN.posted, out.platforms.LINKEDIN.attempted], [1, 3]);
+  assert.equal(liPosts(api).length, 2, 'the third topic is not tried');
+  assert.ok(LI_HOSTS.some((h) => api.calls.at(-1).url.includes(h)));
+  assert.equal(store.puts.length, 1);
+});
+
+test('a picture upload that is refused (not a timeout) still falls back to a text-only post', async () => {
+  const refuse = (part) => (url) => (url.includes(part) ? { ok: false, status: 500, text: async () => 'upload refused', json: async () => ({}), headers: { get: () => null } } : undefined);
   for (const [env, part, name] of [[LI, 'images?action=initializeUpload', 'LINKEDIN'], [LI, 'upload.li.example', 'LINKEDIN'], [BSKY, 'uploadBlob', 'BLUESKY']]) {
-    const { out, api, store } = await run(env, part, Buffer.from('png'));
-    assert.equal(out.platforms[name].posted, 2);
-    assert.equal(store.puts.length, 2);
-    for (const c of liPosts(api)) assert.equal('content' in JSON.parse(c.body), false);
-    for (const c of bskyRecords(api)) assert.equal('embed' in JSON.parse(c.body).record, false);
+    await withHandler({ env: { ...env, MAX_POSTS_PER_RUN: '2' }, behave: refuse(part), image: Buffer.from('png') }, async (handler, { api, store }) => {
+      const out = JSON.parse((await handler({})).body);
+      assert.equal(out.platforms[name].posted, 2, part);
+      assert.equal(store.puts.length, 2, part);
+      for (const c of liPosts(api)) assert.equal('content' in JSON.parse(c.body), false);
+      for (const c of bskyRecords(api)) assert.equal('embed' in JSON.parse(c.body).record, false);
+    });
   }
 });

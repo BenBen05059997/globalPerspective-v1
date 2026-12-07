@@ -35,10 +35,14 @@ const LINKEDIN_API_VERSION = '202601';
 const BLUESKY_IDENTIFIER = process.env.BLUESKY_IDENTIFIER || '';
 const BLUESKY_APP_PASSWORD = process.env.BLUESKY_APP_PASSWORD || '';
 
-// Time limit of each LinkedIn and Bluesky call; the function limit is 90 s and a whole run took at most 29.5 s in the 30 days to 2026-12-08.
-// A call past the limit fails like any other platform error: a picture upload falls back to a text-only post, a post is logged and the
-// next topic is tried, and a platform that landed no post makes the run throw.
+// Time limit of each LinkedIn and Bluesky call. A platform that lets one call run past it gets no further call in that run (picture
+// upload or post, see timedOut): its remaining topics wait for the next run, the other platform still runs, and a platform that
+// landed no post makes the run throw. So a platform that never answers costs a run one limit, and both together stay far below the
+// function's own time limit.
 const PLATFORM_TIMEOUT_MS = 20000;
+
+/** A call that ran past PLATFORM_TIMEOUT_MS: AbortSignal.timeout ends it with a TimeoutError, also while the answer's body is read. */
+const timedOut = (err) => err?.name === 'TimeoutError';
 
 const MAX_POSTS_PER_RUN = parseInt(process.env.MAX_POSTS_PER_RUN || '5', 10);
 const MAX_POSTS_PER_DAY = parseInt(process.env.MAX_POSTS_PER_DAY || '100', 10);
@@ -227,6 +231,10 @@ async function runPlatform(platform, allTopics) {
       }
       if (postErr.message.includes('429') || postErr.message.includes('rate')) {
         console.warn(`[${name}] Rate limited, stopping further posts`);
+        break;
+      }
+      if (timedOut(postErr)) {
+        console.warn(`[${name}] No answer in time, stopping further posts`);
         break;
       }
     }
@@ -579,6 +587,7 @@ async function postToLinkedIn(accessToken, personId, commentary, imageBuffer) {
       imageUrn = await uploadLinkedInImage(accessToken, personId, imageBuffer);
       console.log(`[LINKEDIN] Image uploaded: ${imageUrn}`);
     } catch (imgErr) {
+      if (timedOut(imgErr)) throw imgErr; // no text-only post either: the platform gets no further call in this run
       console.warn(`[LINKEDIN] Image upload failed, posting text-only:`, imgErr.message);
     }
   }
@@ -689,6 +698,7 @@ async function postToBluesky(identifier, appPassword, text, imageBuffer, links =
         console.warn(`[BLUESKY] Image upload failed: ${blobRes.status}, posting text-only`);
       }
     } catch (imgErr) {
+      if (timedOut(imgErr)) throw imgErr; // no text-only post either: the platform gets no further call in this run
       console.warn('[BLUESKY] Image upload error, posting text-only:', imgErr.message);
     }
   }

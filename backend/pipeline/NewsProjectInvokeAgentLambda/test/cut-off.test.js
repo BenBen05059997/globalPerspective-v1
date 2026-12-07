@@ -77,6 +77,21 @@ test('a cause chain cut off at the token limit is not stored either, although ha
   assert.deepEqual(h.warned, ['[llm] cut-off job=newsAgent item=one']);
 });
 
+test('a summary already stored stays stored when the cause chain of the same topic is cut off: no cause chain row, the forecast is not asked for, the topic counts as failed', async (t) => {
+  const h = harness(t, (o) => (o.step === 'summary'
+    ? { content: '- Something happened.' }
+    : { content: '{"proximate":{"what":"Something happened","when":"mid-Oct', finishReason: 'length', usage: { completion_tokens: 600 } }));
+  await h.handler({});
+  assert.deepEqual(h.steps, ['summary', 'trace_cause']);
+  const rows = h.calls.filter((c) => c.kind === 'PutCommand' && c.input.TableName === 'SummarizeAndPredict' && c.input.Item.PK === 'TOPIC#one').map((c) => c.input.Item);
+  assert.deepEqual(rows.map((i) => [i.SK, i.contentFormat, i.content]), [['SUMMARY', 'markdown', '- Something happened.']]);
+  assert.ok(!h.calls.some((c) => JSON.stringify(c.input).includes('"proximate')), 'no part of the half cause chain reached DynamoDB');
+  assert.deepEqual(h.calls.filter((c) => !['GetCommand', 'PutCommand'].includes(c.kind) && JSON.stringify(c.input).includes('TOPIC#one')).map((c) => c.kind), [], 'the stored summary row is not deleted or changed afterwards');
+  assert.deepEqual(h.warned, ['[llm] cut-off job=newsAgent item=one']);
+  assert.ok(h.logs.some((l) => /Generation failed for topic "Test event": answer cut off at the token limit \(600 tokens\)/.test(l)), h.logs.join('\n'));
+  assert.ok(h.logs.some((l) => /Generation complete: 1 generated, 0 reused, 1 failed/.test(l)), h.logs.join('\n'));
+});
+
 test('a complete cause chain answer that is not JSON is not stored as raw text: the topic fails', async (t) => {
   const h = harness(t, () => ({ content: 'The proximate cause was a quake; the structural cause is older.' }));
   assertNothingStored(h, await h.handler({ action: 'trace_cause' }));

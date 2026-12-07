@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { chat, buildRequest, stripCodeFence, parseJsonContent } = require('../src/llm');
+const { chat, failIfCutOff, buildRequest, stripCodeFence, parseJsonContent } = require('../src/llm');
 
 const ENV = { GROK_API_URL: process.env.GROK_API_URL, XAI_API_KEY: process.env.XAI_API_KEY, OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY };
 test.afterEach(() => { for (const [k, v] of Object.entries(ENV)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } });
@@ -154,4 +154,22 @@ test('parseJsonContent: fences stripped, empty -> {}, bad JSON throws', () => {
   assert.deepEqual(parseJsonContent('```json\n{"a":1}\n```'), { a: 1 });
   assert.deepEqual(parseJsonContent(''), {});
   assert.throws(() => parseJsonContent('nope'));
+});
+
+test('failIfCutOff: an answer cut off at the token limit logs the one fixed line and throws; a complete answer passes', (t) => {
+  const warned = [];
+  t.mock.method(console, 'warn', (...a) => warned.push(a.join(' ')));
+  const saved = process.env.AWS_LAMBDA_FUNCTION_NAME;
+  t.after(() => { if (saved === undefined) delete process.env.AWS_LAMBDA_FUNCTION_NAME; else process.env.AWS_LAMBDA_FUNCTION_NAME = saved; });
+
+  process.env.AWS_LAMBDA_FUNCTION_NAME = 'newsAgent';
+  assert.equal(failIfCutOff({ finishReason: 'stop', content: 'x' }, 'topic-1'), undefined);
+  assert.equal(failIfCutOff({ content: 'x' }), undefined);
+  assert.deepEqual(warned, []);
+
+  assert.throws(() => failIfCutOff({ finishReason: 'length', usage: { completion_tokens: 600 } }, 'topic-1'), /^Error: answer cut off at the token limit \(600 tokens\)$/);
+  assert.throws(() => failIfCutOff({ finishReason: 'length' }, 'thread 2', '3500 of 3500 tokens'), /^Error: answer cut off at the token limit \(3500 of 3500 tokens\)$/);
+  delete process.env.AWS_LAMBDA_FUNCTION_NAME;
+  assert.throws(() => failIfCutOff({ finishReason: 'length' }), /answer cut off at the token limit \(\? tokens\)/);
+  assert.deepEqual(warned, ['[llm] cut-off job=newsAgent item=topic-1', '[llm] cut-off job=newsAgent item=thread 2', '[llm] cut-off job=- item=-']);
 });

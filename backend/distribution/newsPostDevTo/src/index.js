@@ -7,7 +7,7 @@ const {
   PutCommand,
 } = require('@aws-sdk/lib-dynamodb');
 const { keepDayZero } = require('./_shared/dayZero');
-const { chat, jsonText } = require('./_shared/llm');
+const { chat, failIfCutOff, jsonText } = require('./_shared/llm');
 const { resolveStoryThreadIds, linkCountryToWatch } = require('./threadLinks');
 const { resolveIso3 } = require('./_shared/resolveIso3');
 const { writeBriefNote } = require('./_shared/briefNotes');
@@ -162,11 +162,12 @@ Generate a JSON object with exactly these fields:
 Return ONLY valid JSON. No markdown fences, no commentary, no extra keys.`;
 }
 
-async function callGrok(prompt) {
+async function callGrok(prompt, item) {
   if (!XAI_API_KEY) return null;
   // json: an Anthropic answer that does not parse is asked once more (llm.js); 2026-11-20 had no brief for want of this.
-  const { content } = await chat({ step: 'daily_brief', model: GROK_MODEL, user: prompt, maxTokens: 4000, temperature: 0.3, json: true });
-  return jsonText(content);
+  const r = await chat({ step: 'daily_brief', model: GROK_MODEL, user: prompt, maxTokens: 4000, temperature: 0.3, json: true });
+  failIfCutOff(r, item); // half a brief fails the run (no brief is stored), it is not parsed
+  return jsonText(r.content);
 }
 
 // The prompt asks for <= 350 words and exactly 4 bold phrases; models miss both often, so log the miss (no rejection).
@@ -193,7 +194,7 @@ async function generateAndStoreDailyBrief(entries, dateKey) {
   console.log(`[DAILY_BRIEF] Enrichment loaded: ${Object.keys(threadAnalyses).length} threads, ${Object.keys(countryIntel).length} countries`);
 
   const prompt = buildBriefPrompt(entries, threadAnalyses, countryIntel, displayDate, dateKey);
-  const content = await callGrok(prompt);
+  const content = await callGrok(prompt, dateKey);
   if (!content) throw new Error('Empty Grok response');
 
   const brief = JSON.parse(content);

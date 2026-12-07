@@ -157,17 +157,21 @@ test('a reply missing threadTitle or storyArc is refused (required fields), what
   }
 });
 
-test('a cut-off answer (finish reason length) fails that thread with its own error: token count and sizes named, nothing stored', async () => {
-  const ddb = fakeDdb(archive());
-  const cut = { content: '{"threadTitle":"Half an ans', finishReason: 'length', usage: { prompt_tokens: 30145, completion_tokens: 3500 } };
-  await run({ ddb, s3: fakeS3(), llm: fakeLlm(cut), env: { MAX_THREADS: '1' } }, {}, ({ logs, s3 }, out) => {
-    assert.match(out.body, /0 generated, 2 skipped .*, 1 failed/);
-    const line = logs.error.find((l) => /Failed to analyze thr-c/.test(l));
-    assert.match(line, /answer cut off at the token limit \(3500 of 3500 tokens, 2 entries, 2 short titles asked\)/);
-    assert.doesNotMatch(line, /Failed to parse/);
-    assert.equal(s3.objs.size, 0);
-  });
-  assert.equal(ddb.puts.length, 0);
+test('a cut-off answer (finish reason length) fails that thread with its own error: token count and sizes named, the fixed [llm] cut-off line, nothing stored', async () => {
+  // half an answer, and a whole one that still ended at the limit: neither is stored
+  for (const content of ['{"threadTitle":"Half an ans', reply(GOOD)]) {
+    const ddb = fakeDdb(archive());
+    const cut = { content, finishReason: 'length', usage: { prompt_tokens: 30145, completion_tokens: 3500 } };
+    await run({ ddb, s3: fakeS3(), llm: fakeLlm(cut), env: { MAX_THREADS: '1', AWS_LAMBDA_FUNCTION_NAME: 'newsThreadAnalysis' } }, {}, ({ logs, s3 }, out) => {
+      assert.match(out.body, /0 generated, 2 skipped .*, 1 failed/);
+      const line = logs.error.find((l) => /Failed to analyze thr-c/.test(l));
+      assert.match(line, /answer cut off at the token limit \(3500 of 3500 tokens, 2 entries, 2 short titles asked\)/);
+      assert.doesNotMatch(line, /Failed to parse/);
+      assert.deepEqual(logs.warn.filter((l) => l.startsWith('[llm]')), ['[llm] cut-off job=newsThreadAnalysis item=thr-c']);
+      assert.equal(s3.objs.size, 0);
+    });
+    assert.equal(ddb.puts.length, 0);
+  }
 });
 
 test('short titles: a new thread is asked for every entry; the row stores them by topicId, oldest entry first', async () => {

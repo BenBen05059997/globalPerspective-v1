@@ -138,7 +138,7 @@ const ANTHROPIC_FINISH = { end_turn: 'stop', stop_sequence: 'stop', max_tokens: 
  * the text blocks joined; usage as prompt_tokens (input incl. cache) / completion_tokens / prompt_cache_hit_tokens, the
  * names the [usage] readers (newsHealth) use; stop_reason end_turn -> 'stop', max_tokens -> 'length'.
  * stop_reason 'refusal' is HTTP 200 with no usable content: throws. With json, prose around the JSON is cut off
- * (the one place that does it); a cut-off (truncated) answer is returned as is for the caller's salvage.
+ * (the one place that does it); an answer cut off at the token limit is returned as is with finishReason 'length' (see failIfCutOff).
  */
 function readAnthropic(data, json) {
   if (data.stop_reason === 'refusal') {
@@ -181,7 +181,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * opts: step (usage-log label, required), provider ('deepseek' default | 'anthropic' | 'openrouter' | 'gemini' | 'other'; a
  *   known-provider prefix on `model` overrides it), model, system + user | messages, maxTokens, temperature, topP (ignored by
  *   anthropic), json, thinking, url, apiKey, extraBody, timeoutMs (default 300000), retries (transport only, default 1).
- * -> { content, model, usage, finishReason, latencyMs, raw }; content is the raw message text (see messageText).
+ * -> { content, model, usage, finishReason, latencyMs, raw }; content is the raw message text (see messageText). finishReason 'length'
+ *   means the answer was cut off at the token limit: chat returns it as it is, and a job that stores answers passes the result to failIfCutOff.
  * Throws `LLM <status>: <provider message>` on a non-2xx, `LLM timeout after <ms>ms` on timeout, `LLM refusal` on an Anthropic refusal.
  */
 async function chat(opts) {
@@ -232,7 +233,8 @@ async function chat(opts) {
 
   let { out, data } = await send();
   // Anthropic has no schema-less JSON mode (DeepSeek's guarantees parseable JSON): one more identical request when the
-  // answer is complete but does not parse; the second answer is returned whatever it is. A cut-off answer is left to the caller's salvage.
+  // answer is complete but does not parse; the second answer is returned whatever it is. A cut-off answer is not asked again: the caller
+  // fails it (failIfCutOff) or, where that is deliberate, salvages it (newsInvokeGemini's topic selection).
   if (anthropic && opts.json && out.finishReason !== 'length' && !parses(out.content)) {
     console.warn(`[llm] ${step}: unparseable JSON; retry`);
     ({ out, data } = await send());
@@ -245,6 +247,17 @@ async function chat(opts) {
     latencyMs: Date.now() - started,
     raw: data,
   };
+}
+
+/**
+ * For a job that stores what the model answered: an answer cut off at the token limit (finishReason 'length') is half a text or half a
+ * JSON object, never something to publish. Logs the one line `[llm] cut-off job=<function> item=<id or ->` and throws, so the item fails
+ * through the job's own handling of a model error. `r` is chat's result, `item` the id of what was being written, `detail` the error's detail.
+ */
+function failIfCutOff(r, item = '-', detail = `${r.usage?.completion_tokens ?? '?'} tokens`) {
+  if (r.finishReason !== 'length') return;
+  console.warn(`[llm] cut-off job=${process.env.AWS_LAMBDA_FUNCTION_NAME || '-'} item=${item}`);
+  throw new Error(`answer cut off at the token limit (${detail})`);
 }
 
 function parses(content) {
@@ -270,4 +283,4 @@ function jsonText(text) {
   return stripCodeFence(jsonOnly(text));
 }
 
-module.exports = { chat, buildRequest, resolveProvider, stripCodeFence, parseJsonContent, jsonText };
+module.exports = { chat, failIfCutOff, buildRequest, resolveProvider, stripCodeFence, parseJsonContent, jsonText };

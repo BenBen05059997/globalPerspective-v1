@@ -24,7 +24,7 @@ const watch = require('./watch');
 const gather = require('./gather');
 const inbox = require('./inbox');
 const questionSources = require('./questions');
-const { chat, parseJsonContent } = require('./_shared/llm');
+const { chat, failIfCutOff, parseJsonContent } = require('./_shared/llm');
 
 const REGION = process.env.AWS_REGION || 'ap-northeast-1';
 const LOG_TABLE = process.env.PREDICTION_LOG_TABLE || 'GlobalPerspectivePredictionLog';
@@ -361,12 +361,13 @@ function defaultDeps() {
     heartbeatKey: process.env.SETTLE_HEARTBEAT_KEY || '',
     draftModel: DRAFT_MODEL,
     usage: () => ({ ...usage, model: DRAFT_MODEL }),
-    async llm(prompt) {
+    async llm(prompt, qid) {
       if (!LLM_KEY) throw new Error('LLM key is not configured');
       const r = await chat({ step: 'settle_draft', model: DRAFT_MODEL, user: prompt, temperature: 0.1, maxTokens: 500, json: true });
       usage.llmCalls++;
       usage.promptTokens += r.usage?.prompt_tokens || 0;
       usage.completionTokens += r.usage?.completion_tokens || 0;
+      failIfCutOff(r, qid); // half a verdict is an llm error (the draft says so and does not count as unclear), never a verdict
       return parseJsonContent(r.content);
     },
   };

@@ -10,7 +10,7 @@
 const archive = require('./_shared/archiveEntries');
 const archiveReads = require('./_shared/archiveReads');
 const { isCountryName, usableCountryRecord } = require('./_shared/placeFilter');
-const { chat, stripCodeFence } = require('./_shared/llm');
+const { chat, failIfCutOff, stripCodeFence } = require('./_shared/llm');
 const { iso3List, resolveIso3 } = require('./_shared/resolveIso3');
 const { writeBriefNote } = require('./_shared/briefNotes');
 const NR = require('./_shared/noteReads');
@@ -85,7 +85,7 @@ const generateBrief = async (event = {}) => {
   }
 
   const prompt = buildSignalsPrompt(weekKey, threadCtx);
-  const { content, modelId } = await invokeLLM(prompt);
+  const { content, modelId } = await invokeLLM(prompt, weekKey);
   const parsed = parseJson(content);
 
   // Join the LLM's per-signal TEXT with the DETERMINISTIC data (risk, region, sources,
@@ -303,8 +303,9 @@ function parseJson(content) {
 }
 
 // ── LLM call (shared llm.js; thinking off) ────────────────────
-async function invokeLLM(prompt) {
+async function invokeLLM(prompt, item) {
   const r = await chat({ step: 'weekly_brief', model: LLM_MODEL, user: prompt, maxTokens: MAX_TOKENS, temperature: TEMPERATURE, json: true });
+  failIfCutOff(r, item); // half a brief fails the run (the brief already published stays), it is not parsed
   return { modelId: r.model, content: r.content };
 }
 module.exports.topCountries = topCountries; // for tests

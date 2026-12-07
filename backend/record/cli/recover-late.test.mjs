@@ -234,6 +234,31 @@ test('generate: a selection that does not parse stops the run and says so; nothi
   assert.deepEqual(fs.readdirSync(path.join(out, 'entries')), []);
 });
 
+test('generate: a summary cut off at the token limit, or a cause chain that is not JSON, is a failure of the slot and is left out of the entry, never written as it came', async (t) => {
+  const warned = [];
+  t.mock.method(console, 'warn', (...a) => warned.push(a.join(' ')));
+  for (const [step, bad, message] of [
+    ['summary', { content: '- The thing happened per B', finishReason: 'length' }, /answer cut off at the token limit/],
+    ['trace_cause', { content: '{"proximate":{"what":"w","wh', finishReason: 'length' }, /answer cut off at the token limit/],
+    ['trace_cause', { content: 'The proximate cause was the thing.' }, /trace_cause answer is not valid JSON/],
+  ]) {
+    const dir = fixtures();
+    const out = path.join(dir, 'out');
+    const good = stubChat();
+    const chat = async (opts) => { const r = await good(opts); return opts.step === step ? { ...r, ...bad } : r; };
+    const { code, logs } = await quietRun(['--data-dir', dir, '--out', out, '--slots', S1], { chat, resolveProvider, now: () => REAL_NOW });
+    assert.equal(code, 0, logs.join('\n'));
+    const m = JSON.parse(fs.readFileSync(path.join(out, 'manifest.json'), 'utf8'));
+    assert.deepEqual(m.slots[0].failures.map((f) => f.stage), [step, step, step]);
+    for (const f of m.slots[0].failures) assert.match(f.message, message);
+    const late = readLines(path.join(out, 'entries', '2026-11-14.jsonl'));
+    assert.equal(late.length, 3);
+    for (const l of late) assert.deepEqual([l.ai.summary === null, l.ai.trace_cause === null], [step === 'summary', step === 'trace_cause']);
+    assert.deepEqual([...new Set(readLines(path.join(out, 'notes.jsonl')).map((x) => x.part))], [step === 'summary' ? 'cause' : 'summary']);
+  }
+  assert.equal(warned.filter((l) => /^\[llm\] cut-off job=\S+ item=\S/.test(l)).length, 6);
+});
+
 // ---- the write mode --------------------------------------------------------------------------------------------------------------------
 function fakeS3() {
   const objs = new Map();

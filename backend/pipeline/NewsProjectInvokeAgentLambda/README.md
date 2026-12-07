@@ -75,6 +75,10 @@ the draw cadence, never freshness), `dryRun` (plan only, no LLM, no writes).
   `_shared/llm.js` `chat()` (thinking off, timeout 180 s, one transport retry). The provider comes from the value: `anthropic:<model>` uses
   `ANTHROPIC_API_KEY` (decision 0059); a bare name such as `deepseek-flash` uses DeepSeek (`GROK_API_URL`, `XAI_API_KEY`). Token caps: `MAX_TOKENS`
   (code default 600, live 1500: Claude's cause chain was cut off at 600) and `PREDICTION_MAX_TOKENS` (2500).
+- A summary, cause chain or forecast cut off at the token limit (finish reason `length`) is not stored: `storyAnswer` (`src/story-text.js`)
+  throws through the shared `failIfCutOff`, which logs `[llm] cut-off job=newsAgent item=<topic id>`. A cause chain or forecast that is
+  not JSON throws too (`normalizeJsonResponse`), so raw model text never lands in a JSON field. Either way the topic counts as `failed`
+  like any model error: its remaining texts are not asked for in that run, the other topics go on, and `agentProcessedAt` is not set.
 
 ## Tests
 - `cd src && npm test` (`node --test ../test/*.test.js`). `test/inbox-reads.test.js` writes a fixture world with the agent's own code and

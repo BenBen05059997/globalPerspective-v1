@@ -3,7 +3,7 @@
 const archive = require('./_shared/archiveEntries');
 const archiveReads = require('./_shared/archiveReads');
 const { isCountryName } = require('./_shared/placeFilter');
-const { chat, stripCodeFence } = require('./_shared/llm');
+const { chat, failIfCutOff, stripCodeFence } = require('./_shared/llm');
 const { pickSpreadEntries } = require('./spreadEntries');
 const { buildWebIndex } = require('./webRecords');
 const { writeLinkNotes } = require('./recordNotes');
@@ -491,7 +491,7 @@ function buildBackboneEdges(nodes, countryName) {
 
 async function generateSystemsAnalysis(country) {
   const prompt = buildSystemsPrompt(country);
-  const { content } = await invokeGrok(prompt);
+  const { content } = await invokeGrok(prompt, country.countryName);
   const cleaned = stripCodeFence(content);
 
   let parsed;
@@ -570,8 +570,8 @@ async function writeAnalysis(countryName, graph, country) {
 
 // ─── Grok API ─────────────────────────────────────────────────────────────────
 
-async function invokeGrok(prompt) {
-  return chat({
+async function invokeGrok(prompt, item) {
+  const r = await chat({
     step: 'systems_web',
     model: GROK_MODEL,
     system: 'You are a causal analysis engine. Return only valid JSON. No markdown, no commentary.',
@@ -580,6 +580,8 @@ async function invokeGrok(prompt) {
     temperature: TEMPERATURE,
     json: true,
   });
+  failIfCutOff(r, item); // half a web is a failed country (its stored web stays), not a parse error
+  return r;
 }
 
 // Exported for unit testing the pure, deterministic helpers (no AWS/LLM needed).

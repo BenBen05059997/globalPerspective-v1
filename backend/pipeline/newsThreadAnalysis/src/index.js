@@ -2,7 +2,7 @@
 
 const archive = require('./_shared/archiveEntries');
 const archiveReads = require('./_shared/archiveReads');
-const { chat, stripCodeFence } = require('./_shared/llm');
+const { chat, failIfCutOff, stripCodeFence } = require('./_shared/llm');
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
 const { DynamoDBDocumentClient, GetCommand, PutCommand } = require('@aws-sdk/lib-dynamodb');
 const { normalizeDimensions, deriveRisk, clampScore } = require('./_shared/riskDimensions');
@@ -193,9 +193,7 @@ Return ONLY valid JSON. No markdown fences, no commentary, no extra keys.`;
 
   const r = await chat({ step: 'thread_analysis', model: GROK_MODEL, user: prompt, maxTokens: MAX_TOKENS, temperature: TEMPERATURE, topP: TOP_P, json: true });
   // A cut-off answer is half a JSON object: say so, instead of the parse error it would end in.
-  if (r.finishReason === 'length') {
-    throw new Error(`answer cut off at the token limit (${r.usage?.completion_tokens ?? '?'} of ${MAX_TOKENS} tokens, ${thread.entries.length} entries, ${toTitle.length} short titles asked)`);
-  }
+  failIfCutOff(r, thread.threadId, `${r.usage?.completion_tokens ?? '?'} of ${MAX_TOKENS} tokens, ${thread.entries.length} entries, ${toTitle.length} short titles asked`);
   const cleaned = stripCodeFence(r.content, { trailingCommas: true });
 
   let parsed;

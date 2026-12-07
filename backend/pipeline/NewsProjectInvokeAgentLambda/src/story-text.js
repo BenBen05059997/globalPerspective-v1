@@ -7,7 +7,7 @@
 const crypto = require('crypto');
 const lib = require('./lib');
 const threading = require('./threading');
-const { stripCodeFence } = require('./_shared/llm');
+const { stripCodeFence, failIfCutOff } = require('./_shared/llm');
 const { slugify } = threading;
 
 function buildTopic(t, idx) {
@@ -99,17 +99,17 @@ function buildTraceCausePrompt(topic, generatedDate) {
   ].join('\n');
 }
 
+/** The JSON text of a cause chain or forecast answer, fences stripped. An answer that is not JSON throws: the item fails for this run, and raw model text is never stored in a JSON field. */
 function normalizeJsonResponse(raw, kind) {
   let text = (raw || '').trim();
   // Strip markdown code fences if model wrapped the JSON
   text = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
   try {
     JSON.parse(text);
-    return text;
   } catch {
-    console.warn(`${kind} response was not valid JSON — storing raw. First 200 chars: ${text.slice(0, 200)}`);
-    return raw;
+    throw new Error(`${kind} answer is not valid JSON. First 200 chars: ${text.slice(0, 200)}`);
   }
+  return text;
 }
 
 function buildArchiveEntry(topic, ai, generationId, sourceCap, threadId, archivedAt) {
@@ -200,23 +200,22 @@ function storyChatOptions({ prompt, maxTokens, model, step, json, temperature, t
   return { step, model, user: prompt, maxTokens, temperature, topP, json, timeoutMs: 180000, retries: 1 };
 }
 
-/** `chat`'s answer -> the agent's response ({modelId, content, latencyMs, usage}); an empty answer throws. */
-function storyAnswer(r) {
+/** `chat`'s answer -> the agent's response ({modelId, content, latencyMs, usage}). An answer cut off at the token limit throws (half a summary or half a JSON is never stored; `item` is the topic id for the log line), and so does an empty one. */
+function storyAnswer(r, item) {
+  failIfCutOff(r, item);
   const content = stripCodeFence(r.content);
   if (!content) throw new Error(`Empty response from ${r.model}`);
   return { modelId: r.model, content, latencyMs: r.latencyMs, usage: r.usage };
 }
 
-/** A cause chain and a forecast are stored as JSON text (fences stripped); a summary as it came. */
+/** A cause chain and a forecast are stored as JSON text (fences stripped; not JSON throws); a summary as it came. */
 function finishText(kind, response) {
   return kind === 'prediction' || kind === 'trace_cause' ? { ...response, content: normalizeJsonResponse(response.content, kind) } : response;
 }
 
 /** The SUMMARIZE_PREDICT item of one generated text (the row writeCache puts). `nowMs` is the write time. */
 function buildCacheItem({ pk, sk, topic, kind, response, ttlSeconds, generationId, fingerprint, threadId, nowMs }) {
-  const isJson = (kind === 'prediction' || kind === 'trace_cause') && (() => {
-    try { JSON.parse(response.content); return true; } catch { return false; }
-  })();
+  const isJson = kind === 'prediction' || kind === 'trace_cause'; // finishText let only valid JSON through for these kinds
   return {
     PK: pk,
     SK: sk,

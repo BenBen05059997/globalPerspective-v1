@@ -676,12 +676,13 @@ async function generateAndStore(topic, kind, generationId, generatedDate, genera
     maxTokens = PREDICTION_MAX_TOKENS;
   }
 
-  let response = await invokeGrok(prompt, maxTokens, modelFor(kind), kind === 'prediction' ? 'forecast' : kind, kind === 'prediction' || kind === 'trace_cause');
+  // An answer cut off at the token limit, or a cause chain / forecast that is not JSON, throws here: the topic fails for this run and nothing is stored.
+  let response = await invokeGrok(prompt, maxTokens, modelFor(kind), kind === 'prediction' ? 'forecast' : kind, kind === 'prediction' || kind === 'trace_cause', topic.id);
 
   response = finishText(kind, response);
   if (kind === 'prediction') {
     // Outcomes -> the stored scenario shape readers use (one outcome per scenario, label = the event).
-    try { response.content = JSON.stringify(draw.outcomesToScenarios(JSON.parse(response.content))); } catch { /* non-JSON content is stored as-is */ }
+    try { response.content = JSON.stringify(draw.outcomesToScenarios(JSON.parse(response.content))); } catch { /* JSON of another shape is stored as it came */ }
   }
 
   // Ground once: rationale sentences carrying a date / scheduled event the model was never shown are
@@ -692,7 +693,7 @@ async function generateAndStore(topic, kind, generationId, generatedDate, genera
       const g = lib.groundForecastContent(JSON.parse(response.content), inputText, ctx.generatedAtDay || new Date().toISOString().slice(0, 10));
       response.content = JSON.stringify(g.parsed);
       groundRemoved = g.removed;
-    } catch { /* non-JSON content is stored as-is (contentFormat markdown) */ }
+    } catch { /* JSON of another shape is stored as it came */ }
   }
 
   const ttlSeconds = kind === 'prediction' ? PREDICTION_TTL_SECONDS : SUMMARY_TTL_SECONDS;
@@ -707,9 +708,9 @@ async function generateAndStore(topic, kind, generationId, generatedDate, genera
 
 const modelFor = (kind) => lib.modelForKind(kind, { GROK_MODEL, PREDICTION_MODEL });
 
-async function invokeGrok(prompt, maxTokens, model = GROK_MODEL, step = 'call', json = false) {
+async function invokeGrok(prompt, maxTokens, model = GROK_MODEL, step = 'call', json = false, item) {
   // The shared client (GROK_API_URL / XAI_API_KEY for DeepSeek, ANTHROPIC_API_KEY for an `anthropic:` model; thinking off); options in story-text.js.
-  return storyAnswer(await chat(storyChatOptions({ prompt, maxTokens: maxTokens || DEFAULT_MAX_TOKENS, model, step, json, temperature: DEFAULT_TEMPERATURE, topP: DEFAULT_TOP_P })));
+  return storyAnswer(await chat(storyChatOptions({ prompt, maxTokens: maxTokens || DEFAULT_MAX_TOKENS, model, step, json, temperature: DEFAULT_TEMPERATURE, topP: DEFAULT_TOP_P })), item);
 }
 
 async function readCache(topic, action) {

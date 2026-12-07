@@ -20,9 +20,24 @@ test('storyChatOptions and storyAnswer: the live call options, and an empty answ
   assert.throws(() => T.storyAnswer({ content: '', model: 'm' }), /Empty response from m/);
 });
 
-test('finishText strips the fence of a cause chain and leaves a summary alone', () => {
+test('storyAnswer: an answer cut off at the token limit throws and logs the fixed line with the topic id, whatever text it carries', (t) => {
+  const warned = [];
+  t.mock.method(console, 'warn', (...a) => warned.push(a.join(' ')));
+  const saved = process.env.AWS_LAMBDA_FUNCTION_NAME;
+  process.env.AWS_LAMBDA_FUNCTION_NAME = 'newsAgent';
+  t.after(() => { if (saved === undefined) delete process.env.AWS_LAMBDA_FUNCTION_NAME; else process.env.AWS_LAMBDA_FUNCTION_NAME = saved; });
+  assert.throws(() => T.storyAnswer({ content: '- A quake struck the coa', model: 'm', finishReason: 'length', usage: { completion_tokens: 1500 } }, 'Quake-0'), /answer cut off at the token limit \(1500 tokens\)/);
+  assert.throws(() => T.storyAnswer({ content: '{"proximate":{"what":"A qu', model: 'm', finishReason: 'length' }, 'Quake-0'), /answer cut off at the token limit/);
+  assert.deepEqual(warned, ['[llm] cut-off job=newsAgent item=Quake-0', '[llm] cut-off job=newsAgent item=Quake-0']);
+  assert.equal(T.storyAnswer({ content: '- A quake struck.', model: 'm', finishReason: 'stop' }, 'Quake-0').content, '- A quake struck.');
+});
+
+test('finishText strips the fence of a cause chain and leaves a summary alone; a cause chain or forecast that is not JSON throws, it is never passed on raw', () => {
   assert.equal(T.finishText('trace_cause', { content: '```json\n{"a":1}\n```' }).content, '{"a":1}');
   assert.equal(T.finishText('summary', { content: '- a' }).content, '- a');
+  assert.throws(() => T.finishText('trace_cause', { content: 'Here is the analysis: the proximate cause was' }), /trace_cause answer is not valid JSON\. First 200 chars: Here is the analysis/);
+  assert.throws(() => T.finishText('prediction', { content: '{"outcomes": [' }), /prediction answer is not valid JSON/);
+  assert.equal(T.finishText('summary', { content: 'not json, and a summary need not be' }).content, 'not json, and a summary need not be');
 });
 
 test('buildCacheItem is the stored row: keys, json flag, the write time it is given', () => {

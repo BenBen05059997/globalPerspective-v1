@@ -27,6 +27,7 @@ Served by `newsSensitiveData` (`driftNotes`); `newsEmailSender` `drift_alert` ma
 
 ## Gotchas
 - Idempotent per date: an existing `DRIFT#<date>` row is skipped (`alreadyNoted`). `dayZero` and `llm` come from `backend/shared/src` through the `src/_shared` symlink. `src/directionCheck.js` holds the direction-check prose rules (the frontend copy no longer exists).
+- A model answer cut off at the token limit (first answer or retry) is a model error: that country or story reports `status: 'error'`, no note is written (not the numbers-only one either), and the shared `failIfCutOff` logs `[llm] cut-off job=newsDriftCorrector item=<country or threadId>`. The move has no `DRIFT#` row, so the next run asks again while it is inside `DRIFT_LOOKBACK_DAYS`.
 
 ## Tests
 - `cd backend/pipeline/newsDriftCorrector/src && npm test` (`node --test ../test/*.test.js`).

@@ -2,7 +2,7 @@
 
 const archive = require('./_shared/archiveEntries');
 const archiveReads = require('./_shared/archiveReads');
-const { chat, jsonText } = require('./_shared/llm');
+const { chat, failIfCutOff, jsonText } = require('./_shared/llm');
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
 const { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand } = require('@aws-sdk/lib-dynamodb');
 const refreshPolicy = require('./refreshPolicy');
@@ -480,7 +480,7 @@ Generate a JSON object with exactly these fields:
 
 Return ONLY valid JSON. No markdown fences, no commentary, no extra keys.`;
 
-  const { content, modelId, latencyMs } = await invokeGrok(prompt);
+  const { content, modelId, latencyMs } = await invokeGrok(prompt, country.countryName);
   const cleaned = jsonText(content);
 
   let parsed;
@@ -575,8 +575,9 @@ async function writeAnalysis(countryName, analysis, country) {
 
 // ─── Grok API ────────────────────────────────────────────────────────────────
 
-async function invokeGrok(prompt) {
+async function invokeGrok(prompt, item) {
   const r = await chat({ step: 'country_intel', model: GROK_MODEL, user: prompt, maxTokens: MAX_TOKENS, temperature: TEMPERATURE, topP: TOP_P, json: true });
+  failIfCutOff(r, item); // half a briefing is a failed country (its stored briefing stays), not a parse error
   return { modelId: r.model, content: r.content, latencyMs: r.latencyMs };
 }
 

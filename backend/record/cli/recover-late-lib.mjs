@@ -245,7 +245,7 @@ export async function replaySlot({ slot, articleLines, liveByDay, replayed, deps
       try {
         const prompt2 = T.textPrompt(kind, topic, generatedDate);
         const r = await deps.call(T.storyChatOptions({ prompt: prompt2, maxTokens: defaults.maxTokens, model: agentModelFor(kind, cfg), step: kind, json: kind === 'trace_cause', temperature: defaults.temperature, topP: defaults.topP }));
-        const response = T.finishText(kind, T.storyAnswer(r));
+        const response = T.finishText(kind, T.storyAnswer(r, topic.id)); // a cut-off answer, or a cause chain that is not JSON, throws: that text is a failure of the slot
         got.items[kind] = T.buildCacheItem({
           pk: `TOPIC#${topic.id}`, sk: kind === 'summary' ? 'SUMMARY' : 'TRACE_CAUSE', topic, kind, response, ttlSeconds: TEXT_TTL_SECONDS, generationId,
           fingerprint: agentLib.sourceFingerprint(topic), threadId: threadIdById[topic.id], nowMs: Date.parse(deps.now()),

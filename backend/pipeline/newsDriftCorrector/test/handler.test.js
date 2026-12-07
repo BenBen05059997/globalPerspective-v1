@@ -213,6 +213,37 @@ test('a note that contradicts the stored numbers is retried once, then stored as
   }
 });
 
+const CUT_OFF = 'answer cut off at the token limit (1000 tokens)';
+const cutOff = (content) => ({ content, finishReason: 'length', usage: { completion_tokens: 1000 } });
+const JOB = { AWS_LAMBDA_FUNCTION_NAME: 'newsDriftCorrector' };
+
+test('an answer cut off at the token limit is an error on that country with the fixed [llm] cut-off line: no note, the move is tried again next run', async () => {
+  // half an answer, and a whole one that still ended at the limit: neither is stored
+  for (const content of [answer().slice(0, 40), answer()]) {
+    const ddb = fakeDdb(JAPAN_MOVE());
+    await run({ ddb, s3: fakeS3(), llm: fakeLlm(cutOff(content)), env: JOB }, { country: 'Japan' }, ({ logs, s3, llm }, out) => {
+      assert.equal(llm.calls.length, 1);
+      assert.deepEqual(country(out, 'Japan'), { country: 'Japan', status: 'error', error: CUT_OFF });
+      assert.deepEqual(logs.warn.filter((l) => l.startsWith('[llm]')), ['[llm] cut-off job=newsDriftCorrector item=Japan']);
+      assert.equal(s3.objs.size, 0);
+    });
+    assert.equal(ddb.puts.length, 0);
+  }
+});
+
+test('a cut-off retry after a rejected first answer is the same error: no numbers-only note is stored from half an answer', async () => {
+  const dims = (h) => ({ conflict: { score: 80, why: 'w' }, humanitarian: { score: h, why: 'w' } });
+  const ddb = fakeDdb([hist('Iran', 4, { riskLevel: 'high', riskScore: 80, dimensions: dims(90) }), hist('Iran', 3, { riskLevel: 'high', riskScore: 80, dimensions: dims(70) }),
+    ...archiveRows({ 4: [ev('i-1', 'UAE announces indefinite trade embargo on Iran', ['Iran'])] })]);
+  const contradiction = answer({ whyChanged: 'The embargo shifts the humanitarian score down.', axisEffects: { humanitarian: 'worsens' } });
+  await run({ ddb, s3: fakeS3(), llm: fakeLlm([contradiction, cutOff(contradiction.slice(0, 40))]), env: JOB }, { country: 'Iran' }, ({ logs, llm }, out) => {
+    assert.equal(llm.calls.length, 2);
+    assert.deepEqual(country(out, 'Iran'), { country: 'Iran', status: 'error', error: CUT_OFF });
+    assert.deepEqual(logs.warn.filter((l) => l.startsWith('[llm]')), ['[llm] cut-off job=newsDriftCorrector item=Iran']);
+  });
+  assert.equal(ddb.puts.length, 0);
+});
+
 test('the window events are limited by DRIFT_MAX_EVENTS (the latest kept), and archive regions are matched by canonical name', async () => {
   const rows = [hist('United States', 4), hist('United States', 3, { riskScore: 60 }), ...archiveRows({
     4: [ev('u-1', 'First', ['USA']), ev('u-2', 'Second', ['United States'])],
@@ -348,6 +379,17 @@ test('an explicit threadId skips discovery (the latest row is not read) and a st
     assert.deepEqual(out.threads, [{ threadId: 'thr-bad', status: 'error', error: 'throttled' }]);
   });
   assert.ok(!ddb.sent.some((s) => s.name === 'GetCommand' && s.input.Key.id === 'latest'));
+});
+
+test('a story note cut off at the token limit is an error on that story with the fixed [llm] cut-off line, and nothing is stored', async () => {
+  const ddb = fakeDdb(THREAD_MOVE());
+  const whole = answer({ triggerEventNumber: 2, whyChanged: 'The ceasefire collapsed.' });
+  await run({ ddb, s3: fakeS3(), llm: fakeLlm(cutOff(whole)), env: JOB }, { country: 'Nowhere', threadId: 'thr-g' }, ({ logs, s3 }, out) => {
+    assert.deepEqual(out.threads, [{ threadId: 'thr-g', status: 'error', error: CUT_OFF }]);
+    assert.deepEqual(logs.warn.filter((l) => l.startsWith('[llm]')), ['[llm] cut-off job=newsDriftCorrector item=thr-g']);
+    assert.equal(s3.objs.size, 0);
+  });
+  assert.equal(ddb.puts.length, 0);
 });
 
 test('the default country list is used when the event names none', async () => {

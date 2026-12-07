@@ -252,3 +252,28 @@ test('before grace the same question stays open', async () => {
   assert.equal(out.settled.length, 0);
   assert.equal(out.drafted.length, 0); // not a candidate: its story has not moved and it is not past due + 3
 });
+
+// ---- the deployed model call (defaultDeps().llm): the shared client's chat is replaced, nothing leaves the machine ----
+test('a verdict answer cut off at the token limit is an llm error on that question, with the fixed [llm] cut-off line: never a verdict, never counted as unclear', async (t) => {
+  const { stubAws } = require('../../../shared/test/stubAws');
+  const realLlm = require('../../../shared/src/llm');
+  const INDEX = require.resolve('../src/index');
+  let reply;
+  const aws = stubAws({ modules: { './_shared/llm': { ...realLlm, chat: async () => reply } } });
+  const warns = [];
+  t.mock.method(console, 'warn', (...a) => warns.push(a.join(' ')));
+  t.after(() => { aws.restore(); delete process.env.XAI_API_KEY; delete process.env.AWS_LAMBDA_FUNCTION_NAME; delete require.cache[INDEX]; });
+  const { handler } = aws.load(INDEX, { XAI_API_KEY: 'k', AWS_LAMBDA_FUNCTION_NAME: 'newsPredictionResolver' });
+  const draft = async (r) => { reply = r; return (await handler({ action: 'replay', items: [QB] })).results[0]; };
+
+  // half a verdict; a whole yes that still ended at the limit; an empty answer (which parses as "no verdict")
+  for (const content of ['{"verdict":"yes","quote":"Lawmakers vo', JSON.stringify(YES), '']) {
+    const d = await draft({ content, finishReason: 'length', usage: { completion_tokens: 500 } });
+    assert.deepEqual(d, { verdict: 'needs_human', note: 'llm error: answer cut off at the token limit (500 tokens)', nEntries: 1, eventIds: ['e1'] });
+  }
+  const line = '[llm] cut-off job=newsPredictionResolver item=x';
+  assert.deepEqual(warns.filter((l) => l.startsWith('[llm]')), [line, line, line]);
+  // a complete answer is judged as before
+  assert.equal((await draft({ content: JSON.stringify({ verdict: 'not_yet', why: 'w' }), finishReason: 'stop' })).verdict, 'not_yet');
+  assert.equal(warns.filter((l) => l.startsWith('[llm]')).length, 3);
+});

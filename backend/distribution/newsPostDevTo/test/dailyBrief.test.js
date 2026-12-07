@@ -1,11 +1,11 @@
 'use strict';
 // newsPostDevTo daily brief: the prompt the model gets, what is done with its reply, the DAILY_BRIEF#<date> row that is stored, and the handler's skip paths.
-// Offline: the shared llm.chat is replaced with a fake (stripCodeFence and jsonText stay the real ones), DynamoDB is an in-memory fake via shared/test/stubAws.
+// Offline: the shared llm.chat is replaced with a fake (the other llm.js helpers stay the real ones), DynamoDB is an in-memory fake via shared/test/stubAws.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { stubAws } = require('../../../shared/test/stubAws');
-const { stripCodeFence, jsonText } = require('../../../shared/src/llm');
+const realLlm = require('../../../shared/src/llm');
 
 const INDEX = path.resolve(__dirname, '../src/index.js');
 const DAY = 86400000;
@@ -44,18 +44,19 @@ const ENV = {
   RECORD_READS: undefined, NOTES_READS: undefined, NOTES_PREFIX: undefined,
 };
 
-// `reply` is the model's content (string) or a function (args) -> content; a thrown error from it is the model failing.
+// `reply` is the model's content (string) or a function (args) -> content, or -> the whole chat result ({ content, finishReason, usage }); a thrown error from it is the model failing.
 async function withHandler(env, fill, reply, fn) {
   const store = makeStore();
   fill(store);
   const chats = [];
-  const llm = { stripCodeFence, jsonText, chat: async (args) => { chats.push(args); const c = typeof reply === 'function' ? reply(args) : reply; return { content: c }; } };
+  const warns = [];
+  const llm = { ...realLlm, chat: async (args) => { chats.push(args); const c = typeof reply === 'function' ? reply(args) : reply; return c && typeof c === 'object' ? c : { content: c }; } };
   const real = [console.log, console.warn, console.error];
-  console.log = () => {}; console.warn = () => {}; console.error = () => {};
+  console.log = () => {}; console.warn = (...a) => warns.push(a.join(' ')); console.error = () => {};
   const aws = stubAws({ ddb: store.ddb, modules: { './_shared/llm': llm } });
   try {
     const mod = aws.load(INDEX, { ...ENV, ...env });
-    return await fn(mod, { store, chats });
+    return await fn(mod, { store, chats, warns });
   } finally {
     aws.restore();
     [console.log, console.warn, console.error] = real;
@@ -235,6 +236,20 @@ for (const [name, reply, message] of [
     });
   });
 }
+
+test('an answer cut off at the token limit: 500 saying so, logged in the fixed shape with the day, and no DAILY_BRIEF row is written', async (t) => {
+  const saved = process.env.AWS_LAMBDA_FUNCTION_NAME;
+  t.after(() => { if (saved === undefined) delete process.env.AWS_LAMBDA_FUNCTION_NAME; else process.env.AWS_LAMBDA_FUNCTION_NAME = saved; });
+  process.env.AWS_LAMBDA_FUNCTION_NAME = 'newsDailyBrief';
+  const half = { content: JSON.stringify(brief()).slice(0, 80), finishReason: 'length', usage: { completion_tokens: 4000 } };
+  await withHandler({}, () => {}, () => half, async (mod, { store, warns }) => {
+    const r = await mod.handler({});
+    assert.equal(r.statusCode, 500);
+    assert.equal(body(r).error, 'answer cut off at the token limit (4000 tokens)');
+    assert.equal(store.puts.length, 0);
+    assert.deepEqual(warns.filter((l) => l.startsWith('[llm] cut-off')), [`[llm] cut-off job=newsDailyBrief item=${new Date().toISOString().slice(0, 10)}`]);
+  });
+});
 
 test('a model call that throws is a 500 carrying its message, nothing stored', async () => {
   await withHandler({}, () => {}, () => { throw new Error('upstream 503'); }, async (mod, { store }) => {

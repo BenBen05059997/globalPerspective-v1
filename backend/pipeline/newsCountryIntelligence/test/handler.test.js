@@ -139,6 +139,26 @@ test('a malformed reply, or one without bluf or keyDevelopments, fails that coun
   }
 });
 
+test('an answer cut off at the token limit fails that country with its own error and the fixed [llm] cut-off line; the stored briefing stays', async () => {
+  const old = { PK: 'COUNTRY#Japan', SK: 'COUNTRY_INTELLIGENCE', countryName: 'Japan', headline: 'The briefing of last week', generatedAt: hoursAgo(200), articleCount: 1 };
+  // half an answer, and a whole one that still ended at the limit: neither is stored
+  for (const content of [reply(GOOD).slice(0, 300), reply(GOOD)]) {
+    const ddb = fakeDdb([...archiveRows({ 1: [entry('j-2', ['Japan'])], 2: [entry('j-1', ['Japan'])] }), old]);
+    const cut = { content, finishReason: 'length', usage: { completion_tokens: 6000 } };
+    await run({ ddb, s3: fakeS3(), llm: fakeLlm(cut), env: { AWS_LAMBDA_FUNCTION_NAME: 'newsCountryIntelligence' } }, {}, ({ logs, s3, llm }, out) => {
+      assert.equal(llm.calls.length, 1);
+      assert.match(out.body, /0 generated \(none\), 0 skipped, 1 failed/);
+      const line = logs.error.find((l) => /Failed to analyze Japan/.test(l));
+      assert.match(line, /answer cut off at the token limit \(6000 tokens\)/);
+      assert.doesNotMatch(line, /Failed to parse/);
+      assert.deepEqual(logs.warn.filter((l) => l.startsWith('[llm]')), ['[llm] cut-off job=newsCountryIntelligence item=Japan']);
+      assert.equal(s3.objs.size, 0);
+    });
+    assert.equal(ddb.puts.length, 0);
+    assert.deepEqual(row(ddb, 'Japan'), old);
+  }
+});
+
 test('without dimensions a legacy riskScore/riskLevel is used (score clamped, level derived when absent); with neither, risk is null and the level "moderate"', async () => {
   const noDims = (o) => { const { dimensions, ...rest } = GOOD; return reply({ ...rest, ...o }); };
   for (const [legacy, want] of [

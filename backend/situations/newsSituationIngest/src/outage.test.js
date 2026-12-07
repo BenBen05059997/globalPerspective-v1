@@ -56,3 +56,24 @@ test('partial numbered model output is counted once and never assigned to anothe
   const empty=await classifyBatch(articles,async()=>({content}));assert.equal(empty.length,0);
  }
 });
+
+test('an answer cut off at the token limit is a failed batch with the fixed [llm] cut-off line, never classified rows',async t=>{
+ const {_internal:{classifyBatch}}=require('./index');
+ const articles=Array.from({length:10},(_,i)=>article(i));
+ const logs=[];for (const k of ['warn','error']) t.mock.method(console,k,(...a)=>logs.push(a.join(' ')));
+ process.env.AWS_LAMBDA_FUNCTION_NAME='newsSituationIngest';t.after(()=>{delete process.env.AWS_LAMBDA_FUNCTION_NAME;});
+ // a whole answer that still ended at the limit, and half of one: neither gives rows
+ const whole=JSON.stringify({articles:articles.map((_,i)=>({n:i+1,axis:'conflict',iso3:['UKR'],severity:4,latlon:[49,32],entities:['Actor']}))});
+ const cut=content=>async()=>({content,finishReason:'length',usage:{completion_tokens:8192}});
+ for (const content of [whole,whole.slice(0,200)]) {
+  await assert.rejects(classifyBatch(articles,cut(content)),/answer cut off at the token limit \(8192 tokens\)/);
+ }
+ assert.equal((await classifyBatch(articles,async()=>({content:whole,finishReason:'stop'}))).length,10);
+ // through the handler: the batch failed, so the run is an outage and the last good snapshot stays
+ const h=harness({articles,classify:batch=>classifyBatch(batch,cut(whole))});const result=await h.run();
+ assert.equal(result.ok,false);assert.equal(result.reason,'classification-outage');assert.equal(result.failedBatches,1);
+ assert.deepEqual(h.objects.get('stories/index.json').stories,h.prior.stories);
+ assert.ok(h.writes.every(k=>!k.startsWith('stories/state/')&&!k.startsWith('corpus/')));
+ const line='[llm] cut-off job=newsSituationIngest item=-';
+ assert.deepEqual(logs.filter(l=>l.startsWith('[llm]')),[line,line,line]);
+});

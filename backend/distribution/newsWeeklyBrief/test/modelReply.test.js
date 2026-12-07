@@ -1,12 +1,12 @@
 'use strict';
 // newsWeeklyBrief: the prompt, what is done with the model's reply, and what is stored. The brief auto-publishes (status 'published'), so the key
-// property pinned here is that an unusable reply never reaches the table. Offline: shared llm.chat is a fake (the real stripCodeFence stays),
+// property pinned here is that an unusable reply never reaches the table. Offline: shared llm.chat is a fake (the other llm.js helpers stay the real ones),
 // DynamoDB is an in-memory fake via shared/test/stubAws.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { stubAws } = require('../../../shared/test/stubAws');
-const { stripCodeFence } = require('../../../shared/src/llm');
+const realLlm = require('../../../shared/src/llm');
 
 const INDEX = path.resolve(__dirname, '../src/index.js');
 const NOW = new Date();
@@ -63,13 +63,14 @@ async function withHandler({ env = {}, fill = () => {}, reply, chatExtra = {} },
   fill(store);
   const chats = [];
   const logs = [];
-  const llm = { stripCodeFence, chat: async (a) => { chats.push(a); return { content: typeof reply === 'function' ? reply(a) : (typeof reply === 'string' ? reply : JSON.stringify(reply)), ...chatExtra }; } };
+  const warns = [];
+  const llm = { ...realLlm, chat: async (a) => { chats.push(a); return { content: typeof reply === 'function' ? reply(a) : (typeof reply === 'string' ? reply : JSON.stringify(reply)), ...chatExtra }; } };
   const real = [console.log, console.warn, console.error];
-  console.log = (...a) => logs.push(a.join(' ')); console.warn = () => {}; console.error = (...a) => logs.push(a.join(' '));
+  console.log = (...a) => logs.push(a.join(' ')); console.warn = (...a) => warns.push(a.join(' ')); console.error = (...a) => logs.push(a.join(' '));
   const aws = stubAws({ ddb: store.ddb, modules: { './_shared/llm': llm } });
   try {
     const mod = aws.load(INDEX, { ...ENV, ...env });
-    return await fn(mod, { store, chats, logs });
+    return await fn(mod, { store, chats, logs, warns });
   } finally {
     aws.restore();
     [console.log, console.warn, console.error] = real;
@@ -290,6 +291,19 @@ for (const [name, reply, message] of REPLIES) {
     });
   });
 }
+
+test('an answer cut off at the token limit: the run fails as a cut-off, logged in the fixed shape with the week, and nothing is written', async (t) => {
+  const saved = process.env.AWS_LAMBDA_FUNCTION_NAME;
+  t.after(() => { if (saved === undefined) delete process.env.AWS_LAMBDA_FUNCTION_NAME; else process.env.AWS_LAMBDA_FUNCTION_NAME = saved; });
+  process.env.AWS_LAMBDA_FUNCTION_NAME = 'newsWeeklyBrief';
+  const half = JSON.stringify(goodReply()).slice(0, 60);
+  await withHandler({ reply: half, chatExtra: { finishReason: 'length', usage: { completion_tokens: 6000 } } }, async (mod, { store, logs, warns }) => {
+    await assert.rejects(mod.handler({ weekKey: '2026-11-01' }), /^Error: answer cut off at the token limit \(6000 tokens\)$/);
+    assert.equal(store.puts.length, 0);
+    assert.deepEqual(warns.filter((l) => l.startsWith('[llm] cut-off')), ['[llm] cut-off job=newsWeeklyBrief item=2026-11-01']);
+    assert.ok(logs.some((l) => l.startsWith('[pipeline-status] ') && l.includes('"reason":"weekly-brief-failed"')));
+  });
+});
 
 test('a reply of JSON null throws rather than publishing (the error is a TypeError, not a friendly message)', async () => {
   await withHandler({ reply: 'null' }, async (mod, { store }) => {

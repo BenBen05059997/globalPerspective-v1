@@ -137,6 +137,32 @@ test('a non-JSON answer fails only that story', async () => {
   assert.equal(f.json(`${P}runs/review-${WEEK}.json`).counts.failed, 1);
 });
 
+test('an answer cut off at the token limit fails only that story, with the fixed [llm] cut-off line: none of its readings is written, not even from an answer that parses', async (t) => {
+  const warns = [];
+  t.mock.method(console, 'warn', (...a) => warns.push(a.join(' ')));
+  process.env.AWS_LAMBDA_FUNCTION_NAME = 'newsRecordReview';
+  t.after(() => { delete process.env.AWS_LAMBDA_FUNCTION_NAME; });
+  const message = 'answer cut off at the token limit (6000 tokens)';
+  // a whole answer that still ended at the limit, and an empty one (which parses as "no readings")
+  for (const content of [JSON.stringify(answers['thread-b']), '']) {
+    const f = mkWorld();
+    const whole = stub();
+    const chat = async (o) => {
+      const r = await whole(o);
+      return r.content === JSON.stringify(answers['thread-b']) ? {...r, content, finishReason: 'length', usage: {completion_tokens: 6000}} : r;
+    };
+    await assert.rejects(make(f, chat)({...only}), /partial.*thread-b: answer cut off at the token limit \(6000 tokens\)/);
+    const run = f.json(`${P}runs/review-${WEEK}.json`);
+    assert.equal(validRun(run), true, JSON.stringify(validRun.errors));
+    assert.deepEqual([run.status, run.counts.read, run.counts.failed, run.failures], ['partial', 2, 1, [{stage: 'read', threadId: 'thread-b', message}]]);
+    const lines = f.lines(`${P}readings/${WEEK}.jsonl`);
+    assert.ok(lines.some((l) => l.threadId === 'thread-a'));
+    assert.ok(!lines.some((l) => l.threadId === 'thread-b'));
+  }
+  const line = '[llm] cut-off job=newsRecordReview item=thread-b';
+  assert.deepEqual(warns.filter((l) => l.startsWith('[llm]')), [line, line]);
+});
+
 test('the Run is written as started first, then overwritten; a thrown error leaves a failed Run and rethrows', async () => {
   const f = mkWorld();
   const seen = [];

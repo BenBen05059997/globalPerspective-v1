@@ -10,7 +10,7 @@
 // earlier run are reused from stories/classify-cache.json (2026-10-05), so only new ones cost a call.
 
 const core = require('./classifier-core');
-const { chat } = require('./_shared/llm');
+const { chat, failIfCutOff } = require('./_shared/llm');
 const { parseRssXml, decodeEntities } = require('./_shared/rss');
 const { buildMessages, parseClassification, normalizeClassified, clusterStories, splitByCache, nextCache } = core;
 
@@ -120,9 +120,11 @@ async function fetchRss() {
 }
 
 // ── classify one batch via the GROK_MODEL model (shared llm.js; thinking off) ─────
+// An answer cut off at the token limit throws: the batch counts as a failed batch (its headlines are tried again next run), not as a batch with no rows.
 async function classifyBatch(articles, call = chat) {
-  const { content } = await call({ step: 'classify_batch', model: MODEL, messages: buildMessages(articles), temperature: 0, json: true, maxTokens: 8192 });
-  const raw = parseClassification(content);
+  const r = await call({ step: 'classify_batch', model: MODEL, messages: buildMessages(articles), temperature: 0, json: true, maxTokens: 8192 });
+  failIfCutOff(r);
+  const raw = parseClassification(r.content);
   const numbered = raw.some(r => Number.isInteger(Number(r.n)) && Number(r.n) > 0);
   const byN = new Map(raw.map((r) => [Number(r.n), r]));
   return articles.map((a, i) => {

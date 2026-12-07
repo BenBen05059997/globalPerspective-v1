@@ -17,7 +17,7 @@ const { DynamoDBDocumentClient, QueryCommand, GetCommand, PutCommand } = require
 const { keepDayZero } = require('./_shared/dayZero');
 const archiveReads = require('./_shared/archiveReads');
 const { latestSelection } = require('./_shared/entriesInbox');
-const { chat, jsonText } = require('./_shared/llm');
+const { chat, failIfCutOff, jsonText } = require('./_shared/llm');
 const { resolveIso3 } = require('./_shared/resolveIso3');
 const NR = require('./_shared/noteReads');
 const dir = require('./directionCheck');
@@ -122,10 +122,13 @@ async function alreadyNoted(country, dateKey) {
   });
 }
 
-async function callLLM(prompt) {
-  const { content } = await chat({ step: 'drift_note', model: LLM_MODEL, user: prompt, temperature: 0.2, maxTokens: 1000, json: true });
-  if (!content) throw new Error('llm empty response');
-  return jsonText(content);
+// `item` is the country or story the note is for. A cut-off answer throws like any model error: that country or story ends as
+// status 'error' for this run and its move is tried again on the next one.
+async function callLLM(prompt, item) {
+  const r = await chat({ step: 'drift_note', model: LLM_MODEL, user: prompt, temperature: 0.2, maxTokens: 1000, json: true });
+  failIfCutOff(r, item);
+  if (!r.content) throw new Error('llm empty response');
+  return jsonText(r.content);
 }
 
 // D9 (Batch 3 / E): ask for the note, VALIDATE its direction against the stored numbers, retry once with
@@ -204,7 +207,7 @@ async function processCountry(country, dryRun = false) {
   for (const drift of drifts) {
     if (await alreadyNoted(country, drift.current.dateKey)) { skipped++; continue; }
     const events = await readCountryEvents(country, drift.prior.dateKey, drift.current.dateKey);
-    const note = await explainMove(country, drift, events);
+    const note = await explainMove(country, drift, events, (prompt) => callLLM(prompt, country));
     if (!note) continue;
     await writeNote(country, drift, note);
     noted++; if (note.triggerEvent?.title) triggers.push(note.triggerEvent.title);
@@ -292,7 +295,7 @@ async function processThread(threadId, dryRun = false) {
     if (await threadAlreadyNoted(threadId, drift.current.dateKey)) { skipped++; continue; }
     const events = await readThreadEvents(threadId, drift.prior.dateKey, drift.current.dateKey);
     const subject = `the story "${drift.current.threadTitle || threadId}"`;
-    const note = await explainMove(subject, drift, events);
+    const note = await explainMove(subject, drift, events, (prompt) => callLLM(prompt, threadId));
     if (!note) continue;
     await writeThreadNote(threadId, drift, note);
     noted++; if (note.triggerEvent?.title) triggers.push(note.triggerEvent.title);

@@ -151,6 +151,26 @@ test('a fenced reply is parsed; a malformed one fails that country (no SYSTEMS# 
   assert.deepEqual(bad.store.get('WEB#INDEX|LATEST').websUsed.map((w) => w.country), ['France']);
 });
 
+test('an answer cut off at the token limit fails that country with its own error and the fixed [llm] cut-off line; the stored web stays', async () => {
+  const old = { PK: 'SYSTEMS#Japan', SK: 'SYSTEMS_ANALYSIS', countryName: 'Japan', nodes: [{ threadId: 'thr-j1', summary: 'the web of last week' }, { threadId: 'thr-j2', summary: 's' }], edges: [], backbone: [], generatedAt: hoursAgo(48) };
+  // half an answer, and a whole one that still ended at the limit: neither is stored
+  for (const whole of [false, true]) {
+    const ddb = mkDdb([...JAPAN(), old]);
+    const s3 = fakeS3();
+    const cut = (o) => ({ content: whole ? graph(NODES)(o) : graph(NODES)(o).slice(0, 80), finishReason: 'length', usage: { completion_tokens: 4000 } });
+    await run({ ddb, s3, llm: fakeLlm(cut), env: { AWS_LAMBDA_FUNCTION_NAME: 'newsSystemsAnalysis' } }, {}, ({ logs, llm }, out) => {
+      assert.equal(llm.calls.length, 1);
+      assert.equal(out.body, 'Systems analysis complete: 0 generated, 1 failed');
+      const line = logs.error.find((l) => /Failed for Japan/.test(l));
+      assert.match(line, /answer cut off at the token limit \(4000 tokens\)/);
+      assert.doesNotMatch(line, /Failed to parse/);
+      assert.deepEqual(logs.warn.filter((l) => l.startsWith('[llm]')), ['[llm] cut-off job=newsSystemsAnalysis item=Japan']);
+    });
+    assert.deepEqual(systems(ddb, 'Japan'), old);
+    assert.deepEqual(s3.keys('').filter((k) => /Japan/.test(k)), []);
+  }
+});
+
 test('stored webs of other countries join the index (the scan is paged); a web older than 30 days does not', async () => {
   const web = (country, ids, h) => ({ PK: `SYSTEMS#${country}`, SK: 'SYSTEMS_ANALYSIS', countryName: country, nodes: ids.map((id) => ({ threadId: id, summary: 's' })), edges: [], backbone: [], generatedAt: hoursAgo(h) });
   const ddb = mkDdb([...rowsFor(BOTH_SPECS), web('France', ['thr-f1', 'thr-f2'], 48), web('Italy', ['thr-i1', 'thr-i2'], 24 * 40), web('Spain', ['thr-s1', 'thr-s2'], 5)]);

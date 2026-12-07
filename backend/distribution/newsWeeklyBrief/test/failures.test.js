@@ -11,7 +11,7 @@ function load({empty=false,readFailure=false,publishFailure=false,badOutput=fals
  }};
  const commands=Object.fromEntries(['GetCommand','PutCommand'].map(kind=>[kind,class{constructor(input){this.kind=kind;this.input=input;}}]));
  const context={exports,module,process:{env:{TOPICS_DDB_TABLE:'topics',SUMMARIZE_PREDICT_TABLE:'summary',XAI_API_KEY:'dummy-test-key'}},console:{log:(...a)=>logs.push(a.join(' ')),warn:(...a)=>logs.push(a.join(' ')),error:(...a)=>logs.push(a.join(' '))},
-  require:name=>name==='@aws-sdk/client-dynamodb'?{DynamoDBClient:class{}}:name==='@aws-sdk/lib-dynamodb'?{...commands,DynamoDBDocumentClient:{from:()=>client}}:name==='./_shared/briefNotes'?{writeBriefNote:async a=>{noteCalls.push(a);}}:name==='./_shared/llm'?{stripCodeFence:v=>v,chat:async()=>({content:JSON.stringify({signals:badOutput?[]:[{threadId:'thread-test',lede:'Headline',fact:'Reported event'}]})})}:actual(name)};
+  require:name=>name==='@aws-sdk/client-dynamodb'?{DynamoDBClient:class{}}:name==='@aws-sdk/lib-dynamodb'?{...commands,DynamoDBDocumentClient:{from:()=>client}}:name==='./_shared/briefNotes'?{writeBriefNote:async a=>{noteCalls.push(a);}}:name==='./_shared/llm'?{...actual(name),stripCodeFence:v=>v,chat:async()=>({content:JSON.stringify({signals:badOutput?[]:[{threadId:'thread-test',lede:'Headline',fact:'Reported event'}]})})}:actual(name)};
  vm.runInNewContext(fs.readFileSync(require.resolve('../src/index.js'),'utf8'),context);
  return{handler:exports.handler,logs,writes,noteCalls};
 }

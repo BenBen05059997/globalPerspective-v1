@@ -213,33 +213,69 @@ test('a note that contradicts the stored numbers is retried once, then stored as
   }
 });
 
-const CUT_OFF = 'answer cut off at the token limit (1000 tokens)';
 const cutOff = (content) => ({ content, finishReason: 'length', usage: { completion_tokens: 1000 } });
 const JOB = { AWS_LAMBDA_FUNCTION_NAME: 'newsDriftCorrector' };
+const cutOffLines = (logs) => logs.warn.filter((l) => l.startsWith('[llm]'));
 
-test('an answer cut off at the token limit is an error on that country with the fixed [llm] cut-off line: no note, the move is tried again next run', async () => {
+test('an answer cut off at the token limit fails that move with the fixed [llm] cut-off line: no note, the status of a move that got none, the move is tried again next run', async () => {
   // half an answer, and a whole one that still ended at the limit: neither is stored
   for (const content of [answer().slice(0, 40), answer()]) {
     const ddb = fakeDdb(JAPAN_MOVE());
     await run({ ddb, s3: fakeS3(), llm: fakeLlm(cutOff(content)), env: JOB }, { country: 'Japan' }, ({ logs, s3, llm }, out) => {
       assert.equal(llm.calls.length, 1);
-      assert.deepEqual(country(out, 'Japan'), { country: 'Japan', status: 'error', error: CUT_OFF });
-      assert.deepEqual(logs.warn.filter((l) => l.startsWith('[llm]')), ['[llm] cut-off job=newsDriftCorrector item=Japan']);
+      assert.deepEqual(country(out, 'Japan'), { country: 'Japan', status: 'parse-fail', moves: 1, noted: 0, skipped: 0, triggers: [] });
+      assert.deepEqual(cutOffLines(logs), ['[llm] cut-off job=newsDriftCorrector item=Japan']);
       assert.equal(s3.objs.size, 0);
     });
     assert.equal(ddb.puts.length, 0);
   }
 });
 
-test('a cut-off retry after a rejected first answer is the same error: no numbers-only note is stored from half an answer', async () => {
+test('a cut-off answer fails only its own move: the later moves of the same country are still noted, and the next run asks for the missed one again', async () => {
+  // two moves in the window: 40 to 60 (as of 4 days ago), then 60 to 80 (as of 3 days ago)
+  const ddb = fakeDdb([
+    hist('Japan', 5), hist('Japan', 4, { riskLevel: 'elevated', riskScore: 60 }), hist('Japan', 3, { riskLevel: 'high', riskScore: 80 }),
+    ...archiveRows({ 5: [ev('j-0', 'Early event', ['Japan'])], 4: [ev('j-1', 'Hike', ['Japan'])], 3: [ev('j-2', 'Crash', ['Japan'])] }),
+  ]);
+  await run({ ddb, s3: fakeS3(), llm: fakeLlm([cutOff(answer().slice(0, 40)), answer()]), env: JOB }, { country: 'Japan' }, ({ logs, llm }, out) => {
+    assert.equal(llm.calls.length, 2);
+    assert.match(llm.calls[0].user, /NOW  \(.*\): risk elevated\/60/);
+    assert.match(llm.calls[1].user, /NOW  \(.*\): risk high\/80/);
+    assert.deepEqual([country(out, 'Japan').status, country(out, 'Japan').moves, country(out, 'Japan').noted, country(out, 'Japan').skipped], ['noted', 2, 1, 0]);
+    assert.deepEqual(cutOffLines(logs), ['[llm] cut-off job=newsDriftCorrector item=Japan']);
+  });
+  assert.deepEqual(ddb.puts.map((p) => p.item.SK), [`DRIFT#${D(3)}`, `DRIFTLOG#${D(3)}`]);
+
+  await run({ ddb, s3: fakeS3(), llm: fakeLlm(answer()), env: JOB }, { country: 'Japan' }, ({ logs, llm }, out) => {
+    assert.equal(llm.calls.length, 1);
+    assert.match(llm.calls[0].user, /NOW  \(.*\): risk elevated\/60/);
+    assert.deepEqual([country(out, 'Japan').status, country(out, 'Japan').noted, country(out, 'Japan').skipped], ['noted', 1, 1]);
+    assert.deepEqual(cutOffLines(logs), []);
+  });
+  assert.ok(noteRows(ddb, 'COUNTRY#Japan', D(4)).drift);
+});
+
+test('another model error still ends the country: the moves after it are not asked in this run', async () => {
+  const ddb = fakeDdb([
+    hist('Japan', 5), hist('Japan', 4, { riskLevel: 'elevated', riskScore: 60 }), hist('Japan', 3, { riskLevel: 'high', riskScore: 80 }),
+    ...archiveRows({ 5: [ev('j-0', 'Early event', ['Japan'])], 4: [ev('j-1', 'Hike', ['Japan'])], 3: [ev('j-2', 'Crash', ['Japan'])] }),
+  ]);
+  await run({ ddb, s3: fakeS3(), llm: fakeLlm(['', answer()]), env: JOB }, { country: 'Japan' }, ({ llm }, out) => {
+    assert.equal(llm.calls.length, 1);
+    assert.deepEqual(country(out, 'Japan'), { country: 'Japan', status: 'error', error: 'llm empty response' });
+  });
+  assert.equal(ddb.puts.length, 0);
+});
+
+test('a cut-off retry after a rejected first answer fails that move the same way: no numbers-only note is stored from half an answer', async () => {
   const dims = (h) => ({ conflict: { score: 80, why: 'w' }, humanitarian: { score: h, why: 'w' } });
   const ddb = fakeDdb([hist('Iran', 4, { riskLevel: 'high', riskScore: 80, dimensions: dims(90) }), hist('Iran', 3, { riskLevel: 'high', riskScore: 80, dimensions: dims(70) }),
     ...archiveRows({ 4: [ev('i-1', 'UAE announces indefinite trade embargo on Iran', ['Iran'])] })]);
   const contradiction = answer({ whyChanged: 'The embargo shifts the humanitarian score down.', axisEffects: { humanitarian: 'worsens' } });
   await run({ ddb, s3: fakeS3(), llm: fakeLlm([contradiction, cutOff(contradiction.slice(0, 40))]), env: JOB }, { country: 'Iran' }, ({ logs, llm }, out) => {
     assert.equal(llm.calls.length, 2);
-    assert.deepEqual(country(out, 'Iran'), { country: 'Iran', status: 'error', error: CUT_OFF });
-    assert.deepEqual(logs.warn.filter((l) => l.startsWith('[llm]')), ['[llm] cut-off job=newsDriftCorrector item=Iran']);
+    assert.deepEqual(country(out, 'Iran'), { country: 'Iran', status: 'parse-fail', moves: 1, noted: 0, skipped: 0, triggers: [] });
+    assert.deepEqual(cutOffLines(logs), ['[llm] cut-off job=newsDriftCorrector item=Iran']);
   });
   assert.equal(ddb.puts.length, 0);
 });
@@ -381,15 +417,29 @@ test('an explicit threadId skips discovery (the latest row is not read) and a st
   assert.ok(!ddb.sent.some((s) => s.name === 'GetCommand' && s.input.Key.id === 'latest'));
 });
 
-test('a story note cut off at the token limit is an error on that story with the fixed [llm] cut-off line, and nothing is stored', async () => {
+test('a story note cut off at the token limit fails that move with the fixed [llm] cut-off line, and nothing is stored for it', async () => {
   const ddb = fakeDdb(THREAD_MOVE());
   const whole = answer({ triggerEventNumber: 2, whyChanged: 'The ceasefire collapsed.' });
   await run({ ddb, s3: fakeS3(), llm: fakeLlm(cutOff(whole)), env: JOB }, { country: 'Nowhere', threadId: 'thr-g' }, ({ logs, s3 }, out) => {
-    assert.deepEqual(out.threads, [{ threadId: 'thr-g', status: 'error', error: CUT_OFF }]);
-    assert.deepEqual(logs.warn.filter((l) => l.startsWith('[llm]')), ['[llm] cut-off job=newsDriftCorrector item=thr-g']);
+    assert.deepEqual(out.threads, [{ threadId: 'thr-g', status: 'parse-fail', moves: 1, noted: 0, skipped: 0, triggers: [] }]);
+    assert.deepEqual(cutOffLines(logs), ['[llm] cut-off job=newsDriftCorrector item=thr-g']);
     assert.equal(s3.objs.size, 0);
   });
   assert.equal(ddb.puts.length, 0);
+});
+
+test('a cut-off answer fails only its own story move: the story\'s later move is still noted', async () => {
+  const ddb = fakeDdb([
+    thist('thr-g', 5), thist('thr-g', 4, { riskScore: 70, threadTitle: 'Gaza ceasefire collapses amid strikes' }), thist('thr-g', 3, { riskScore: 40, threadTitle: 'Gaza ceasefire restored' }),
+    ...archiveRows({ 5: [ev('g-1', 'Talks open in Cairo', ['Israel'], { threadId: 'thr-g' })], 4: [ev('g-2', 'Ceasefire collapses', ['Israel'], { threadId: 'thr-g' })], 3: [ev('g-3', 'Ceasefire restored', ['Israel'], { threadId: 'thr-g' })] }),
+  ]);
+  const whole = answer({ whyChanged: 'The ceasefire was restored.' });
+  await run({ ddb, s3: fakeS3(), llm: fakeLlm([cutOff(whole.slice(0, 40)), whole]), env: JOB }, { country: 'Nowhere', threadId: 'thr-g' }, ({ logs, llm }, out) => {
+    assert.equal(llm.calls.length, 2);
+    assert.deepEqual([out.threads[0].status, out.threads[0].moves, out.threads[0].noted, out.threads[0].skipped], ['noted', 2, 1, 0]);
+    assert.deepEqual(cutOffLines(logs), ['[llm] cut-off job=newsDriftCorrector item=thr-g']);
+  });
+  assert.deepEqual(ddb.puts.map((p) => [p.item.PK, p.item.SK]), [['THREAD#thr-g', `DRIFT#${D(3)}`], ['THREAD#thr-g', `DRIFTLOG#${D(3)}`]]);
 });
 
 test('the default country list is used when the event names none', async () => {

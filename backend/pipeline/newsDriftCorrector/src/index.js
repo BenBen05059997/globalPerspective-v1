@@ -122,8 +122,7 @@ async function alreadyNoted(country, dateKey) {
   });
 }
 
-// `item` is the country or story the note is for. A cut-off answer throws like any model error: that country or story ends as
-// status 'error' for this run and its move is tried again on the next one.
+// `item` is the country or story the note is for. A cut-off answer throws, marked `cutOff` (noteFor fails only that move on it).
 async function callLLM(prompt, item) {
   const r = await chat({ step: 'drift_note', model: LLM_MODEL, user: prompt, temperature: 0.2, maxTokens: 1000, json: true });
   failIfCutOff(r, item);
@@ -154,6 +153,18 @@ async function explainMove(subject, drift, events, askLLM = callLLM) {
     whyChanged: dir.numbersOnlyText(drift),
     directionFlag: { axes: [...new Set(verdict.problems.map((p) => p.axis).filter(Boolean))], kinds: [...new Set(verdict.problems.map((p) => p.kind))], attempts: 2, at: new Date().toISOString() },
   };
+}
+
+// The note of one move, or null when the model's answer for it was cut off (the first answer or the retry): that move gets no note,
+// not the numbers-only one either, and is asked again on the next run, like an answer that does not parse; the country's or
+// story's other moves go on. failIfCutOff has logged it. Any other model error throws and ends that country or story.
+async function noteFor(subject, drift, events, item) {
+  try {
+    return await explainMove(subject, drift, events, (prompt) => callLLM(prompt, item));
+  } catch (err) {
+    if (err.cutOff) return null;
+    throw err;
+  }
 }
 
 // Write a drift note twice, idempotently (same SK per date):
@@ -207,7 +218,7 @@ async function processCountry(country, dryRun = false) {
   for (const drift of drifts) {
     if (await alreadyNoted(country, drift.current.dateKey)) { skipped++; continue; }
     const events = await readCountryEvents(country, drift.prior.dateKey, drift.current.dateKey);
-    const note = await explainMove(country, drift, events, (prompt) => callLLM(prompt, country));
+    const note = await noteFor(country, drift, events, country);
     if (!note) continue;
     await writeNote(country, drift, note);
     noted++; if (note.triggerEvent?.title) triggers.push(note.triggerEvent.title);
@@ -295,7 +306,7 @@ async function processThread(threadId, dryRun = false) {
     if (await threadAlreadyNoted(threadId, drift.current.dateKey)) { skipped++; continue; }
     const events = await readThreadEvents(threadId, drift.prior.dateKey, drift.current.dateKey);
     const subject = `the story "${drift.current.threadTitle || threadId}"`;
-    const note = await explainMove(subject, drift, events, (prompt) => callLLM(prompt, threadId));
+    const note = await noteFor(subject, drift, events, threadId);
     if (!note) continue;
     await writeThreadNote(threadId, drift, note);
     noted++; if (note.triggerEvent?.title) triggers.push(note.triggerEvent.title);

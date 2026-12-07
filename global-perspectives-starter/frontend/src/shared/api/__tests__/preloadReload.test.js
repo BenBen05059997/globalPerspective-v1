@@ -29,14 +29,20 @@ describe('preloadReload', () => {
   it('the event leads to exactly one reload', () => {
     const event = fire();
     expect(reload).toHaveBeenCalledTimes(1);
-    expect(event.defaultPrevented).toBe(true);
+    expect(event.defaultPrevented).toBe(false); // the true load error is left to flow on
   });
 
-  it('a second event inside the guard window does not reload and is left to normal handling', () => {
+  it('offline: no reload and no time stamp written (the sink noise rule drops network-failure text while offline)', () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     fire();
-    const second = fire();
+    expect(reload).not.toHaveBeenCalled();
+    expect(window.sessionStorage.getItem('gp:preloadReloadAt')).toBeNull();
+  });
+
+  it('a second event inside the guard window does not reload', () => {
+    fire();
+    fire();
     expect(reload).toHaveBeenCalledTimes(1);
-    expect(second.defaultPrevented).toBe(false);
   });
 
   it('an old time stamp (outside the window) allows one more reload', () => {

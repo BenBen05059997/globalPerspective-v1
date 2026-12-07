@@ -80,6 +80,7 @@ fi
 [[ -d "$DIST_DIR" ]]            || { err "Build output missing: $DIST_DIR"; exit 1; }
 [[ -f "$DIST_DIR/index.html" ]] || { err "Missing dist/index.html"; exit 1; }
 [[ -d "$DIST_DIR/assets" ]]     || { err "Missing dist/assets/"; exit 1; }
+[[ -f "$DIST_DIR/version.json" ]] || { err "Missing dist/version.json — rebuild (the Vite build writes it); nothing under docs/ was changed"; exit 1; }
 ASSET_COUNT=$(find "$DIST_DIR/assets" -type f | wc -l | tr -d ' ')
 [[ "$ASSET_COUNT" -ge 2 ]] || { err "dist/assets has only $ASSET_COUNT files — build looks broken"; exit 1; }
 log "Build verified ($ASSET_COUNT asset files)"
@@ -116,9 +117,7 @@ fi
 # 3c. The sitemap and the version file: the same generator and the same build stamp as the Cloudflare package
 #     (scripts/sitemap.mjs, dist/version.json). Neither is hand-edited.
 cp "$DIST_DIR/version.json" "$DOCS_DIR/version.json"
-BLOG_PAGES=$(cd "$DOCS_DIR" && find blog -name index.html | sort)
-# shellcheck disable=SC2086
-node "$REPO_ROOT/scripts/sitemap.mjs" "$DOCS_DIR/sitemap.xml" $BLOG_PAGES
+node "$REPO_ROOT/scripts/sitemap.mjs" "$DOCS_DIR/sitemap.xml"
 log "docs/sitemap.xml and docs/version.json written"
 
 # 4. Verify config.js was not touched

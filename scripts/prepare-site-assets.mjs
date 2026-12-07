@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { readAppRoutes, sitemapXml } from './sitemap.mjs';
+import { readAppRoutes, REQUIRED_BLOG_FILES, sitemapXml } from './sitemap.mjs';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(SCRIPT_DIR, '..');
@@ -17,16 +17,6 @@ const REQUIRED_CONFIG_FIELDS = [
   'CLIENT_ERRORS_ENDPOINT', 'NEWS_ANALYZE_ENDPOINT', 'NEWS_SHARE_ENDPOINT',
   'POLAR_BILLING_ENDPOINT', 'SAVED_ITEMS_ENDPOINT', 'USER_PREFS_ENDPOINT',
   'BOARD_ENDPOINT',
-];
-export const REQUIRED_BLOG_FILES = [
-  'blog/index.html',
-  'blog/ai-news-aggregation-guide/index.html',
-  'blog/building-animated-loading-screens/index.html',
-  'blog/country-risk-analysis-ai/index.html',
-  'blog/geopolitical-intelligence-for-ai-agents/index.html',
-  'blog/google-news-vs-ai-news/index.html',
-  'blog/pair-intelligence/index.html',
-  'blog/thread-and-country-intelligence/index.html',
 ];
 const SKIP_NAMES = new Set(['CNAME', '.nojekyll', 'config.js']);
 
@@ -194,7 +184,7 @@ export async function prepareSiteAssets({ dist, docs, out }) {
     await cp(path.join(docs, file), destination);
   }
 
-  await writeFile(path.join(out, 'sitemap.xml'), sitemapXml({ routes: await readAppRoutes(), blogFiles: REQUIRED_BLOG_FILES }));
+  await writeFile(path.join(out, 'sitemap.xml'), sitemapXml({ routes: await readAppRoutes() }));
 
   const files = [];
   for (const file of await enumerateFiles(out)) {

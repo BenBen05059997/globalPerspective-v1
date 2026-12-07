@@ -468,6 +468,114 @@ test('bot country page prints each key development as its date and text, from th
   }
 });
 
+// ── Bot pre-render: /track-record from views/track-record.json (the page's only source, decision 0044) ──────────────
+// The view as served on 2026-12-07, without `weeks`, `sampled` and the pilot's `recent` rows (the robot page reads none of them).
+const trackRecordView = (questions = {}) => ({
+  schemaVersion: 1, asOf: '2026-12-07', builtFrom: { factsThrough: '2026-12-06' },
+  questions: {
+    method: { K: 22, leadDays: [7, 90], rule: 'v1', graceDays: 3 }, firstCommit: { weekId: '2026-W41', committedAt: '2026-09-30T10:30:22.201Z' },
+    issued: 7066, sampledTotal: 176, warmUp: 1406,
+    counts: { locked: 176, yes: 7, no: 1, void: 38, voidRecordGap: 34, awaiting: 128, pastDeadlineUnchecked: 2, resolved: 8 },
+    scoring: null, ...questions,
+  },
+  legacy: { source: 's', asOf: '2026-10-31', eraCutFrom: '2026-07-04', totalDatedTriggers: 20963, resolvedTriggers: 122, legacyPredictionsExcluded: 2418, recent: [] },
+});
+// the block backend/shared/src/questionScoring.js computeScoring writes once 150 questions are resolved (numbers made up for the test)
+const SCORING = { n: 150, brier: 0.21, baseRate: 0.4, brierRef: 0.24, skill: 0.125, ci: { lo: 0.02, hi: 0.21, method: 'cluster bootstrap by story' }, voidRate: 0.202, reliability: [] };
+const scoredCounts = { locked: 400, yes: 60, no: 90, void: 38, awaiting: 210, pastDeadlineUnchecked: 2, resolved: 150 };
+const trackRecord = (view, opts = {}) => run(patched, `${H}/track-record`, { ua: GOOGLEBOT, views: { ...fresh(), 'track-record.json': view }, ...opts });
+const pageText = (body) => body.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+
+test('bot /track-record: own title, description, canonical and Open Graph, the view\'s counts, and "not ready yet" while the score is locked; no API call', async () => {
+  const r = await trackRecord(trackRecordView());
+  assert.equal(r.status, 200);
+  assert.equal(r.headers['x-rendered-by'], 'cf-worker-bot');
+  assert.match(r.body, /<title>Track Record \| Global Perspectives<\/title>/);
+  assert.match(r.body, /<meta name="description" content="We keep score on ourselves\. [^"]+ moved it\.">/);
+  assert.equal(canonical(r.body), `${H}/track-record`);
+  assert.match(r.body, /<meta property="og:url" content="https:\/\/globalperspective\.net\/track-record">/);
+  assert.match(r.body, /<meta property="og:title" content="Track Record \| Global Perspectives">/);
+  assert.match(r.body, /<meta property="og:description" content="We keep score on ourselves\./);
+  assert.match(r.body, /<meta property="og:type" content="website">/);
+  assert.match(r.body, /<h1>Accountability<\/h1>/);
+  assert.match(r.body, /<h2>Accuracy<\/h2><p>8 resolved of 150 needed\.<\/p><p>Accuracy score: not ready yet\. It appears after 150 questions are resolved \(now 8, void 38, open 128, awaiting check 2\)\.<\/p>/);
+  assert.match(r.body, /<h2>Forecast record<\/h2><ul><li>Questions locked in samples: 176<\/li><li>Resolved \(7 happened, 1 not reported\): 8<\/li><li>Could not be checked \(void\): 38<\/li><li>Void — gap in our record: 34<\/li><li>Open, deadline still ahead: 128<\/li><li>Awaiting check, deadline passed: 2<\/li><\/ul>/);
+  assert.doesNotMatch(r.body, /Brier|Skill|interval/);
+  assert.deepEqual(apiCalls(r), []);
+  // a trailing slash and HEAD answer the same; the text twin and an ordinary browser get the app
+  assert.equal((await run(patched, `${H}/track-record/`, { ua: GOOGLEBOT, views: { ...fresh(), 'track-record.json': trackRecordView() } })).body, r.body);
+  const head = await trackRecord(trackRecordView(), { method: 'HEAD' });
+  assert.deepEqual([head.status, head.headers, head.body], [200, r.headers, '']);
+  assert.equal((await run(patched, `${H}/track-record/text`, { ua: GOOGLEBOT, views: { ...fresh(), 'track-record.json': trackRecordView() } })).headers['x-rendered-by'], 'cf-worker-spa-fallback');
+  const human = await trackRecord(trackRecordView(), { ua: BROWSERS[0] });
+  assert.equal(human.headers['x-rendered-by'], 'cf-worker-spa-fallback');
+  assert.deepEqual(human.log, [`GET ${H}/index.html`]);
+});
+
+test('bot /track-record falls back to the app shell when the view is missing, stale or of another shape (no action is asked)', async () => {
+  const counts = trackRecordView().questions.counts;
+  const cases = {
+    missing: fresh(),
+    stale: { ...stale(), 'track-record.json': trackRecordView() },
+    'no manifest': { 'track-record.json': trackRecordView() },
+    'another schema': { ...fresh(), 'track-record.json': { ...trackRecordView(), schemaVersion: 2 } },
+    'no legacy block': { ...fresh(), 'track-record.json': { ...trackRecordView(), legacy: undefined } },
+    'no questions': { ...fresh(), 'track-record.json': { ...trackRecordView(), questions: null } },
+    'no counts': { ...fresh(), 'track-record.json': trackRecordView({ counts: undefined }) },
+    'a count that is not a number': { ...fresh(), 'track-record.json': trackRecordView({ counts: { ...counts, void: '38' } }) },
+    'a count left out': { ...fresh(), 'track-record.json': trackRecordView({ counts: { ...counts, resolved: undefined } }) },
+    'a score block with a missing number': { ...fresh(), 'track-record.json': trackRecordView({ counts: scoredCounts, scoring: { ...SCORING, brier: null } }) },
+  };
+  for (const [name, views] of Object.entries(cases)) {
+    const r = await run(patched, `${H}/track-record`, { ua: GOOGLEBOT, views });
+    assert.equal(r.status, 200, name);
+    assert.equal(r.headers['x-rendered-by'], 'cf-worker-spa-fallback', name);
+    assert.equal(r.body, '<title>SHELL</title>', name);
+    assert.deepEqual(apiCalls(r), [], name);
+  }
+});
+
+test('bot /track-record prints a score only where the page does: 150 resolved and the view\'s scoring block', async () => {
+  const scored = await trackRecord(trackRecordView({ counts: scoredCounts, scoring: SCORING }));
+  assert.match(pageText(scored.body), /<h2>Accuracy<\/h2><p>Brier score 0\.21 across 150 resolved questions; guessing the base rate \(40% yes\) every time scores 0\.24\. Skill 0\.125 \(95% interval 0\.02 to 0\.21, resampled by story\)\. Voided: 20\.2%\.<\/p><h2>/);
+  assert.doesNotMatch(scored.body, /not ready yet|needed|Void — gap/);
+  const noInterval = await trackRecord(trackRecordView({ counts: scoredCounts, scoring: { ...SCORING, ci: null } }));
+  assert.match(noInterval.body, /every time scores 0\.24\. Skill 0\.125\. Voided: 20\.2%\./);
+  // one short of the threshold: no score, whatever the view carries
+  const early = await trackRecord(trackRecordView({ counts: { ...scoredCounts, resolved: 149 }, scoring: SCORING }));
+  assert.match(early.body, /149 resolved of 150 needed\./);
+  assert.doesNotMatch(early.body, /Brier|Skill|interval/);
+  // the threshold reached but no score block in the view: the counts only, as on the page
+  const bare = await trackRecord(trackRecordView({ counts: scoredCounts, scoring: null }));
+  assert.doesNotMatch(bare.body, /Accuracy<|Brier|not ready yet/);
+  assert.match(bare.body, /<li>Resolved \(60 happened, 90 not reported\): 150<\/li>/);
+});
+
+// The robot page may only repeat the track record page. Each phrase below is printed by the Worker and stands in the named frontend file.
+test("bot /track-record uses the page's own words and its 150 threshold (a change in the frontend sources fails here)", async () => {
+  const locked = pageText((await trackRecord(trackRecordView())).body);
+  const scored = pageText((await trackRecord(trackRecordView({ counts: scoredCounts, scoring: SCORING }))).body);
+  const source = (rel) => read(`features/track-record/${rel}`).replace(/&apos;/g, "'").replace(/\s+/g, ' ');
+  const PHRASES = [
+    ['TrackRecordPage.jsx', locked, ['Track Record | Global Perspectives', '<h1>Accountability</h1>', 'label="Accuracy"', 'label="Forecast record"',
+      "We keep score on ourselves. Every forecast is logged the moment it's made with dated, falsifiable triggers; every read that changes is corrected in the open with the event that moved it."]],
+    ['TrackRecordText.jsx', locked, [' resolved of ', ' needed. ', '{label}: {num}']],
+    ['lib/notReadyCopy.js', locked, ['Accuracy score: not ready yet. It appears after ', ' questions are resolved (now ', ', void ', ', open ', ', awaiting check ']],
+    ['lib/trackRecordView.js', locked, ['Questions locked in samples', 'Resolved (', ' happened, ', ' not reported)', 'Could not be checked (void)', 'Void — gap in our record', 'Open, deadline still ahead', 'Awaiting check, deadline passed']],
+    ['TrackRecordText.jsx', scored, ['Brier score ', ' resolved questions; guessing the base rate', '% yes) every time scores ', '. Skill ', ' (95% interval ', ', resampled by story)', 'Voided: ']],
+  ];
+  // how a phrase of the source shows in the robot page: a section label as its heading, the count row as "label: number"
+  const printed = (phrase) => phrase.replace(/^label="(.*)"$/, '<h2>$1</h2>').replace('{label}: {num}', 'Questions locked in samples: 176').replace(' needed. ', ' needed.');
+  for (const [file, body, phrases] of PHRASES) {
+    for (const phrase of phrases) {
+      assert.ok(source(file).includes(phrase), `${file} no longer says: ${phrase}`);
+      assert.ok(body.includes(printed(phrase)), `the robot page no longer prints: ${phrase}`);
+    }
+  }
+  const unlockAt = (src) => Number(src.match(/const ACCURACY_UNLOCK_AT = (\d+);/)[1]);
+  assert.equal(unlockAt(readFileSync(new URL('./worker.mjs', import.meta.url), 'utf8')), unlockAt(read('features/track-record/lib/accuracyLock.js')));
+});
+
 // ── The robot list (BOT_PATTERNS) ───────────────────────────────────────────────────────────────────────────────────
 // The robots added on 2026-12-07, each as its vendor's documentation page gives it (the pages are listed in ../README.md).
 // Anthropic's page gives names only; the Amazon strings carry Chrome/W.X.Y.Z as printed there.

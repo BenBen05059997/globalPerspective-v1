@@ -400,6 +400,52 @@ async function renderTodayPage(env) {
   }
 }
 
+// /track-record: the record view views/track-record.json, the page's only source (decision 0044). No action stands behind it, so a
+// missing, stale or unexpected view means no pre-render. Every sentence and label is the page's own (frontend features/track-record:
+// TrackRecordPage.jsx, TrackRecordText.jsx, lib/notReadyCopy.js, lib/trackRecordView.js) and the threshold is lib/accuracyLock.js's;
+// worker.test.mjs fails when they differ. A score is printed only where the page prints one (the threshold reached and the view's
+// `scoring` present), as the view's numbers without the page's skill verdict. Not here: the July pilot, the dates the page estimates
+// in the browser, and the ledger of changed reads (a gated read-API action, in no view).
+const ACCURACY_UNLOCK_AT = 150;
+const TRACK_RECORD_INTRO = "We keep score on ourselves. Every forecast is logged the moment it's made with dated, falsifiable triggers; "
+  + 'every read that changes is corrected in the open with the event that moved it.';
+const allFinite = (...values) => values.every(Number.isFinite);
+
+async function renderTrackRecordPage(env) {
+  try {
+    if (!(await viewsFresh(env))) return null;
+    const view = await viewJson('track-record.json', env);
+    const c = view?.schemaVersion === 1 && view.legacy ? view.questions?.counts : null;
+    if (!c || !allFinite(c.locked, c.resolved, c.yes, c.no, c.void, c.awaiting, c.pastDeadlineUnchecked)) return null;
+
+    const s = view.questions.scoring;
+    const accuracy = [];
+    if (c.resolved < ACCURACY_UNLOCK_AT) {
+      accuracy.push(`${c.resolved} resolved of ${ACCURACY_UNLOCK_AT} needed.`,
+        `Accuracy score: not ready yet. It appears after ${ACCURACY_UNLOCK_AT} questions are resolved (now ${c.resolved}, void ${c.void}, open ${c.awaiting}, awaiting check ${c.pastDeadlineUnchecked}).`);
+    } else if (s) {
+      if (!allFinite(s.brier, s.n, s.baseRate, s.brierRef, s.skill, s.voidRate) || (s.ci && !allFinite(s.ci.lo, s.ci.hi))) return null;
+      accuracy.push(`Brier score ${s.brier} across ${s.n} resolved questions; guessing the base rate (${Math.round(s.baseRate * 100)}% yes) every time scores ${s.brierRef}. `
+        + `Skill ${s.skill}${s.ci ? ` (95% interval ${s.ci.lo} to ${s.ci.hi}, resampled by story)` : ''}. Voided: ${Math.round(s.voidRate * 1000) / 10}%.`);
+    }
+    const rows = [
+      `Questions locked in samples: ${c.locked}`,
+      `Resolved (${c.yes} happened, ${c.no} not reported): ${c.resolved}`,
+      `Could not be checked (void): ${c.void}`,
+      ...(Number.isFinite(c.voidRecordGap) ? [`Void — gap in our record: ${c.voidRecordGap}`] : []),
+      `Open, deadline still ahead: ${c.awaiting}`,
+      `Awaiting check, deadline passed: ${c.pastDeadlineUnchecked}`,
+    ];
+    const each = (tag, texts) => texts.map(t => `<${tag}>${escapeHtml(t)}</${tag}>`).join('');
+    return buildBotHtml({
+      title: 'Track Record | Global Perspectives', description: TRACK_RECORD_INTRO, url: `${SITE_URL}/track-record`, heading: 'Accountability', ogType: 'website',
+      bodyHtml: `<p>${escapeHtml(TRACK_RECORD_INTRO)}</p>${accuracy.length ? `<h2>Accuracy</h2>${each('p', accuracy)}` : ''}<h2>Forecast record</h2><ul>${each('li', rows)}</ul>`,
+    });
+  } catch (err) {
+    return null;
+  }
+}
+
 // Retired addresses answer with a real 301 (decisions 0017 and 0028; the client redirects in
 // app/LegacyRedirects.jsx and app/MapRedirect.jsx stay as the fallback). The request's query string
 // is kept: its keys are appended after the target's own (a target key wins).
@@ -602,6 +648,12 @@ const worker = {
       // Today's topics: /today
       if (/^\/today\/?$/.test(url.pathname)) {
         const html = await renderTodayPage(env);
+        if (html) return botHtmlResponse(html);
+      }
+
+      // Track record: /track-record (its text twin /track-record/text is not pre-rendered)
+      if (/^\/track-record\/?$/.test(url.pathname)) {
+        const html = await renderTrackRecordPage(env);
         if (html) return botHtmlResponse(html);
       }
     }

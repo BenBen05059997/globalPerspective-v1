@@ -23,14 +23,20 @@ or `wrangler versions list`); it is not recorded here.
   `/spider-demo` (to `/weekly?view=web`), `/map` (to `/`),
   `/weekly?section=countries` (to `/weekly/countries`) and `/analyze` (to the first `?stories=` thread's story page, else
   `/weekly/countries`). The client redirects in `src/app/LegacyRedirects.jsx` and `MapRedirect.jsx` are the fallback.
-- Bot pre-render: story and country pages, every `/briefings` mode (canonical = the edition served) and `/today`. Shared runs
-  (`/analyze/s/*`) are never pre-rendered. The root page lists the briefings modes.
+- Bot pre-render: story and country pages, every `/briefings` mode (canonical = the edition served), `/today` and `/track-record`. Shared runs
+  (`/analyze/s/*`) and the text twin `/track-record/text` are never pre-rendered. The root page lists the briefings modes.
 - Where the pre-render reads (decision 0054): the record's public view files first, through the Worker's own SigV4 path (the objects `/data/record/views/*`
   serves), and the read API action only when no view answers. `/today` reads `index/today.json` (the latest run's topics); a daily brief
   `briefs/daily/<date>.json` (the newest through `index/briefs.json`); a weekly brief `briefs/weekly/<weekOf>.json` (published weeks only); a story
   `stories/<id>.json` (its `analysis`); a country `index/countries.json` (name to ISO3) and `countries/<ISO3>.json`. "The newest", the today view, the story
   and the country read only while `manifest.builtAt` is under 9 hours old. A missing, unreadable or stale view is not an error: the action (`topics`,
   `daily_brief`, `latest_daily_brief`, `weekly_brief`, `thread_preview`, `country_preview`) answers as before. The Worker reads no DynamoDB.
+- `/track-record` for bots reads `track-record.json` (already public under `/data/record/views/`), the page's only source (decision 0044), under the same
+  9-hour rule. No action stands behind it: a missing, stale or unexpected view gives the app shell. The page carries the view's counts (locked, resolved,
+  void, open, awaiting check) and, below 150 resolved questions, the page's own "Accuracy score: not ready yet" sentence; from 150 on, and only when the
+  view has a `scoring` block, the Brier sentence with the view's numbers (no skill verdict). Its sentences repeat `features/track-record` in the frontend
+  and `worker.test.mjs` fails when they differ. Not on it: the July pilot, the dates the page estimates in the browser, and the ledger of changed reads,
+  which is in no view (it is the gated `corrections_feed` action).
 - GET/HEAD `/blog` and `/blog/*` skip the SPA-shell fallback and go to the origin, the site Worker (static pages packaged from `docs/blog/`).
 - `HEAD` answers exactly as `GET` does (status and headers), without the body, for every path.
 - Content-hashed build files (`/assets/<name>-<hash>.<ext>`) are served `Cache-Control: public, max-age=31536000, immutable`; every other

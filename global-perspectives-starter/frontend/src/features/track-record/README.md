@@ -76,7 +76,7 @@ This folder is stage 9: the track record page. Timeline: reads views/track-recor
 - Design: [ARCHITECTURE_FORECAST_LOOP.md](../../../../../project-docs/architecture/ARCHITECTURE_FORECAST_LOOP.md)
 
 ## How to check it
-- Tests: `cd global-perspectives-starter/frontend && npx vitest run src/features/track-record`; parity: `node scripts/check-shared-sync.mjs`
+- Tests: `cd global-perspectives-starter/frontend && npx vitest run src/features/track-record`; parity: `node scripts/check-shared-sync.mjs`; the front Worker's page for robots repeats this page's sentences and its 150 threshold (`cloudflare/front-worker/README.md`): `node --test cloudflare/front-worker/production/worker.test.mjs` fails when they differ
 - View served: `curl -s https://globalperspective.net/data/record/views/track-record.json | head -c 300`; the draw check: `node predictions/verify-draw.mjs --public`
 - Settle ran: `aws logs tail /aws/lambda/newsPredictionResolver --since 3d --region ap-northeast-1 --filter-pattern '"settle"' --format short`
 - Schedules: `aws events describe-rule --name TriggerPredictionResolver --region ap-northeast-1 --query State`

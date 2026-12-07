@@ -37,6 +37,7 @@ async function makeFixture() {
   await writeFile(path.join(dist, 'assets/app.js'), 'compiled');
   await writeFile(path.join(dist, 'assets/app.js.map'), 'private-map');
   await writeFile(path.join(dist, 'config.js'), 'window.SENSITIVE_PROXY_ENDPOINT="wrong";');
+  await writeFile(path.join(dist, 'version.json'), '{"commit":"abc1234","builtAt":"2026-12-08T00:00:00.000Z"}');
   await writeFile(path.join(dist, 'CNAME'), 'wrong.example');
   await writeFile(path.join(dist, '.nojekyll'), '');
   await writeFile(path.join(dist, 'textures/earth-night.jpg'), 'texture');
@@ -45,7 +46,6 @@ async function makeFixture() {
     await mkdir(path.dirname(target), { recursive: true });
     await writeFile(target, `page:${file}`);
   }
-  await writeFile(path.join(docs, 'sitemap.xml'), '<urlset/>');
   await writeFile(path.join(docs, 'WHITEPAPER.md'), '# Whitepaper');
   const config = `${CONFIG_FIELDS.map((field) => {
     if (field === 'FIREBASE_CONFIG') return `window.${field} = {apiKey:'test',authDomain:'test',projectId:'test',appId:'test'};`;
@@ -63,17 +63,41 @@ test('packages full static content with authoritative runtime config and exclude
     assert.equal(await readFile(path.join(out, 'config.js'), 'utf8'), fixture.config);
     assert.equal(await readFile(path.join(out, 'blog/index.html'), 'utf8'), 'page:blog/index.html');
     assert.equal(await readFile(path.join(out, 'blog/pair-intelligence/index.html'), 'utf8'), 'page:blog/pair-intelligence/index.html');
-    assert.equal(await readFile(path.join(out, 'sitemap.xml'), 'utf8'), '<urlset/>');
+    // the sitemap is generated, not copied (scripts/sitemap.test.mjs covers its content); the build stamp rides along from dist
+    const sitemap = await readFile(path.join(out, 'sitemap.xml'), 'utf8');
+    assert.match(sitemap, /<loc>https:\/\/globalperspective\.net\/track-record<\/loc>/);
+    assert.match(sitemap, /<loc>https:\/\/globalperspective\.net\/blog\/pair-intelligence\/<\/loc>/);
+    assert.deepEqual(JSON.parse(await readFile(path.join(out, 'version.json'), 'utf8')), { commit: 'abc1234', builtAt: '2026-12-08T00:00:00.000Z' });
     assert.equal(await readFile(path.join(out, 'WHITEPAPER.md'), 'utf8'), '# Whitepaper');
     assert.equal(await readFile(path.join(out, 'textures/earth-night.jpg'), 'utf8'), 'texture');
     assert.equal(manifest.files.some(({ path: file }) => file.endsWith('.map')), false);
     assert.equal(manifest.files.some(({ path: file }) => file === 'CNAME' || file === '.nojekyll'), false);
-    assert.equal(manifest.files.length, 14);
+    assert.equal(manifest.files.length, 15);
     assert.match(manifest.artifactHash, /^[a-f0-9]{64}$/);
     assert.match(manifest.runtimeConfigSha256, /^[a-f0-9]{64}$/);
   } finally {
     await rm(fixture.root, { recursive: true, force: true });
   }
+});
+
+test('refuses a build without a valid version.json, and the Vite build emits it with the same sha as __APP_VERSION__', async () => {
+  const fixture = await makeFixture();
+  try {
+    await rm(path.join(fixture.dist, 'version.json'));
+    await assert.rejects(prepareSiteAssets(fixture), /no valid version\.json/);
+    await writeFile(path.join(fixture.dist, 'version.json'), '{"commit":"abc1234","builtAt":"not a date"}');
+    await assert.rejects(prepareSiteAssets(fixture), /no valid version\.json/);
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true });
+  }
+  const config = (await import(path.join(REPO_ROOT, 'global-perspectives-starter/frontend/vite.config.js'))).default({ mode: 'production' });
+  const plugin = config.plugins.find((p) => p?.name === 'version-file');
+  const emitted = [];
+  plugin.generateBundle.call({ emitFile: (file) => emitted.push(file) });
+  assert.equal(emitted[0].fileName, 'version.json');
+  const stamp = JSON.parse(emitted[0].source);
+  assert.equal(stamp.commit, JSON.parse(config.define.__APP_VERSION__));
+  assert.ok(!Number.isNaN(Date.parse(stamp.builtAt)));
 });
 
 test('package hash is stable for identical inputs', async () => {

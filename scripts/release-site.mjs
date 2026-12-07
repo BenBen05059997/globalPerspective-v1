@@ -30,10 +30,10 @@ const PACKAGE_SOURCE_PATHS = [
   'global-perspectives-starter/frontend/public',
   'global-perspectives-starter/frontend/worker',
   'docs/blog',
-  'docs/sitemap.xml',
   'docs/WHITEPAPER.md',
   'deploy.sh',
   'scripts/prepare-site-assets.mjs',
+  'scripts/sitemap.mjs',
   'scripts/release-site.mjs',
   'scripts/site-release.config.json',
 ];

@@ -13,6 +13,15 @@ let gitSha = 'dev'
 try { gitSha = execSync('git rev-parse --short HEAD').toString().trim() } catch { /* not a git checkout */ }
 const buildDate = new Date().toISOString().slice(0, 10)
 
+// /version.json in every build: the commit (the same gitSha as __APP_VERSION__) and the build time, so the live commit can be compared
+// with the repository. scripts/prepare-site-assets.mjs refuses a build without it.
+const versionFile = () => ({
+  name: 'version-file',
+  generateBundle() {
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: `${JSON.stringify({ commit: gitSha, builtAt: new Date().toISOString() })}\n` })
+  },
+})
+
 // `npm run dev:fixture` (`vite --mode fixture`): the dev server answers /data/record/views/* from fixtures/record-views/ and
 // /data/world/latest.json (the map bundle) from fixtures/world.json, so the story page, the Stories list, Today and the Map open with no
 // network. Dev server only (`apply: 'serve'`, and only in fixture mode): the build never loads it. Every date in a file moves by the days
@@ -71,7 +80,7 @@ export default defineConfig(({ mode }) => ({
   // ./assets against /weekly/thread/ → 404 → blank). The github.io subpath
   // 301-redirects to the custom domain, so '/' is correct for the live site.
   base: '/',
-  plugins: [react(), ...(mode === 'fixture' ? [recordViewsFixture()] : [])],
+  plugins: [react(), versionFile(), ...(mode === 'fixture' ? [recordViewsFixture()] : [])],
   // '@' -> src/, '@fixtures' -> tests/fixtures/ (used by test/redesign.test.jsx).
   // Vitest shares this `resolve` block since `test` is defined in the same
   // defineConfig call, so `vi.mock('@/…')` resolves without extra config.

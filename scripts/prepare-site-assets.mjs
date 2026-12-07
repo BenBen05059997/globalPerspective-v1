@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { readAppRoutes, sitemapXml } from './sitemap.mjs';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(SCRIPT_DIR, '..');
@@ -17,7 +18,7 @@ const REQUIRED_CONFIG_FIELDS = [
   'POLAR_BILLING_ENDPOINT', 'SAVED_ITEMS_ENDPOINT', 'USER_PREFS_ENDPOINT',
   'BOARD_ENDPOINT',
 ];
-const REQUIRED_BLOG_FILES = [
+export const REQUIRED_BLOG_FILES = [
   'blog/index.html',
   'blog/ai-news-aggregation-guide/index.html',
   'blog/building-animated-loading-screens/index.html',
@@ -158,6 +159,9 @@ export async function prepareSiteAssets({ dist, docs, out }) {
 
   const indexStat = await lstat(path.join(dist, 'index.html')).catch(() => null);
   if (!indexStat?.isFile()) throw new Error(`Missing build entrypoint: ${path.join(dist, 'index.html')}`);
+  // version.json is written by the Vite build (vite.config.js, the same git sha as __APP_VERSION__); a package without it is refused.
+  const version = JSON.parse(await readFile(path.join(dist, 'version.json'), 'utf8').catch(() => '{}'));
+  if (!version.commit || Number.isNaN(Date.parse(version.builtAt))) throw new Error(`Build output has no valid version.json: ${path.join(dist, 'version.json')}`);
   const configPath = path.join(docs, 'config.js');
   const configInfo = await lstat(configPath).catch(() => null);
   if (!configInfo?.isFile() || configInfo.isSymbolicLink()) throw new Error(`Runtime config missing or unsafe: ${configPath}`);
@@ -170,7 +174,7 @@ export async function prepareSiteAssets({ dist, docs, out }) {
     const info = await lstat(source).catch(() => null);
     if (!info?.isFile() || info.isSymbolicLink()) throw new Error(`Required blog page missing or unsafe: ${source}`);
   }
-  for (const file of ['sitemap.xml', 'WHITEPAPER.md']) {
+  for (const file of ['WHITEPAPER.md']) {
     const info = await lstat(path.join(docs, file)).catch(() => null);
     if (!info?.isFile() || info.isSymbolicLink()) throw new Error(`Required public file missing or unsafe: ${path.join(docs, file)}`);
   }
@@ -184,11 +188,13 @@ export async function prepareSiteAssets({ dist, docs, out }) {
 
   // The config copied from Vite's public directory is intentionally skipped above.
   await writeFile(path.join(out, 'config.js'), configBytes);
-  for (const file of [...REQUIRED_BLOG_FILES, 'sitemap.xml', 'WHITEPAPER.md']) {
+  for (const file of [...REQUIRED_BLOG_FILES, 'WHITEPAPER.md']) {
     const destination = path.join(out, file);
     await mkdir(path.dirname(destination), { recursive: true });
     await cp(path.join(docs, file), destination);
   }
+
+  await writeFile(path.join(out, 'sitemap.xml'), sitemapXml({ routes: await readAppRoutes(), blogFiles: REQUIRED_BLOG_FILES }));
 
   const files = [];
   for (const file of await enumerateFiles(out)) {

@@ -113,6 +113,14 @@ else
   exit 1
 fi
 
+# 3c. The sitemap and the version file: the same generator and the same build stamp as the Cloudflare package
+#     (scripts/sitemap.mjs, dist/version.json). Neither is hand-edited.
+cp "$DIST_DIR/version.json" "$DOCS_DIR/version.json"
+BLOG_PAGES=$(cd "$DOCS_DIR" && find blog -name index.html | sort)
+# shellcheck disable=SC2086
+node "$REPO_ROOT/scripts/sitemap.mjs" "$DOCS_DIR/sitemap.xml" $BLOG_PAGES
+log "docs/sitemap.xml and docs/version.json written"
+
 # 4. Verify config.js was not touched
 CONFIG_HASH_AFTER=$(shasum -a 256 "$CONFIG_FILE" | awk '{print $1}')
 if [[ "$CONFIG_HASH_BEFORE" != "$CONFIG_HASH_AFTER" ]]; then
@@ -126,7 +134,7 @@ if [[ -n "$COMMIT_MSG" ]]; then
   log "Staging files..."
   (
     cd "$REPO_ROOT"
-    git add docs/assets docs/index.html docs/404.html docs/textures global-perspectives-starter/frontend/src/
+    git add docs/assets docs/index.html docs/404.html docs/textures docs/sitemap.xml docs/version.json global-perspectives-starter/frontend/src/
     if git diff --cached --quiet; then
       log "Nothing to commit"
     else

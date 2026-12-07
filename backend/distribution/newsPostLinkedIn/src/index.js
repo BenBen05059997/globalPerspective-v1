@@ -37,8 +37,13 @@ const BLUESKY_APP_PASSWORD = process.env.BLUESKY_APP_PASSWORD || '';
 
 // Time limit of each LinkedIn and Bluesky call. A platform that lets one call run past it gets no further call in that run (picture
 // upload or post, see timedOut): its remaining topics wait for the next run, the other platform still runs, and a platform that
-// landed no post makes the run throw. So a platform that never answers costs a run one limit, and both together stay far below the
-// function's own time limit.
+// landed no post makes the run throw.
+// Bounded: silence. Waiting for a platform that has stopped answering costs a run one limit per platform. Two platforms that are
+// silent at their first call, each after an 8 s story card read from a site that is silent too, end at about 56 s of the
+// function's 90 s.
+// Not bounded: slow answers. A topic takes up to three calls on a platform (LinkedIn: start the upload, send the picture, post;
+// Bluesky: sign in, send the picture, post), each with its own limit. A platform that answers every call just inside the limit
+// can use about 60 s on one topic with no call timing out, so such a run can still end at the function's own time limit.
 const PLATFORM_TIMEOUT_MS = 20000;
 
 /** A call that ran past PLATFORM_TIMEOUT_MS: AbortSignal.timeout ends it with a TimeoutError, also while the answer's body is read. */

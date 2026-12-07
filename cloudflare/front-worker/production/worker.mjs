@@ -252,9 +252,10 @@ async function renderCountryPage(countryName, env) {
     const title = `${data.headline} — ${countryName}`;
     const description = data.bluf || `Intelligence briefing for ${countryName} — risk level: ${data.riskLevel || 'moderate'}`;
     const url = `${SITE_URL}/weekly/country/${encodeURIComponent(countryName)}`;
-    const keyDevs = Array.isArray(data.keyDevelopments) ? data.keyDevelopments : [];
+    // a key development is { date, text } (newsCountryIntelligence writes it so; the view and the action pass it on unchanged)
+    const keyDevs = (Array.isArray(data.keyDevelopments) ? data.keyDevelopments : []).filter(d => d && typeof d.text === 'string' && d.text.trim());
     const devsHtml = keyDevs.length
-      ? `<h2>Key Developments</h2><ul>${keyDevs.map(d => `<li>${escapeHtml(d)}</li>`).join('')}</ul>`
+      ? `<h2>Key Developments</h2><ul>${keyDevs.map(d => `<li>${dateKeyOrNull(d.date) ? `${escapeHtml(d.date)} — ` : ''}${escapeHtml(d.text)}</li>`).join('')}</ul>`
       : '';
     const trajectoryHtml = data.trajectory ? `<h2>Trajectory</h2><p>${escapeHtml(data.trajectory)}</p>` : '';
 

@@ -45,6 +45,8 @@ async function run(worker, url, { method = 'GET', ua, api, views } = {}) {
     const headers = ua ? { 'User-Agent': ua } : {};
     const res = await worker.fetch(new Request(url, { method, headers, redirect: 'manual' }), env, {});
     const body = await res.text();
+    // no answer in this file may print an object as text (the bot country page did, once per key development)
+    assert.ok(!body.includes('[object Object]'), `${url} prints [object Object]`);
     return { status: res.status, body, headers: Object.fromEntries([...res.headers].filter(([k]) => k !== 'date')), log };
   } finally { globalThis.fetch = orig; }
 }
@@ -433,16 +435,37 @@ test('bot thread page from the story view analysis; an alias, a stale manifest o
 });
 
 test('bot country page: the countries index finds the ISO3, the country view holds the briefing; an unknown name asks country_preview', async () => {
-  const intelligence = { headline: 'View headline', bluf: 'View bluf', keyDevelopments: ['One'], riskLevel: 'high', trajectory: 'escalating' };
+  const intelligence = { headline: 'View headline', bluf: 'View bluf', keyDevelopments: [{ date: '2026-11-25', text: 'One' }], riskLevel: 'high', trajectory: 'escalating' };
   const views = { ...fresh(), 'index/countries.json': { countries: { FRA: { countryName: 'France' } } }, 'countries/FRA.json': { intelligence } };
   const a = await run(patched, `${H}/weekly/country/france`, { ua: GOOGLEBOT, views });
   assert.match(a.body, /<h1>View headline<\/h1>/);
   assert.match(a.body, /View bluf/);
-  assert.match(a.body, /<li>One<\/li>/);
+  assert.match(a.body, /<li>2026-11-25 — One<\/li>/);
   assert.deepEqual(apiCalls(a), []);
   const api = (action) => (action === 'country_preview' ? { headline: 'Action headline', riskLevel: 'low' } : null);
   const b = await run(patched, `${H}/weekly/country/Atlantis`, { ua: GOOGLEBOT, api, views });
   assert.match(b.body, /<h1>Action headline<\/h1>/);
+});
+
+// The shape the country view serves (two entries of record/views/countries/ISR.json as read on 2026-12-07): a key development is
+// { date, text }, never a string. The same array comes back from the country_preview action (it passes the stored field on).
+const KEY_DEVELOPMENTS = [
+  { date: '2026-11-25', text: 'Jerusalem District Court judges recommended that prosecutors drop several charges against Prime Minister Netanyahu, saying conviction was unlikely in at least one of the three cases.' },
+  { date: '2026-11-19', text: "Israeli tanks crossed the Yellow Line in Gaza as the Board of Peace warned the 2025 ceasefire was nearing collapse, and Gaza's health ministry said at least 300 children died awaiting Israeli medical evacuation permission." },
+];
+
+test('bot country page prints each key development as its date and text, from the view and from the action; an entry without text is left out', async () => {
+  const intelligence = { headline: 'H', bluf: 'B', riskLevel: 'high', trajectory: 'escalating', keyDevelopments: [...KEY_DEVELOPMENTS, { date: '2026-11-18' }, { text: 'No date given' }, null] };
+  const views = { ...fresh(), 'index/countries.json': { countries: { ISR: { countryName: 'Israel' } } }, 'countries/ISR.json': { intelligence } };
+  const api = (action) => (action === 'country_preview' ? intelligence : null);
+  for (const opts of [{ views }, { api }]) {
+    const r = await run(patched, `${H}/weekly/country/Israel`, { ua: GOOGLEBOT, ...opts });
+    assert.equal(r.headers['x-rendered-by'], 'cf-worker-bot');
+    assert.match(r.body, /<li>2026-11-25 — Jerusalem District Court judges recommended .* three cases\.<\/li>/);
+    assert.match(r.body, /<li>2026-11-19 — Israeli tanks crossed .* Gaza&#39;s health ministry .* permission\.<\/li>/);
+    assert.match(r.body, /<li>No date given<\/li>/);
+    assert.equal(r.body.match(/<li>/g).length, 3);
+  }
 });
 
 // --- POST /api/errors: client-error reports go through the Worker; data-centre networks are dropped ---------------

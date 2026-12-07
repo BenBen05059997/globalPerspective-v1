@@ -7,6 +7,7 @@ import { useIsPhone } from '@/shared/hooks/useIsPhone.js';
 import { ROUTE } from '@/shared/lib/links.js';
 import { boardAvailable } from '@/features/board';
 import { useOpsAccess, OPS_ROUTE } from '@/features/ops';
+import { APP_VERSION } from '@/shared/lib/appVersion.js';
 import '@/app/layout/Layout.css';
 // After Layout.css on purpose: HelpPanel pulls in shared/ui, and Layout.css and shared/ui/primitives.css both style `.gp-btn`
 // (same specificity, so the later file wins). Importing it earlier flipped every button on the site.
@@ -55,11 +56,9 @@ function IconRecord() {
   );
 }
 
-// Build stamp injected by Vite `define` (git SHA + date). `typeof` guard keeps it
-// safe under vitest/dev where the globals may be absent (returns 'dev').
-const _ver = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
+// Build stamp: version from shared/lib/appVersion.js, date injected by Vite `define` (`typeof` guard for vitest/dev).
 const _date = typeof __BUILD_DATE__ !== 'undefined' ? __BUILD_DATE__ : '';
-const BUILD_LABEL = `v${_ver}${_date ? ` · ${_date}` : ''}`;
+const BUILD_LABEL = `v${APP_VERSION}${_date ? ` · ${_date}` : ''}`;
 
 function Layout({ children }) {
   const location = useLocation();

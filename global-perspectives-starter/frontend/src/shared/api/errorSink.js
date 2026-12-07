@@ -19,6 +19,8 @@
 //     while the browser is offline. Real script errors and render crashes are NOT subject to the
 //     visibility checks: they are ours to fix wherever they happen.
 
+import { APP_VERSION } from '@/shared/lib/appVersion.js';
+
 const MAX_SENDS_PER_SESSION = 20;
 const seen = new Set();
 let sent = 0;
@@ -59,6 +61,7 @@ function report(kind, message, stack) {
     url: window.location?.href || '',
     userAgent: navigator?.userAgent || '',
     timestamp: new Date().toISOString(),
+    release: APP_VERSION,
   });
 
   try {

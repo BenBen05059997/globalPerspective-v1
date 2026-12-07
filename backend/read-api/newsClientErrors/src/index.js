@@ -34,6 +34,7 @@ const MAX_MESSAGE = 2000;
 const MAX_STACK = 8000;
 const MAX_URL = 1000;
 const MAX_UA = 500;
+const MAX_RELEASE = 40;
 
 let _ddb = null;
 function getDynamoClient() {
@@ -98,6 +99,7 @@ async function handleFunctionUrl(event) {
   const url = clamp(body.url, MAX_URL);
   const userAgent = clamp(body.userAgent, MAX_UA);
   const kind = clamp(body.kind, 40) || 'error';
+  const release = clamp(body.release, MAX_RELEASE);
 
   const day = new Date().toISOString().slice(0, 10);
   const hash = fingerprint(message, stack);
@@ -114,7 +116,7 @@ async function handleFunctionUrl(event) {
         'firstSeen = if_not_exists(firstSeen, :now), lastSeen = :now, ' +
         'sampleStack = if_not_exists(sampleStack, :stack), ' +
         'sampleUrl = if_not_exists(sampleUrl, :url), ' +
-        'sampleUa = if_not_exists(sampleUa, :ua), #ttl = :ttl ' +
+        'sampleUa = if_not_exists(sampleUa, :ua), lastRelease = :release, #ttl = :ttl ' +
         'ADD #count :one',
       ExpressionAttributeNames: {
         '#day': 'day', '#hash': 'hashId', '#kind': 'kind', '#msg': 'message',
@@ -122,7 +124,7 @@ async function handleFunctionUrl(event) {
       },
       ExpressionAttributeValues: {
         ':day': day, ':hash': hash, ':kind': kind, ':msg': message,
-        ':now': now, ':stack': stack, ':url': url, ':ua': userAgent,
+        ':now': now, ':stack': stack, ':url': url, ':ua': userAgent, ':release': release,
         ':ttl': ttl, ':one': 1,
       },
     }));

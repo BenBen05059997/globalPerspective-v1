@@ -55,6 +55,19 @@ test('a valid report is stored with one UpdateItem and answered 202 {ok:true}', 
   assert.deepEqual(input.ExpressionAttributeNames, { '#day': 'day', '#hash': 'hashId', '#kind': 'kind', '#msg': 'message', '#count': 'count', '#ttl': 'ttl' });
 });
 
+test('the release name is stored as lastRelease, clamped to 40 characters; a missing or non-string one is stored empty', async () => {
+  const h = load();
+  await post(h, { message: 'm', release: '71c77e0e' });
+  assert.equal(sent[0].input.ExpressionAttributeValues[':release'], '71c77e0e');
+  assert.match(sent[0].input.UpdateExpression, /lastRelease = :release/);
+  await post(h, { message: 'm', release: 'r'.repeat(100) });
+  assert.equal(sent[1].input.ExpressionAttributeValues[':release'], 'r'.repeat(40));
+  await post(h, { message: 'm', release: 123 });
+  await post(h, { message: 'm' });
+  assert.equal(sent[2].input.ExpressionAttributeValues[':release'], '');
+  assert.equal(sent[3].input.ExpressionAttributeValues[':release'], '');
+});
+
 test('every row gets a 30-day TTL by default, and ERROR_TTL_DAYS overrides it', async () => {
   const before = Math.floor(Date.now() / 1000);
   let h = load();

@@ -1,5 +1,6 @@
 // errorSink noise rule: automation, hidden tabs and leaving pages do not report network failures.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { APP_VERSION } from '@/shared/lib/appVersion.js';
 
 let sink;
 const sent = () => globalThis.fetch.mock.calls.map(([, init]) => JSON.parse(init.body));
@@ -17,6 +18,13 @@ beforeEach(async () => {
   sink.installErrorSink();
 });
 afterEach(() => { delete window.CLIENT_ERRORS_ENDPOINT; });
+
+describe('errorSink release', () => {
+  it('every report carries the release name', () => {
+    sink.reportFetchError('briefs-index', new TypeError('Failed to fetch'));
+    expect(sent()[0].release).toBe(APP_VERSION);
+  });
+});
 
 describe('errorSink noise rule', () => {
   it('a visible page reports a timeout and a Failed to fetch', () => {

@@ -105,21 +105,48 @@ test('record with the latest-run fallback: no today-archive entries -> topics of
   assert.equal((fromRecord.match(/<item>/g) || []).length, 2);
 });
 
-test('items of a story link to its page on the site with a stable guid and the public self link; an item without a story keeps its publisher link', async () => {
+test('story items link to their page, others keep the publisher link; guid is the topic id; self link is the public /rss', async () => {
   setup();
-  const noStory = { ...entry(4, 1), threadId: null };
-  const sameStory = { ...entry(5, 1), threadId: 'thread-t1' }; // a second topic of story 1: one item per story
-  const first = (xml) => xml.match(/<item>[\s\S]*?<\/item>/g);
-  items['today-archive'] = { id: 'today-archive', entries: [entry(1, 3), sameStory, noStory], updatedAt: hoursAgo(2) };
+  const at = (i) => ({ ...entry(i, 1), sources: [{ url: `https://pub${i}.com/a` }] });
+  const list = [
+    { ...at(1), threadId: 'thread-a' },                              // story
+    { ...at(2), threadId: null },                                    // no story
+    { ...at(3), threadId: '   ' },                                   // whitespace
+    { ...at(4), threadId: 42 },                                      // not a string
+    { ...at(5), threadId: null, sources: [] },                       // neither story nor source
+    { ...at(6), threadId: ' thread-b ' },                            // two topics of one story, trimmed
+    { ...at(7), threadId: 'thread-b' },
+    { ...at(8), threadId: null, topicId: undefined, title: 'No id' }, // no topic id: the title
+  ];
+  items['today-archive'] = { id: 'today-archive', entries: list, updatedAt: hoursAgo(2) };
   const xml = await run('ddb');
-  const [story, plain] = first(xml);
-  assert.equal(first(xml).length, 2);
-  assert.match(story, /<link>https:\/\/globalperspective\.net\/weekly\/thread\/thread-t1<\/link>/);
-  assert.match(story, /<guid isPermaLink="true">https:\/\/globalperspective\.net\/weekly\/thread\/thread-t1<\/guid>/);
-  assert.match(plain, /<link>https:\/\/outlet1\.com\/4<\/link>/);
-  assert.match(plain, /<guid isPermaLink="false">Topic 4-4<\/guid>/);
+  const rendered = xml.match(/<item>[\s\S]*?<\/item>/g);
+  assert.equal(rendered.length, 8);
+  const linkOf = (n) => rendered[n].match(/<link>(.*?)<\/link>/)[1];
+  const guidOf = (n) => rendered[n].match(/<guid isPermaLink="false">(.*?)<\/guid>/)[1];
+  assert.equal(linkOf(0), 'https://globalperspective.net/weekly/thread/thread-a');
+  assert.equal(linkOf(1), 'https://pub2.com/a');
+  assert.equal(linkOf(2), 'https://pub3.com/a');
+  assert.equal(linkOf(3), 'https://pub4.com/a');
+  assert.equal(linkOf(4), 'https://globalperspective.net');
+  assert.equal(linkOf(5), 'https://globalperspective.net/weekly/thread/thread-b');
+  assert.equal(linkOf(6), linkOf(5));
+  assert.notEqual(guidOf(5), guidOf(6));
+  assert.equal(guidOf(0), 'Topic 1-1');
+  assert.equal(guidOf(7), 'No id');
   assert.match(xml, /<atom:link href="https:\/\/globalperspective\.net\/rss" rel="self"/);
   // the guid does not move with the order
   items['today-archive'].entries.reverse();
-  assert.ok((await run('ddb')).includes('<guid isPermaLink="true">https://globalperspective.net/weekly/thread/thread-t1</guid>'));
+  assert.ok((await run('ddb')).includes('<guid isPermaLink="false">Topic 1-1</guid>'));
+});
+
+test('the latest-run fallback links story topics to their page too', async () => {
+  setup({ ddb: false, view: false });
+  items.latest = { id: 'latest', updatedAt: hoursAgo(2), topics: [
+    { topicId: 'T-1', title: 'One', category: 'politics', sources: [{ url: 'https://s.com/a' }], threadId: 'thread-z' },
+    { topicId: 'T-2', title: 'Two', category: 'politics', sources: [{ url: 'https://s.com/b' }], threadId: null },
+  ] };
+  const rendered = (await run('ddb')).match(/<item>[\s\S]*?<\/item>/g);
+  assert.match(rendered[0], /<link>https:\/\/globalperspective\.net\/weekly\/thread\/thread-z<\/link>[\s\S]*<guid isPermaLink="false">T-1<\/guid>/);
+  assert.match(rendered[1], /<link>https:\/\/s\.com\/b<\/link>/);
 });

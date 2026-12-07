@@ -989,6 +989,7 @@ async function buildRssFeed(event, { getToday, getLatest }) {
       if (Item && Array.isArray(Item.topics)) {
         entries = Item.topics.map(t => ({
           topicId: t.topicId || t.id,
+          threadId: t.threadId,
           title: t.title,
           category: Array.isArray(t.categories) ? t.categories[0] || '' : (t.category || ''),
           regions: t.regions || [],
@@ -1029,31 +1030,23 @@ async function generateRssFeed(event) {
 }
 
 function renderRss(entries, lastUpdated) {
-  // One item per story: several topics of one story share its page and its guid.
-  const seenStories = new Set();
-  const firstOfStory = (entry) => {
-    if (!entry.threadId) return true;
-    if (seenStories.has(entry.threadId)) return false;
-    seenStories.add(entry.threadId);
-    return true;
-  };
-  const items = entries.filter(firstOfStory).map(entry => {
+  const items = entries.map(entry => {
     const category = CATEGORY_LABEL[(entry.category || '').toLowerCase()] || 'World';
     const pubDate = toRfc2822(entry.archivedAt || lastUpdated);
     const description = buildItemDescription(entry);
-    // An item of a story with its own page links to that page, and its guid is that address (stable when the order changes);
-    // an item with no story page keeps its publisher link.
-    const storyUrl = entry.threadId ? absoluteUrl(storyHref(entry.threadId), SITE_URL) : null;
+    // An item of a story with its own page links to that page; an item with no story keeps its publisher link.
+    // The guid is the topic id for every item (unique per item; the story page is shared by several topics of one story).
+    const threadId = typeof entry.threadId === 'string' ? entry.threadId.trim() : '';
     const publisherUrl = Array.isArray(entry.sources) && entry.sources[0]?.url ? entry.sources[0].url : null;
-    const link = storyUrl || publisherUrl || SITE_URL;
-    const guid = storyUrl || entry.topicId || entry.title;
-    const guidIsLink = storyUrl ? 'true' : 'false';
+    const link = (threadId && absoluteUrl(storyHref(threadId), SITE_URL)) || publisherUrl || SITE_URL;
+    // No topic id: the title, as before (the one other stable field every entry has).
+    const guid = entry.topicId || entry.title;
 
     return `    <item>
       <title>${escapeXml(entry.title)}</title>
       <description><![CDATA[${description}]]></description>
       <link>${escapeXml(link)}</link>
-      <guid isPermaLink="${guidIsLink}">${escapeXml(guid)}</guid>
+      <guid isPermaLink="false">${escapeXml(guid)}</guid>
       <pubDate>${pubDate}</pubDate>
       <category>${escapeXml(category)}</category>
     </item>`;

@@ -116,7 +116,8 @@ async function handleFunctionUrl(event) {
         'firstSeen = if_not_exists(firstSeen, :now), lastSeen = :now, ' +
         'sampleStack = if_not_exists(sampleStack, :stack), ' +
         'sampleUrl = if_not_exists(sampleUrl, :url), ' +
-        'sampleUa = if_not_exists(sampleUa, :ua), lastRelease = :release, #ttl = :ttl ' +
+        'sampleUa = if_not_exists(sampleUa, :ua), ' +
+        (release ? 'lastRelease = :release, ' : '') + '#ttl = :ttl ' +
         'ADD #count :one',
       ExpressionAttributeNames: {
         '#day': 'day', '#hash': 'hashId', '#kind': 'kind', '#msg': 'message',
@@ -124,8 +125,9 @@ async function handleFunctionUrl(event) {
       },
       ExpressionAttributeValues: {
         ':day': day, ':hash': hash, ':kind': kind, ':msg': message,
-        ':now': now, ':stack': stack, ':url': url, ':ua': userAgent, ':release': release,
+        ':now': now, ':stack': stack, ':url': url, ':ua': userAgent,
         ':ttl': ttl, ':one': 1,
+        ...(release && { ':release': release }),
       },
     }));
     return httpReply(202, { ok: true });

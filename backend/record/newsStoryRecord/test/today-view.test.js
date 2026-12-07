@@ -11,6 +11,7 @@ const {fakeS3} = require('./fake-s3');
 const {makeHandler} = require('../src/index');
 const {buildViews, writeGroups, entryNotesBy, setPrimaryIso3} = require('../src/views');
 const {todayIndex, withStories, primaryCountryBy} = require('../src/todayView');
+const {withFirstScreen} = require('../src/firstScreen');
 const inbox = require('../../../shared/src/entriesInbox');
 const R = require('../../../shared/src/record');
 const N = require('../../../shared/src/notes');
@@ -31,6 +32,8 @@ const days = () => [
   {day: D0, lines: inbox.inboxLines([entry(1, `${D0}T20:00:01.000Z`, 'gen-2'), entry(2, `${D0}T20:00:02.000Z`, 'gen-2')], {batch: `${D0}T20:00:00.000Z`})},
   {day: D1, lines: inbox.inboxLines([entry(2, `${D1}T04:00:01.000Z`, 'gen-3', {threadId: 'thread-9'}), entry(3, `${D1}T04:00:02.000Z`, 'gen-3'), entry(4, `${D1}T04:00:03.000Z`, 'gen-3')], {batch: `${D1}T04:00:00.000Z`, selection: {topics: topicsOf(2, 3, 4), run: run(3)}})},
 ];
+// the file as written also carries the first-screen stamps (firstScreen.js); with no reads, steps or notes they are all empty
+const noScreen = {today: D1, steps: new Map(), refs: new Map(), reads: new Map(), changes: new Map(), lastRun: null};
 const eventOf = (e, day) => R.entryIdentity({sources: e.sources, date: day, title: e.title}).eventId;
 const noteFor = (e, day, part, content, at, extra = {}) => N.buildNote({subtype: 'entry', subjectId: eventOf(e, day), part, at, payload: {format: part === 'prediction' ? 'json' : 'markdown', content, topicId: e.topicId}, cites: [eventOf(e, day)], model: 'deepseek-flash', producer: {lambda: 'agent', runId: 'g'}, ...extra});
 
@@ -130,7 +133,7 @@ test('a topic with more than 10 sources keeps them whole in the entry\'s latest.
   const v = todayIndex([{day: D1, lines}], new Map(), {});
   assert.equal(v.entries[0].latest.sources.length, 12);
   assert.equal(v.entries[0].sources.length, 10);
-  const placed = withStories(v, new Map());
+  const placed = withFirstScreen(withStories(v, new Map()), new Map(), noScreen);
   assert.ok(validate(placed), JSON.stringify(validate.errors));
 });
 
@@ -151,7 +154,7 @@ test('withStories: storyId and role from the story view that holds the eventId n
   const s = views.stories.get('thread-a');
   assert.deepEqual(a, {title: s.title, name: null, born: '2026-10-18', category: 'conflict', iso3: s.iso3, regions: s.regions, tier: null, riskScore: null,
     stepCount: 2, stepDays: 2, firstStep: s.firstStep, newestStep: s.newestStep, watch: [], watchAt: null, editionRole: 'move', alsoToday: []});
-  assert.equal(validate(v), true, JSON.stringify(validate.errors));
+  assert.equal(validate(withFirstScreen(v, views.stories, noScreen)), true, JSON.stringify(validate.errors));
   assert.equal(withStories(null, views.stories), null);
 });
 

@@ -189,7 +189,15 @@
       "watch": [],
       "watchAt": null,
       "editionRole": "move",
-      "alsoToday": []
+      "alsoToday": [],
+      "read": null,
+      "move": null,
+      "stepDates": ["2026-10-29", "2026-10-31"],
+      "watchDated": []
     }
+  },
+  "firstScreen": {
+    "leadId": null,
+    "order": ["thread-us-approves-sale-of-500-patrio-1d1f7c"]
   }
 }

@@ -3,7 +3,7 @@
   "title": "Today index (record/views/index/today.json)",
   "description": "Decision 0051. What the pages that still read DynamoDB for 'today' need: the entries archived in the last 24 hours of the newest write (the `today` action's entries, in the today-archive item's order and with its replacement rule), the latest run's selection (the `topics` action: `latest` names its topics in order, and the entries of that run carry `latest`, the fields only the latest item holds), and the full model text of the latest run's entries (`notes`, from the entry notes of decision 0042; the summary, prediction and trace_cause actions). Built by todayView.js from record/inbox/entries/ (the agent's lines of the last two UTC days) and the entry notes; absent until the agent writes the inbox. Public data only: everything here is what those five actions answer to an anonymous caller. The page cuts the entries at its own read time (24 h).",
   "type": "object",
-  "required": ["schemaVersion", "builtFrom", "updatedAt", "latest", "entries", "stories"],
+  "required": ["schemaVersion", "builtFrom", "updatedAt", "latest", "entries", "stories", "firstScreen"],
   "additionalProperties": false,
   "properties": {
     "schemaVersion": {"const": 1},
@@ -81,6 +81,16 @@
       "type": "object",
       "description": "storyId -> storyCard, for every storyId the entries name",
       "additionalProperties": {"$ref": "#/definitions/storyCard"}
+    },
+    "firstScreen": {
+      "type": "object",
+      "description": "The home page's lead card and the one list under it (firstScreen.js; the page draws this order and computes none). order = every key of stories: first those whose tier is high or elevated (a recent move first, then high before elevated, then the newest step's time, newest first, then the higher score, then the id), the lead moved to the front; then the others by level (moderate, low, none), then the newest step, then the id. Depends on the build day: only in this file",
+      "required": ["leadId", "order"],
+      "additionalProperties": false,
+      "properties": {
+        "leadId": {"type": ["string", "null"], "description": "the first high or elevated story in that order that has a read that is not behind; null when none"},
+        "order": {"type": "array", "items": {"type": "string"}, "uniqueItems": true}
+      }
     }
   },
   "definitions": {
@@ -95,7 +105,7 @@
     "storyCard": {
       "type": "object",
       "description": "what a Today card or a map row shows of a story, copied from its story view (decision 0058: the builder stamps, pages display)",
-      "required": ["title", "name", "born", "category", "iso3", "regions", "tier", "riskScore", "stepCount", "stepDays", "firstStep", "newestStep", "watch", "watchAt", "editionRole", "alsoToday"],
+      "required": ["title", "name", "born", "category", "iso3", "regions", "tier", "riskScore", "stepCount", "stepDays", "firstStep", "newestStep", "watch", "watchAt", "editionRole", "alsoToday", "read", "move", "stepDates", "watchDated"],
       "additionalProperties": false,
       "properties": {
         "title": {"type": ["string", "null"]}, "name": {"anyOf": [{"type": "string", "minLength": 1, "maxLength": 80}, {"type": "null"}], "description": "the story stamp name (decision 0065); null until the review names the story"}, "born": {"type": ["string", "null"]}, "category": {"type": ["string", "null"]},
@@ -107,7 +117,47 @@
         "watch": {"type": "array", "items": {"type": "string"}, "description": "the story analysis note's watchQuestions (model text); empty when none"},
         "watchAt": {"type": ["string", "null"], "description": "when the model wrote them; null with no analysis"},
         "editionRole": {"enum": ["start", "move", "measure", null], "description": "SPEC R1, one card per story: the story's kind in this edition (the latest run, latest.topicIds). start when one of its edition steps has role start (its first step, when that step is the real start), else move when one is a move, else measure when one is a measured change; null when the story has no step in the edition or only steps with role null. Group and chip the card by this; the page never derives it from entries"},
-        "alsoToday": {"type": "array", "items": {"$ref": "#/definitions/step"}, "description": "SPEC R1 'Also today': the story's steps in this edition that are neither newestStep (the card's title) nor firstStep, in record order, from the story view rows; empty when none. One: show its headline; more: show the count"}
+        "alsoToday": {"type": "array", "items": {"$ref": "#/definitions/step"}, "description": "SPEC R1 'Also today': the story's steps in this edition that are neither newestStep (the card's title) nor firstStep, in record order, from the story view rows; empty when none. One: show its headline; more: show the count"},
+        "read": {
+          "description": "the story's read (its newest story analysis note); null when it has none",
+          "anyOf": [{"type": "null"}, {
+            "type": "object", "required": ["at", "stepsSince", "behind"], "additionalProperties": false,
+            "properties": {
+              "at": {"type": "string", "description": "when the read was written (= watchAt)"},
+              "stepsSince": {"type": "integer", "minimum": 0, "description": "the story's steps the read does not cover; 0 = up to date. With every entry id in the note: steps whose topicId it lacks, archived on or after the read's day; else steps whose time is after the read"},
+              "behind": {"type": "boolean", "description": "true only when the newest read of any story (the last daily run) fell on a later UTC day than the archive day of the earliest uncovered step: a run that could have re-read the story did not"}
+            }
+          }]
+        },
+        "move": {
+          "description": "the last time the read's score changed between two consecutive reads (story_analysis notes, plus story_history copies for older days); null when it never moved in the reads held",
+          "anyOf": [{"type": "null"}, {
+            "type": "object", "required": ["from", "to", "on", "tierFrom", "tierTo", "recent", "note"], "additionalProperties": false,
+            "properties": {
+              "from": {"type": "number"}, "to": {"type": "number"},
+              "on": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "the UTC day of the later read"},
+              "tierFrom": {"enum": ["high", "elevated", "moderate", "low"]}, "tierTo": {"enum": ["high", "elevated", "moderate", "low"]},
+              "recent": {"type": "boolean", "description": "on is the build day or one of the 6 days before"},
+              "note": {
+                "description": "the story drift note of that same move (same from and to, asOf = on); null when none was written (newsDriftCorrector writes one only when the score or one axis moved 8 or more, or the title or trajectory was reworded)",
+                "anyOf": [{"type": "null"}, {
+                  "type": "object", "required": ["why", "noSingleDriver", "otherWay", "event"], "additionalProperties": false,
+                  "properties": {
+                    "why": {"type": ["string", "null"], "description": "whyChanged, model text"},
+                    "noSingleDriver": {"type": "boolean"},
+                    "otherWay": {"type": "boolean", "description": "the note names a cause (noSingleDriver false) and every axis in its changeDimensions with a non-zero delta moved against the score (at least one): the note's cause explains those axes, not this move (mixed axes: false); event is then null and why is kept as written. Always false with noSingleDriver"},
+                    "event": {"description": "the note's triggerEvent; null with none, and when otherWay", "anyOf": [{"type": "null"}, {"type": "object", "required": ["title", "date"], "additionalProperties": false, "properties": {"title": {"type": "string"}, "date": {"type": ["string", "null"]}}}]}
+                  }
+                }]
+              }
+            }
+          }]
+        },
+        "stepDates": {"type": "array", "items": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"}, "description": "the distinct days with a step, oldest first; as many as stepDays"},
+        "watchDated": {
+          "type": "array", "description": "the questions of watch that name a calendar date (a month with or without a day or year, an ISO date, end of the year) not passed on the build day",
+          "items": {"type": "object", "required": ["q", "by"], "additionalProperties": false, "properties": {"q": {"type": "string", "description": "the question as written"}, "by": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "the latest date it names: the day, or the last day of the month or year"}}}
+        }
       }
     },
     "note": {

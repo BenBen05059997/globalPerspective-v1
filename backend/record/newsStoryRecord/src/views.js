@@ -16,6 +16,7 @@ const {groupThemes} = require('./themes');
 const {buildBriefViews} = require('./briefViews');
 const {todayIndex, withStories, primaryCountryBy} = require('./todayView');
 const {storyStamp, NO_READING} = require('./storyStamp');
+const {readHistoryBy, changeNotesBy, withFirstScreen} = require('./firstScreen');
 const {dropRedatedRepeats} = require('./_shared/dropRedatedRepeats'); // the page's rule, same text (scripts/check-shared-sync.mjs)
 
 const SCHEMA_VERSION = 1;
@@ -334,6 +335,7 @@ function projectStories(facts, {aliases, applied}, {today, builtFrom, readings, 
   const rows = new Map();
   const stamps = new Map(); // threadId -> the shared story fields (storyStamp.js), the same object every view takes its copy from
   const survivors = new Map();
+  const stepRows = new Map(); // threadId -> its steps as the page counts them (stepSummary's rows), for index/today.json only (firstScreen.js)
   for (const threadId of [...own.keys()].sort()) {
     const aliasOf = aliases.get(threadId) || null;
     if (aliasOf) {
@@ -365,6 +367,7 @@ function projectStories(facts, {aliases, applied}, {today, builtFrom, readings, 
     // newest step and the title are taken from those rows, so the stamps match the page; the view keeps every row (facts are not hidden).
     const shown = dropRedatedRepeats(entries);
     const steps = stepSummary(shown, refs);
+    stepRows.set(threadId, shown.filter((e) => e.kind !== 'article'));
     const title = titleOf(shown, today, refs); // the story's one title (see titleOf): the story view, its index row, the web index and the links' otherTitle all carry it
     const forks = forkRows(mine, ledger, today);
     const branches = forks.flatMap((k) => k.branches);
@@ -390,7 +393,7 @@ function projectStories(facts, {aliases, applied}, {today, builtFrom, readings, 
     });
     survivors.set(threadId, {iso3: stamp.iso3, actorIds, sourceIds}); // link grounds use the stamp's cleaned codes: WLD, LAT, UNK and unknown codes are never a shared country
   }
-  return {stories, rows, stamps, survivors};
+  return {stories, rows, stamps, survivors, stepRows};
 }
 
 /**
@@ -615,7 +618,10 @@ function buildViews(allFacts, {today, builtAt, runId, factsManifestDays, countDa
   const {aliases} = resolved;
   const notesBy = entryNotesBy(noteLines);
   const refs = new Map(facts.filter((f) => f.kind === 'entry').map((f) => [f.eventId, archiveRefOf(f)]).filter(([, r]) => r));
-  const {stories, rows, stamps, survivors} = projectStories(facts, resolved, {today, builtFrom, readings, canon, reassigned, keep, notesBy, refs, analysisBy: storyAnalysisBy(noteLines, aliases)});
+  const analysisBy = storyAnalysisBy(noteLines, aliases);
+  const {stories, rows, stamps, survivors, stepRows} = projectStories(facts, resolved, {today, builtFrom, readings, canon, reassigned, keep, notesBy, refs, analysisBy});
+  // the first screen's stamps (firstScreen.js): index/today.json only, as they move with the build day and the newest read
+  const screen = {today, steps: stepRows, refs, reads: readHistoryBy(noteLines, aliases), changes: changeNotesBy(noteLines, aliases), lastRun: maxOf([...analysisBy.values()].map((a) => a.generatedAt).filter(Boolean))};
 
   setPrimaryIso3(stories, primaryCountryBy(todayDays));
   const forecasts = forecastViews(facts, stories, builtFrom);
@@ -657,7 +663,7 @@ function buildViews(allFacts, {today, builtAt, runId, factsManifestDays, countDa
   const manifest = {schemaVersion: SCHEMA_VERSION, builtAt, runId, factsManifestDays, factsThrough, readingsThrough, forecastViews: forecasts.size, ...(provisionalThrough ? {provisionalThrough} : {}), ...provisionalCounts(extra)};
   const countries = countryViews(noteLines, builtFrom);
   const briefs = buildBriefViews(noteLines, builtFrom); // the daily and weekly briefs (briefViews.js, decision 0048)
-  const indexes = buildIndexViews({builtFrom, weeklyFrom: indexFrom, stories, countries, web: {judged, coverage, webs, titleOf: webTitleOf, stampOf: stampFor, aliases}, themes, liveOf: (id) => (rows.has(id) ? rows.get(id).liveBranchCount : null), stamps, weekly: {refs, today}, briefs: briefs.index, today: withStories(todayIndex(todayDays, notesBy, indexFrom), stories)}); // the many-at-once readers' indexes (indexViews.js)
+  const indexes = buildIndexViews({builtFrom, weeklyFrom: indexFrom, stories, countries, web: {judged, coverage, webs, titleOf: webTitleOf, stampOf: stampFor, aliases}, themes, liveOf: (id) => (rows.has(id) ? rows.get(id).liveBranchCount : null), stamps, weekly: {refs, today}, briefs: briefs.index, today: withFirstScreen(withStories(todayIndex(todayDays, notesBy, indexFrom), stories), stories, screen)}); // the many-at-once readers' indexes (indexViews.js)
   // per-view stamps: a story, its forecasts and its links from the provisional entries and forks it holds; a day's count from the provisional facts of that day
   for (const [id, story] of stories) {
     const t = stampOf([...(story.entries || []).filter((e) => e.provisional).map((e) => e.date), ...(story.forks || []).filter((k) => k.provisional).map((k) => k.drawnAt.slice(0, 10))]);

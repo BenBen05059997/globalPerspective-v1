@@ -10,7 +10,8 @@ const {addDays} = require('./_shared/world');
 const {DIGESTS_KEY, md5Of, readDigests} = require('./digests');
 
 const READ_BATCH = 10;
-const NOTE_SUBTYPES = ['entry', 'story_analysis', 'drift', 'country', 'link', 'web', 'daily_brief', 'weekly_brief']; // decisions 0042, 0048; a subtype with no manifest reads as empty
+// decisions 0042, 0048, 0053 (story_history: the backfilled reads of days with no story_analysis note, for index/today.json's `move`); a subtype with no manifest reads as empty
+const NOTE_SUBTYPES = ['entry', 'story_analysis', 'story_history', 'drift', 'country', 'link', 'web', 'daily_brief', 'weekly_brief'];
 const WRITE_BATCH = 16;
 
 function makePublisher({s3json, log = console}) {

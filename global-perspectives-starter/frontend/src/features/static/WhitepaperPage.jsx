@@ -294,7 +294,7 @@ export default function WhitepaperPage() {
                 'All narrative-layer features',
                 'Story web: links between stories that the model judges to feed into one another (a judgment, never a claim of cause)',
                 'Country pages as a sheet: every section marked fact or judgment, what we do not know, copy as text or print, and a private note of your own view',
-                'Track record: every forecast logged with dated triggers and checked as it comes due',
+                'Track record: forecasts logged with dated triggers; a sample drawn each week is checked and scored',
               ],
             },
           ].map(({ tier, sub, items }) => (

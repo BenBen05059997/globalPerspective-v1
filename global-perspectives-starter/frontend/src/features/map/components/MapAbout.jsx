@@ -47,7 +47,7 @@ export default function MapAbout({
           <Link to={briefingHref({ mode: 'weekly' })}><b>Weekly</b><span>
             {latestWeeklyEditionLabel ? `Latest edition ${latestWeeklyEditionLabel}, with the reasoning shown.` : 'A long synthesis, with the reasoning shown.'}
           </span></Link>
-          <Link to={ROUTE.trackRecord}><b>Track Record</b><span>Every forecast scored against what happened, including the misses.</span></Link>
+          <Link to={ROUTE.trackRecord}><b>Track Record</b><span>Forecasts sampled each week are scored against what happened, including the misses.</span></Link>
         </div>
       </div>
 

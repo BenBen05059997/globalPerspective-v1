@@ -123,10 +123,10 @@ function buildBotHtml({ title, description, url, heading, bodyHtml, ogType }) {
 function renderRootPage() {
   const bodyHtml = `
 <p>Global Perspectives is an AI-powered global news intelligence platform that <strong>shows its work</strong>:
-every forecast is logged the moment it is made with dated, falsifiable triggers and scored in public as
-deadlines pass; every revised conclusion is recorded in an open corrections ledger with the real event that
-changed the read — never silently overwritten. The running record, including the Brier score and calibration,
-is published at <a href="${SITE_URL}/track-record">${SITE_URL}/track-record</a>.</p>
+forecasts are logged with dated, falsifiable triggers when they are made, and a sample drawn each week is
+checked and scored in public (the others are published but not scored); every revised conclusion is recorded in an open corrections ledger with the real event that
+changed the read — never silently overwritten. No accuracy figure is shown before ${ACCURACY_UNLOCK_AT} sampled questions
+are resolved. The running record is published at <a href="${SITE_URL}/track-record">${SITE_URL}/track-record</a>.</p>
 <h2>Briefings</h2>
 <ul>
 <li><a href="${SITE_URL}/today">Today's Topics</a> — today's global stories by region, with on-demand AI summary, forecast, and root-cause for any story</li>
@@ -135,17 +135,17 @@ is published at <a href="${SITE_URL}/track-record">${SITE_URL}/track-record</a>.
 </ul>
 <h2>Intelligence</h2>
 <ul>
-<li><a href="${SITE_URL}/weekly">Story Threads</a> — ongoing story arcs ranked by risk, each with a living forecast board that resolves in public</li>
+<li><a href="${SITE_URL}/weekly">Story Threads</a> — ongoing story arcs ranked by risk, each with a living forecast board</li>
 <li><a href="${SITE_URL}/weekly/countries">Countries</a> — every covered country ranked by risk tier, with a standing intelligence briefing; each read self-corrects as news arrives</li>
 <li><a href="${SITE_URL}/">World Map (this home page)</a> — the live situation map: open situations, disaster alerts and the stories behind them on a globe, with a click-through story card</li>
 </ul>
 <h2>Accountability</h2>
 <ul>
-<li><a href="${SITE_URL}/track-record">Track Record</a> — every forecast publicly scored (Brier + calibration), every revised conclusion logged, methodology published</li>
+<li><a href="${SITE_URL}/track-record">Track Record</a> — forecasts scored in weekly samples, every revised conclusion logged, methodology published</li>
 </ul>`;
   return buildBotHtml({
     title: 'Global Perspectives™ — AI news intelligence that shows its work',
-    description: 'AI-powered global news intelligence: forecasts publicly scored against dated triggers, revised conclusions logged in an open corrections ledger. Story arcs, country risk, narrative analysis across 190+ countries.',
+    description: 'AI-powered global news intelligence: forecasts scored in public in weekly samples, revised conclusions logged in an open corrections ledger. Story arcs, country risk, narrative analysis.',
     url: `${SITE_URL}/`,
     heading: 'Global Perspectives — AI news intelligence that shows its work',
     bodyHtml,
@@ -409,6 +409,7 @@ async function renderTodayPage(env) {
 const ACCURACY_UNLOCK_AT = 150;
 const TRACK_RECORD_INTRO = "We keep score on ourselves. Every forecast is logged the moment it's made with dated, falsifiable triggers; "
   + 'every read that changes is corrected in the open with the event that moved it.';
+const TRACK_RECORD_SCORED = 'Only the questions drawn into a weekly sample are scored; the others are published but not scored.';
 const allFinite = (...values) => values.every(Number.isFinite);
 
 async function renderTrackRecordPage(env) {
@@ -439,7 +440,7 @@ async function renderTrackRecordPage(env) {
     const each = (tag, texts) => texts.map(t => `<${tag}>${escapeHtml(t)}</${tag}>`).join('');
     return buildBotHtml({
       title: 'Track Record | Global Perspectives', description: TRACK_RECORD_INTRO, url: `${SITE_URL}/track-record`, heading: 'Accountability', ogType: 'website',
-      bodyHtml: `<p>${escapeHtml(TRACK_RECORD_INTRO)}</p>${accuracy.length ? `<h2>Accuracy</h2>${each('p', accuracy)}` : ''}<h2>Forecast record</h2><ul>${each('li', rows)}</ul>`,
+      bodyHtml: `<p>${escapeHtml(TRACK_RECORD_INTRO)}</p><p>${escapeHtml(TRACK_RECORD_SCORED)}</p>${accuracy.length ? `<h2>Accuracy</h2>${each('p', accuracy)}` : ''}<h2>Forecast record</h2><ul>${each('li', rows)}</ul>`,
     });
   } catch (err) {
     return null;

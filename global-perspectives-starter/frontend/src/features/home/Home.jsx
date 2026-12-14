@@ -17,7 +17,7 @@ import StatusStrip from '@/shared/ui/StatusStrip';
 import EditorialShell from '@/shared/ui/EditorialShell';
 import SourceRobustness from '@/shared/ui/SourceRobustness';
 import SubscribeCard from '@/shared/ui/SubscribeCard';
-import { useTrackRecord, useCorrectionsFeed } from '@/features/track-record';
+import { useTrackRecord, useCorrectionsFeed, accuracyProgress } from '@/features/track-record';
 import { topicHasNoForecast } from '@/features/home/lib/noForecast';
 import { composeTopicsLede, ledeMeta } from '@/features/home/lib/composeTopicsLede';
 import { getTopicId } from '@/features/home/lib/topics.js';
@@ -88,13 +88,16 @@ function Home() {
   const { notes: corrections, total: correctionsTotal } = useCorrectionsFeed(100);
   const trustStats = React.useMemo(() => {
     const cards = [];
-    const forecastsN = Number(trackRecord?.totalDatedTriggers) || 0;
+    // Only the questions drawn into a weekly sample are scored (the track record page's own rule), so only they are counted.
+    const sampledN = Number(trackRecord?.questions?.sampledTotal) || 0;
+    const accuracy = accuracyProgress(trackRecord?.questions?.counts?.resolved);
     const correctionsN = Number(correctionsTotal) || (Array.isArray(corrections) ? corrections.length : 0);
     const sourcesN = topics.reduce(
       (sum, t) => sum + (Array.isArray(t.sources) ? t.sources.length : 0), 0);
-    if (forecastsN > 0) cards.push({
-      to: ROUTE.trackRecord, n: forecastsN,
-      label: 'dated, falsifiable forecast triggers — scored in public as each deadline passes',
+    if (sampledN > 0) cards.push({
+      to: ROUTE.trackRecord, n: sampledN,
+      label: `forecast ${sampledN === 1 ? 'question' : 'questions'} drawn into weekly samples — only these are scored`
+        + (accuracy.locked ? `; no accuracy before ${accuracy.target} resolved` : ''),
     });
     if (correctionsN > 0) cards.push({
       to: ROUTE.trackRecord, n: correctionsN,
@@ -607,8 +610,8 @@ function Home() {
   const taglineAndFigures = (
     <div className="home-later">
       <p className="home-masthead-sub">
-        AI-driven global intelligence that shows its work — every forecast{' '}
-        <Link to={ROUTE.trackRecord}>publicly scored</Link>, every revised conclusion{' '}
+        AI-driven global intelligence that shows its work — forecasts{' '}
+        <Link to={ROUTE.trackRecord}>scored in weekly samples</Link>, every revised conclusion{' '}
         <Link to={ROUTE.trackRecord}>logged</Link>. Summarise, predict, or trace the cause of any story below.
       </p>
       {!loading && trustStats.length > 0 && (

@@ -188,7 +188,7 @@ describe('/today trust strip', () => {
   });
 
   it('shows forecasts, corrections and source counts from real data, each linking where it should', () => {
-    trackRecord = { totalDatedTriggers: 1234 };
+    trackRecord = { totalDatedTriggers: 9999, questions: { sampledTotal: 1234, counts: { resolved: 8 } } };
     corrections = { notes: new Array(5).fill({}), total: 87 };
     topicsState = state({ topics: oneTopic });
     mount();
@@ -196,7 +196,9 @@ describe('/today trust strip', () => {
     const cards = strip.querySelectorAll('.home-trust-card');
     expect(cards).toHaveLength(3);
     expect(cards[0]).toHaveTextContent('1,234');
-    expect(cards[0]).toHaveTextContent(/dated, falsifiable forecast triggers/);
+    expect(cards[0]).toHaveTextContent('forecast questions drawn into weekly samples — only these are scored; no accuracy before 150 resolved');
+    // the pilot-era count was never scored, so it is not shown
+    expect(strip).not.toHaveTextContent('9,999');
     expect(within(cards[0]).getByRole('link')).toHaveAttribute('href', '/track-record');
     // corrections use the server total (87), not the 5 rows the anonymous reader got
     expect(cards[1]).toHaveTextContent('87');
@@ -204,6 +206,17 @@ describe('/today trust strip', () => {
     expect(cards[2]).toHaveTextContent('2');
     expect(cards[2]).toHaveTextContent('2sources in this edition');
     expect(within(cards[2]).queryByRole('link')).toBeNull();
+  });
+
+  it('once 150 are resolved the card drops the "no accuracy" line; without a sample count there is no card', () => {
+    trackRecord = { questions: { sampledTotal: 400, counts: { resolved: 150 } } };
+    topicsState = state({ topics: [{ topicId: 'a', title: 'A', sources: [] }] });
+    const view = mount();
+    expect(document.querySelector('.home-trust-card')).toHaveTextContent(/only these are scored$/);
+    view.unmount();
+    trackRecord = { totalDatedTriggers: 20963 };
+    mount();
+    expect(document.querySelector('.home-trust-strip')).toBeNull();
   });
 
   it('with no server total it falls back to the rows it has; with neither, the corrections card is omitted', () => {
@@ -215,7 +228,7 @@ describe('/today trust strip', () => {
   });
 
   it('is hidden while topics load', () => {
-    trackRecord = { totalDatedTriggers: 10 };
+    trackRecord = { questions: { sampledTotal: 10 } };
     topicsState = state({ loading: true });
     mount();
     expect(document.querySelector('.home-trust-strip')).toBeNull();

@@ -48,7 +48,8 @@ export default function TrackRecordText() {
         <p><Link to={ROUTE.trackRecord}>← Full view (map, board, settling log)</Link></p>
         <p>
           We keep score on ourselves. Every forecast is logged the moment it&apos;s made; every read that
-          changes is corrected in the open with the event that moved it.
+          changes is corrected in the open with the event that moved it. Only the questions drawn into a weekly sample
+          are scored; the others are published but not scored.
         </p>
       </header>
 

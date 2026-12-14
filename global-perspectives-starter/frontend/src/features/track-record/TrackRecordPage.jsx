@@ -302,7 +302,7 @@ export default function TrackRecordPage() {
 
       <section className="tr-support">
         <p>
-          Keeping forecasts honest — logging every prediction, resolving each trigger, publishing the score even when
+          Keeping forecasts honest — logging every prediction, checking the weekly samples, publishing the score even when
           it&apos;s unflattering — is the work. Reading stays <strong>free for everyone</strong>: every forecast, every
           score, and the latest correction on each read. An optional <Link to="/membership">membership</Link> funds this
           work and adds the depth — the full correction history and the complete corrections ledger.
@@ -320,6 +320,7 @@ export default function TrackRecordPage() {
         <p className="tr-sub">
           We keep score on ourselves. Every forecast is logged the moment it&apos;s made with dated,
           falsifiable triggers; every read that changes is corrected in the open with the event that moved it.
+          Only the questions drawn into a weekly sample are scored; the others are published but not scored.
           This page is the running record — the forecasts scored, and the analysis corrected — not a marketing claim.
         </p>
         <p className="tr-textlink"><Link to={`${ROUTE.trackRecord}/text`} className="gp-hit">Read as text →</Link></p>

@@ -90,7 +90,7 @@ function Home() {
   const { notes: corrections, total: correctionsTotal } = useCorrectionsFeed(100);
   const trustStats = React.useMemo(() => {
     const cards = [];
-    // Only the questions drawn into a weekly sample are scored (the track record page's own rule), so only they are counted.
+    // Only the questions drawn into a weekly sample count toward the score (the track record page's own rule), so only they are counted.
     const sampledN = Number(trackRecord?.questions?.sampledTotal) || 0;
     const accuracy = accuracyProgress(trackRecord?.questions?.counts?.resolved);
     const correctionsN = Number(correctionsTotal) || (Array.isArray(corrections) ? corrections.length : 0);
@@ -98,7 +98,7 @@ function Home() {
       (sum, t) => sum + (Array.isArray(t.sources) ? t.sources.length : 0), 0);
     if (sampledN > 0) cards.push({
       to: ROUTE.trackRecord, n: sampledN,
-      label: `forecast ${sampledN === 1 ? 'question' : 'questions'} drawn into weekly samples — only these are scored`
+      label: `forecast ${sampledN === 1 ? 'question' : 'questions'} drawn into weekly samples — only these count toward the score`
         + (accuracy.locked ? `; no accuracy before ${accuracy.target} resolved` : ''),
     });
     if (correctionsN > 0) cards.push({
@@ -614,7 +614,7 @@ function Home() {
     <div className="home-later">
       <p className="home-masthead-sub">
         AI-driven global intelligence that shows its work — forecasts{' '}
-        <Link to={ROUTE.trackRecord}>scored in weekly samples</Link>, every revised conclusion{' '}
+        <Link to={ROUTE.trackRecord}>checked in public in weekly samples</Link>, every revised conclusion{' '}
         <Link to={ROUTE.trackRecord}>logged</Link>. Summarise, predict, or trace the cause of any story below.
       </p>
       {!loading && trustStats.length > 0 && (

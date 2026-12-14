@@ -124,7 +124,7 @@ function renderRootPage() {
   const bodyHtml = `
 <p>Global Perspectives is an AI-powered global news intelligence platform that <strong>shows its work</strong>:
 forecasts are logged with dated, falsifiable triggers when they are made, and a sample drawn each week is
-checked and scored in public (the others are published but not scored); every revised conclusion is recorded in an open corrections ledger with the real event that
+checked in public and counts toward the score (the others are published but not scored); every revised conclusion is recorded in an open corrections ledger with the real event that
 changed the read — never silently overwritten. No accuracy figure is shown before ${ACCURACY_UNLOCK_AT} sampled questions
 are resolved. The running record is published at <a href="${SITE_URL}/track-record">${SITE_URL}/track-record</a>.</p>
 <h2>Briefings</h2>
@@ -141,11 +141,11 @@ are resolved. The running record is published at <a href="${SITE_URL}/track-reco
 </ul>
 <h2>Accountability</h2>
 <ul>
-<li><a href="${SITE_URL}/track-record">Track Record</a> — forecasts scored in weekly samples, every revised conclusion logged, methodology published</li>
+<li><a href="${SITE_URL}/track-record">Track Record</a> — forecasts checked in public in weekly samples, every revised conclusion logged, methodology published</li>
 </ul>`;
   return buildBotHtml({
     title: 'Global Perspectives™ — AI news intelligence that shows its work',
-    description: 'AI-powered global news intelligence: forecasts scored in public in weekly samples, revised conclusions logged in an open corrections ledger. Story arcs, country risk, narrative analysis.',
+    description: 'AI-powered global news intelligence: forecasts checked in public in weekly samples, revised conclusions logged in an open corrections ledger. Story arcs, country risk, narrative analysis.',
     url: `${SITE_URL}/`,
     heading: 'Global Perspectives — AI news intelligence that shows its work',
     bodyHtml,
@@ -409,7 +409,7 @@ async function renderTodayPage(env) {
 const ACCURACY_UNLOCK_AT = 150;
 const TRACK_RECORD_INTRO = "We keep score on ourselves. Every forecast is logged the moment it's made with dated, falsifiable triggers; "
   + 'every read that changes is corrected in the open with the event that moved it.';
-const TRACK_RECORD_SCORED = 'Only the questions drawn into a weekly sample are scored; the others are published but not scored.';
+const TRACK_RECORD_SCORED = 'Only the questions drawn into a weekly sample count toward the score; the others are published but not scored.';
 const allFinite = (...values) => values.every(Number.isFinite);
 
 async function renderTrackRecordPage(env) {

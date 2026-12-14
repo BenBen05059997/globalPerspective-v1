@@ -104,7 +104,7 @@ function Layout({ children }) {
     { to: ROUTE.today, label: 'Today', short: 'Today', icon: IconToday, title: 'Today’s stories from the latest news run, with their sources.' },
     { to: ROUTE.stories, label: 'Stories', short: 'Stories', icon: IconStories, title: 'Every story we follow, as board, table, map or web.' },
     { to: ROUTE.briefings, label: 'Briefings', short: 'Briefs', icon: IconBriefs, title: 'The daily and weekly briefings, with every past edition.' },
-    { to: ROUTE.trackRecord, label: 'Track record', short: 'Record', icon: IconRecord, title: 'How our forecasts are logged, and how weekly samples are scored.' },
+    { to: ROUTE.trackRecord, label: 'Track record', short: 'Record', icon: IconRecord, title: 'How our forecasts are logged, and how weekly samples are checked.' },
   ];
 
   // R4a: desktop `/` (the map, since the 2026-10-01 S6 swap) is a full-bleed console: the same

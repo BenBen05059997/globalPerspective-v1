@@ -320,7 +320,7 @@ export default function TrackRecordPage() {
         <p className="tr-sub">
           We keep score on ourselves. Every forecast is logged the moment it&apos;s made with dated,
           falsifiable triggers; every read that changes is corrected in the open with the event that moved it.
-          Only the questions drawn into a weekly sample are scored; the others are published but not scored.
+          Only the questions drawn into a weekly sample count toward the score; the others are published but not scored.
           This page is the running record — the forecasts scored, and the analysis corrected — not a marketing claim.
         </p>
         <p className="tr-textlink"><Link to={`${ROUTE.trackRecord}/text`} className="gp-hit">Read as text →</Link></p>

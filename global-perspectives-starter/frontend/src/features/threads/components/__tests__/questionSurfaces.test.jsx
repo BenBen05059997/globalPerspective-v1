@@ -36,7 +36,7 @@ describe('ThreadForecast (story page)', () => {
   const snapshot = (triggers) => ({ generatedAt: '2026-10-06T05:00:00Z', scenarios: [{ label: 'Most Likely', probability: 0.6, triggers }] });
   it('intro promises no check by a deadline', () => {
     render(<MemoryRouter><ThreadForecast snapshot={snapshot([{ id: '0-0', text: 'Q', deadline: '2026-10-20', verdict: null }])} /></MemoryRouter>);
-    expect(screen.getByText(/Only those drawn into a weekly sample are scored\. Outcomes are checked against our own reporting on this story/)).toBeInTheDocument();
+    expect(screen.getByText(/Only those drawn into a weekly sample count toward the score\. Outcomes are checked against our own reporting on this story/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/checked as its|didn.t/);
   });
   it('shows a chip per question and states a passed deadline as awaiting check', () => {

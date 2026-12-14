@@ -196,7 +196,7 @@ describe('/today trust strip', () => {
     const cards = strip.querySelectorAll('.home-trust-card');
     expect(cards).toHaveLength(3);
     expect(cards[0]).toHaveTextContent('1,234');
-    expect(cards[0]).toHaveTextContent('forecast questions drawn into weekly samples — only these are scored; no accuracy before 150 resolved');
+    expect(cards[0]).toHaveTextContent('forecast questions drawn into weekly samples — only these count toward the score; no accuracy before 150 resolved');
     // the pilot-era count was never scored, so it is not shown
     expect(strip).not.toHaveTextContent('9,999');
     expect(within(cards[0]).getByRole('link')).toHaveAttribute('href', '/track-record');
@@ -212,7 +212,7 @@ describe('/today trust strip', () => {
     trackRecord = { questions: { sampledTotal: 400, counts: { resolved: 150 } } };
     topicsState = state({ topics: [{ topicId: 'a', title: 'A', sources: [] }] });
     const view = mount();
-    expect(document.querySelector('.home-trust-card')).toHaveTextContent(/only these are scored$/);
+    expect(document.querySelector('.home-trust-card')).toHaveTextContent(/only these count toward the score$/);
     view.unmount();
     trackRecord = { totalDatedTriggers: 20963 };
     mount();

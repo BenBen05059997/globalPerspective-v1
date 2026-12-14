@@ -559,7 +559,7 @@ test("bot /track-record uses the page's own words and its 150 threshold (a chang
   const PHRASES = [
     ['TrackRecordPage.jsx', locked, ['Track Record | Global Perspectives', '<h1>Accountability</h1>', 'label="Accuracy"', 'label="Forecast record"',
       "We keep score on ourselves. Every forecast is logged the moment it's made with dated, falsifiable triggers; every read that changes is corrected in the open with the event that moved it.",
-      'Only the questions drawn into a weekly sample are scored; the others are published but not scored.']],
+      'Only the questions drawn into a weekly sample count toward the score; the others are published but not scored.']],
     ['TrackRecordText.jsx', locked, [' resolved of ', ' needed. ', '{label}: {num}']],
     ['lib/notReadyCopy.js', locked, ['Accuracy score: not ready yet. It appears after ', ' questions are resolved (now ', ', void ', ', open ', ', awaiting check ']],
     ['lib/trackRecordView.js', locked, ['Questions locked in samples', 'Resolved (', ' happened, ', ' not reported)', 'Could not be checked (void)', 'Void — gap in our record', 'Open, deadline still ahead', 'Awaiting check, deadline passed']],

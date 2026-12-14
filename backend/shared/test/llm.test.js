@@ -91,7 +91,10 @@ test('chat: returns raw content + model + usage and logs one [usage] line', asyn
   assert.deepEqual(r.usage, { prompt_tokens: 3, completion_tokens: 2 });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].init.method, 'POST');
-  assert.deepEqual(logs, ['[usage] {"fn":"fnX","step":"unit","model":"deepseek-flash","prompt_tokens":3,"completion_tokens":2}']);
+  assert.equal(logs.length, 1);
+  const { latencyMs, ...line } = JSON.parse(logs[0].replace(/^\[usage\] /, ''));
+  assert.deepEqual(line, { fn: 'fnX', step: 'unit', model: 'deepseek-flash', prompt_tokens: 3, completion_tokens: 2 });
+  assert.ok(Number.isInteger(latencyMs) && latencyMs >= 0);
 });
 
 test('chat: array content parts are joined; missing content is empty string', async (t) => {
@@ -169,6 +172,18 @@ test('chat: a retry gets only the time left of the limit, and is made only while
   c.asked.length = 0;
   await assert.rejects(chat({ step: 's', model: 'm', user: 'u', url: 'https://x', timeoutMs: 100000, retries: 3 }), /LLM 503/);
   assert.deepEqual(c.asked, [100000], '49 s left (less the 1 s wait) is under half of 100 s: no retry');
+});
+
+test('chat: the [usage] line carries latencyMs, the time since the call began, retries and waits included', async (t) => {
+  const logs = captureLogs(t);
+  const c = fakeClock(t);
+  const script = [[4000, { status: 503, body: 'down' }], [7000, ok('fine')]];
+  t.mock.method(globalThis, 'fetch', async () => { const [ms, r] = script.shift(); c.now += ms; return new Response(typeof r.body === 'string' ? r.body : JSON.stringify(r.body), { status: r.status || 200 }); });
+  const r = await chat({ step: 's', model: 'm', user: 'u', url: 'https://x' });
+  const lines = logs.filter((l) => l.startsWith('[usage]')).map((l) => JSON.parse(l.slice(8)));
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].latencyMs, 11000);
+  assert.equal(r.latencyMs, 11000);
 });
 
 test('chat: step is required; non-JSON 200 throws', async (t) => {

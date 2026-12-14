@@ -16,6 +16,13 @@ test('the usage query reads the logged fields and groups by hour, fn, step and m
   assert.equal(/"fn":"([^"]*)"/.exec(line)[1], 'newsSituationIngest');
 });
 
+test('the usage query still reads every field from a line that ends with latencyMs (llm.js since 2026-12-14)', () => {
+  const line = '2026-12-14T10:50:29.166Z\tid\tINFO\t[usage] {"fn":"newsRecordReview","step":"review","model":"claude-sonnet-5-5","prompt_tokens":3613,"completion_tokens":50,"prompt_cache_hit_tokens":0,"latencyMs":9812}';
+  // each `parse @message /.../` of the query, run as a JS regex on the line
+  const parsed = Object.assign({}, ...[...USAGE_QUERY.matchAll(/parse @message \/(.+)\/\n/g)].map(([, re]) => new RegExp(re).exec(line)?.groups || {}));
+  assert.deepEqual(parsed, { fn: 'newsRecordReview', step: 'review', model: 'claude-sonnet-5-5', pt: '3613', ct: '50', hit: '0' });
+});
+
 test('parsers: usage rows, DIFFER rows by function, error series by day', () => {
   assert.deepEqual(parseUsageRows([{ hr: '2026-11-03 05:00:00.000', fn: 'newsAgent', step: 'summary', model: 'deepseek-flash', calls: '3', ptok: '100', ctok: '50', hitok: '' }, { hr: '2026-11-03 06:00:00.000' }]),
     [{ hourIso: '2026-11-03T05:00:00.000Z', fn: 'newsAgent', step: 'summary', model: 'deepseek-flash', calls: 3, promptTokens: 100, completionTokens: 50, cacheHitTokens: 0 }]);

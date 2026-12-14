@@ -14,8 +14,9 @@
 // Each provider reads only its own key, so a DeepSeek key is never sent to Anthropic or the reverse.
 // Callers pass the model they use.
 //
-// Every successful call prints the `[usage] {fn,step,model,...usage}` line the cost estimate
-// and newsModelGuard read. Transport failures (network, timeout, 429, 5xx)
+// Every successful request prints the `[usage] {fn,step,model,...usage,latencyMs}` line the cost estimate
+// and newsModelGuard read; latencyMs is the time since the call began (its attempts and waits included), so a call's
+// last line holds the whole call's duration, the number its time limit is measured against. Transport failures (network, timeout, 429, 5xx)
 // are retried with 1s·2^n backoff; 4xx never is. App-level retries (re-ask on bad output) stay in callers.
 
 const PROVIDERS = {
@@ -171,8 +172,8 @@ function jsonOnly(text) {
   return text;
 }
 
-function logUsage(step, model, usage) {
-  console.log('[usage] ' + JSON.stringify({ fn: process.env.AWS_LAMBDA_FUNCTION_NAME, step, model, ...usage }));
+function logUsage(step, model, usage, latencyMs) {
+  console.log('[usage] ' + JSON.stringify({ fn: process.env.AWS_LAMBDA_FUNCTION_NAME, step, model, ...usage, latencyMs }));
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -237,7 +238,7 @@ async function chat(opts) {
       }
       if (!data) throw new Error(`LLM non-JSON response: ${text.slice(0, 200)}`);
       const out = anthropic ? readAnthropic(data, opts.json) : readOpenAi(data);
-      logUsage(step, model, out.usage);
+      logUsage(step, model, out.usage, Date.now() - started);
       return { out, data };
     }
   }

@@ -31,13 +31,14 @@ The nightly stages (WATCH, GATHER, JUDGE, RECORD) and their rules are in [newsPr
 
 ## Shared code
 
-- newsPredictionResolver uses `llm.js` and `s3json.js` from `backend/shared/src`.
-- The resolver's ISO-week helpers (`weekOf`, `weekStart`) are in `src/lib.js`; the snapshot and proxy copies are gone.
+- newsPredictionResolver uses `llm.js`, `s3json.js`, `questionPool.js`, `questionState.js` and `placement.js` from `backend/shared/src`, reached through its `src/_shared` symlink.
+- The question pool, the sample size (`SAMPLE_K` 22), the 7 to 90 day lead rule and `weekStart` live in shared `questionPool.js`; `weekOf` is `isoWeekOfDay` from shared `questionState.js`. `src/lib.js` re-exports them with the draw and judge rules; the snapshot and proxy copies are gone.
 
 ## Known limits
 
 - A missing seed secret or a commit-hash mismatch blocks that week's draw. A new seed is never invented.
-- The resolver writes verdicts itself from model drafts (decision 0034); the operator only corrects. The deployed zip matches the repo.
+- The resolver writes verdicts itself from model drafts (decision 0034); the operator only corrects.
+- Whether the deployed zip matches the repo is not recorded here, because it goes stale with every shared-code commit. Check it: `scripts/audit-lambda-drift.sh newsPredictionResolver` (read-only; it downloads the live zip and diffs it against `backend/predictions/newsPredictionResolver/src`), and compare `LastModified` (below) with `git log --oneline --since=<that date> -- backend/predictions backend/shared/src`. Diff before any deploy.
 - Resolver rows are conditional put-once; nothing is overwritten.
 - A question is checked at most once a day; an age-only candidate waits 5 days between checks.
 - Live TTL on the PredictionLog table is DISABLED, so rows do not expire.

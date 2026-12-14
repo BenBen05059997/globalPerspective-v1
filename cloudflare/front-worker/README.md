@@ -83,4 +83,12 @@ node --test cloudflare/front-worker/candidate.test.mjs
 Any upload must be code-only and keep the existing Worker name, routes, bindings, secrets, compatibility settings and other
 live settings; never a bare `wrangler deploy`. Before upload, record the current deployed version and settings. Recovery is
 a version rollback to the recorded version, or a controlled upload of the captured baseline source if it is unavailable.
+
+How the upload of 2026-12-14 was done (Wrangler 4.147, each step with the operator's yes for the upload):
+1. `wrangler deployments list --name globalperspective-rss`: note the live version id (the rollback target).
+2. Copy the committed `production/worker.mjs` into an empty folder outside the repo, so that no `wrangler.jsonc` is picked up (the one in the frontend belongs to the site Worker).
+3. From that folder: `wrangler versions upload worker.mjs --name globalperspective-rss --compatibility-date 2026-04-01 --message "<what, commit>"` (first with `--dry-run`). This creates a version and sends it no traffic; secrets are kept, routes are not touched.
+4. `wrangler versions view <id> --name globalperspective-rss`: the two secrets and the compatibility date must be there. Fetch `/`, `/track-record` (with a robot User-Agent), `/rss` and `/data/world/latest.json` on the version's preview address.
+5. `wrangler versions deploy <id>@100% --name globalperspective-rss --message "..." --yes`, then the curl checks in DEPLOYMENT_NOTES.
+6. Back: `wrangler versions deploy <old id>@100% --name globalperspective-rss --yes`.
 Process: `.claude/skills/deploy-frontend/DEPLOYMENT_NOTES.md`.

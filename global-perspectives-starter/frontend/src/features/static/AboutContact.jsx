@@ -8,9 +8,8 @@ import StaticPage, { StaticSection } from '@/features/static/StaticPage.jsx';
 export default function AboutContact() {
   useEffect(() => { document.title = 'About — Global Perspectives'; }, []);
 
-  // F4 (review R2): "hundreds of articles daily" / "every hour" / "every 4 hours" were fixed-rate
-  // claims the current (paused) pipeline can't back up — replaced with "when the pipeline runs"
-  // wording, plus a real computed paused-since date rather than an invented number.
+  // F4 (review R2): no fixed-rate claims ("hundreds of articles daily", "every hour"). The page says the
+  // pipeline runs on a schedule, and when analysis stops it adds a computed paused-since date.
   const { brief: latestBrief, loading: briefLoading, error: briefError } = useDailyBrief();
   const paused = useMemo(() => pausedSince({
     newestAnalysisAt: latestBrief?.generatedAt,
@@ -23,7 +22,7 @@ export default function AboutContact() {
       <StaticSection title="What We Do">
         <p>
           Global Perspectives tracks how the world's biggest stories evolve across days, countries, and sources.
-          When the pipeline runs, it processes new articles, identifies narrative threads, and generates
+          On a schedule, it processes new articles, identifies narrative threads, and generates
           structured intelligence briefings — so you can understand what's happening, why it matters, and what's next.
           {paused && (
             paused.beyondLookback
@@ -36,8 +35,8 @@ export default function AboutContact() {
       <StaticSection title="How It Works">
         <div className="sp-steps">
           {[
-            { step: '1', title: 'Collect', desc: 'RSS feeds from 26 international outlets surface global news when the collection pipeline runs.' },
-            { step: '2', title: 'Analyze', desc: 'DeepSeek V4 identifies topics, assigns categories, and links articles into narrative threads.' },
+            { step: '1', title: 'Collect', desc: 'On a schedule, the RSS feeds of 26 international outlets are read for global news.' },
+            { step: '2', title: 'Analyze', desc: 'Claude, an AI model from Anthropic, picks the topics, assigns categories, and links articles into narrative threads.' },
             { step: '3', title: 'Synthesize', desc: 'AI generates summaries, predictions, root cause analysis, and country-level intelligence briefings.' },
             { step: '4', title: 'Visualize', desc: 'Interactive maps, timelines, and structured briefings make the intelligence accessible at a glance.' },
           ].map(s => (
@@ -52,7 +51,7 @@ export default function AboutContact() {
 
       <StaticSection title="Key Features">
         <ul className="sp-list">
-          <li><strong>Daily Topics</strong> — ~13 global topics, refreshed with AI analysis when the pipeline runs</li>
+          <li><strong>Daily Topics</strong> — the day’s global stories, picked and analysed by AI each time the pipeline runs</li>
           <li><strong>Story Arc Intelligence</strong> — track how stories evolve across days with narrative threading</li>
           <li><strong>Country Intelligence</strong> — AI-powered country briefings with risk levels, timelines, and watch triggers</li>
           <li><strong>Interactive World Map</strong> — tracked situations and official disaster alerts, with day-by-day replay of a story or a country</li>
@@ -63,6 +62,7 @@ export default function AboutContact() {
       <StaticSection title="Our Sources">
         <p className="sp-note">
           We read the RSS feeds of 26 outlets across every major region. Each feed contributes at most 8 articles per run, so no single source dominates our coverage.
+          The map’s situation alerts also draw on other feeds, on GDELT and on GDACS disaster alerts.
         </p>
         {[
           { region: 'Global', outlets: ['BBC World', 'Al Jazeera'] },
@@ -86,9 +86,9 @@ export default function AboutContact() {
 
       <StaticSection title="Who We Are">
         <p>
-          Global Perspectives is built by an independent team passionate about making global news more
-          accessible and understandable. We believe AI can help people see the connections between events
-          that traditional news coverage misses.
+          Global Perspectives is built and run by one independent developer, to make global news more
+          accessible and understandable. The idea behind it: AI can help people see the connections between
+          events that traditional news coverage misses.
         </p>
       </StaticSection>
 

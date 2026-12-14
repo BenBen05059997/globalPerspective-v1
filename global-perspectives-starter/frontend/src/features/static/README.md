@@ -27,7 +27,7 @@ This folder is stage 9: static pages. Timeline: reads the daily brief only; not 
 - Public API: no `index.js`; only `app/App.jsx` (and `app/__tests__/routes.test.jsx`) import the pages by path.
 - Imports from other features: none. Shared: `ui/Card`, `ui/SectionHeader`, `ui/Button`, `hooks/useDailyBrief`,
   `lib/freshness`, `lib/links.js` (`ROUTE`, used by Disclosures).
-- About wording must not claim fixed rates ("every hour"); it says "when the pipeline runs". `__tests__/aboutContact.test.jsx` locks this.
+- About wording must not claim fixed rates ("every hour"); it says the pipeline runs "on a schedule" and adds a paused-since date when analysis stops. `__tests__/aboutContact.test.jsx` locks this.
 
 ## Backend
 - No Lambda lists this feature.

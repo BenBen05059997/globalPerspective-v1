@@ -41,8 +41,9 @@ function Disclosures() {
 
       <StaticSection title="Data Sources">
         <ul>
-          <li>Topic detection and AI analysis: DeepSeek V4, using globally syndicated publishers and Brave Search.</li>
-          <li>Geocoding and map layers: Google Maps Platform.</li>
+          <li>Topic selection and AI analysis: Anthropic&apos;s Claude models, working from publishers&apos; RSS feeds.</li>
+          <li>Map situations and alerts: publishers&apos; RSS feeds, GDELT and GDACS.</li>
+          <li>Map display on the Stories map: Google Maps Platform.</li>
         </ul>
         <p>
           Source articles are linked for reference. Global Perspectives does not reproduce full article text and

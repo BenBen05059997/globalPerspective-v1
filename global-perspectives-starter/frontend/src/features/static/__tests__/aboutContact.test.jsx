@@ -1,5 +1,5 @@
 // AboutContact wording (F4, review R2): no invented fixed-rate claims ("hundreds of articles
-// daily", "every hour", "every 4 hours") — "when the pipeline runs" plus a real computed
+// daily", "every hour", "every 4 hours") — "on a schedule" plus a real computed
 // paused-since date instead.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -26,13 +26,14 @@ beforeEach(() => {
 });
 
 describe('AboutContact', () => {
-  it('never claims a fixed rate the paused pipeline cannot back up', () => {
+  it('never claims a fixed rate the pipeline cannot back up', () => {
     renderAbout();
     const body = document.body.textContent;
     expect(body).not.toMatch(/hundreds of articles daily/i);
     expect(body).not.toMatch(/every hour/i);
     expect(body).not.toMatch(/every 4 hours/i);
-    expect(body).toMatch(/when the pipeline runs/i);
+    expect(body).toMatch(/on a schedule/i);
+    expect(body).not.toMatch(/deepseek|brave/i);
   });
 
   it('adds a computed "analysis paused since <date>" note when analysis is paused', () => {

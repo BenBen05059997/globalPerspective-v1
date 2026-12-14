@@ -39,8 +39,8 @@ function PrivacyTerms() {
             IP anonymization is enabled. Data is used only to understand overall adoption and improve the product.
           </li>
           <li>
-            Third-party AI and search APIs (DeepSeek, Brave Search) receive only the minimum request data needed to generate
-            topic analysis, summaries, and predictions. No user-identifiable data is sent to these services.
+            Anthropic&apos;s AI service receives text from news sources and from our own record of stories, to
+            generate topic analysis, summaries, and predictions. No user-identifiable data is sent to it.
           </li>
         </ul>
       </StaticSection>
@@ -62,9 +62,8 @@ function PrivacyTerms() {
 
       <StaticSection title="Third-Party Services">
         <ul>
-          <li>DeepSeek &mdash; topic detection, AI summaries, predictions, and narrative analysis</li>
-          <li>Brave Search &mdash; supplementary news source discovery</li>
-          <li>Google Maps Platform &mdash; geocoding and visual map tiles</li>
+          <li>Anthropic (Claude) &mdash; topic selection, AI summaries, predictions, and narrative analysis</li>
+          <li>Google Maps Platform &mdash; map display</li>
           <li>Firebase Authentication &mdash; passwordless email sign-in</li>
           <li>AWS Lambda and DynamoDB &mdash; API backend and data storage</li>
           <li>Google Analytics (GA4) &mdash; anonymized usage metrics</li>
@@ -98,7 +97,7 @@ function PrivacyTerms() {
           Significant updates will be announced on the About page.
         </p>
         <p className="sp-updated">
-          Last updated: 2026-05-26
+          Last updated: 2026-12-14
         </p>
       </StaticSection>
     </StaticPage>

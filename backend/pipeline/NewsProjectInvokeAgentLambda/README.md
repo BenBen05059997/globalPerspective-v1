@@ -72,7 +72,7 @@ the draw cadence, never freshness), `dryRun` (plan only, no LLM, no writes).
 - `http()` emits `Access-Control-Allow-Origin: *`. `package.json` lists Bedrock SDK deps the code does not use.
 - Models: `GROK_MODEL` (summary and cause chain; the name is old, the value is a model id) and `PREDICTION_MODEL` (the forecast;
   falls back to `GROK_MODEL` when unset). Both run on Claude Sonnet 5.5 since 2026-11-16 (decision 0060). Calls go through shared
-  `_shared/llm.js` `chat()` (thinking off, timeout 180 s, one transport retry). The provider comes from the value: `anthropic:<model>` uses
+  `_shared/llm.js` `chat()` (thinking off, 180 s for the whole call, one transport retry while half of it is left). The provider comes from the value: `anthropic:<model>` uses
   `ANTHROPIC_API_KEY` (decision 0059); a bare name such as `deepseek-flash` uses DeepSeek (`GROK_API_URL`, `XAI_API_KEY`). Token caps: `MAX_TOKENS`
   (code default 600, live 1500: Claude's cause chain was cut off at 600) and `PREDICTION_MAX_TOKENS` (2500).
 - A summary, cause chain or forecast cut off at the token limit (finish reason `length`) is not stored: `storyAnswer` (`src/story-text.js`)

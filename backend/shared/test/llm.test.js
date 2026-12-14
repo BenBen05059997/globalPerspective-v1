@@ -91,7 +91,10 @@ test('chat: returns raw content + model + usage and logs one [usage] line', asyn
   assert.deepEqual(r.usage, { prompt_tokens: 3, completion_tokens: 2 });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].init.method, 'POST');
-  assert.deepEqual(logs, ['[usage] {"fn":"fnX","step":"unit","model":"deepseek-flash","prompt_tokens":3,"completion_tokens":2}']);
+  assert.equal(logs.length, 1);
+  const { latencyMs, ...line } = JSON.parse(logs[0].replace(/^\[usage\] /, ''));
+  assert.deepEqual(line, { fn: 'fnX', step: 'unit', model: 'deepseek-flash', prompt_tokens: 3, completion_tokens: 2 });
+  assert.ok(Number.isInteger(latencyMs) && latencyMs >= 0);
 });
 
 test('chat: array content parts are joined; missing content is empty string', async (t) => {
@@ -134,6 +137,53 @@ test('chat: timeout becomes "LLM timeout after Nms"', async (t) => {
   captureLogs(t);
   t.mock.method(globalThis, 'fetch', async () => { const e = new Error('aborted'); e.name = 'TimeoutError'; throw e; });
   await assert.rejects(chat({ step: 's', model: 'm', user: 'u', url: 'https://x', timeoutMs: 20000, retries: 0 }), /LLM timeout after 20000ms/);
+});
+
+// A clock the test moves: each attempt's AbortSignal.timeout(ms) is recorded in `asked`; `elapse(ms)` moves Date.now.
+function fakeClock(t) {
+  const c = { now: 1_000_000, asked: [] };
+  t.mock.method(Date, 'now', () => c.now);
+  t.mock.method(AbortSignal, 'timeout', (ms) => { c.asked.push(ms); return new AbortController().signal; });
+  t.mock.method(globalThis, 'setTimeout', (fn) => { fn(); return 0; });
+  return c;
+}
+const timedOut = () => Object.assign(new Error('aborted'), { name: 'TimeoutError' });
+
+test('chat: the default limit (120 s) covers the whole call: an attempt that used it all is not retried', async (t) => {
+  captureLogs(t);
+  const c = fakeClock(t);
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async () => { calls.push(1); c.now += c.asked.at(-1); throw timedOut(); });
+  await assert.rejects(chat({ step: 's', model: 'm', user: 'u', url: 'https://x' }), /LLM timeout after 120000ms/);
+  assert.deepEqual(c.asked, [120000]);
+  assert.equal(calls.length, 1, 'no second attempt: it would run past the limit');
+  assert.ok(c.asked[0] < 180000, 'below the shortest Lambda limit of a model-calling function (newsDriftCorrector, 180 s)');
+});
+
+test('chat: a retry gets only the time left of the limit, and is made only while half of the limit is left', async (t) => {
+  captureLogs(t);
+  const c = fakeClock(t);
+  let script = [[1000, { status: 503, body: 'down' }], [0, ok('fine')]];
+  const play = async () => { const [ms, r] = script.shift(); c.now += ms; return new Response(typeof r.body === 'string' ? r.body : JSON.stringify(r.body), { status: r.status || 200 }); };
+  t.mock.method(globalThis, 'fetch', play);
+  assert.equal((await chat({ step: 's', model: 'm', user: 'u', url: 'https://x', timeoutMs: 100000 })).content, 'fine');
+  assert.deepEqual(c.asked, [100000, 99000]);
+  script = [[51000, { status: 503, body: 'down' }], [0, ok('never asked')]];
+  c.asked.length = 0;
+  await assert.rejects(chat({ step: 's', model: 'm', user: 'u', url: 'https://x', timeoutMs: 100000, retries: 3 }), /LLM 503/);
+  assert.deepEqual(c.asked, [100000], '49 s left (less the 1 s wait) is under half of 100 s: no retry');
+});
+
+test('chat: the [usage] line carries latencyMs, the time since the call began, retries and waits included', async (t) => {
+  const logs = captureLogs(t);
+  const c = fakeClock(t);
+  const script = [[4000, { status: 503, body: 'down' }], [7000, ok('fine')]];
+  t.mock.method(globalThis, 'fetch', async () => { const [ms, r] = script.shift(); c.now += ms; return new Response(typeof r.body === 'string' ? r.body : JSON.stringify(r.body), { status: r.status || 200 }); });
+  const r = await chat({ step: 's', model: 'm', user: 'u', url: 'https://x' });
+  const lines = logs.filter((l) => l.startsWith('[usage]')).map((l) => JSON.parse(l.slice(8)));
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].latencyMs, 11000);
+  assert.equal(r.latencyMs, 11000);
 });
 
 test('chat: step is required; non-JSON 200 throws', async (t) => {

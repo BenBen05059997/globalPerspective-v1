@@ -120,7 +120,10 @@ test('anthropic response: text blocks only (thinking blocks skipped), usage mapp
   assert.equal(r.raw.id, 'msg_1');
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, 'https://api.anthropic.com/v1/messages');
-  assert.deepEqual(logs, ['[usage] {"fn":"fnA","step":"unit","model":"claude-haiku-5-5","prompt_tokens":140,"completion_tokens":7,"prompt_cache_hit_tokens":40}']);
+  assert.equal(logs.length, 1);
+  const { latencyMs, ...line } = JSON.parse(logs[0].replace(/^\[usage\] /, ''));
+  assert.deepEqual(line, { fn: 'fnA', step: 'unit', model: 'claude-haiku-5-5', prompt_tokens: 140, completion_tokens: 7, prompt_cache_hit_tokens: 40 });
+  assert.ok(Number.isInteger(latencyMs) && latencyMs >= 0);
 });
 
 test('anthropic response: usage without cache fields has no prompt_cache_hit_tokens', async (t) => {
@@ -231,7 +234,10 @@ test('a DeepSeek call is unchanged by the Anthropic path: OpenAI body, bearer ke
   assert.deepEqual(calls[0].body.response_format, { type: 'json_object' });
   assert.equal(r.finishReason, 'length');
   assert.equal(r.content, 'hi');
-  assert.deepEqual(logs, ['[usage] {"fn":"fnD","step":"d","model":"deepseek-flash","prompt_tokens":3,"completion_tokens":2,"prompt_cache_hit_tokens":1}']);
+  assert.equal(logs.length, 1);
+  const { latencyMs, ...line } = JSON.parse(logs[0].replace(/^\[usage\] /, ''));
+  assert.deepEqual(line, { fn: 'fnD', step: 'd', model: 'deepseek-flash', prompt_tokens: 3, completion_tokens: 2, prompt_cache_hit_tokens: 1 });
+  assert.ok(Number.isInteger(latencyMs) && latencyMs >= 0);
 });
 
 test('a deepseek: prefix is stripped from the request and the usage log', async (t) => {

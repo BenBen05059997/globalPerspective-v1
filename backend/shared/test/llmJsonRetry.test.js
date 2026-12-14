@@ -67,6 +67,17 @@ test('a cut-off (length) answer is returned as is, no retry', async (t) => {
   assert.equal(calls.length, 1);
 });
 
+test('no re-ask once less than half of the limit is left: the unparseable answer is returned with a warn', async (t) => {
+  const logs = captureLogs(t);
+  let now = 1_000_000;
+  t.mock.method(Date, 'now', () => now);
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => { calls.push(1); now += 70000; return new Response(JSON.stringify(reply('{"a":')), { status: 200 }); });
+  assert.equal((await ask()).content, '{"a":');
+  assert.equal(calls.length, 1);
+  assert.ok(logs.includes('[llm] j: unparseable JSON; no time left to ask again'));
+});
+
 test('without json:true there is no retry', async (t) => {
   captureLogs(t);
   const calls = stubFetch(t, [reply('not json')]);

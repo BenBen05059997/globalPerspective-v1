@@ -231,4 +231,24 @@ t('buildStorySituation: unchanged sweep drops a stale "spreading to" and stops e
   assert.strictEqual(real.state, 'escalating');
 });
 
+t('buildStorySituation: never "spreading to" a country the alert already lists (live 2026-12-14: an India-only alert said "spreading to IND")', () => {
+  const story = { storyId: 'humanitarian#IND#indian-air-force', title: 'Bengal mine blast traps 50+ workers', axis: 'humanitarian', iso3: ['IND'], outlets: 2, max_severity: 4, velocity: 1, spread_new_iso3: ['IND'] };
+  const opened = core.buildStorySituation(null, story, NOW, TTL).item;
+  const next = core.buildStorySituation(opened, story, '2026-09-08T00:30:00.000Z', TTL);
+  assert.strictEqual(next.change, 'unchanged');
+  assert.strictEqual(next.item.what_changed, '2 outlets');
+  assert.strictEqual(next.item.state, 'peak');
+  const wider = core.buildStorySituation(opened, { ...story, iso3: ['IND', 'BGD'], spread_new_iso3: ['IND', 'BGD'] }, '2026-09-08T00:30:00.000Z', TTL).item;
+  assert.strictEqual(wider.what_changed, '2 outlets · spreading to BGD');
+});
+
+t('buildStorySituation: a cooling alert whose story is back in coverage loses "No longer in active coverage"', () => {
+  const story = { storyId: 'humanitarian#IND#disaster', title: 'Forty coal miners feared trapped', axis: 'humanitarian', iso3: ['IND'], outlets: 3, max_severity: 3, velocity: 1, spread_new_iso3: [] };
+  const cooled = core.coolSituation(core.buildStorySituation(null, story, NOW, TTL).item, null, '2026-09-08T01:00:00.000Z', TTL).item;
+  assert.strictEqual(cooled.what_changed, 'No longer in active coverage');
+  const back = core.buildStorySituation(cooled, story, '2026-09-08T02:00:00.000Z', TTL).item;
+  assert.strictEqual(back.state, 'peak');
+  assert.strictEqual(back.what_changed, '3 outlets');
+});
+
 console.log(`${pass} tests passed (incl. situation keying)`);

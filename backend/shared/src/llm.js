@@ -14,8 +14,9 @@
 // Each provider reads only its own key, so a DeepSeek key is never sent to Anthropic or the reverse.
 // Callers pass the model they use.
 //
-// Every successful call prints the `[usage] {fn,step,model,...usage}` line the cost estimate
-// and newsModelGuard read. Transport failures (network, timeout, 429, 5xx)
+// Every successful request prints the `[usage] {fn,step,model,...usage,latencyMs}` line the cost estimate
+// and newsModelGuard read; latencyMs is the time since the call began (its attempts and waits included), so a call's
+// last line holds the whole call's duration, the number its time limit is measured against. Transport failures (network, timeout, 429, 5xx)
 // are retried with 1s·2^n backoff; 4xx never is. App-level retries (re-ask on bad output) stay in callers.
 
 const PROVIDERS = {
@@ -171,44 +172,54 @@ function jsonOnly(text) {
   return text;
 }
 
-function logUsage(step, model, usage) {
-  console.log('[usage] ' + JSON.stringify({ fn: process.env.AWS_LAMBDA_FUNCTION_NAME, step, model, ...usage }));
+function logUsage(step, model, usage, latencyMs) {
+  console.log('[usage] ' + JSON.stringify({ fn: process.env.AWS_LAMBDA_FUNCTION_NAME, step, model, ...usage, latencyMs }));
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Every outbound call has a time limit below its function's Lambda limit. `timeoutMs` is the limit of the whole call: every attempt,
+// the waits between them and Anthropic's JSON re-ask. The default fits the shortest function that calls a model (newsDriftCorrector,
+// 180 s) with time left for the job's own failure handling; a caller in a longer function may pass more, never its function's limit.
+const DEFAULT_TIMEOUT_MS = 120000;
 
 /**
  * One chat completion.
  * opts: step (usage-log label, required), provider ('deepseek' default | 'anthropic' | 'openrouter' | 'gemini' | 'other'; a
  *   known-provider prefix on `model` overrides it), model, system + user | messages, maxTokens, temperature, topP (ignored by
- *   anthropic), json, thinking, url, apiKey, extraBody, timeoutMs (default 300000), retries (transport only, default 1).
+ *   anthropic), json, thinking, url, apiKey, extraBody, timeoutMs (the whole call, retries included; default 120000), retries
+ *   (transport only, default 1; a retry is made only while at least half of timeoutMs is left, so it has the time to answer).
  * -> { content, model, usage, finishReason, latencyMs, raw }; content is the raw message text (see messageText). finishReason 'length'
  *   means the answer was cut off at the token limit: chat returns it as it is, and a job that stores answers passes the result to failIfCutOff.
  * Throws `LLM <status>: <provider message>` on a non-2xx, `LLM timeout after <ms>ms` on timeout, `LLM refusal` on an Anthropic refusal.
  */
 async function chat(opts) {
-  const { step, timeoutMs = 300000, retries = 1 } = opts;
+  const { step, timeoutMs = DEFAULT_TIMEOUT_MS, retries = 1 } = opts;
   if (!step) throw new Error('llm: step is required');
   const req = buildRequest(opts);
   const { provider, model } = req;
   const init = { method: 'POST', headers: req.headers, body: JSON.stringify(req.body) };
   const started = Date.now();
   const anthropic = PROVIDERS[provider].format === 'anthropic';
+  const left = () => started + timeoutMs - Date.now();
+  // Another request is made only when, after its wait, at least half of the limit is left; else the call fails as it stands.
+  const roomFor = (waitMs) => left() - waitMs >= timeoutMs / 2;
 
-  // One request with its transport retries; logs its own [usage] line.
+  // One request with its transport retries; logs its own [usage] line. Each attempt gets the time left of the call's limit.
   async function send() {
     for (let attempt = 0; ; attempt++) {
       let res;
       let err;
       try {
-        res = await fetch(req.url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+        res = await fetch(req.url, { ...init, signal: AbortSignal.timeout(Math.max(1, left())) });
       } catch (e) {
         err = e.name === 'TimeoutError' ? new Error(`LLM timeout after ${timeoutMs}ms`) : e;
       }
       const transient = err || res.status === 429 || res.status >= 500;
-      if (transient && attempt < retries) {
+      const wait = 1000 * 2 ** attempt;
+      if (transient && attempt < retries && roomFor(wait)) {
         console.warn(`[llm] ${step}: ${err ? err.message : `HTTP ${res.status}`}; retry ${attempt + 1}/${retries}`);
-        await sleep(1000 * 2 ** attempt);
+        await sleep(wait);
         continue;
       }
       if (err) throw err;
@@ -227,7 +238,7 @@ async function chat(opts) {
       }
       if (!data) throw new Error(`LLM non-JSON response: ${text.slice(0, 200)}`);
       const out = anthropic ? readAnthropic(data, opts.json) : readOpenAi(data);
-      logUsage(step, model, out.usage);
+      logUsage(step, model, out.usage, Date.now() - started);
       return { out, data };
     }
   }
@@ -235,10 +246,13 @@ async function chat(opts) {
   let { out, data } = await send();
   // Anthropic has no schema-less JSON mode (DeepSeek's guarantees parseable JSON): one more identical request when the
   // answer is complete but does not parse; the second answer is returned whatever it is. A cut-off answer is not asked again: the caller
-  // fails it (failIfCutOff) or, where that is deliberate, salvages it (newsInvokeGemini's topic selection).
+  // fails it (failIfCutOff) or, where that is deliberate, salvages it (newsInvokeGemini's topic selection). Like a transport retry, it is
+  // asked only while half of the limit is left; else the unparseable answer is returned and the caller's parse fails it.
   if (anthropic && opts.json && out.finishReason !== 'length' && !parses(out.content)) {
-    console.warn(`[llm] ${step}: unparseable JSON; retry`);
-    ({ out, data } = await send());
+    if (roomFor(0)) {
+      console.warn(`[llm] ${step}: unparseable JSON; retry`);
+      ({ out, data } = await send());
+    } else console.warn(`[llm] ${step}: unparseable JSON; no time left to ask again`);
   }
   return {
     content: out.content,

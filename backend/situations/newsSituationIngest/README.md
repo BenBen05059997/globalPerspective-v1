@@ -28,7 +28,11 @@ Corpus rows retain RSS `publishedAt` in ISO UTC (null if unavailable) and a dete
 
 If more than half of attempted new classifications are missing, the run returns `ok:false`, `status:failed`, `degraded:true` with counts and emits `[pipeline-status]`. Cache hits do not hide an outage. No feeds or no API key also produces a failure marker. `stories/index.json` retains its last good stories and `updated_at`, adding the degraded marker and `attempted_at`; partial results do not replace story state or corpus. A successful run clears the marker, including a legitimately empty significant-story set. The tracker must be updated alongside this change.
 
+A batch call has an 80 s limit, retry included (`BATCH_TIMEOUT_MS`), so the three waves of 4 calls (12 batches) end inside the 300 s function; a batch past it fails like any failed batch.
+
 ## Tests
 - `cd src && npm test` runs `outage.test.js`, `feeds.test.js` (RSS parse, fetch failure paths, S3 helpers; fake fetch and S3) and `classifier-core.test.mjs`. All offline.
 
-`spread_new_iso3` (the tracker prints "spreading to X" and raises a situation from it) lists a country only when it is new versus the previous run's story AND at least 2 distinct outlets tag it in this run's articles (`spreadCountries` in `src/classifier-core.js`). The model's per-article `iso3` list alone is not evidence of spread.
+A story's `iso3` lists a country only when at least 2 distinct outlets tag it (every tag of a story with fewer than 2 outlets); its own country, the first tag of every article, always counts (`storyCountries` in `src/classifier-core.js`). One article's stray tag (a Singapore outlet's roundup tagged SGP) does not put a country on the story.
+
+`spread_new_iso3` (the tracker prints "spreading to X" and raises a situation from it) lists a country only when it is new versus the previous run's story AND at least 2 distinct outlets tag it in this run's articles (`spreadCountries` in `src/classifier-core.js`). A story with no previous run has no spread. The model's per-article `iso3` list alone is not evidence of spread.

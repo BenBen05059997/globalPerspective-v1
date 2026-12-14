@@ -21,7 +21,8 @@ test('ageLabel is the label parseRssXml gives, for a fixed clock', () => {
 
 test('selectionChatOptions is the live selection call: step, JSON, caps', () => {
   const o = S.selectionChatOptions({ prompt: 'P', model: 'm' });
-  assert.deepEqual([o.step, o.model, o.user, o.json, o.temperature, o.maxTokens, o.timeoutMs, o.retries], ['topic_selection', 'm', 'P', true, 0.5, 16000, 600000, 2]);
+  assert.deepEqual([o.step, o.model, o.user, o.json, o.temperature, o.maxTokens, o.timeoutMs, o.retries], ['topic_selection', 'm', 'P', true, 0.5, 16000, 480000, 2]);
+  assert.ok(o.timeoutMs < 600000, 'the whole call, retries included, ends before newsIngest\'s 600 s Lambda limit');
 });
 
 test('selectionRequest builds the pool prompt, and the fallback prompt for an empty pool', () => {

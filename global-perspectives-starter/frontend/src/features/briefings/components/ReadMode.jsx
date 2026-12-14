@@ -18,6 +18,7 @@ import BootLoader from '@/shared/ui/boot/BootLoader.jsx';
 import Trajectory from '@/features/briefings/components/Trajectory.jsx';
 import BriefingError from '@/features/briefings/components/BriefingError.jsx';
 import '@/features/briefings/components/ReadMode.css';
+import { plusMore } from '@/shared/lib/plusMore.js';
 
 function BoldText({ text }) {
   if (!text) return null;
@@ -270,6 +271,7 @@ export default function ReadMode({ dateParam }) {
                     <div className="daily-story-kicker">
                       <CategoryTag category={story.category} />
                       <PlaceLinks names={(story.regions || []).slice(0, 3)} className="daily-tag-region gp-hit" />
+                      {plusMore(story.regions, 3) ? <span className="daily-tag-region">{plusMore(story.regions, 3)}</span> : null}
                       {story.sourceCount > 0 && (
                         <span className="daily-tag-src">{story.sourceCount} source{story.sourceCount !== 1 ? 's' : ''}</span>
                       )}

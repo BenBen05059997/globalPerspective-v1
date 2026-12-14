@@ -79,7 +79,7 @@ export default function StoryLife({ thread, stamp, analysis, displayTitle, name 
           <div className="sl-where">
             <EntryRole role={ns?.role || steps[n - 1]?.role} />
             <CategoryTag category={category} />
-            {thread.regions.slice(0, 3).map((r) => <EntityLink key={r} kind="country" id={r}>{r}</EntityLink>)}
+            {thread.regions.map((r) => <EntityLink key={r} kind="country" id={r}>{r}</EntityLink>)}
           </div>
           <h1 className="sl-title">{name ? <StoryName name={name} /> : displayTitle}</h1>
           {fline ? <p className="sl-forecast"><b>{fline.pct}</b> that {fline.text}, by {shortDay(fline.by)}</p> : null}

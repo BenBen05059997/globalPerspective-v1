@@ -34,6 +34,7 @@ import { StoryTopLine, StorySteps, WatchNext, storyName } from '@/shared/ui/Stor
 import JudgmentTip, { NAME_NOTE } from '@/shared/ui/JudgmentTip.jsx';
 import { useIsPhone } from '@/shared/hooks/useIsPhone.js';
 import { SITE_TITLE } from '@/shared/lib/siteTitle.js';
+import { plusMore } from '@/shared/lib/plusMore.js';
 
 // SVG icons
 const SumIcon = () => (
@@ -456,7 +457,7 @@ function Home() {
             ).size;
             const countries = Array.from(new Set(
               t.sources.map(s => s.outletCountry).filter(c => c && c.length === 2 && c !== 'EU')
-            )).slice(0, 6);
+            ));
             return (
               <>
                 <button
@@ -472,9 +473,10 @@ function Home() {
                 )}
                 {countries.length >= 2 && (
                   <span className="home-source-flags" title={`Coverage from ${countries.length} countries`}>
-                    {countries.map(cc => (
+                    {countries.slice(0, 6).map(cc => (
                       <span key={cc} className="home-flag">{countryToFlag(cc)}</span>
                     ))}
+                    {plusMore(countries, 6)}
                   </span>
                 )}
                 <SourceRobustness

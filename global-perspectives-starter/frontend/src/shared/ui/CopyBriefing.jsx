@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { storyHref, countryHref, briefingHref } from '@/shared/lib/links.js';
 import '@/shared/ui/ShareButtons.css';
 import { rootCauseText } from '@/shared/lib/rootCause';
+import { plusMore } from '@/shared/lib/plusMore.js';
 
 export default function CopyBriefing({ getText }) {
   const [copied, setCopied] = useState(false);
@@ -29,7 +30,7 @@ export function formatThreadBriefing(thread, analysis, name = null) {
   const lines = [];
 
   lines.push(`🧵 ${title}`);
-  lines.push(`${thread.articleCount} articles · ${thread.dayCount} days · ${thread.regions.slice(0, 4).join(', ')}`);
+  lines.push(`${thread.articleCount} articles · ${thread.dayCount} days · ${thread.regions.slice(0, 4).join(', ')}${plusMore(thread.regions, 4)}`);
   lines.push('');
 
   if (analysis?.storyArc) {

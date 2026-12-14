@@ -47,6 +47,7 @@ import SectionHeader from '@/shared/ui/SectionHeader.jsx';
 import Tabs, { tabPanelProps } from '@/shared/ui/Tabs.jsx';
 import TierChip from '@/shared/ui/TierChip.jsx';
 import { SITE_TITLE } from '@/shared/lib/siteTitle.js';
+import { plusMore } from '@/shared/lib/plusMore.js';
 
 function humanizeThreadId(id) {
   return (id || '')
@@ -123,7 +124,7 @@ function relatedRow(t) {
   return (
     <EntityLink kind="story" key={t.threadId} id={t.threadId} topic={{ title: t.title, category: t.category, regions: t.regions ? [...t.regions] : undefined }} className="tp-related">
       <div className="tp-related-kicker">
-        {[...t.regions].slice(0, 2).join(' · ')} · {t.category?.toUpperCase()}
+        {[...t.regions].slice(0, 2).join(' · ')}{plusMore([...t.regions], 2)} · {t.category?.toUpperCase()}
       </div>
       <div className="tp-related-title">{t.title.length > 65 ? t.title.slice(0, 65) + '…' : t.title}</div>
       <div className="tp-related-meta">{t.count} events</div>
@@ -352,7 +353,7 @@ export default function ThreadPage() {
     analysis?.riskScore != null && { value: tierLabel(tierFromScore(analysis.riskScore)), unit: 'risk' },
     { value: thread.entries.length, unit: 'steps' },
     { value: thread.allSources.length, unit: 'sources' },
-    thread.regions.length > 0 && { value: thread.regions.slice(0, 3).join(' · '), unit: '' },
+    thread.regions.length > 0 && { value: thread.regions.slice(0, 3).join(' · ') + plusMore(thread.regions, 3), unit: '' },
   ].filter(Boolean);
 
   const inflectionLabel = inflectionEntry
@@ -553,10 +554,9 @@ export default function ThreadPage() {
               <span>
                 Countries{' '}
                 <b>
-                  {thread.regions.slice(0, 3).map((r, i) => (
+                  {thread.regions.map((r, i) => (
                     <span key={r}>{i > 0 && ', '}<EntityLink kind="country" id={r}>{r}</EntityLink></span>
                   ))}
-                  {thread.regions.length > 3 ? ` +${thread.regions.length - 3}` : ''}
                 </b>
               </span>
             )}

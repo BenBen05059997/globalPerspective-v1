@@ -13,14 +13,20 @@ import EntityLink from '@/shared/ui/EntityLink.jsx';
 import ReaderPromise from '@/shared/ui/ReaderPromise.jsx';
 import SiteGuide from '@/shared/ui/SiteGuide.jsx';
 import HowWeRead from '@/shared/ui/HowWeRead.jsx';
+import { plusMore } from '@/shared/lib/plusMore.js';
 
 
-// The first three affected countries, each linked to its country page.
+// The first three affected countries, each linked to its country page, then how many more there are.
 function AffectedNames({ codes }) {
   const shown = (codes || []).slice(0, 3);
-  return shown.map((c, i) => (
-    <span key={c}>{i ? ', ' : ' · '}<EntityLink kind="country" id={c}>{iso3Name(c)}</EntityLink></span>
-  ));
+  return (
+    <>
+      {shown.map((c, i) => (
+        <span key={c}>{i ? ', ' : ' · '}<EntityLink kind="country" id={c}>{iso3Name(c)}</EntityLink></span>
+      ))}
+      {plusMore(codes, 3)}
+    </>
+  );
 }
 
 export default function MapAbout({

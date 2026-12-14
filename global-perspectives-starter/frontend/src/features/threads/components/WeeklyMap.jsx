@@ -23,6 +23,7 @@ import { mapHref } from '@/shared/lib/links.js';
 import { daysWithNews, listCounts, ARCHIVE_DAYS, CATEGORY_ORDER } from '@/features/threads/lib/storyGroups';
 import '@/features/threads/WeeklyPage.css';
 import '@/features/threads/components/WeeklyMap.css';
+import { plusMore } from '@/shared/lib/plusMore.js';
 
 // A story's marks take the crisis hue of its topic (hue = crisis TYPE only); a topic with no crisis
 // type, or an entry with no thread, is the neutral dim grey. Kept as a CSS colour (`var(--hue-*)`):
@@ -419,6 +420,7 @@ function ThreadDetailView({ thread, onBack, onPlay, storyPlay, analysis, onEntry
         {thread.regions.slice(0, 3).map((r, i) => (
           <span key={r}>{i === 0 ? ' · ' : ', '}<EntityLink kind="country" id={r}>{r}</EntityLink></span>
         ))}
+        {plusMore(thread.regions, 3)}
       </div>
       <ThreadIntelligence analysis={analysis} />
       {canPlay && (
@@ -628,7 +630,7 @@ function ThreadListPanel({ threadList, highlightThread, onThreadClick, onPlayThr
                               <div className="wmap-thread-info" onClick={() => onThreadClick(t.threadId)}>
                                 <div className="wmap-thread-title">{t.latestTitle}</div>
                                 <div className="wmap-thread-meta">
-                                  {listCounts(t.articleCount, t.dates.length)} · {t.regions.slice(0, 3).join(', ')}
+                                  {listCounts(t.articleCount, t.dates.length)} · {t.regions.slice(0, 3).join(', ')}{plusMore(t.regions, 3)}
                                 </div>
                                 {canPlay && (
                                   <div className="wmap-thread-badges">

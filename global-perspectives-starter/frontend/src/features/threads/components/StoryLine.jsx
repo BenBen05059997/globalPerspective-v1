@@ -5,6 +5,7 @@ import { StoryName, storyName, shortDay } from '@/shared/ui/StoryCard.jsx';
 import { peekData } from '@/shared/lib/peekData.js';
 import { storyHref } from '@/shared/lib/links.js';
 import { crisisOf, tierOf, storySummary, watchingOf, listCounts, deriveBoardStatus } from '@/features/threads/lib/storyGroups';
+import { plusMore } from '@/shared/lib/plusMore.js';
 
 // StoryLine — one story as the shared StoryRow: crisis-hue bar, TierChip (word + ring weight, the
 // number only when the analysis has a score, "Not scored" otherwise), title (the thread analysis
@@ -17,7 +18,7 @@ import { crisisOf, tierOf, storySummary, watchingOf, listCounts, deriveBoardStat
 export function placeOf(thread) {
   const r = thread.regions || [];
   if (!r.length) return null;
-  return r.slice(0, 2).join(' · ') + (r.length > 2 ? ` +${r.length - 2}` : '');
+  return r.slice(0, 2).join(' · ') + plusMore(r, 2);
 }
 
 export default function StoryLine({ thread, analysis = null, now, peek = null, dim = false, showCount = true, showText = true, scope = 'feed' }) {

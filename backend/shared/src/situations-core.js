@@ -583,17 +583,21 @@ function buildStorySituation(prev, story, nowIso, ttl, opts = {}) {
   // (prev === null re-announces its whole country set); rate-limit repeat 'raised' via a cooldown.
   const prevOutlets = prev && prev.evidence ? Number(prev.evidence.outlets) || 0 : 0;
   const velEscalating = (Number(story.velocity) || 1) >= 1.5 && prevOutlets >= 2;
-  const spreadEscalating = !!prev && Array.isArray(story.spread_new_iso3) && story.spread_new_iso3.length > 0;
+  // Spread is to a country the alert did not list before: a merged alert's story can report as new a
+  // country another of its stories (or its own origin) already brought.
+  const spread = prev && Array.isArray(story.spread_new_iso3) ? story.spread_new_iso3.filter((c) => !(prev.iso3_affected || []).includes(c)) : [];
+  const spreadEscalating = spread.length > 0;
   const escalating = velEscalating || spreadEscalating;
   const parts = [`${plural(story.outlets || 1, 'outlet', 'outlets')}`];
   if (velEscalating) parts.push(`coverage ${story.velocity}× prior`);
-  if (spreadEscalating) parts.push(`spreading to ${story.spread_new_iso3.join(', ')}`);
+  if (spreadEscalating) parts.push(`spreading to ${spread.join(', ')}`);
   const what = parts.join(' · ');
   // An unchanged sweep keeps the earlier line, but a "spreading to" part only stays when the current
   // story backs it (>=2-outlet spread_new_iso3); older one-outlet spreads must not linger. State is
   // recomputed from the current story every sweep, so it never stays escalating on a stale spread.
+  // A cooling alert whose story is back in coverage gets the current line, not "No longer in active coverage".
   const keptWhat = () => {
-    if (!prev.what_changed) return what;
+    if (!prev.what_changed || prev.state === 'cooling') return what;
     const kept = String(prev.what_changed).split(' · ').filter((p) => !/^spreading to /i.test(p.trim()));
     if (spreadEscalating) kept.push(parts[parts.length - 1]);
     return kept.join(' · ') || what;

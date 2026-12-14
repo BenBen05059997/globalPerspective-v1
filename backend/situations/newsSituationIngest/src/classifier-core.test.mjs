@@ -52,6 +52,26 @@ t('spread_new_iso3 needs a country that is new vs the previous run AND tagged by
   assert.deepStrictEqual(run([mk('reuters.com', ['IRN']), mk('bbc.com', ['IRN'])]), [], 'nothing new');
 });
 
+t('a brand-new story has no spread: its countries are where it started (live 2026-12-14: "spreading to IND" on an India-only story)', () => {
+  const mk = (domain) => ({ title: `Mine blast ${domain}`, url: `https://${domain}/x`, domain, iso3: ['IND'], latlon: { lat: 23.7, lon: 87 }, axis: 'humanitarian', category: 'disaster', severity: 4, kind: 'event', entities: ['Indian Air Force'] });
+  const [s] = clusterStories([mk('scmp.com'), mk('timesofindia.indiatimes.com')], '2026-12-14T04:50:00Z', {});
+  assert.deepStrictEqual(s.iso3, ['IND']);
+  assert.deepStrictEqual(s.spread_new_iso3, []);
+});
+
+t('a story country needs 2 outlets tagging it (all of them below 2 outlets); the story\'s own country always counts', () => {
+  // live 2026-12-14: CNA's roundup tagged SGP and SCMP's Xi article tagged USA, so the China earthquake listed CHN, SGP, USA
+  const mk = (domain, iso3, ent = 'Xi Jinping') => ({ title: `Quake ${domain}`, url: `https://${domain}/x`, domain, iso3, latlon: { lat: 36, lon: 103 }, axis: 'humanitarian', category: 'disaster', severity: 4, kind: 'event', entities: [ent] });
+  const quake = clusterStories([mk('scmp.com', ['CHN', 'USA']), mk('channelnewsasia.com', ['CHN', 'SGP']), mk('lemonde.fr', ['CHN'])], '2026-12-14T04:50:00Z', {})[0];
+  assert.deepStrictEqual(quake.iso3, ['CHN']);
+  const both = clusterStories([mk('scmp.com', ['CHN', 'USA']), mk('lemonde.fr', ['CHN', 'USA'])], '2026-12-14T04:50:00Z', {})[0];
+  assert.deepStrictEqual(both.iso3, ['CHN', 'USA']);
+  const sameOutlet = clusterStories([mk('scmp.com', ['CHN', 'USA']), mk('scmp.com', ['CHN', 'USA']), mk('lemonde.fr', ['CHN'])], '2026-12-14T04:50:00Z', {})[0];
+  assert.deepStrictEqual(sameOutlet.iso3, ['CHN'], 'one outlet twice is one outlet');
+  const single = clusterStories([mk('aljazeera.com', ['IRN', 'USA', 'KWT'], 'IRGC')], '2026-12-14T04:50:00Z', {})[0];
+  assert.deepStrictEqual(single.iso3, ['IRN', 'USA', 'KWT'], 'a one-outlet story keeps its tags');
+});
+
 t('clusterStories groups by axis+iso3+entity, computes outlets/velocity/spread', () => {
   const mk = (title, domain, iso3, ent, sev = 3) => ({
     title, url: `https://${domain}/x`, domain, iso3, latlon: { lat: 32, lon: 53 }, axis: 'conflict', category: 'war', severity: sev, kind: 'event', entities: [ent],

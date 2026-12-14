@@ -142,14 +142,26 @@ function normalizeEntity(s) {
   return ACTOR_ALIASES[e] || e;       // fold full-name/variant → canonical surname
 }
 
+// A story's countries need evidence: the model tags each article with up to 4 countries, and one stray
+// tag (a Singapore outlet's roundup tagged SGP, a Xi article tagged USA) must not put a country on the
+// story. A country is in the story when at least COUNTRY_MIN_OUTLETS distinct outlets tag it (all of
+// them when the story has fewer outlets than that); the story's own country, the first tag of every
+// article, always is.
+const COUNTRY_MIN_OUTLETS = 2;
+const outletsTagging = (items, c) => new Set(items.filter((i) => i.iso3.includes(c)).map((i) => i.domain).filter(Boolean)).size;
+function storyCountries(items, outlets) {
+  const need = Math.min(COUNTRY_MIN_OUTLETS, outlets);
+  return [...new Set(items.flatMap((i) => i.iso3))].filter((c, k) => k === 0 || outletsTagging(items, c) >= need);
+}
 // "Spreading to X" is a claim, so it needs evidence: a country is NEW to a story only when it was
-// absent from the previous run's story AND at least SPREAD_MIN_OUTLETS distinct outlets tag it in
+// absent from the previous run's story AND at least COUNTRY_MIN_OUTLETS distinct outlets tag it in
 // this run's articles. One model-tagged `iso3` entry on one article (or one outlet repeating itself)
 // is not spread, nor is a country that merely re-enters after its older articles aged out of the window.
-const SPREAD_MIN_OUTLETS = 2;
-function spreadCountries(items, isoSet, prevIso) {
-  return isoSet.filter((c) => !prevIso.includes(c)
-    && new Set(items.filter((i) => i.iso3.includes(c)).map((i) => i.domain).filter(Boolean)).size >= SPREAD_MIN_OUTLETS);
+// A story with no previous run has nothing to spread from: every country of it is where it started.
+function spreadCountries(items, isoSet, prev) {
+  if (!prev) return [];
+  const prevIso = prev.iso3 || [];
+  return isoSet.filter((c) => !prevIso.includes(c) && outletsTagging(items, c) >= COUNTRY_MIN_OUTLETS);
 }
 
 // Story pin (map position). A plain average of article positions lets one far-off article (a story datelined
@@ -219,11 +231,10 @@ function clusterStories(classified, nowIso, prevIndex = {}) {
   const stories = [];
   for (const [storyId, items] of groups) {
     const domains = [...new Set(items.map((i) => i.domain).filter(Boolean))];
-    const isoSet = [...new Set(items.flatMap((i) => i.iso3))];
+    const isoSet = storyCountries(items, domains.length);
     const maxSev = Math.max(...items.map((i) => i.severity));
     const prev = prevIndex[storyId] || null;
     const prevOutlets = prev ? (prev.outlets || 0) : 0;
-    const prevIso = prev ? (prev.iso3 || []) : [];
     stories.push({
       storyId,
       axis: items[0].axis,
@@ -235,7 +246,7 @@ function clusterStories(classified, nowIso, prevIndex = {}) {
       outlets: domains.length,
       articles: items.length,
       velocity: prev ? +(domains.length / Math.max(prevOutlets, 1)).toFixed(2) : 1,
-      spread_new_iso3: spreadCountries(items, isoSet, prevIso),
+      spread_new_iso3: spreadCountries(items, isoSet, prev),
       first_seen: prev ? (prev.first_seen || nowIso) : nowIso,
       last_seen: nowIso,
       entities: [...new Set(items.flatMap((i) => i.entities))].slice(0, 6),

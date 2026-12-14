@@ -62,6 +62,7 @@ import HudCountryRiskFeed from '@/features/map/components/HudCountryRiskFeed.jsx
 import { CountryCardV2 } from '@/features/countries';
 import { normalizeLayer, DEFAULT_LAYER } from '@/features/map/lib/layerMode.js';
 import '@/features/map/SituationHome.css';
+import { SITE_TITLE } from '@/shared/lib/siteTitle.js';
 
 const KINDS_IN_KEY_BELOW = 1100; // px: below it the promise box takes the phone form (see kindsInKey)
 // Phone map height: a share of the screen height with a floor (first-screen BOARD ruling: the card's level, title and last-change
@@ -256,7 +257,7 @@ function SituationDetail({ selected, fromStoryTitle = null, fromStoryId = null, 
 export default function SituationHome() {
   const { world, situations: trackerSituations, loading, error, stale, retry: retryWorld } = useWorld();
   const [params, setParams] = useSearchParams();
-  useEffect(() => { document.title = 'Global Perspectives™ — AI-Powered News Intelligence'; }, []);
+  useEffect(() => { document.title = SITE_TITLE; }, []);
   const focus = params.get('focus');
   const storyParam = params.get('story');
   const countryParam = params.get('country');

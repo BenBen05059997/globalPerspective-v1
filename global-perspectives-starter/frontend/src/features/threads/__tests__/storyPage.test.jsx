@@ -126,6 +126,17 @@ describe('ThreadPage in the URL (S5, S6)', () => {
 });
 
 describe('story title', () => {
+  it('the tab keeps the site title, not the words of the address, until a title or name has loaded', async () => {
+    document.title = 'Previous page';
+    H.thread = { entries: null, loading: true, error: null, refetch: vi.fn() };
+    await renderPage('/weekly/thread/thread-trump-to-sign-trade-deal-with--c5fee7');
+    expect(document.title).toBe('Global Perspectives™ — AI-Powered News Intelligence');
+  });
+  it('the tab takes the stamped name as soon as the story has one', async () => {
+    H.thread = { ...baseThread, title: 'Record title', stamp: { name: 'US-Vietnam trade deal' } };
+    await renderPage('/weekly/thread/a?tab=overview');
+    expect(document.title).toBe('US-Vietnam trade deal — Story | Global Perspectives');
+  });
   it('is the story view\'s title in the heading and tab title, not the analysis title or an entry headline', async () => {
     H.thread = { ...baseThread, title: 'Record title', entries: [entry({ topicId: 'a', title: 'Older headline', date: '2026-09-18' }), entry({ topicId: 'b', title: 'Newest headline', date: '2026-09-20' })] };
     H.analysis = { ...baseAnalysis, analysis: { threadTitle: 'Analysis title', storyArc: 'An arc.' } };

@@ -1,7 +1,10 @@
 import StaticPage, { StaticSection } from '@/features/static/StaticPage.jsx';
 import { Link } from 'react-router';
+import { useEffect } from 'react';
 
 function Disclosures() {
+  useEffect(() => { document.title = 'Disclosures | Global Perspectives'; }, []);
+
   return (
     <StaticPage title="Disclosures">
 

@@ -83,6 +83,7 @@ function Boom() {
 }
 
 function NotFound() {
+  useEffect(() => { document.title = 'Page not found | Global Perspectives'; }, []);
   return (
     <div style={{ textAlign: 'center', padding: '4rem 1rem', maxWidth: 480, margin: '0 auto' }}>
       <div style={{ fontSize: '3rem', marginBottom: 16 }}>—</div>
@@ -92,7 +93,7 @@ function NotFound() {
       </p>
       <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
         <Link to={ROUTE.map} style={{ color: 'var(--accent)', fontWeight: 600, textDecoration: 'none' }}>← Map</Link>
-        <Link to={ROUTE.stories} style={{ color: 'var(--accent)', fontWeight: 600, textDecoration: 'none' }}>Weekly →</Link>
+        <Link to={ROUTE.stories} style={{ color: 'var(--accent)', fontWeight: 600, textDecoration: 'none' }}>Stories →</Link>
       </div>
     </div>
   );

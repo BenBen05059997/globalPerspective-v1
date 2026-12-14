@@ -106,6 +106,8 @@ export default function BoardPage() {
   const labelOf = (id) => info[id]?.label || pinById[id]?.refId || id;
   const threadLabel = (threadId) => info[board.pins.find((p) => p.refId === threadId)?.pinId]?.label || threadId;
 
+  useEffect(() => { document.title = 'Board | Global Perspectives'; }, []);
+
   // With no board in the address, open the newest one.
   useEffect(() => {
     if (live && !boardId && boards.settled && boards.boards.length) goTo(boards.boards[0].boardId, { replace: true });

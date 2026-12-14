@@ -46,6 +46,7 @@ import { StoryName, storyName } from '@/shared/ui/StoryCard.jsx';
 import SectionHeader from '@/shared/ui/SectionHeader.jsx';
 import Tabs, { tabPanelProps } from '@/shared/ui/Tabs.jsx';
 import TierChip from '@/shared/ui/TierChip.jsx';
+import { SITE_TITLE } from '@/shared/lib/siteTitle.js';
 
 function humanizeThreadId(id) {
   return (id || '')
@@ -272,9 +273,11 @@ export default function ThreadPage() {
   // newest step. No name: the headline, as before.
   const name = storyName(stamp?.name, displayTitle);
   const headTitle = name || displayTitle;
+  // The tab never shows the words of the address: until the record gives a title or a name, it is the site's title.
+  const titleKnown = !!(thread?.latestTitle || stamp?.name);
   useEffect(() => {
-    document.title = `${headTitle} — Story | Global Perspectives`;
-  }, [headTitle]);
+    document.title = titleKnown ? `${headTitle} — Story | Global Perspectives` : SITE_TITLE;
+  }, [titleKnown, headTitle]);
 
   if (threadLoading) return <BootLoader variant="inline" label="Loading story" text="Loading story" />;
 

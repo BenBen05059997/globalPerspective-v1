@@ -11,7 +11,7 @@ retired addresses. Every page itself lives in a folder under `features/`.
 - `App.jsx` wraps everything in `AuthProvider` and a router, then `Layout`, `ErrorBoundary`, `Suspense` and the `Routes`.
   `AuthBridge` hands Firebase's `getIdToken` to `restProxy` so gated requests carry the token.
 - `pageViews.jsx` - `PageViewBridge` sends the Google Analytics `page_view` (`index.html` sets `send_page_view:false`): one per route,
-  once the page has set `document.title` (or after 1.5 s if it keeps its title), so views carry the route's title.
+  once the page has set `document.title` (or after 1.5 s if it keeps its title), so views carry the route's title. A write of the site title (`shared/lib/siteTitle.js`, what a page shows while it loads its own name) does not count as naming the page.
   The Worker route list (`APP_ROUTES` in `cloudflare/front-worker/production/worker.mjs`) must match the `<Route path>` values here.
 - Lazy pages: every page except Today (`features/home`, eager) is `lazy(import(...))`, a chunk fetched on first visit. The nav pages (Map, Stories, story, Briefings, Track record, country pages) use `lazyPage`, which renders directly once its code is here and is preloaded when the first page is idle.
   While a chunk loads, `RouteFallback` shows the shared `BootLoader` (full-screen sensor list on `/`, inline elsewhere).

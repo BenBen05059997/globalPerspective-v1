@@ -33,6 +33,7 @@ import StoryLinkLine from '@/shared/ui/StoryLinkLine.jsx';
 import { StoryTopLine, StorySteps, WatchNext, storyName } from '@/shared/ui/StoryCard.jsx';
 import JudgmentTip, { NAME_NOTE } from '@/shared/ui/JudgmentTip.jsx';
 import { useIsPhone } from '@/shared/hooks/useIsPhone.js';
+import { SITE_TITLE } from '@/shared/lib/siteTitle.js';
 
 // SVG icons
 const SumIcon = () => (
@@ -197,7 +198,7 @@ function Home() {
     if (archiveError) reportFetchError('today-archive', new Error(archiveError));
   }, [archiveError]);
 
-  useEffect(() => { document.title = 'Global Perspectives™ — AI-Powered News Intelligence'; }, []);
+  useEffect(() => { document.title = SITE_TITLE; }, []);
 
   // ── Summary ──────────────────────────────────────────────
   const scheduleSummaryRetry = (topic, idx, attempt) => {

@@ -21,6 +21,9 @@ const API_KEY = process.env.XAI_API_KEY;
 const BATCH = Number(process.env.CLASSIFY_BATCH) || 35;
 const MAX_BATCHES = Number(process.env.MAX_BATCHES_PER_RUN) || 12; // ≤ ~420 articles/run
 const CONCURRENCY = Number(process.env.CLASSIFY_CONCURRENCY) || 4; // parallel LLM calls (else 300s timeout)
+// One batch call's limit, retry included: the waves of calls (12 batches, 4 at a time = 3 waves) must end inside the 300 s function,
+// with time for the feeds before them and the writes after them. Raising MAX_BATCHES_PER_RUN or lowering the concurrency needs a shorter limit.
+const BATCH_TIMEOUT_MS = 80000;
 const MAX_AGE_H = Number(process.env.MAX_AGE_HOURS) || 36;
 const CACHE_KEY = 'stories/classify-cache.json'; // classification memory, see classifier-core nextCache
 const CACHE_KEEP_H = Number(process.env.CACHE_KEEP_HOURS) || 48; // > MAX_AGE_H and GDELT's 24h timespan
@@ -120,7 +123,7 @@ async function fetchRss() {
 // ── classify one batch via the GROK_MODEL model (shared llm.js; thinking off) ─────
 // An answer cut off at the token limit throws: the batch counts as a failed batch (its headlines are tried again next run), not as a batch with no rows.
 async function classifyBatch(articles, call = chat) {
-  const r = await call({ step: 'classify_batch', model: MODEL, messages: buildMessages(articles), temperature: 0, json: true, maxTokens: 8192 });
+  const r = await call({ step: 'classify_batch', model: MODEL, messages: buildMessages(articles), temperature: 0, json: true, maxTokens: 8192, timeoutMs: BATCH_TIMEOUT_MS });
   failIfCutOff(r);
   const raw = parseClassification(r.content);
   const numbered = raw.some(r => Number.isInteger(Number(r.n)) && Number(r.n) > 0);

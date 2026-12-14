@@ -77,3 +77,10 @@ test('an answer cut off at the token limit is a failed batch with the fixed [llm
  const line='[llm] cut-off job=newsSituationIngest item=-';
  assert.deepEqual(logs.filter(l=>l.startsWith('[llm]')),[line,line,line]);
 });
+
+test('a batch call has a time limit, retry included, so the three waves of calls end inside the 300 s Lambda limit',async()=>{
+ const {_internal:{classifyBatch}}=require('./index');
+ let opts;await classifyBatch([article(0)],async o=>{opts=o;return {content:'{"articles":[]}'};});
+ // 12 batches (MAX_BATCHES_PER_RUN default) at 4 at a time (CLASSIFY_CONCURRENCY default) = 3 waves, one after another
+ assert.ok(opts.timeoutMs>0&&3*opts.timeoutMs<300000-30000,`3 waves of ${opts.timeoutMs} ms leave 30 s for the feeds and the writes`);
+});

@@ -423,7 +423,7 @@ function selectionRequest({ articles, limit, stories = [] }) {
   return { prompt, collapsed: 0, promptCount: 0 };
 }
 
-/** The options of the selection call (shared llm.js chat, thinking off). Timeout + 2 transport retries match the OpenAI SDK defaults this replaced. */
+/** The options of the selection call (shared llm.js chat, thinking off). 2 transport retries match the OpenAI SDK default this replaced. */
 function selectionChatOptions({ prompt, model }) {
   return {
     step: 'topic_selection',
@@ -435,7 +435,8 @@ function selectionChatOptions({ prompt, model }) {
     // 16000 (story-kinds plan 2026-11-18): answers reached 10,800 tokens live and 11,098 in testing under the old 12000, and a cut
     // reply loses its last topics. The cap costs nothing unless used.
     maxTokens: 16000,
-    timeoutMs: 600000,
+    // the whole call, retries included: 8 of newsIngest's 10 minutes, the rest for the feeds before it and the writes after it
+    timeoutMs: 480000,
     retries: 2,
   };
 }

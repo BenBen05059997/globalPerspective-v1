@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const lib = require('../src/lib');
 const { buildPrompt, draftQuestion } = require('../src/draft');
 const { run } = require('../src/index');
-const { fakeStore, fakeFacts, entryFact } = require('./helpers');
+const { fakeStore, fakeFacts, entryFact, articleFact } = require('./helpers');
 
 const Q = { qid: 'x', threadId: 'tQ', question: 'Country A ratifies the trade treaty', deadline: '2026-11-10', issuedAt: '2026-10-01T05:00:00Z', storyTitle: 'Trade talks', resolutionSource: 'Official Gazette of Country A' };
 const ENTRIES = [{ eventId: 'e1', title: 'Country A ratifies the trade treaty in parliament vote', summary: 'Lawmakers voted 200-10 on Tuesday.', date: '2026-11-05', url: 'https://ex.com/a' }];
@@ -220,13 +220,13 @@ test('no is allowed only after due + 3 days and only on a complete bundle; it ca
   assert.deepEqual([ok.verdict, ok.reason], ['no', 'not_reported_by_due']);
 });
 
-test('no entry after the draw: not_yet before grace (no model call), a rule-made no with the reason after grace', async () => {
+test('an empty bundle (no entry since the draw, no matching article): not_yet before grace (no model call), a rule-made no with the reason after grace', async () => {
   const boom = async () => { throw new Error('the model must not be called'); };
   const empty = { ...Q, bundle: { entries: [], complete: true } };
   const early = await draftQuestion(empty, { now: () => '2026-11-12T10:30:00.000Z', llm: boom });
   assert.equal(early.verdict, 'not_yet');
   const late = await draftQuestion(empty, { now: () => '2026-11-13T10:30:00.000Z', llm: boom });
-  assert.deepEqual([late.verdict, late.reason, late.model], ['no', 'not_reported_by_due', 'rule:no_entries_after_draw']);
+  assert.deepEqual([late.verdict, late.reason, late.model], ['no', 'not_reported_by_due', 'rule:no_entry_no_article']);
   const unsure = await draftQuestion({ ...Q, bundle: { entries: [], complete: false } }, { now: () => '2026-11-13T10:30:00.000Z', llm: boom });
   assert.equal(unsure.verdict, 'not_yet'); // a story we cannot identify is never a no
 });
@@ -238,12 +238,103 @@ test('a no verdict row records reason not_reported_by_due and decidedBy the mode
   assert.deepEqual([v.verdict, v.reason, v.decidedBy], ['no', 'not_reported_by_due', 'm']);
 });
 
-test('after grace with zero post-draw entries the pass writes a no (reason not_reported_by_due) without a model', async () => {
+test('after grace with no entry since the draw and no matching article the pass writes a no (reason not_reported_by_due) without a model', async () => {
   const store = await sampledStore();
-  const out = await run({ action: 'draft' }, { store, now: () => NOW, facts: fakeFacts({ '2026-10-01': [entryFact('tQ', '2026-10-01')] }), llm: async () => { throw new Error('no llm'); }, draftModel: 'm' });
+  // the story's only entry was published an hour before the draw (05:00 UTC); an article of another subject shares no words with the question
+  const files = { '2026-10-01': [entryFact('tQ', '2026-10-01', { at: '2026-10-01T04:00:00.000Z' })], '2026-10-20': [articleFact('other', '2026-10-20T09:00:00.000Z', 'Markets close mixed in quiet trading')] };
+  const out = await run({ action: 'draft' }, { store, now: () => NOW, facts: fakeFacts(files), llm: async () => { throw new Error('no llm'); }, draftModel: 'm' });
   assert.deepEqual(out.settled, [{ qid: 'due', verdict: 'no' }]);
   const [v] = verdictRows(store, 'due');
-  assert.deepEqual([v.reason, v.decidedBy, v.evidence.quote], ['not_reported_by_due', 'rule:no_entries_after_draw', null]);
+  assert.deepEqual([v.reason, v.decidedBy, v.evidence.quote], ['not_reported_by_due', 'rule:no_entry_no_article', null]);
+  const draft = [...store.rows.values()].find((r) => r.SK.startsWith('DRAFT#'));
+  assert.deepEqual([draft.nEntries, draft.nPicked], [0, 0]);
+});
+
+// ---- decision 0069: the draw day by time, the articles of all feeds, "already true at the draw" ----
+const TREATY = (id, at) => articleFact(id, at, 'Country A ratifies the trade treaty after late-night vote', 'Parliament of Country A approved the trade treaty by 200 votes to 10.');
+const judged = async (files, llm, today = NOW) => {
+  const store = await sampledStore();
+  const prompts = [];
+  const out = await run({ action: 'draft' }, { store, now: () => today, facts: fakeFacts(files), llm: async (p) => { prompts.push(p); return llm(p); }, draftModel: 'judge-model' });
+  return { out, prompts, store, v: verdictRows(store, 'due')[0], draft: [...store.rows.values()].find((r) => r.SK.startsWith('DRAFT#')) };
+};
+
+test('an entry of the story published on the draw day after the draw time is judged, not passed over by the rule', async () => {
+  const files = { '2026-10-01': [entryFact('tQ', '2026-10-01', { eventId: 'sameDay', at: '2026-10-01T09:00:00.000Z', payload: { title: 'Country A ratifies the trade treaty hours after the forecast', summary: '' } })] };
+  const r = await judged(files, async () => ({ verdict: 'yes', quote: 'Country A ratifies the trade treaty', event_id: 'sameDay' }));
+  assert.equal(r.prompts.length, 2);
+  assert.deepEqual([r.v.verdict, r.v.decidedBy, r.v.evidence.eventId], ['yes', 'judge-model', 'sameDay']);
+});
+
+test('no entry of the story, but an article of another feed reports the event: the judge is called and its yes is the verdict, with the article\'s address', async () => {
+  const r = await judged({ '2026-11-04': [TREATY('feed1', '2026-11-04T07:30:00.000Z')] }, async () => ({ verdict: 'yes', quote: 'approved the trade treaty by 200 votes to 10', event_id: 'feed1' }));
+  assert.equal(r.prompts.length, 2); // a yes still needs two agreeing passes
+  assert.match(r.prompts[0], /\[feed1\] Country A ratifies the trade treaty after late-night vote \(2026-11-04\) \[feed article\]\nParliament of Country A approved/);
+  assert.deepEqual(r.v.evidence, { eventId: 'feed1', quote: 'approved the trade treaty by 200 votes to 10', date: '2026-11-04', url: 'https://feed.example/feed1' });
+  assert.deepEqual([r.v.verdict, r.v.decidedBy, r.draft.nEntries, r.draft.nPicked], ['yes', 'judge-model', 1, 1]);
+});
+
+test('a matching article that does not report the event: the no is the judge\'s, never the rule\'s', async () => {
+  const files = { '2026-11-04': [articleFact('talks', '2026-11-04T07:30:00.000Z', 'Country A delays the vote on the trade treaty', 'Lawmakers in Country A postponed the treaty vote.')] };
+  const r = await judged(files, async () => ({ verdict: 'no', why: 'the vote was delayed' }));
+  assert.equal(r.prompts.length, 1);
+  assert.deepEqual([r.v.verdict, r.v.decidedBy, r.v.reason], ['no', 'judge-model', 'not_reported_by_due']);
+});
+
+test('an article from before the draw is shown as "before issue": it cannot carry a yes', async () => {
+  const files = { '2026-09-30': [TREATY('old', '2026-09-30T18:00:00.000Z')] };
+  const r = await judged(files, async () => ({ verdict: 'yes', quote: 'approved the trade treaty by 200 votes to 10', event_id: 'old' }));
+  assert.match(r.prompts[0], /\(2026-09-30\) \[feed article\] \[before issue\]/);
+  assert.equal(r.v, undefined);
+  assert.deepEqual([r.draft.verdict, r.draft.note], ['needs_human', 'yes cites an item written before the draw']);
+  assert.equal(r.prompts.length, 1); // not a yes: no second pass
+});
+
+test('already true at the draw: void criterion_met_at_issue needs a quote found in a cited item and a second pass that agrees', async () => {
+  const files = { '2026-09-30': [TREATY('old', '2026-09-30T18:00:00.000Z')] };
+  const met = { verdict: 'void', void_reason: 'criterion_met_at_issue', quote: 'approved the trade treaty by 200 votes to 10', event_id: 'old', why: 'ratified before the forecast' };
+  const ok = await judged(files, async () => met);
+  assert.equal(ok.prompts.length, 2);
+  assert.deepEqual([ok.v.verdict, ok.v.voidReason, ok.v.evidence, ok.v.decidedBy], ['void', 'criterion_met_at_issue', null, 'judge-model']);
+  assert.deepEqual([ok.draft.quote, ok.draft.eventId], [met.quote, 'old']); // the quote stays on the draft row
+
+  let n = 0;
+  const split = await judged(files, async () => (n++ === 0 ? met : { verdict: 'no' }));
+  assert.equal(split.v, undefined);
+  assert.deepEqual([split.draft.verdict, split.draft.note], ['needs_human', 'second pass did not confirm criterion_met_at_issue']);
+
+  const bare = await judged(files, async () => ({ verdict: 'void', void_reason: 'criterion_met_at_issue', why: 'I remember it was ratified' }));
+  assert.equal(bare.prompts.length, 1);
+  assert.deepEqual([bare.draft.verdict, bare.draft.note], ['needs_human', 'criterion_met_at_issue without a quote found in a cited entry']);
+});
+
+test('validateDraft: the other void reasons need no quote; a yes and a void never confirm each other', () => {
+  const before = [{ eventId: 'old', title: 'Country A ratifies the trade treaty', summary: '', before: true, picked: true }];
+  assert.deepEqual(lib.validateDraft({ verdict: 'void', void_reason: 'event_moot' }, before, NOW, Q.deadline), { verdict: 'void', voidReason: 'event_moot', why: '' });
+  const yes = { verdict: 'yes', quote: 'q', eventId: 'e1', why: '' };
+  const met = { verdict: 'void', voidReason: 'criterion_met_at_issue', quote: 'q', eventId: 'e1', why: '' };
+  assert.equal(lib.combinePasses(yes, met).note, 'second pass did not confirm yes');
+  assert.equal(lib.combinePasses(met, yes).note, 'second pass did not confirm criterion_met_at_issue');
+  assert.equal(lib.combinePasses(met, { ...met, voidReason: 'event_moot' }).verdict, 'needs_human');
+  assert.equal(lib.combinePasses(met, null).verdict, 'needs_human');
+  assert.deepEqual(lib.combinePasses(met, met).pass2, { eventId: 'e1', quote: 'q' });
+  assert.equal(lib.combinePasses({ verdict: 'void', voidReason: 'event_moot' }, null).verdict, 'void'); // no quote to confirm: one pass
+});
+
+test('prompt: the issue time, the marks of an item, the date rule', () => {
+  const items = [
+    { eventId: 'own', title: 'Own entry', summary: 's', date: '2026-10-02' },
+    { eventId: 'feed', title: 'Feed article', summary: 's', date: '2026-10-02', picked: true },
+    { eventId: 'old', title: 'Old article', summary: 's', date: '2026-09-30', picked: true, before: true },
+  ];
+  const p = buildPrompt(Q, items, '2026-11-20');
+  assert.match(p, /Issued at: 2026-10-01T05:00:00Z \(UTC\)\. Deadline: 2026-11-10\./);
+  assert.match(p, /\[own\] Own entry \(2026-10-02\)\ns/);
+  assert.match(p, /\[feed\] Feed article \(2026-10-02\) \[feed article\]\ns/);
+  assert.match(p, /\[old\] Old article \(2026-09-30\) \[feed article\] \[before issue\]\ns/);
+  assert.match(p, /"Early" in a year means January to April, "mid" May to August, "late" September to December\. A period or a deadline includes its first and its last day\./);
+  assert.match(p, /marked "before issue" was published before the forecast was issued\. It can never support "yes"/);
+  assert.match(p, /use one only when it is about the same event, the same actor and the same place as the question/);
 });
 
 test('before grace the same question stays open', async () => {
@@ -269,7 +360,7 @@ test('a verdict answer cut off at the token limit is an llm error on that questi
   // half a verdict; a whole yes that still ended at the limit; an empty answer (which parses as "no verdict")
   for (const content of ['{"verdict":"yes","quote":"Lawmakers vo', JSON.stringify(YES), '']) {
     const d = await draft({ content, finishReason: 'length', usage: { completion_tokens: 500 } });
-    assert.deepEqual(d, { verdict: 'needs_human', note: 'llm error: answer cut off at the token limit (500 tokens)', nEntries: 1, eventIds: ['e1'] });
+    assert.deepEqual(d, { verdict: 'needs_human', note: 'llm error: answer cut off at the token limit (500 tokens)', nEntries: 1, nPicked: 0, eventIds: ['e1'] });
   }
   const line = '[llm] cut-off job=newsPredictionResolver item=x';
   assert.deepEqual(warns.filter((l) => l.startsWith('[llm]')), [line, line, line]);

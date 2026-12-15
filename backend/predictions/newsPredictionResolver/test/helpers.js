@@ -44,7 +44,7 @@ function predRow(topic, sk, n, { lead = 30, thread } = {}) {
 
 // An injected record/facts reader: files = { 'YYYY-MM-DD': [fact, ...] }.
 // runs = { 'YYYY-MM-DD': runObject|null|Error } for record/runs; omitted = every day has a healthy Run.
-const okRun = (extra = {}) => ({ status: 'ok', inputs: { archiveDay: 'present', todayArchive: 'present' }, ...extra });
+const okRun = (extra = {}) => ({ status: 'ok', inputs: { archiveDay: 'present', todayArchive: 'present', rawDay: 'present' }, ...extra });
 function fakeFacts(files = {}, runs) {
   return {
     async getJson(key) {
@@ -57,7 +57,8 @@ function fakeFacts(files = {}, runs) {
   };
 }
 let evN = 0;
-const entryFact = (threadId, date, extra = {}) => ({ kind: 'entry', threadId, date, eventId: `ev${threadId}${date}${++evN}`, at: `${date}T08:00:00.000Z`, payload: { title: `Update ${threadId}`, summary: `New development for ${threadId}` }, sources: [{ outlet: 'ex.com', url: `https://ex.com/${threadId}`, title: `Update ${threadId}` }], ...extra });
+// `at` is the publish time of the entry's earliest source (precision exact), 08:00 UTC unless given.
+const entryFact = (threadId, date, extra = {}) => ({ kind: 'entry', threadId, date, eventId: `ev${threadId}${date}${++evN}`, at: `${date}T08:00:00.000Z`, precision: 'exact', payload: { title: `Update ${threadId}`, summary: `New development for ${threadId}` }, sources: [{ outlet: 'ex.com', url: `https://ex.com/${threadId}`, title: `Update ${threadId}` }], ...extra });
 
 // The real s3json helper over an in-memory S3 client (offline). objects: Map(key -> text).
 function fakeS3() {
@@ -83,4 +84,7 @@ function fakeS3() {
   return { s3json, objects, lines };
 }
 
-module.exports = { okRun, fakeStore, predRow, fakeFacts, entryFact, fakeS3 };
+// An `article` fact of some feed (threadId null: not on any story), published at `at`.
+const articleFact = (id, at, title, snippet = null, extra = {}) => ({ kind: 'article', eventId: id, threadId: null, date: at.slice(0, 10), at, precision: 'exact', payload: { title, snippet, url: `https://feed.example/${id}`, outlet: 'Feed', recoveredAt: null, recoveredFrom: null }, ...extra });
+
+module.exports = { okRun, fakeStore, predRow, fakeFacts, entryFact, articleFact, fakeS3 };

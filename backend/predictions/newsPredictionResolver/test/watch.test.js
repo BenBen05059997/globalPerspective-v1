@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { run } = require('../src/index');
 const watch = require('../src/watch');
-const { fakeStore, predRow, fakeFacts, entryFact } = require('./helpers');
+const { fakeStore, predRow, fakeFacts, entryFact, articleFact } = require('./helpers');
 
 const TODAY = '2026-11-10';
 const NOW = `${TODAY}T10:30:00.000Z`;
@@ -116,18 +116,34 @@ test('watch writes nothing', async () => {
   assert.equal(store.rows.size, 0);
 });
 
-test('a moved story with no entry dated after the draw is skipped; past due + 3 it is still a candidate', async () => {
-  const preds = [pred('a', 'tA', '2026-10-20', 40), pred('o', 'tO', '2026-10-01', 30)]; // a due 11-29; o due 10-31 (past grace)
-  const files = { [TODAY]: [entryFact('tA', '2026-10-20'), entryFact('tO', '2026-10-01')] }; // both dated on/before their draw day
+test('a moved story with no entry written since the draw is skipped; past due + 3 it is still a candidate', async () => {
+  const preds = [pred('a', 'tA', '2026-10-20', 40), pred('o', 'tO', '2026-10-01', 30)]; // a due 11-29; o due 10-31 (past grace); both drawn at 05:00 UTC
+  const files = { [TODAY]: [entryFact('tA', '2026-10-20', { at: '2026-10-20T04:00:00.000Z' }), entryFact('tO', '2026-10-01', { at: '2026-10-01T04:00:00.000Z' })] }; // both published before their draw time
   const out = await watchOut(preds, files);
   assert.deepEqual(out.wouldCheck.map((c) => c.qid), ['o-2026-10-01-0']); // old enough to be judged by rule
   assert.equal(out.watch.movedThreads, 2);
-  // the same story with an entry after the draw is a candidate
-  const out2 = await watchOut(preds, { [TODAY]: [entryFact('tA', '2026-10-21')] });
-  assert.ok(out2.wouldCheck.some((c) => c.qid === 'a-2026-10-20-0' && c.reason === 'moved'));
+  // the same story with an entry after the draw is a candidate, on the draw day too
+  for (const day of ['2026-10-21', '2026-10-20']) {
+    const out2 = await watchOut(preds, { [TODAY]: [entryFact('tA', day)] });
+    assert.ok(out2.wouldCheck.some((c) => c.qid === 'a-2026-10-20-0' && c.reason === 'moved'), day);
+  }
 });
 
 test('an entry of another thread does not make a story a candidate', async () => {
   const out = await watchOut([pred('a', 'tA', '2026-10-20', 40)], { [TODAY]: [entryFact('tB', TODAY)] });
   assert.deepEqual(out.wouldCheck, []);
+});
+
+test('an article of another feed never makes a candidate, however well it matches the question: it is read when a candidate is judged (0069)', async () => {
+  const preds = [pred('a', 'tA', '2026-10-20', 40)]; // the question reads "Event 0 of a happens", due 11-29
+  const match = articleFact('feed1', `${TODAY}T08:00:00.000Z`, 'Event 0 of a happens, officials confirm');
+  const out = await watchOut(preds, { [TODAY]: [match] });
+  assert.deepEqual(out.wouldCheck, []);
+  assert.equal(out.watch.movedThreads, 0);
+  // selectCandidates is given the story's own entries only
+  const q = { qid: 'q1', threadId: 'tA', deadline: '2026-11-29' };
+  const sel = watch.selectCandidates({ questions: [q], groups: new Map(), moved: new Set(['tA']), own: new Map([['q1', { entries: [], failed: false }]]), today: TODAY, redraftAfterDays: 5 });
+  assert.equal(sel.candidates.length, 0);
+  const sel2 = watch.selectCandidates({ questions: [q], groups: new Map(), moved: new Set(['tA']), own: new Map([['q1', { entries: [{ eventId: 'e' }], failed: false }]]), today: TODAY, redraftAfterDays: 5 });
+  assert.deepEqual(sel2.candidates, [{ ...q, reason: 'moved', sampled: false }]); // a candidate carries no bundle: it is built when it is judged
 });

@@ -55,7 +55,7 @@ test('an unmarked day: ok at 20 entries or more, exactly as before', () => {
 });
 
 test('the quality check counts a Run with lateWritten as a coverage gap, as the resolver does', async () => {
-  const run = (inputs) => JSON.stringify({ date: 'd', status: 'ok', inputs: { archiveDay: 'present', ...inputs }, failures: [] });
+  const run = (inputs) => JSON.stringify({ date: 'd', status: 'ok', inputs: { archiveDay: 'present', rawDay: 'present', ...inputs }, failures: [] });
   const files = Object.fromEntries(['2026-11-12', '2026-11-13', '2026-11-14', '2026-11-15', '2026-11-16', '2026-11-17'].map((d) => [`record/runs/${d}.json`, run({})]));
   files['record/runs/2026-11-14.json'] = run({ lateWritten: { entries: 13, slots: [MARK.slot] } });
   const r = await Q.coveragePart({ readText: async (k) => (files[k] == null ? null : { text: files[k] }) }, '2026-11-17', NOW);

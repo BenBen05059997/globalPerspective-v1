@@ -1,6 +1,7 @@
 'use strict';
 // Proof for decision 0069, no model call: for every question whose first verdict was `no`, build the evidence bundle with the Lambda's
-// own gather.js from the real record and print what the judge would be shown, as draft.js writes it into the prompt.
+// own gather.js from the real record and print what the judge would be shown, as draft.js writes it into the prompt: every page of
+// the bundle (a `no` stands only when the judge has answered `no` to each of them).
 // It reads a local copy of the record and writes nothing. Copy first (read-only):
 //   aws s3 sync s3://$WORLD_BUCKET/record/facts/ DIR/facts/ --exclude "*" --include "2026-09-2*" --include "2026-09-30*" --include "2026-1*"
 //   aws s3 sync s3://$WORLD_BUCKET/record/runs/  DIR/runs/  --exclude "*" --include "2026-09-2*" --include "2026-09-30*" --include "2026-1*"
@@ -37,29 +38,38 @@ const facts = {
   const questions = noQids.map((qid) => all.find((q) => q.qid === qid)).filter(Boolean);
   const loaded = await gather.loadEntries(facts, questions, until);
   if (flag('--replay')) {
-    const item = (q) => ({ qid: q.qid, question: q.question, storyTitle: q.storyTitle, issuedAt: q.issuedAt, deadline: q.deadline, resolutionSource: q.resolutionSource, bundle: { entries: gather.buildBundle(q, loaded, first.get(q.qid).at.slice(0, 10)).entries, complete: true } });
+    const item = (q) => {
+      const { entries, more } = gather.buildBundle(q, loaded, first.get(q.qid).at.slice(0, 10));
+      return { qid: q.qid, question: q.question, storyTitle: q.storyTitle, issuedAt: q.issuedAt, deadline: q.deadline, resolutionSource: q.resolutionSource, bundle: { entries, more, complete: true } };
+    };
     console.log(JSON.stringify({ items: questions.map(item) }, null, 1));
     return;
   }
   console.log(`${noQids.length} first verdicts "no" up to ${until}; ${questions.length} questions found in the facts; ${loaded.articles.length} articles in the pick\n`);
   let judged = 0;
+  let calls = 0;
   for (const q of questions.sort((a, b) => String(a.issuedAt).localeCompare(String(b.issuedAt)))) {
     const v = first.get(q.qid);
     const today = v.at.slice(0, 10); // the night the old verdict was written
     const b = gather.buildBundle(q, loaded, today);
-    const own = b.entries.filter((e) => !e.picked);
-    const before = b.entries.filter((e) => e.before);
-    if (b.entries.length) judged++;
+    const pages = [b.entries, ...b.more];
+    const items = pages.flat();
+    const own = items.filter((e) => !e.picked);
+    const before = items.filter((e) => e.before);
+    if (b.entries.length) { judged++; calls += pages.length; }
     console.log(`=== ${q.qid}  drawn ${q.issuedAt}  due ${q.deadline}  old verdict: no on ${today} by ${v.payload.decidedBy}`);
     console.log(`Q: ${q.question}`);
     console.log(`story: ${q.storyTitle}`);
-    console.log(`new bundle: ${b.entries.length} items (${own.length} of the story since the draw, ${b.entries.length - own.length - before.length} feed articles since the draw, ${before.length} from before the draw)`
+    console.log(`new bundle: ${items.length} items on ${pages.length} page${pages.length > 1 ? 's' : ''} (${own.length} of the story since the draw, ${items.length - own.length - before.length} feed articles since the draw, ${before.length} from before the draw)`
       + `; coverage gaps: ${b.coverageGaps.length ? b.coverageGaps.map((g) => `${g.day} ${g.why}`).join(', ') : 'none'}`);
-    console.log(b.entries.length ? `-> the judge is called${b.coverageGaps.length ? ' (a "no" would be blocked by the gap; "yes" and void stay possible)' : ''}`
+    console.log(b.entries.length ? `-> the judge is called${pages.length > 1 ? `; a "no" needs its "no" to each of the ${pages.length} pages` : ''}${b.coverageGaps.length ? ' (a "no" would be blocked by the gap; "yes" and void stay possible)' : ''}`
       : `-> nothing to judge: ${lib.validateDraft({ verdict: 'no' }, [], today, q.deadline, b).verdict} by rule, no model call`);
-    if (flag('--prompt')) console.log(`\n${buildPrompt(q, b.entries, today)}`);
-    else if (b.entries.length) console.log(buildPrompt(q, b.entries, today).split('ITEMS (')[1].split('\n\nRules:')[0].split('\n').slice(1).join('\n'));
+    for (const [i, page] of (b.entries.length ? pages : []).entries()) {
+      const prompt = buildPrompt(q, page, today, { n: i + 1, of: pages.length });
+      if (pages.length > 1) console.log(`--- page ${i + 1} of ${pages.length} ---`);
+      console.log(flag('--prompt') ? `\n${prompt}` : prompt.split('ITEMS (')[1].split('\n\nRules:')[0].split('\n').slice(1).join('\n'));
+    }
     console.log('');
   }
-  console.log(`${judged} of ${questions.length} would go to the judge; ${questions.length - judged} have an empty bundle`);
+  console.log(`${judged} of ${questions.length} would go to the judge; ${questions.length - judged} have an empty bundle; a "no" to every one of them takes ${calls} model calls`);
 })().catch((e) => { console.error(e); process.exit(1); });

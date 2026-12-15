@@ -46,13 +46,18 @@ the draw cadence, never freshness), `dryRun` (plan only, no LLM, no writes).
 
 ## Forecast draw (decision 0038)
 - `src/forecast-draw.js` (prompt, cadence `drawDecision`, outcome adapter, open-branch texts), `src/questions.js` (gates),
-  `src/lib.js` (`buildGatedScenarios`, `MAX_OUTCOMES = 3`, `HORIZON_DAYS = 90`, `PROMPT_VERSION = 4`).
+  `src/lib.js` (`buildGatedScenarios`, `MAX_OUTCOMES = 3`, `HORIZON_DAYS = 90`, `PROMPT_VERSION = 5`).
 - Cadence: draw only when `decideReuse` says generate (no stored forecast or the article set changed) AND the thread has no fork in the last
   7 days; else keep the stored forecast (or none). Dry-run plans show `skip` / `reuse:fork-within-7d`.
 - Output: up to 3 outcomes, each stored as a one-trigger scenario (`label` = event, own p, `by <due>`, `qid`), `unit: 'outcome'`, so every
   reader of `scenarios[]` is unchanged. Gates drop: lead > 90 or < 7 days, no/out-of-range p, vague source, restatement, formality at
   p >= 95, near-duplicate of an open branch of the thread (deadline not passed; verdicts not read), ungrounded date, statement verb
   without an action verb, already true in a story entry of the window, generic actor, more than 3.
+- Gates of 2026-12-15 (why and the measured cost: `project-docs/architecture/ARCHITECTURE_FORECAST_LOOP.md`, under the diagram):
+  G14 also drops a statement as the act ("issues a formal statement confirming the arrest"; only an action verb before the statement
+  keeps it) and reads "states" only as a verb ("United States" is a name); G17 drops p >= 90 due within 14 days (a routine step that
+  follows the story); G18 drops the absence of something ("No ... is adopted", "contains no reference to"). A document's existence or
+  wording and a data-site figure are left to the prompt.
 
 ## Threading
 - `src/threading.js` (pure): a topic with a valid `continues_thread` (`thread-…`, set by the picking step from its numbered list of followed stories) joins that thread first, even when its last entry is older than the 7-day window (`via: continues_thread`); a bad value is logged and ignored. Else join an entry of the window on `continues_topic` or title (normalised), else composite score >= 0.4 with

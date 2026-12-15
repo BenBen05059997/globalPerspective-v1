@@ -14,7 +14,9 @@ FORECAST LOOP  (weekly draw, nightly watch; one story = one thread)
 |  |           at most 3 outcomes per draw (MAX_OUTCOMES); each is an event DONE (not said), due 7-90 days out, with its own p
 |  |           and a named source that would report it
 |  |           gates drop: no p, vague source, lead under 7 days, restatement, near-duplicate of an open branch on the story,
-|  |           an outcome already true at the draw, institution names that are not exact (G-gates in lib.js and questions.js)
+|  |           an outcome already true at the draw, institution names that are not exact, a statement as the act (said, not
+|  |           done), p of 90 or more due within 14 days (a routine step), the absence of something
+|  |           (G-gates in lib.js and questions.js; the three last rules are explained under the diagram)
 |  +- output : a PRED# row in the prediction log; newsStoryRecord turns it into a forecast_drawn fact (never changed);
 |              branch.text is the event text
 |
@@ -62,6 +64,13 @@ FORECAST LOOP  (weekly draw, nightly watch; one story = one thread)
 +- LOOP BACK: new entry facts -> 1 DRAW (the story moved) -> 2 WATCH every night -> 3 -> 4 -> 5
 ```
 **Methodology change, operator decision 2026-11-04.** (1) Sampled-first pass: the nightly cap had starved the sample (551 candidates, 40 checked, 7 of 9 past-due sampled questions never drafted), so the sample is now always checked first and the cap bounds only the unsampled rest. (2) Record-gap void: before, a coverage-gap draft was "not a judgment" and a question whose window crossed a missing record day (for example 2026-10-13/14, 10-21..24) stayed open forever, because it could never become `no`. Now it settles `void` with reason `record gap` and the gap days, shown on the track-record page as "Void — gap in our record". The gap is never evidence of `no`; the yes rule, the normal `no` rule and the unclear-after-3 rule for non-gap drafts are unchanged. A gap draft with an incomplete bundle, or one made before this rule (no `bundleComplete` flag), does not trigger it. It applies to every question, sampled or not; `counts.voidRecordGap` in the track-record view counts the sampled ones.
+
+**Draw gates added 2026-12-15** (after all 21 `no` verdicts were checked against the open web; the gates only stop what the site cannot check, and a question already drawn is never changed). Each was measured on the 1,269 questions drawn in the 30 days to 2026-12-14 before it was kept:
+- G14, a statement as the act: "issues a formal statement confirming the arrest" is dropped. Words between the verb and "statement" no longer hide it, and an action word inside what the statement says no longer counts as done; only an action verb before the statement keeps the outcome. "commits to" is a statement verb. Drops 3 of 1,269.
+- G14, "states" only as a verb ("states that"): "United States", "State Board" and "a member state" are names. Before this they matched the statement list, and 67 of the 130 outcomes G14 dropped in those 30 days were dropped for that alone (66 on a name, 1 on "a stated date").
+- G17, all but certain and near: p of 90 or more with a deadline within 14 days is a routine step that follows the story within hours or days and can already be done when the draw runs (a concession, a posted document). Drops 2 of 1,269. The prompt names the kind, not the numbers.
+- G18, the absence of something: "No document is adopted", "the speech contains no reference to X". The judge reads silence in our feeds as "not reported", which is the wrong way round for an absence. Drops 1 of 1,269.
+- Left to the prompt, because no rule in code can tell them from good questions: the existence or exact wording of a document or speech, and a figure that only a data site publishes (a "publishes a document" rule would have dropped 22 questions, most of them reported publications; a "files a complaint" rule 9, most of them court or diplomatic filings). The prompt asks for "an event a wire report would state by the deadline".
 
 The per-run cap on candidates is 60 in code (`MAX_CANDIDATES`, `watch.js`); the live Lambda sets `MAX_RESOLVE_PER_RUN` to 40 and that wins. Read the live value from the Lambda.
 

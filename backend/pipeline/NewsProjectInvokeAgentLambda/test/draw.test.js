@@ -60,6 +60,21 @@ test('said-not-done is dropped (G14); done verbs are kept, also next to an annou
   for (const text of done) assert.equal(keptTexts(run([out({ text })])).length, 1, text);
 });
 
+test('G14: "State" and "states" in a name are not the verb; "states that" is', () => {
+  // real outcomes G14 dropped on 2026-11-04 and 2026-12-10 because "States" / "State" matched the verb "states"
+  const names = [
+    'Roy Cooper is sworn in as United States Senator from North Carolina by the President of the Senate.',
+    'The North Carolina State Board of Elections certifies Roy Cooper as the winner of the 2026 Senate election.',
+    'The United States Treasury Department (OFAC) designates additional Myanmar military individuals or entities for sanctions',
+    'An Iranian court issues a new damages judgment against at least one Gulf state in the pending suits.',
+    'The US State Department removes Syria from the State Sponsors of Terrorism list.',
+  ];
+  for (const text of names) assert.equal(keptTexts(run([out({ text })])).length, 1, text);
+  for (const text of ['The ministry states that the strike is illegal', 'The port operator stated that talks had failed']) {
+    assert.equal(run([out({ text })]).capture.dropped[0].gate, 'G14', text);
+  }
+});
+
 test('outcome mode drops (never keeps as narrative) a missing p, a generic source and a restatement', () => {
   const r = run([out({ p: undefined }), out({ text: 'Court rules on the dock fees', resolution_source: 'news' }), out({ text: 'Dockworkers extend a strike' }), out({ text: 'EU opens an inquiry into port subsidies' })], { snippets: ['Dockworkers extend a strike.'] });
   assert.deepEqual(keptTexts(r), ['EU opens an inquiry into port subsidies']);

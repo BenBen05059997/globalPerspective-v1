@@ -5,7 +5,7 @@ const crypto = require('crypto');
 // M2 (Batch 4, phase A): every qualifying trigger becomes a standalone binary QUESTION with its
 // OWN probability `p` and a NAMED resolution source, frozen at issue (the log write is
 // attribute_not_exists, so a question is never edited; a correction is a new question).
-// Pure: no network, no clock, no LLM. Gates G7-G12 sit AFTER the existing G1-G6 (lib.validateTrigger).
+// Pure: no network, no clock, no LLM. Gates G7-G12 and G14-G18 sit AFTER the existing G1-G6 (lib.validateTrigger).
 
 const MIN_LEAD_DAYS = 7;
 const P_MIN = 2;
@@ -32,6 +32,11 @@ function saidNotDone(text) {
   if (act) return !DONE.test(text.slice(0, act.index));
   return SAID.test(text) && !DONE.test(text);
 }
+
+// G17: all but certain and due within two weeks. That is a routine step that follows the story within hours or days (a concession,
+// a certification, a docking, a posted document), often already done when the draw runs: p says so and the deadline is the nearest one.
+const SURE_P = 90;
+const SOON_DAYS = 14;
 
 // G16 (lane Q): the acting institution must be named. Only generic labels are flagged: "the government" (not "of X"),
 // bare "authorities" / "officials", and "the EU" / "the UN" with no named body after them ("the EU Commission",
@@ -85,6 +90,7 @@ function questionGate(t, ctx) {
   if (source.length < 8 || GENERIC_SOURCES.has(source.toLowerCase())) return { action: 'demote', gate: 'G8', reason: 'generic_source' };
   const lead = daysBetween(String(ctx.generatedAtDay).slice(0, 10), t.deadline);
   if (lead < MIN_LEAD_DAYS) return { action: 'drop', gate: 'G9', reason: `lead time ${lead}d is under ${MIN_LEAD_DAYS} days` };
+  if (p >= SURE_P && lead <= SOON_DAYS) return { action: 'drop', gate: 'G17', reason: `p ${p} and due in ${lead}d: a routine step that follows the story, not a forecast` };
   const text = String(t.text || '');
   if (saidNotDone(text)) return { action: 'drop', gate: 'G14', reason: 'said, not done (a statement is not an outcome)' };
   const tt = tokens(t.text);

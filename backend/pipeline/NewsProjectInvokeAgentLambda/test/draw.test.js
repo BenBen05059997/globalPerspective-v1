@@ -104,6 +104,22 @@ test('G14: a statement as the act is dropped, with adjectives before the noun an
   for (const text of done) assert.equal(keptTexts(run([out({ text })])).length, 1, text);
 });
 
+test('G17: p of 90 or more due within 14 days is dropped; a lower p or a later deadline is kept', () => {
+  // real: "Michael Whatley concedes the North Carolina Senate race to Roy Cooper." (p 90, due in 7 days, done 90 minutes before the draw)
+  const cases = [
+    [90, '2026-10-29', false], // 7 days
+    [96, '2026-11-05', false], // 14 days
+    [90, '2026-11-06', true], // 15 days
+    [89, '2026-10-29', true],
+    [93, '2026-12-01', true], // sure, but weeks away
+  ];
+  for (const [p, deadline, keep] of cases) {
+    const r = run([out({ p, deadline })]);
+    assert.equal(keptTexts(r).length, keep ? 1 : 0, `${p} ${deadline}`);
+    if (!keep) assert.equal(r.capture.dropped[0].gate, 'G17', `${p} ${deadline}`);
+  }
+});
+
 test('outcome mode drops (never keeps as narrative) a missing p, a generic source and a restatement', () => {
   const r = run([out({ p: undefined }), out({ text: 'Court rules on the dock fees', resolution_source: 'news' }), out({ text: 'Dockworkers extend a strike' }), out({ text: 'EU opens an inquiry into port subsidies' })], { snippets: ['Dockworkers extend a strike.'] });
   assert.deepEqual(keptTexts(r), ['EU opens an inquiry into port subsidies']);

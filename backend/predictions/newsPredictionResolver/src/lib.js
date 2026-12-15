@@ -73,6 +73,10 @@ function validateDraft(raw, entries, today, deadline, { complete = true, coverag
   return { verdict: 'needs_human', why, note: 'unparseable verdict' };
 }
 
+// The judge answered `no` and the answer stands, or only a gap in our own record blocks it (the draft that leads to the record-gap
+// void). Such an answer closes the question only when every page of the bundle gave it (draft.js).
+const saysNo = (d) => d.verdict === 'no' || (d.reason === COVERAGE_GAP && d.bundleComplete === true);
+
 // A verdict that rests on a quote (yes, or void criterion_met_at_issue) needs two independent passes that agree.
 const needsSecondPass = (d) => d.verdict === 'yes' || (d.verdict === 'void' && d.voidReason === MET_AT_ISSUE);
 const answerOf = (d) => (d.verdict === 'void' ? MET_AT_ISSUE : d.verdict);
@@ -86,5 +90,5 @@ module.exports = {
   RULE, SAMPLE_K, GRACE_DAYS, COVERAGE_GAP, RECORD_GAP, VOID_REASONS,
   addDays, weekOf, weekStart, weekEnd, addWeeks,
   newSeed, commitOf, eligibleQuestions, draw, canConcludeNo, isDue,
-  quoteInEntry, validateDraft, needsSecondPass, combinePasses,
+  quoteInEntry, validateDraft, needsSecondPass, combinePasses, saysNo,
 };

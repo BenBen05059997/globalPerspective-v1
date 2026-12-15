@@ -252,11 +252,14 @@ async function checkPass(deps, today, limit, dryRun, out) {
   out.dueForDraft = sel.candidates.length;
   if (dryRun) { out.wouldCheck = sel.candidates.map((c) => ({ qid: c.qid, deadline: c.deadline, reason: c.reason, sampled: c.sampled })); return; }
   const started = Date.now();
+  const outOfTime = () => Date.now() - started > (deps.budgetMs || CHECK_BUDGET_MS);
+  const skip = () => { out.skippedForTime = (out.skippedForTime || 0) + 1; };
   await mapWithConcurrency(sel.candidates, DRAFT_CONCURRENCY, async (c) => {
-    if (Date.now() - started > (deps.budgetMs || CHECK_BUDGET_MS)) { out.skippedForTime = (out.skippedForTime || 0) + 1; return; }
+    if (outOfTime()) return skip();
     const { reason, sampled, ...q } = c;
     const bundle = gather.buildBundle(q, loaded, today);
-    const d = await draftQuestion({ ...q, bundle }, deps);
+    const d = await draftQuestion({ ...q, bundle }, { ...deps, outOfTime });
+    if (!d) return skip(); // out of time between two pages of the bundle: no draft row, the question is read again the next night
     const at = deps.now();
     const g = groups.get(q.qid) || { qid: q.qid, sampled: null, drafts: [], verdicts: [] };
     g.q = q;

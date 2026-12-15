@@ -6,6 +6,10 @@
 //      day counts) and up to due + GRACE_DAYS;
 //   2. the `article` facts of EVERY feed that share words with the question (pick.js), from the day before the draw to due + GRACE_DAYS.
 //      One written before the draw time is marked `before`: it can show that the event was already true at the draw, never a `yes`.
+//      One report is one item: an article written since the draw that is a source of one of the story's entries is shown under
+//      that entry, not again.
+//      Nothing is cut: the candidates beyond the first page are further pages (`more`), and draft.js lets a `no` stand only
+//      when the judge has read every page. Copies of one wire story in other feeds come last (pick.js), so they take no first-page place.
 // No web search, no entry of another story.
 
 const lib = require('./lib');
@@ -17,6 +21,12 @@ const runKey = (day) => `record/runs/${day}.json`;
 const dayOf = (v) => String(v || '').slice(0, 10);
 
 const PRE_DRAW_DAYS = 1; // articles are read from this many days before the draw day, to tell whether the event was already true at the draw
+// The first page shows the story's own entries (all of them, they never count toward a limit) and the strongest FIRST_AFTER articles written
+// since the draw and FIRST_BEFORE from before it, so articles from before the draw never push out later ones. Every other candidate
+// follows on further pages of PAGE articles.
+const FIRST_AFTER = 12;
+const FIRST_BEFORE = 4;
+const PAGE = FIRST_AFTER + FIRST_BEFORE;
 
 // The draw time. A question that only knows its draw day is treated as drawn at the end of that day: nothing of that day counts as after it.
 const drawTime = (q) => (String(q.issuedAt).length > 10 ? String(q.issuedAt) : `${dayOf(q.issuedAt)}T23:59:59.999Z`);
@@ -58,7 +68,7 @@ function runGap(run) {
 const itemOf = (f) => {
   if (f.kind === 'article') {
     const p = f.payload || {};
-    return { eventId: f.eventId || null, title: p.title || '', summary: p.snippet || '', date: f.date || dayOf(f.at), at: writtenAt(f), url: p.url || null, kind: 'article', recovered: Boolean(p.recoveredAt || p.recoveredFrom) };
+    return { eventId: f.eventId || null, title: p.title || '', summary: p.snippet || '', date: f.date || dayOf(f.at), at: writtenAt(f), url: p.url || null, kind: 'article', outlet: p.outlet || null, recovered: Boolean(p.recoveredAt || p.recoveredFrom) };
   }
   const src = (f.sources || []).find((x) => x && x.url) || {};
   return { eventId: f.eventId || null, title: f.payload?.title || src.title || '', summary: f.payload?.summary || '', date: f.date || dayOf(f.at), at: writtenAt(f), url: src.url || null };
@@ -131,43 +141,74 @@ function movedThreads(loaded, today) {
   return out;
 }
 
+// The story's own facts in the question's window, oldest first: [{fact, item}], written at or after the draw time and up to due + GRACE_DAYS.
+function ownFacts(q, loaded, today) {
+  const { to } = windowOf(q, today);
+  const drawn = drawTime(q);
+  const seen = new Set();
+  return (q.threadId ? loaded.byThread.get((loaded.aliases && loaded.aliases.get(q.threadId)) || q.threadId) || [] : [])
+    .map((x) => ({ fact: x.fact, item: itemOf(x.fact) }))
+    .filter(({ item: e }) => e.at >= drawn && e.date <= to && (e.title || e.summary))
+    .filter(({ item: e }) => !e.eventId || (!seen.has(e.eventId) && seen.add(e.eventId)))
+    .sort((a, b) => oldestFirst(a.item, b.item));
+}
+
 /**
  * The story's own part of the evidence: its entries (and assigned articles) written at or after the draw time and up to due + GRACE_DAYS,
  * oldest first. -> { entries:[{eventId,title,summary,date,at,url}], failed }. failed = a facts day of the question's window was unreadable.
  * Cheap: WATCH asks this for every open question.
  */
 function ownEntries(q, loaded, today) {
-  const { to, days } = windowOf(q, today);
-  const drawn = drawTime(q);
-  const seen = new Set();
-  const entries = (q.threadId ? loaded.byThread.get((loaded.aliases && loaded.aliases.get(q.threadId)) || q.threadId) || [] : [])
-    .map((x) => itemOf(x.fact))
-    .filter((e) => e.at >= drawn && e.date <= to && (e.title || e.summary))
-    .filter((e) => !e.eventId || (!seen.has(e.eventId) && seen.add(e.eventId)))
-    .sort(oldestFirst);
-  return { entries, failed: days.some((d) => loaded.failed.has(d)) };
+  return { entries: ownFacts(q, loaded, today).map((x) => x.item), failed: windowOf(q, today).days.some((d) => loaded.failed.has(d)) };
 }
 
 /**
- * The evidence bundle of one question, oldest first: the story's own entries (ownEntries) and the articles of all feeds that share words
- * with the question (pick.js; marked `picked`, and `before` when written before the draw time).
- * -> { entries:[{eventId,title,summary,date,at,url,picked?,before?}], complete, failed, coverageGaps }.
+ * The evidence bundle of one question: the story's own entries (ownEntries) and the articles of all feeds that share words with the
+ * question (pick.js; marked `picked`, and `before` when written before the draw time). Each page is oldest first.
+ * -> { entries: the first page [{eventId,title,summary,date,at,url,picked?,before?}], more: the further pages [[item]], complete, failed, coverageGaps }.
+ * One report, one item: an article written since the draw that is a source of one of the story's own entries (the same address) is not
+ * a separate item; its text is shown under that entry (an entry fact carries a title and no text of its own).
  * complete = every day of the window was read for a story we can identify (the precondition for a `no`): this function is the only
  * maker of a complete bundle, so no `no` exists without the look at the articles of all feeds.
  */
 function buildBundle(q, loaded, today) {
-  const { entries: own, failed } = ownEntries(q, loaded, today);
+  const mine = ownFacts(q, loaded, today);
+  const own = mine.map((x) => x.item);
   const { to, days } = windowOf(q, today);
+  const failed = days.some((d) => loaded.failed.has(d));
   const drawn = drawTime(q);
   if (!loaded.index) loaded.index = pick.makeIndex(loaded.articles || []); // built once per run, on the first bundle
-  const mine = new Set(own.map((e) => e.eventId));
-  const picked = pick.pick(loaded.index, `${q.question || ''} ${q.storyTitle || ''}`, { from: `${days[0]}T00:00:00.000Z`, to: `${to}T23:59:59.999Z`, drawn })
-    .filter((e) => !mine.has(e.eventId)).map((e) => ({ ...e, picked: true, ...(e.at < drawn ? { before: true } : {}) }));
+  const ids = new Set(own.map((e) => e.eventId));
+  const byUrl = new Map(); // the address of every source of an own entry -> that entry
+  const shown = []; // the reports behind the own entries: their copies in other feeds are placed last
+  for (const { fact, item } of mine) {
+    const reports = item.kind === 'article' ? [item] : [{ url: item.url }, ...(fact.sources || []).filter(Boolean)];
+    for (const r of reports) {
+      if (r.url) byUrl.set(r.url, item);
+      if (r.title) shown.push({ title: r.title, outlet: r.outlet, at: item.at });
+    }
+  }
+  const found = pick.pick(loaded.index, `${q.question || ''} ${q.storyTitle || ''}`, { from: `${days[0]}T00:00:00.000Z`, to: `${to}T23:59:59.999Z`, drawn, shown });
+  const single = (list) => list.filter((a) => {
+    if (ids.has(a.eventId)) return false;
+    // A source article published before the draw stays an item of its own, marked "before issue": under the entry (which counts as
+    // written since the draw) its text could carry a `yes` for a report that is older than the forecast.
+    const entry = a.at >= drawn && byUrl.get(a.url);
+    if (!entry) return true;
+    if (a.summary && !entry.summary.includes(a.summary)) entry.summary = `${entry.summary} ${a.summary}`.trim(); // no text is lost
+    return false;
+  });
+  const mark = (a) => ({ ...a, picked: true, ...(a.at < drawn ? { before: true } : {}) });
+  const after = single(found.after).map(mark);
+  const before = single(found.before).map(mark);
+  const rest = [...after.slice(FIRST_AFTER), ...before.slice(FIRST_BEFORE)];
+  const more = [];
+  for (let i = 0; i < rest.length; i += PAGE) more.push(rest.slice(i, i + PAGE).sort(oldestFirst));
   // COVERAGE GUARD: every day from the draw day to the due day needs a healthy Run, or a `no` would claim
   // "not reported" for our own outage. Days after today have no Run yet (a gap).
   const coverageGaps = coverageDays(q).filter((d) => d > today || (loaded.gaps || new Map()).has(d) || !(loaded.gaps && loaded.available))
     .map((d) => ({ day: d, why: d > today ? 'future' : (loaded.gaps && loaded.gaps.get(d)) || 'no run reader' }));
-  return { entries: [...own, ...picked].sort(oldestFirst), complete: Boolean(loaded.available && q.threadId && !failed), failed, coverageGaps };
+  return { entries: [...own, ...after.slice(0, FIRST_AFTER), ...before.slice(0, FIRST_BEFORE)].sort(oldestFirst), more, complete: Boolean(loaded.available && q.threadId && !failed), failed, coverageGaps };
 }
 
 module.exports = { factsKey, runKey, windowOf, loadEntries, movedThreads, ownEntries, buildBundle };

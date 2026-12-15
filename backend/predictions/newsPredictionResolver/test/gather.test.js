@@ -287,3 +287,73 @@ test('all feeds: a hand-made record without articles (scripts/claude-compare.js)
   const loaded = { byThread: new Map(), aliases: new Map(), failed: new Map(), gaps: new Map(), available: true };
   assert.deepEqual(gather.buildBundle(MACYS, loaded, '2026-12-06').entries, []);
 });
+
+// ---- one report, one item; nothing is cut (review of 2026-12-15) ----
+const RETURNS_URL = 'https://feed.example/returns';
+const ownReturns = (extra = {}) => entryFact('tMacys', '2026-11-28', { eventId: 'ownEntry', at: '2026-11-28T19:54:16.000Z', payload: { title: 'Macy\'s Parade Returns After Historic Postponement', summary: null },
+  sources: [{ outlet: 'Feed', url: RETURNS_URL, title: 'Macy\'s Thanksgiving Day Parade returns for 100th year after historic postponement' }], ...extra });
+
+test('twin: the article behind one of the story\'s own entries (the same address, another eventId) is not shown a second time; its text is shown under the entry', async () => {
+  const files = { ...MACYS_FILES, '2026-11-28': [...MACYS_FILES['2026-11-28'], ownReturns()] };
+  const b = await bundle(files, MACYS, '2026-12-06');
+  // without the rule the report was two items: the entry (a title, no text) and the picked article `returns`
+  assert.deepEqual(picks(b), [['pushed', true, true], ['takesPlace', true, false], ['ownEntry', false, false]]);
+  const entry = b.entries.find((x) => x.eventId === 'ownEntry');
+  assert.equal(entry.summary, 'After being delayed because of the weather, the parade made its way through New York City with giant balloons, marching bands and celebrity performers.');
+  assert.equal(entry.url, RETURNS_URL);
+  assert.deepEqual(b.more, []);
+});
+
+test('twin: the address of any source of the entry counts, not only the first; an entry with a text of its own keeps it and gains the article\'s', async () => {
+  const own = ownReturns({ payload: { title: 'Macy\'s Parade Returns After Historic Postponement', summary: 'Our own line.' },
+    sources: [{ outlet: 'Other', url: 'https://other.example/x', title: 'Parade day in New York' }, { outlet: 'Feed', url: RETURNS_URL, title: 'x' }, { outlet: 'Feed', url: 'https://feed.example/takesPlace', title: 'y' }] });
+  const b = await bundle({ ...MACYS_FILES, '2026-11-28': [...MACYS_FILES['2026-11-28'], own] }, MACYS, '2026-12-06');
+  assert.deepEqual(picks(b), [['pushed', true, true], ['ownEntry', false, false]]);
+  // `takesPlace` has no text, `returns` has: nothing the judge could read is lost
+  assert.match(b.entries[1].summary, /^Our own line\. After being delayed because of the weather/);
+});
+
+test('twin: a source article published BEFORE the draw stays an item of its own, marked before issue; its text never goes under an entry that counts as written since the draw', async () => {
+  // the entry is stored at 19:54 on the 28th, but one of its sources was published before the draw of the 26th at 04:26
+  const own = ownReturns({ sources: [{ outlet: 'Feed', url: 'https://feed.example/pushed', title: 'x' }] });
+  const pushed = articleFact('pushed', '2026-11-26T00:52:56.000Z', 'Storms push Macy’s Thanksgiving Day Parade in New York City to Saturday', 'The parade got a last-minute rain check.');
+  const b = await bundle({ '2026-11-26': [pushed, ...noise('2026-11-26')], '2026-11-28': [own] }, MACYS, '2026-12-06');
+  assert.deepEqual(picks(b), [['pushed', true, true], ['ownEntry', false, false]]);
+  assert.equal(b.entries[1].summary, '');
+});
+
+// 3 entries of the story, 30 matching articles since the draw, 9 from before it
+const busy = () => {
+  const title = (i) => `Supreme Court weighs California ballots, hearing ${i}`;
+  const after = Array.from({ length: 29 }, (_, i) => articleFact(`a${String(i).padStart(2, '0')}`, `2026-11-0${3 + (i % 5)}T${String(i % 24).padStart(2, '0')}:00:00.000Z`, title(i)));
+  const strong = articleFact('strong', '2026-11-09T12:00:00.000Z', 'Supreme Court asked again to block California ballots count'); // the latest of all, the strongest match
+  const before = Array.from({ length: 9 }, (_, i) => articleFact(`b${i}`, `2026-11-02T1${i}:00:00.000Z`, `Supreme Court asked to block California ballots, filing ${i}`));
+  const own = [4, 5, 6].map((d) => entryFact('tCourt', `2026-11-0${d}`, { eventId: `own${d}`, payload: { title: `Court update ${d}`, summary: '' } }));
+  return { '2026-11-01': noise('2026-11-01', 60), '2026-11-02': before, '2026-11-05': [...after, strong, ...own] };
+};
+
+test('pages: nothing is cut. The first page holds the story\'s entries (never counted) and the strongest 12 articles since the draw and 4 from before it; every other candidate follows on pages of 16', async () => {
+  const b = await bundle(busy(), COURT, '2026-12-04');
+  const own = b.entries.filter((x) => !x.picked);
+  assert.deepEqual(own.map((x) => x.eventId), ['own4', 'own5', 'own6']);
+  assert.deepEqual([b.entries.filter((x) => x.picked && !x.before).length, b.entries.filter((x) => x.before).length], [12, 4]);
+  assert.ok(b.entries.some((x) => x.eventId === 'strong')); // the strongest match is on the first page, although it is the latest
+  assert.deepEqual(b.more.map((p) => p.length), [16, 7]); // 18 more since the draw and 5 more from before it
+  const all = [...b.entries, ...b.more.flat()];
+  assert.equal(new Set(all.map((x) => x.eventId)).size, 3 + 30 + 9); // every candidate is on exactly one page
+  for (const page of [b.entries, ...b.more]) assert.deepEqual(page.map((x) => x.at), page.map((x) => x.at).sort()); // each page oldest first
+  assert.ok(b.more.flat().every((x) => x.picked && Boolean(x.before) === (x.at < COURT.issuedAt)));
+});
+
+test('pages: a copy of a report the story already holds, from another feed, takes no first-page place from another report and is still shown', async () => {
+  const files = busy();
+  const wire = 'Supreme Court asked to block California ballots count, justices split';
+  files['2026-11-05'].push(
+    entryFact('tCourt', '2026-11-07', { eventId: 'ownWire', at: '2026-11-07T10:00:00.000Z', payload: { title: 'Court Lets California Count', summary: '' }, sources: [{ outlet: 'Wire A', url: 'https://a.example/w', title: wire }] }),
+    { ...articleFact('copy', '2026-11-07T11:00:00.000Z', wire, 'The second feed\'s own text.'), payload: { title: wire, snippet: 'The second feed\'s own text.', url: 'https://b.example/w', outlet: 'Wire B', recoveredAt: null, recoveredFrom: null } },
+  );
+  const b = await bundle(files, COURT, '2026-12-04');
+  assert.ok(!b.entries.some((x) => x.eventId === 'copy')); // by strength alone it would be on the first page
+  const last = b.more[b.more.length - 1];
+  assert.ok(last.some((x) => x.eventId === 'copy' && x.summary === 'The second feed\'s own text.'));
+});

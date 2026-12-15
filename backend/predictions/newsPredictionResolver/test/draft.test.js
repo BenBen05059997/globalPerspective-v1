@@ -400,6 +400,22 @@ test('further pages are read only while the answer is no: any other answer to a 
   assert.deepEqual([no.prompts.length, no.d.verdict, no.d.nUnread, no.d.eventIds], [3, 'no', 0, ['p1', 'p2', 'p3']]);
 });
 
+test('the rule no needs that NO page holds a candidate: an empty first page with a candidate on a later page goes to the judge, never to the rule', async () => {
+  const later = { ...Q, bundle: { complete: true, entries: [], more: PAGED.bundle.more.slice(0, 1) } }; // buildBundle never makes this shape; a later caller could
+  const judgedNo = await drafted(later, [{ verdict: 'no', why: 'w' }]);
+  assert.deepEqual([judgedNo.prompts.length, judgedNo.d.verdict, judgedNo.d.model, judgedNo.d.nUnread, judgedNo.d.eventIds], [1, 'no', undefined, 0, ['p2']]);
+  assert.ok(judgedNo.prompts[0].includes('[p2] Parliament ratifies the treaty') && !/part \d+ of/.test(judgedNo.prompts[0])); // the one page that holds items
+  const yes = await drafted(later, [{ verdict: 'yes', quote: 'voted 200-10 on Tuesday', event_id: 'p2' }]);
+  assert.deepEqual([yes.d.verdict, yes.d.evidence.eventId], ['yes', 'p2']); // the old rule wrote `no` here with nUnread 1 and no model call
+  const down = await draftQuestion(later, { now: () => NOW, llm: async () => { throw new Error('provider down'); } });
+  assert.deepEqual([down.verdict, down.note], ['needs_human', 'llm error: provider down']);
+  // no candidate on any page: the rule, no model call
+  for (const more of [undefined, [], [[]]]) {
+    const empty = await drafted({ ...Q, bundle: { complete: true, entries: [], ...(more ? { more } : {}) } }, [{ verdict: 'yes' }]);
+    assert.deepEqual([empty.prompts.length, empty.d.verdict, empty.d.model, empty.d.nEntries, empty.d.nUnread], [0, 'no', 'rule:no_entry_no_article', 0, 0]);
+  }
+});
+
 test('before due + 3 days a no cannot be accepted, so only the first page is read', async () => {
   const r = await drafted(PAGED, [{ verdict: 'no', why: 'w' }], '2026-11-12T10:30:00.000Z'); // due 11-10
   assert.deepEqual([r.prompts.length, r.d.verdict, r.d.note, r.d.nUnread], [1, 'not_yet', 'NO not allowed before deadline + 3 days', 2]);

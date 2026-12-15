@@ -293,15 +293,34 @@ const RETURNS_URL = 'https://feed.example/returns';
 const ownReturns = (extra = {}) => entryFact('tMacys', '2026-11-28', { eventId: 'ownEntry', at: '2026-11-28T19:54:16.000Z', payload: { title: 'Macy\'s Parade Returns After Historic Postponement', summary: null },
   sources: [{ outlet: 'Feed', url: RETURNS_URL, title: 'Macy\'s Thanksgiving Day Parade returns for 100th year after historic postponement' }], ...extra });
 
-test('twin: the article behind one of the story\'s own entries (the same address, another eventId) is not shown a second time; its text is shown under the entry', async () => {
+const RETURNS_TITLE = 'Macy\'s Thanksgiving Day Parade returns for 100th year after historic postponement';
+const RETURNS_TEXT = 'After being delayed because of the weather, the parade made its way through New York City with giant balloons, marching bands and celebrity performers.';
+
+test('twin: the article behind one of the story\'s own entries (the same address, another eventId) is not shown a second time; its title and text are shown under the entry', async () => {
   const files = { ...MACYS_FILES, '2026-11-28': [...MACYS_FILES['2026-11-28'], ownReturns()] };
   const b = await bundle(files, MACYS, '2026-12-06');
   // without the rule the report was two items: the entry (a title, no text) and the picked article `returns`
   assert.deepEqual(picks(b), [['pushed', true, true], ['takesPlace', true, false], ['ownEntry', false, false]]);
   const entry = b.entries.find((x) => x.eventId === 'ownEntry');
-  assert.equal(entry.summary, 'After being delayed because of the weather, the parade made its way through New York City with giant balloons, marching bands and celebrity performers.');
+  assert.equal(entry.summary, `${RETURNS_TITLE}: ${RETURNS_TEXT}`);
   assert.equal(entry.url, RETURNS_URL);
   assert.deepEqual(b.more, []);
+});
+
+test('twin: a phrase that stands only in the folded article\'s title can be read and quoted by the judge; a title the entry already shows is not repeated', async () => {
+  const { validateDraft } = require('../src/lib');
+  const files = { ...MACYS_FILES, '2026-11-28': [...MACYS_FILES['2026-11-28'], ownReturns()] };
+  const b = await bundle(files, MACYS, '2026-12-06');
+  const entry = b.entries.find((x) => x.eventId === 'ownEntry');
+  const phrase = 'returns for 100th year'; // in the article's title only: not in the entry's own title, not in the article's text
+  assert.ok(!entry.title.includes(phrase) && !RETURNS_TEXT.includes(phrase));
+  assert.ok(buildPrompt(MACYS, b.entries, '2026-12-06').includes(`[ownEntry] Macy's Parade Returns After Historic Postponement (2026-11-28)\n${RETURNS_TITLE}: ${RETURNS_TEXT}`));
+  const yes = validateDraft({ verdict: 'yes', quote: 'Parade returns for 100th year after historic postponement', event_id: 'ownEntry' }, b.entries, '2026-12-06', MACYS.deadline, b);
+  assert.deepEqual([yes.verdict, yes.eventId], ['yes', 'ownEntry']);
+  // the entry carries the article's own title (case and punctuation aside): only the text is added
+  const same = ownReturns({ payload: { title: RETURNS_TITLE.toUpperCase(), summary: null } });
+  const b2 = await bundle({ ...MACYS_FILES, '2026-11-28': [...MACYS_FILES['2026-11-28'], same] }, MACYS, '2026-12-06');
+  assert.equal(b2.entries.find((x) => x.eventId === 'ownEntry').summary, RETURNS_TEXT);
 });
 
 test('twin: the address of any source of the entry counts, not only the first; an entry with a text of its own keeps it and gains the article\'s', async () => {
@@ -309,8 +328,10 @@ test('twin: the address of any source of the entry counts, not only the first; a
     sources: [{ outlet: 'Other', url: 'https://other.example/x', title: 'Parade day in New York' }, { outlet: 'Feed', url: RETURNS_URL, title: 'x' }, { outlet: 'Feed', url: 'https://feed.example/takesPlace', title: 'y' }] });
   const b = await bundle({ ...MACYS_FILES, '2026-11-28': [...MACYS_FILES['2026-11-28'], own] }, MACYS, '2026-12-06');
   assert.deepEqual(picks(b), [['pushed', true, true], ['ownEntry', false, false]]);
-  // `takesPlace` has no text, `returns` has: nothing the judge could read is lost
-  assert.match(b.entries[1].summary, /^Our own line\. After being delayed because of the weather/);
+  // `takesPlace` has a title and no text, `returns` has both: each is a line under the entry's own text, nothing the judge could read is lost
+  const lines = b.entries[1].summary.split('\n');
+  assert.equal(lines[0], 'Our own line.');
+  assert.deepEqual(lines.slice(1).sort(), [`${RETURNS_TITLE}: ${RETURNS_TEXT}`, 'New York City: Macy’s 100th Thanksgiving Day Parade takes place after historic weather delay'].sort());
 });
 
 test('twin: a source article published BEFORE the draw stays an item of its own, marked before issue; its text never goes under an entry that counts as written since the draw', async () => {

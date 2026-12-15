@@ -76,12 +76,12 @@ async function judgePage(q, items, part, today, guard, deps) {
 async function draftQuestion(q, deps) {
   const today = String(deps.now()).slice(0, 10);
   const { entries, more = [], complete, coverageGaps = [] } = bundleOf(q);
-  const pages = [entries, ...more];
+  const pages = [entries, ...more].filter((p) => p.length);
   const guard = { complete, coverageGaps };
   const count = (shown) => ({ nEntries: shown.length, nPicked: shown.filter((e) => e.picked).length, eventIds: shown.map((e) => e.eventId), nUnread: pages.reduce((n, p) => n + p.length, 0) - shown.length });
-  if (!entries.length) {
-    // nothing to judge: after due + GRACE_DAYS on a complete bundle that is a `no` decided by rule (no model call)
-    const d = lib.validateDraft({ verdict: 'no', why: NOTHING_FOUND }, entries, today, q.deadline, guard);
+  if (!pages.length) {
+    // nothing to judge on any page: after due + GRACE_DAYS on a complete bundle that is a `no` decided by rule (no model call)
+    const d = lib.validateDraft({ verdict: 'no', why: NOTHING_FOUND }, [], today, q.deadline, guard);
     if (d.reason === lib.COVERAGE_GAP) return { ...d, ...count([]) };
     return d.verdict === 'no' ? { ...d, model: NOTHING_FOUND_MODEL, ...count([]) } : { verdict: 'not_yet', why: NOTHING_FOUND, ...count([]) };
   }

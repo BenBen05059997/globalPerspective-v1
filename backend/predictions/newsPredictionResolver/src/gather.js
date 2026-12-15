@@ -167,7 +167,7 @@ function ownEntries(q, loaded, today) {
  * question (pick.js; marked `picked`, and `before` when written before the draw time). Each page is oldest first.
  * -> { entries: the first page [{eventId,title,summary,date,at,url,picked?,before?}], more: the further pages [[item]], complete, failed, coverageGaps }.
  * One report, one item: an article written since the draw that is a source of one of the story's own entries (the same address) is not
- * a separate item; its text is shown under that entry (an entry fact carries a title and no text of its own).
+ * a separate item; its title and text are shown under that entry (an entry fact carries a title of our own and no text).
  * complete = every day of the window was read for a story we can identify (the precondition for a `no`): this function is the only
  * maker of a complete bundle, so no `no` exists without the look at the articles of all feeds.
  */
@@ -195,7 +195,10 @@ function buildBundle(q, loaded, today) {
     // written since the draw) its text could carry a `yes` for a report that is older than the forecast.
     const entry = a.at >= drawn && byUrl.get(a.url);
     if (!entry) return true;
-    if (a.summary && !entry.summary.includes(a.summary)) entry.summary = `${entry.summary} ${a.summary}`.trim(); // no text is lost
+    // Its title and its text go under the entry, each unless the entry shows it already: no word the judge could read or quote is lost.
+    const there = pick.titleKey(`${entry.title} ${entry.summary}`);
+    const line = [a.title, a.summary].filter((t) => t && !there.includes(pick.titleKey(t))).join(': ');
+    if (line) entry.summary = `${entry.summary}\n${line}`.trim();
     return false;
   });
   const mark = (a) => ({ ...a, picked: true, ...(a.at < drawn ? { before: true } : {}) });

@@ -1,6 +1,6 @@
 # 69. A `no` needs a look at our saved articles of all feeds, every candidate read; the draw day counts from the draw time; "already true at the draw" needs a quote
 
-Status: proposed, awaiting the owner. The code and tests are on branch `claude/resolver-no-check-66bbc1`; nothing is deployed, merged or pushed, and no model was called. Items 11 to 13 and the cost figures follow the review of the branch on 2026-12-15 (the first version cut the candidates at 12 and told the judge it saw everything). Follows 0034, 0038, 0055, 0061. Amends 0038 (Amendment 2026-10-22 (2): the evidence, "nothing dated before the draw counts", `criterion_met_at_issue`), the operator decision of 2026-10-22 in the header of `gather.js`, and 0055 (which days the coverage guard reads).
+Status: accepted by the owner on 2026-12-15. Merged into main (`467452b8`) and deployed the same day: `newsPredictionResolver`, and `newsHealth` for the `/ops` coverage rule. The first nightly run under these rules is that of 2026-12-15 10:30 UTC. The figures in "What it costs" and "Proof without a model" were measured before the deploy with no model call; the judge check after the deploy has its own section. Items 11 to 13 and the cost figures follow the review of the branch on 2026-12-15 (the first version cut the candidates at 12 and told the judge it saw everything). Follows 0034, 0038, 0055, 0061. Amends 0038 (Amendment 2026-10-22 (2): the evidence, "nothing dated before the draw counts", `criterion_met_at_issue`), the operator decision of 2026-10-22 in the header of `gather.js`, and 0055 (which days the coverage guard reads).
 Date: 2026-12-15
 
 ## Context: what was seen
@@ -66,7 +66,7 @@ No model was called: the figures come from the 1,282 saved drafts of those night
 - **Text sent to the judge a night:** live about 118,000 characters; first pages about 232,900; further pages 21,800 to 51,100. In all about 2.2 to 2.4 times the live amount.
 - **Duplicates (item 12):** of 16,665 candidates in those drafts, 1,395 are the article behind one of the story's own entries and are shown under it (the first version showed them twice: 14.9 items a first page, now 13.1). 249 are copies placed last.
 - **Time:** the check pass took 22 seconds on the median night (most 38) against a limit of 420. At that pace 15 more calls add about 10 seconds and the worst case above (64 pages) about 45. Building the index of 39,782 articles takes 0.27 seconds; one bundle 0.4 milliseconds on the median, 2.6 at most.
-- **Memory:** the live Lambda peaked at 382 to 398 MB of 512 MB on the last four nights (CloudWatch, read 2026-12-15). On a laptop with the same record the new code peaks about 30 MB higher (329 to 360 MB). The owner should decide on more memory before a deploy.
+- **Memory:** the live Lambda peaked at 382 to 398 MB of 512 MB on the last four nights (CloudWatch, read 2026-12-15). On a laptop with the same record the new code peaks about 30 MB higher (329 to 360 MB). The memory was raised to 1024 MB at the deploy (owner, 2026-12-15). The read-only `watch` pass on the deployed code used 437 MB.
 
 ## Proof without a model
 `scripts/no-verdict-proof.js` builds the new bundle for each of the 21 questions from the real record and prints what the judge would be shown, page by page. Result: 17 go to the judge, 4 have an empty bundle; a `no` to all 17 takes 18 model calls.
@@ -74,11 +74,21 @@ No model was called: the figures come from the 1,282 saved drafts of those night
 - Supreme Court: "Supreme Court rejects Trump bid to block 20,000 California ballots" (published 2026-11-02 23:18 UTC) is shown as written after the draw; four articles on the request are marked "before issue".
 - The 13 questions drawn before 2026-10-22: the articles of those days were not saved, so a `no` is blocked (record gap); the 4 empty bundles are among them.
 
+## Judge check after the deploy (2026-12-15)
+The 21 questions were sent through the deployed Lambda's `replay` action (`anthropic:claude-sonnet-5-5`, 20 model calls, nothing written). Replay items carry no coverage gaps, so the 13 questions drawn before 2026-10-22 were judged too; live, a record gap blocks a `no` for them.
+- **3 `yes`, each as the web check found:** Macy's parade (BBC article of 2026-11-28), Supreme Court declines (BBC article of 2026-11-03), Spain ("a snap election for November 29, which is late 2026").
+- **4 `no` by the judge, each as the web check found:** Supreme Court blocks, Lula above 50%, Sánchez "no early elections", the France package of €500 million.
+- **4 `no` by rule (empty bundle),** all drawn before 2026-10-22.
+- **10 "not settled" (`not_yet`)** where the old verdict was `no`: Whatley, the Nobel document, turnout above 2022, turnout above 50%, the Al Jazeera complaint, the Israeli military statement, the Russian defence ministry statement, the NATO statement, the France joint statement, the Madrid protest. By the web check 2 of these were already true at the draw, 1 was a `yes`, 2 cannot be told and 5 were a true `no`.
+- No answer the judge gave was wrong. Macy's ended `yes` on its first page with 3 candidates unread (`nUnread` 3), as item 11 intends.
+- **The "not settled" answers are not new with this change.** The same model has been the judge since 2026-11-17. Its 1,189 live drafts up to 2026-12-14, under the old prompt: 37 `yes`, 1 void, 282 `no` that a record gap blocked, 316 empty bundles that a record gap blocked (no model call), 521 "not settled" (518 by the judge's own answer, 483 of those past due + 3 days, on 236 questions), 32 `needs_human`. No `no` of this judge stood in those 28 nights. With the rule `no` now kept for an empty bundle only, fewer questions end `no` and more end void.
+
 ## What this does not fix
 - **Whatley and the Nobel document.** Our saved articles do not say that Whatley conceded, and none was saved on 2026-10-05. The way to a void now exists, but these two need the draw gate or a web check; a web check is a separate decision by the owner.
 - **Midterm turnout** (`02e2f66ceaa32135a5ee`): the judge is now called, but no saved article states the comparison with 2022.
 - **Questions news never answers** (a document published, the wording of a speech).
-- **The judge's reading is not verified.** No model was called. The judge benchmark of 0038 is not built. Before a deploy the cases should be sent through `replay` or a local run with the new prompt.
+- **The judge's reading is checked on the 21 questions only** (see "Judge check after the deploy"). The judge benchmark of 0038 is not built.
+- **Silence past the due day.** The judge often answers "not settled" where no item reports the event; three such answers end the question as void `unclear after 3 drafts`, not as `no`. How silence should count is not decided (see the judge check).
 - **An entry reaches the judge as its title**, and since item 12 with the title and text of those of its source articles that the pick found. The text of its other sources is in the entry fact (`sources[].snippet`) and is not shown. Not changed here.
 - **An unclear answer to the first page ends the reading** (see the trade-offs): the question can end as void `unclear after 3 drafts` with candidates unread.
 - **A long question on a busy story needs many pages.** Example: `a85872c75973b13bdc3d` (Saudi-led coalition strikes on Sanaa, drawn 2026-11-08, due 2027-02-06) held 105 articles since the draw and 12 from before it on 2026-12-14: 8 pages, and more by its due day. A `no` on it takes one call a page.

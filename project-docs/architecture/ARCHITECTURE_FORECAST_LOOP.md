@@ -34,7 +34,10 @@ FORECAST LOOP  (weekly draw, nightly watch; one story = one thread)
 |  |               merged story; a recovered article is a headline only and may support `yes`, but its silence never supports `no`
 |  |           (b) the `article` facts of EVERY feed that share words with the question and its story title, from the day before
 |  |               the draw to due + 3 days: picked without a model (words weighted by rarity; at least 2 shared words and 25% of
-|  |               the weight), the strongest 12 published since the draw and the strongest 4 from before it (marked "before issue")
+|  |               the weight). Nothing is cut: the first page holds the story's entries, the strongest 12 articles published
+|  |               since the draw and the strongest 4 from before it (marked "before issue"); every other candidate follows on
+|  |               pages of 16. An article that is a source of one of the story's entries is shown under that entry, not twice;
+|  |               copies of one wire story in other feeds come last
 |  |           no entry of another story, no web search, no news API
 |  +- coverage: record/runs/DAY.json for each day from the draw day to the due day; a day without a Run of status ok|partial with
 |  |           archiveDay and rawDay present (the day's articles were saved), or with `inputs.lateWritten` (stories written after
@@ -43,13 +46,15 @@ FORECAST LOOP  (weekly draw, nightly watch; one story = one thread)
 +- 4 JUDGE    boxed model, never sees p               [src/draft.js, src/lib.js]
 |  +- yes  = a verbatim quote of at least 12 characters found by code in the title or text of a cited item, then a second
 |  |         independent pass (bundle in reverse order) also yes; code refuses a yes that cites an item from before the draw
-|  +- no   = only after due + 3 days, only on a complete bundle with no coverage gap; reads "not reported by DUE" (a claim about
-|  |         our coverage); an EMPTY bundle (no entry of the story since the draw and no matching article of any feed) past
+|  +- no   = only after due + 3 days, only on a complete bundle with no coverage gap, and only when the judge has read EVERY
+|  |         page of the bundle and answered no to each (one call a page; the next page is read as long as the answer is no);
+|  |         reads "not reported by DUE" (a claim about our coverage); an EMPTY bundle (no entry of the story since the draw and no matching article of any feed) past
 |  |         due + 3 is a `no` by rule with no model call (`rule:no_entry_no_article`); any bundle with an item goes to the judge
 |  +- void = one of VOID_REASONS (ambiguous_criterion, source_unavailable, event_moot, duplicate, criterion_met_at_issue) or
 |  |         issued_before_method; criterion_met_at_issue (already true at the draw) needs a verified quote and a second
 |  |         agreeing pass, like a yes (decision 0069)
-|  +- else not_yet: the branch stays open until the next trigger; at most 2 model calls per check; an unclear draft is
+|  +- else not_yet: the branch stays open until the next trigger; 1 model call a page read, 2 for a page that answers yes
+|  |         or criterion_met_at_issue; an unclear draft is
 |  |         re-drafted after 5 days (REDRAFT_AFTER_DAYS) and the third unclear draft (MAX_UNCLEAR_DRAFTS, made at or after
 |  |         due + 3) writes void `unclear after 3 drafts`
 |  +- RECORD-GAP VOID (operator decision 2026-11-04): a draft blocked only by our own record gap (reason `coverage_gap`: bundle complete,

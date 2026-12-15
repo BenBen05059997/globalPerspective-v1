@@ -38,6 +38,10 @@ function saidNotDone(text) {
 const SURE_P = 90;
 const SOON_DAYS = 14;
 
+// G18: the outcome is the ABSENCE of something ("No outcome document is adopted", "the speech contains no reference to X"). The check
+// reads what our feeds report, and silence settles as "not reported" (decision 0038), which is the wrong way round for an absence.
+const ABSENCE = /^(?:no|neither|none)\s|\b(?:contains?|includes?|mentions?|makes?|carries) no\b|\bno (?:reference|mention)\b/i;
+
 // G16 (lane Q): the acting institution must be named. Only generic labels are flagged: "the government" (not "of X"),
 // bare "authorities" / "officials", and "the EU" / "the UN" with no named body after them ("the EU Commission",
 // "the UN Security Council" and "the German government" are exact enough).
@@ -93,6 +97,7 @@ function questionGate(t, ctx) {
   if (p >= SURE_P && lead <= SOON_DAYS) return { action: 'drop', gate: 'G17', reason: `p ${p} and due in ${lead}d: a routine step that follows the story, not a forecast` };
   const text = String(t.text || '');
   if (saidNotDone(text)) return { action: 'drop', gate: 'G14', reason: 'said, not done (a statement is not an outcome)' };
+  if (ABSENCE.test(text)) return { action: 'drop', gate: 'G18', reason: 'the absence of something (news reports what happened; silence cannot confirm it)' };
   const tt = tokens(t.text);
   for (const s of ctx.snippets || []) {
     if (jaccard(tt, s) >= 0.6) return { action: 'drop', gate: 'G10', reason: 'restates already-reported news (criterion met at issue)' };

@@ -120,6 +120,29 @@ test('G17: p of 90 or more due within 14 days is dropped; a lower p or a later d
   }
 });
 
+test('G18: the absence of something is dropped; an event with a "no" inside it is kept', () => {
+  // real questions (2026-10-02, 2026-10-05, 2026-11-13, 2026-12-14)
+  const absent = [
+    "Lai Ching-te's Double Ten speech contains no reference to Taiwan independence or 'two countries'",
+    'No consensus outcome document is adopted by the end of the Nadi pre-COP, with negotiations extended or abandoned',
+    'No arrests are made and the threats cease without further major incidents.',
+    'The US House and Senate both pass a final FY2027 NDAA conference text that includes no binding restriction on funds for military operations against Iran',
+  ];
+  for (const text of absent) {
+    const r = run([out({ text })]);
+    assert.equal(keptTexts(r).length, 0, text);
+    assert.equal(r.capture.dropped[0].gate, 'G18', text);
+  }
+  const events = [
+    'The Bundestag passes a no-confidence motion against the transport minister',
+    'No-confidence motion against the transport minister passes in the Bundestag',
+    'The Polish Sejm holds a vote on overriding the veto and the override fails to reach the required majority',
+    'The Senate of Canada passes Bill C-39 at third reading, with or without amendments',
+    'Putin appoints an acting governor of Murmansk Oblast who is not Andrei Chibis',
+  ];
+  for (const text of events) assert.equal(keptTexts(run([out({ text })])).length, 1, text);
+});
+
 test('outcome mode drops (never keeps as narrative) a missing p, a generic source and a restatement', () => {
   const r = run([out({ p: undefined }), out({ text: 'Court rules on the dock fees', resolution_source: 'news' }), out({ text: 'Dockworkers extend a strike' }), out({ text: 'EU opens an inquiry into port subsidies' })], { snippets: ['Dockworkers extend a strike.'] });
   assert.deepEqual(keptTexts(r), ['EU opens an inquiry into port subsidies']);

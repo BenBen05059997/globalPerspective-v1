@@ -32,8 +32,8 @@ test('the prompt asks for at most 3 outcomes, done not said, due 7-90 days, and 
   assert.doesNotMatch(p, /Optimistic|Pessimistic|Most Likely|"scenarios"|triggers per scenario/);
 });
 
-test('PROMPT_VERSION 4 and the horizon gate is 90 days', () => {
-  assert.equal(lib.PROMPT_VERSION, 4);
+test('PROMPT_VERSION 5 and the horizon gate is 90 days', () => {
+  assert.equal(lib.PROMPT_VERSION, 5);
   assert.equal(lib.HORIZON_DAYS, 90);
   assert.equal(lib.MAX_OUTCOMES, 3);
 });
@@ -257,4 +257,10 @@ test('the prompt carries one line for each new gate', () => {
   const p = draw.buildPredictionPrompt(topic, 'October 22, 2026', 2026, {}, TODAY);
   assert.match(p, /already reports as done/);
   assert.match(p, /Name the exact institution/);
+  assert.match(p, /pledges \/ commits to \/ issues a statement" is a statement/); // G14
+  assert.match(p, /Not a routine step that follows the story within hours or days/); // G17
+  assert.doesNotMatch(p, /90 or more|within 14 days/); // the numbers of G17 stay out of the prompt, so the model cannot write around them
+  assert.match(p, /an event a wire report would state by the deadline/); // G18, and what only the prompt can ask
+  assert.match(p, /Not the absence of something/);
+  assert.match(p, /not the existence or exact wording of a document or speech, and not a figure that only a data site publishes/);
 });

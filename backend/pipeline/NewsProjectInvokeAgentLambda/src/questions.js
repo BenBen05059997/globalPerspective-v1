@@ -17,8 +17,21 @@ const STOP = new Set(['the', 'and', 'for', 'that', 'with', 'from', 'will', 'has'
 // G14 (decision 0038): an outcome is something DONE, not said (decision 0020). A statement verb with no
 // action verb alongside it is a said-not-done event and is dropped; "announces" with "signs/imposes/..." stays.
 // "states" counts only as a verb ("states that"): "United States", "State Department" and "a member state" are names.
-const SAID = /\b(?:says?|said|announces?|announced|denies|denied|deny|(?:states?|stated|stating) that|claims?|claimed|declares?|declared|pledges?|pledged|vows?|vowed|promises?|promised|warns?|warned|threatens?|threatened|urges?|urged|calls? (?:for|on)|condemns?|condemned|comments?|commented|suggests?|suggested|reiterates?|reaffirms?|insists?|insisted|issues? (?:a |an )?(?:statement|warning|denial)|(?:public|official) statement)\b/i;
+const SAID = /\b(?:says?|said|announces?|announced|denies|denied|deny|(?:states?|stated|stating) that|claims?|claimed|declares?|declared|pledges?|pledged|vows?|vowed|promises?|promised|commits? to|committed to|warns?|warned|threatens?|threatened|urges?|urged|calls? (?:for|on)|condemns?|condemned|comments?|commented|suggests?|suggested|reiterates?|reaffirms?|insists?|insisted|issues? (?:a |an )?(?:statement|warning|denial)|(?:public|official) statement)\b/i;
 const DONE = /\b(?:signs?|signed|passes|passed|approves?|approved|votes?|voted|adopts?|adopted|enacts?|enacted|ratif\w+|imposes?|imposed|lifts?|lifted|bans?|banned|expels?|expelled|deploys?|deployed|launch\w*|struck|seizes?|seized|arrests?|arrested|releases?|released|withdraws?|withdrew|raises?|raised|cut|ordered|filed|sanctioned|resigns?|resigned|dismisses|dismissed|appoints?|appointed|elects?|elected|suspends?|suspended|closes?|closed|reopens?|opens?|opened|invades?|invaded|captures?|captured|detonates?|detonated|default\w*|devalues?|devalued|cancels?|cancelled|canceled|delays|delayed|extends?|extended|ended|resumes?|resumed|halts?|halted|exceeds?|falls? (?:below|to)|rises? (?:above|to)|reaches|reached|meets?|met|holds?|held|convenes?|convened|publishes?|published|delivers?|delivered|completes?|completed|takes? effect|enters? into force)\b/i;
+
+// A statement as the act itself: "issues a formal statement", "release a joint public statement", "publishes a report or statement".
+// Up to four words may stand between the verb and the noun, none of them a preposition, "and" or an article, so the match stays
+// inside one noun phrase ("financial statements" and an "impact statement" are documents and are left alone). What follows the noun
+// is what the statement says ("confirming the arrest"), so only an action verb BEFORE the statement makes the outcome done
+// ("holds a meeting and issues a statement").
+const NOT_A_FILLER = '(?!(?:a|an|the|and|after|before|of|on|in|to|for|with|about|over|following|that|which|by|from|at|as|financial|impact)\\b)';
+const STATEMENT_ACT = new RegExp(`\\b(?:issues?|issued|releases?|released|publish(?:es|ed)?|makes?|made|puts? out|delivers?|delivered) (?:(?:a|an|the|its|his|her|their) )?(?:${NOT_A_FILLER}[\\w'’-]+ ){0,4}(?:statements?|denials?|condemnations?)\\b`, 'i');
+function saidNotDone(text) {
+  const act = STATEMENT_ACT.exec(text);
+  if (act) return !DONE.test(text.slice(0, act.index));
+  return SAID.test(text) && !DONE.test(text);
+}
 
 // G16 (lane Q): the acting institution must be named. Only generic labels are flagged: "the government" (not "of X"),
 // bare "authorities" / "officials", and "the EU" / "the UN" with no named body after them ("the EU Commission",
@@ -73,7 +86,7 @@ function questionGate(t, ctx) {
   const lead = daysBetween(String(ctx.generatedAtDay).slice(0, 10), t.deadline);
   if (lead < MIN_LEAD_DAYS) return { action: 'drop', gate: 'G9', reason: `lead time ${lead}d is under ${MIN_LEAD_DAYS} days` };
   const text = String(t.text || '');
-  if (SAID.test(text) && !DONE.test(text)) return { action: 'drop', gate: 'G14', reason: 'said, not done (a statement is not an outcome)' };
+  if (saidNotDone(text)) return { action: 'drop', gate: 'G14', reason: 'said, not done (a statement is not an outcome)' };
   const tt = tokens(t.text);
   for (const s of ctx.snippets || []) {
     if (jaccard(tt, s) >= 0.6) return { action: 'drop', gate: 'G10', reason: 'restates already-reported news (criterion met at issue)' };
@@ -92,4 +105,4 @@ function questionGate(t, ctx) {
   return { action: 'keep', p, source };
 }
 
-module.exports = { SAID, DONE, qidFor, tokens, jaccard, parseP, questionGate, daysBetween };
+module.exports = { SAID, DONE, saidNotDone, qidFor, tokens, jaccard, parseP, questionGate, daysBetween };

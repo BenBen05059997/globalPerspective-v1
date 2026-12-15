@@ -22,7 +22,9 @@ const METHODOLOGY_VERSION = 1;
 //   1 = research briefing + forecast (two calls); 2 = single grounded call + G13;
 //   3 = outcomes (decision 0038): at most 3 events DONE per story, due 7-90 days, own p and source.
 //   4 = same outcomes, wording only: no statement verbs (says, announces, ...) in the outcome text, so G14 keeps more of them (2026-11-16).
-const PROMPT_VERSION = 4;
+//   5 = same outcomes, wording only: an event a wire report would state; no routine step that follows the story, no absence, no document
+//       or data-site figure; "commits to" and "issues a statement" named as statements (2026-12-15, with gates G17 and G18).
+const PROMPT_VERSION = 5;
 const HORIZON_DAYS = 90;
 const MAX_OUTCOMES = 3;
 

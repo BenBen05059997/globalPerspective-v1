@@ -32,8 +32,8 @@ test('the prompt asks for at most 3 outcomes, done not said, due 7-90 days, and 
   assert.doesNotMatch(p, /Optimistic|Pessimistic|Most Likely|"scenarios"|triggers per scenario/);
 });
 
-test('PROMPT_VERSION 4 and the horizon gate is 90 days', () => {
-  assert.equal(lib.PROMPT_VERSION, 4);
+test('PROMPT_VERSION 5 and the horizon gate is 90 days', () => {
+  assert.equal(lib.PROMPT_VERSION, 5);
   assert.equal(lib.HORIZON_DAYS, 90);
   assert.equal(lib.MAX_OUTCOMES, 3);
 });
@@ -58,6 +58,89 @@ test('said-not-done is dropped (G14); done verbs are kept, also next to an annou
   }
   const done = ['Parliament passes the port labour bill', 'Government imposes a back-to-work order on dockworkers', 'Chancellor announces and signs an emergency decree', 'Union ends the strike and signs a wage deal'];
   for (const text of done) assert.equal(keptTexts(run([out({ text })])).length, 1, text);
+});
+
+test('G14: "State" and "states" in a name are not the verb; "states that" is', () => {
+  // real outcomes G14 dropped on 2026-11-04 and 2026-12-10 because "States" / "State" matched the verb "states"
+  const names = [
+    'Roy Cooper is sworn in as United States Senator from North Carolina by the President of the Senate.',
+    'The North Carolina State Board of Elections certifies Roy Cooper as the winner of the 2026 Senate election.',
+    'The United States Treasury Department (OFAC) designates additional Myanmar military individuals or entities for sanctions',
+    'An Iranian court issues a new damages judgment against at least one Gulf state in the pending suits.',
+    'The US State Department removes Syria from the State Sponsors of Terrorism list.',
+  ];
+  for (const text of names) assert.equal(keptTexts(run([out({ text })])).length, 1, text);
+  for (const text of ['The ministry states that the strike is illegal', 'The port operator stated that talks had failed']) {
+    assert.equal(run([out({ text })]).capture.dropped[0].gate, 'G14', text);
+  }
+});
+
+test('G14: a statement as the act is dropped, with adjectives before the noun and action words inside what it says', () => {
+  // real questions that passed the gate (2026-10-03 .. 2026-12-07); all were statements
+  const statements = [
+    "NATO issues a formal statement condemning the strike during Merz's visit", // "formal" stood between "issues a" and "statement"
+    'The Israeli military issues a formal statement confirming the arrest and stating the reason for the detention.', // "arrest" is what the statement says
+    "Russia's Ministry of Defence issues a statement denying responsibility or claiming the vessel was a legitimate military target",
+    "Pakistan's military issues a public statement claiming the airstrikes killed at least 20 TTP militants",
+    'The Ministry of National Education and at least one national student union issue a joint statement announcing specific commitments on school infrastructure',
+    'The UN Human Rights Council publishes a formal report or statement condemning the expanded conscription',
+    'The UN Security Council issues a formal statement or resolution on Baidoa fighting that calls for a halt to the clashes',
+    'COP31 President-Designate from Turkey attends the Nadi pre-COP and publicly commits to prioritizing Loss and Damage Fund operationalization', // a pledge: "commits to" is a statement verb
+  ];
+  for (const text of statements) {
+    const r = run([out({ text })]);
+    assert.equal(keptTexts(r).length, 0, text);
+    assert.equal(r.capture.dropped[0].gate, 'G14', text);
+  }
+  const done = [
+    'The UN Security Council holds a formal meeting on the port and issues a presidential statement', // an action verb before the statement
+    'The Israeli military arrests the journalist and issues a formal statement',
+    'Hamburg port operator HHLA publishes its audited financial statements', // a document, not a statement
+    'The port authority issues a final environmental impact statement for the new terminal',
+    'Hamas releases the hostages after a statement by Qatar', // the statement is not what "releases" acts on
+    'NOAA issues another tsunami warning for the Alaska coast', // an official alert
+    "Bahrain's Ministry of Foreign Affairs formally lodges a complaint with the UN Security Council", // a filing is an act
+  ];
+  for (const text of done) assert.equal(keptTexts(run([out({ text })])).length, 1, text);
+});
+
+test('G17: p of 90 or more due within 14 days is dropped; a lower p or a later deadline is kept', () => {
+  // real: "Michael Whatley concedes the North Carolina Senate race to Roy Cooper." (p 90, due in 7 days, done 90 minutes before the draw)
+  const cases = [
+    [90, '2026-10-29', false], // 7 days
+    [96, '2026-11-05', false], // 14 days
+    [90, '2026-11-06', true], // 15 days
+    [89, '2026-10-29', true],
+    [93, '2026-12-01', true], // sure, but weeks away
+  ];
+  for (const [p, deadline, keep] of cases) {
+    const r = run([out({ p, deadline })]);
+    assert.equal(keptTexts(r).length, keep ? 1 : 0, `${p} ${deadline}`);
+    if (!keep) assert.equal(r.capture.dropped[0].gate, 'G17', `${p} ${deadline}`);
+  }
+});
+
+test('G18: the absence of something is dropped; an event with a "no" inside it is kept', () => {
+  // real questions (2026-10-02, 2026-10-05, 2026-11-13, 2026-12-14)
+  const absent = [
+    "Lai Ching-te's Double Ten speech contains no reference to Taiwan independence or 'two countries'",
+    'No consensus outcome document is adopted by the end of the Nadi pre-COP, with negotiations extended or abandoned',
+    'No arrests are made and the threats cease without further major incidents.',
+    'The US House and Senate both pass a final FY2027 NDAA conference text that includes no binding restriction on funds for military operations against Iran',
+  ];
+  for (const text of absent) {
+    const r = run([out({ text })]);
+    assert.equal(keptTexts(r).length, 0, text);
+    assert.equal(r.capture.dropped[0].gate, 'G18', text);
+  }
+  const events = [
+    'The Bundestag passes a no-confidence motion against the transport minister',
+    'No-confidence motion against the transport minister passes in the Bundestag',
+    'The Polish Sejm holds a vote on overriding the veto and the override fails to reach the required majority',
+    'The Senate of Canada passes Bill C-39 at third reading, with or without amendments',
+    'Putin appoints an acting governor of Murmansk Oblast who is not Andrei Chibis',
+  ];
+  for (const text of events) assert.equal(keptTexts(run([out({ text })])).length, 1, text);
 });
 
 test('outcome mode drops (never keeps as narrative) a missing p, a generic source and a restatement', () => {
@@ -174,4 +257,10 @@ test('the prompt carries one line for each new gate', () => {
   const p = draw.buildPredictionPrompt(topic, 'October 22, 2026', 2026, {}, TODAY);
   assert.match(p, /already reports as done/);
   assert.match(p, /Name the exact institution/);
+  assert.match(p, /pledges \/ commits to \/ issues a statement" is a statement/); // G14
+  assert.match(p, /Not a routine step that follows the story within hours or days/); // G17
+  assert.doesNotMatch(p, /90 or more|within 14 days/); // the numbers of G17 stay out of the prompt, so the model cannot write around them
+  assert.match(p, /an event a wire report would state by the deadline/); // G18, and what only the prompt can ask
+  assert.match(p, /Not the absence of something/);
+  assert.match(p, /not the existence or exact wording of a document or speech, and not a figure that only a data site publishes/);
 });

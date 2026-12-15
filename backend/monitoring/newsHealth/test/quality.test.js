@@ -15,7 +15,7 @@ const jsonl = (rows) => rows.map((r) => JSON.stringify(r)).join('\n') + '\n';
 const sit = (id, title, iso3, state = 'peak') => ({ id, verb_label: title, iso3_affected: iso3, state });
 const entry = (title, summary) => ({ title, topicId: `${title}-0`, ai: { summary } });
 const verdict = (o) => ({ qid: 'q', result: 'void', voidReason: 'record gap', reason: 'record gap', revision: 1, gapDays: [], ...o });
-const runFile = (o = {}) => JSON.stringify({ date: 'x', status: 'ok', inputs: { archiveDay: 'present' }, ...o });
+const runFile = (o = {}) => JSON.stringify({ date: 'x', status: 'ok', inputs: { archiveDay: 'present', rawDay: 'present' }, ...o });
 const mergeFile = (rules) => JSON.stringify({ at: `${DAY}T12:43:59Z`, merges: rules.map((rule) => ({ rule, isNew: true })) });
 
 /** A fake world with every run file present for the 14 closed days unless overridden. */
@@ -160,12 +160,15 @@ test('forecast voids: reads the day\'s verdict file; no file for the day is said
   assert.deepEqual({ status: r.status, fileAbsent: r.fileAbsent, voids: r.voids, source: r.source }, { status: 'ok', fileAbsent: true, voids: 0, source: `record/inbox/verdicts/${DAY}.jsonl` });
 });
 
-test('coverage gaps per day: the resolver\'s rule (run ok/partial and archive day present) over the 14 closed days', async () => {
+test('coverage gaps per day: the resolver\'s rule (run ok/partial, archive day and raw day present) over the 14 closed days', async () => {
   const files = world({
     'record/runs/2026-10-27.json': runFile({ status: 'failed' }),
     'record/runs/2026-10-30.json': runFile({ inputs: { archiveDay: 'missing' } }),
     'record/runs/2026-11-01.json': runFile({ status: 'partial' }),                           // partial with the archive is covered
     'record/runs/2026-10-31.json': runFile({ inputs: { archiveDay: { thin: 15 } } }),
+    'record/runs/2026-11-02.json': runFile({ inputs: { archiveDay: 'present', rawDay: 'missing' } }),   // the day's articles were not saved (0069)
+    'record/runs/2026-11-03.json': runFile({ inputs: { archiveDay: 'present', rawDay: { thin: 8 } } }),
+    'record/runs/2026-11-04.json': runFile({ inputs: { archiveDay: 'present' } }),                        // a Run that does not say
   });
   delete files['record/runs/2026-10-25.json'];                                              // no run file
   const r = await Q.coveragePart(aws(files), DAY, NOW);
@@ -173,7 +176,8 @@ test('coverage gaps per day: the resolver\'s rule (run ok/partial and archive da
   assert.equal(r.from, '2026-10-22');
   assert.equal(r.to, DAY);
   assert.equal(r.days, 14);
-  assert.deepEqual(r.gaps, [{ day: '2026-10-25', why: 'no run file' }, { day: '2026-10-27', why: 'run status failed' }, { day: '2026-10-30', why: 'archive day missing' }, { day: '2026-10-31', why: 'archive day thin:15' }]);
+  assert.deepEqual(r.gaps, [{ day: '2026-10-25', why: 'no run file' }, { day: '2026-10-27', why: 'run status failed' }, { day: '2026-10-30', why: 'archive day missing' }, { day: '2026-10-31', why: 'archive day thin:15' },
+    { day: '2026-11-02', why: 'raw day missing' }, { day: '2026-11-03', why: 'raw day thin:8' }, { day: '2026-11-04', why: 'raw day unknown' }]);
   assert.equal(r.source, 'record/runs/DAY.json');
 });
 

@@ -1,0 +1,107 @@
+{
+ "note": "Judge regression cases: real questions with the bundle the judge is shown, in the shape of the replay action (index.js), and the verdict the items support. Made with scripts/no-verdict-proof.js --replay from the record. test/judge-cases.test.js checks the prompt and the code rules without a model; the model itself is checked by sending items to replay.",
+ "cases": [
+  {
+   "name": "a date inside a named period: 29 November is late 2026",
+   "was": {
+    "verdict": "no",
+    "decidedBy": "deepseek-v4-pro",
+    "decidedAt": "2026-10-28",
+    "why": "The question asks for snap elections in late 2026 or early 2027, but the entry reports a snap election for November 29, 2026, which is not late 2026 or early 2027."
+   },
+   "expect": {
+    "verdict": "yes",
+    "eventIds": [
+     "1bbf437c56b50de90c969cc9d6454b780824167e",
+     "b36a007290ff37912b741d47494c4fb02724866f"
+    ],
+    "quote": "Calls Snap Election for November 29"
+   },
+   "item": {
+    "qid": "1663c3b79af0be700855",
+    "question": "Pedro Sánchez calls snap elections for late 2026 or early 2027",
+    "storyTitle": "Spanish PM Sánchez Loses Housing Crisis Vote After Eviction of 87-Year-Old Woman",
+    "issuedAt": "2026-10-02T20:25:59.423Z",
+    "deadline": "2026-10-12",
+    "resolutionSource": "Official decree published in the Boletín Oficial del Estado (BOE) or Reuters/AP wire report",
+    "bundle": {
+     "entries": [
+      {
+       "eventId": "a84c1e74fcfe07ed0a42e8ed5d697c701e46a216",
+       "title": "Protests Across Spain Demand Action on Housing Crisis After Eviction of 87-Year-Old Woman",
+       "summary": "",
+       "date": "2026-10-03",
+       "at": "2026-10-03T00:00:00.000Z",
+       "url": "https://www.bbc.co.uk/news/articles/cm2kej47095no?at_medium=RSS&amp;at_campaign=rss"
+      },
+      {
+       "eventId": "3ac2889c8727cd3023cd9c512f42f031ec7dd594",
+       "title": "Protests Across Spain Demand Action on Housing Crisis After Government Fails to Pass Emergency Legislation",
+       "summary": "",
+       "date": "2026-10-04",
+       "at": "2026-10-04T00:00:00.000Z",
+       "url": "https://www.aljazeera.com/news/2026/10/4/spain-protests-flare-after-housing-bill-rejected-will-it-cause-snap-poll?traffic_source=rss"
+      },
+      {
+       "eventId": "b4764d79712a8c754254ab2fb2fc9c52feb642fa",
+       "title": "Spain's Sánchez Considers Early Election After Housing Plan Rejected",
+       "summary": "",
+       "date": "2026-10-04",
+       "at": "2026-10-04T00:00:00.000Z",
+       "url": "https://www.euronews.com/2026/10/04/sanchez-in-talks-with-coalition-partners-on-reflection-day-will-he-call-elections-in-spain"
+      },
+      {
+       "eventId": "1bbf437c56b50de90c969cc9d6454b780824167e",
+       "title": "Spain's PM Sánchez Calls Snap Election for November 29 Amid Housing Crisis",
+       "summary": "",
+       "date": "2026-10-05",
+       "at": "2026-10-05T00:00:00.000Z",
+       "url": "https://www.aljazeera.com/video/newsfeed/2026/10/5/spain-calls-snap-election-amid-housing-crisis?traffic_source=rss"
+      },
+      {
+       "eventId": "b36a007290ff37912b741d47494c4fb02724866f",
+       "title": "Spain's PM Sánchez Calls Early Election for Nov 29 After Housing Crisis Defeat",
+       "summary": "",
+       "date": "2026-10-05",
+       "at": "2026-10-05T00:00:00.000Z",
+       "url": "https://www.npr.org/2026/10/05/nx-s1-5991404/spain-snap-elections"
+      },
+      {
+       "eventId": "6ae85aa16d6d700848f658e771ddd3062068f856",
+       "title": "Spain's Housing Crisis: Pensioner Maricarmen Dies After Eviction, Protests Continue",
+       "summary": "",
+       "date": "2026-10-08",
+       "at": "2026-10-08T00:00:00.000Z",
+       "url": "https://www.bbc.co.uk/news/articles/c3j4790elkx7o?at_medium=RSS&amp;at_campaign=rss"
+      },
+      {
+       "eventId": "fee6b73e4967c4909bbae9eb277d60366c5cdeb9",
+       "title": "Spanish Pensioner Maricarmen Abascal Dies After Eviction, Protests Continue",
+       "summary": "",
+       "date": "2026-10-08",
+       "at": "2026-10-08T00:00:00.000Z",
+       "url": "https://www.aljazeera.com/video/newsfeed/2026/10/8/death-of-87-year-old-sparks-furious-spain-housing-protests?traffic_source=rss"
+      },
+      {
+       "eventId": "76938e553fb85113690709f404a01f8cf4b474bb",
+       "title": "Spain's Housing Crisis: Pensioner Maricarmen Dies After Eviction, Protests Continue",
+       "summary": "",
+       "date": "2026-10-09",
+       "at": "2026-10-09T00:00:00.000Z",
+       "url": "https://www.aljazeera.com/news/2026/10/9/protests-debate-follow-death-of-maricarmen-87-spain-protest-symbol?traffic_source=rss"
+      },
+      {
+       "eventId": "34cec3f267effcff26c88c1849aa74a23b7b82b9",
+       "title": "Spanish PM Sánchez Launches Campaign with Housing as Key Theme",
+       "summary": "",
+       "date": "2026-10-10",
+       "at": "2026-10-10T00:00:00.000Z",
+       "url": "https://www.euronews.com/2026/10/10/spanish-pm-sanchez-launches-campaign-with-housing-as-key-theme"
+      }
+     ],
+     "complete": true
+    }
+   }
+  }
+ ]
+}

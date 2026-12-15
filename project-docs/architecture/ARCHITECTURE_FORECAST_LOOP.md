@@ -23,26 +23,38 @@ FORECAST LOOP  (weekly draw, nightly watch; one story = one thread)
 |  |           + open branches whose due date passed 3 days ago (GRACE_DAYS); oldest due first
 |  |           SAMPLED FIRST (operator decision 2026-11-04): every due or moved candidate of the pre-registered sample is checked
 |  |           first and never cut by the cap; the per-run cap applies to the other questions only (log: sampled, others, overflow)
-|  |           a moved story with no entry dated after the draw and not past due + 3 is skipped
+|  |           a moved story with no entry written since the draw and not past due + 3 is skipped; an article of another feed
+|  |           never makes a candidate
 |  +- cost   : zero model calls; this keeps the loop cheap
 |
-+- 3 GATHER   no model, no search                     [src/gather.js]
-|  +- evidence: the story's own `entry` facts dated after the draw day, up to due + 3 days, read from record/facts;
-|  |           nothing dated before the draw, no other story, no web search, no news API
-|  |           also counted: operator-assigned recovered articles (latest assignment per id), reassigned entries and the survivor of a
-|  |           merged story; a recovered article is a headline only and may support `yes`, but its silence never supports `no`
-|  +- coverage: record/runs/DAY.json for each day from the draw to the due day; a day without a Run of status ok|partial and
-|  |           archiveDay present, or with `inputs.lateWritten` (stories written after their slot, decision 0061), is a
-|  |           coverage gap (our outage is not silence in the world)
++- 3 GATHER   no model, no search                     [src/gather.js, src/pick.js]
+|  +- evidence: our own record only, read from record/facts, two parts (decision 0069):
+|  |           (a) the story's own `entry` facts published at or after the draw TIME (the draw day counts), up to due + 3 days;
+|  |               also operator-assigned recovered articles (latest assignment per id), reassigned entries and the survivor of a
+|  |               merged story; a recovered article is a headline only and may support `yes`, but its silence never supports `no`
+|  |           (b) the `article` facts of EVERY feed that share words with the question and its story title, from the day before
+|  |               the draw to due + 3 days: picked without a model (words weighted by rarity; at least 2 shared words and 25% of
+|  |               the weight). Nothing is cut: the first page holds the story's entries, the strongest 12 articles published
+|  |               since the draw and the strongest 4 from before it (marked "before issue"); every other candidate follows on
+|  |               pages of 16. An article that is a source of one of the story's entries is shown under that entry, not twice;
+|  |               copies of one wire story in other feeds come last
+|  |           no entry of another story, no web search, no news API
+|  +- coverage: record/runs/DAY.json for each day from the draw day to the due day; a day without a Run of status ok|partial with
+|  |           archiveDay and rawDay present (the day's articles were saved), or with `inputs.lateWritten` (stories written after
+|  |           their slot, decision 0061), is a coverage gap (our outage is not silence in the world)
 |
 +- 4 JUDGE    boxed model, never sees p               [src/draft.js, src/lib.js]
-|  +- yes  = a verbatim quote of at least 12 characters found by code in the title or summary of a cited entry, then a second
-|  |         independent pass (bundle in reverse order) also yes
-|  +- no   = only after due + 3 days, only on a complete bundle with no coverage gap; reads "not reported by DUE" (a claim about
-|  |         our coverage); zero entries after the draw and past due + 3 is a `no` by rule with no model call
+|  +- yes  = a verbatim quote of at least 12 characters found by code in the title or text of a cited item, then a second
+|  |         independent pass (bundle in reverse order) also yes; code refuses a yes that cites an item from before the draw
+|  +- no   = only after due + 3 days, only on a complete bundle with no coverage gap, and only when the judge has read EVERY
+|  |         page of the bundle and answered no to each (one call a page; the next page is read as long as the answer is no);
+|  |         reads "not reported by DUE" (a claim about our coverage); an EMPTY bundle (no entry of the story since the draw and no matching article of any feed) past
+|  |         due + 3 is a `no` by rule with no model call (`rule:no_entry_no_article`); any bundle with an item goes to the judge
 |  +- void = one of VOID_REASONS (ambiguous_criterion, source_unavailable, event_moot, duplicate, criterion_met_at_issue) or
-|  |         issued_before_method; criterion_met_at_issue applies at the draw gate only
-|  +- else not_yet: the branch stays open until the next trigger; at most 2 model calls per check; an unclear draft is
+|  |         issued_before_method; criterion_met_at_issue (already true at the draw) needs a verified quote and a second
+|  |         agreeing pass, like a yes (decision 0069)
+|  +- else not_yet: the branch stays open until the next trigger; 1 model call a page read, 2 for a page that answers yes
+|  |         or criterion_met_at_issue; an unclear draft is
 |  |         re-drafted after 5 days (REDRAFT_AFTER_DAYS) and the third unclear draft (MAX_UNCLEAR_DRAFTS, made at or after
 |  |         due + 3) writes void `unclear after 3 drafts`
 |  +- RECORD-GAP VOID (operator decision 2026-11-04): a draft blocked only by our own record gap (reason `coverage_gap`: bundle complete,
@@ -100,11 +112,15 @@ Shared in `shared/lib/branchWording.js`; never "not checked yet", never "DEAD".
 2. Dry run: `{action:'watch'}` lists tonight's candidates with no model and no writes; `dryRun:true` writes nothing.
 3. Shadow output goes to `record/shadow/` on a manual `shadow:true` invoke.
 4. Operator spot-check: ten random verdicts a week with quote and URL; disagreements are appended as corrections. The "not reported by" wording stays only while agreement holds (target at least 90% over two weeks).
-5. A judge benchmark (a gold set of about 100 questions with frozen evidence, scored by Cohen's kappa against the operator, false "happened" under 5%, rerun on every judge change) is the intended gate for judge prompt or model changes. It is not built: there is no `bench/` folder in the resolver, and the earlier gold material was lost with the old mailbox on 2026-10-25.
+5. A judge benchmark (a gold set of about 100 questions with frozen evidence, scored by Cohen's kappa against the operator, false "happened" under 5%, rerun on every judge change) is the intended gate for judge prompt or model changes. It is not built: there is no `bench/` folder in the resolver, and the earlier gold material was lost with the old mailbox on 2026-10-25. A first seed exists: `test/fixtures/judgeCases.json` holds real questions the judge got wrong, with the items it was shown, in the shape of the `replay` action (decision 0069).
+6. `scripts/no-verdict-proof.js` rebuilds the evidence bundle of every question whose first verdict was `no` from a local copy of the record and prints what the judge would be shown (no model, no writes).
 
 ## 6. Limits
-- `yes` and "not reported" depend on what our own feed carried. Silence in our feed is not proof the event did not happen; a late entry becomes a correction.
-- Another story may carry the outcome; only the weekly review's confirmed links catch that.
+- `yes` and "not reported" depend on what our own feeds carried. Silence in our feeds is not proof the event did not happen; a late entry becomes a correction. Since decision 0069 a `no` follows a look at the saved articles of all feeds, not only at the story's entries.
+- The look at all feeds finds articles by shared words. A report worded differently from the question is missed, and a question news never answers (a document published, the wording of a speech) still ends in `no`.
+- An entry whose earliest source was published before the draw is left out even when our run wrote it after the draw (its stored time is the source's, its title is ours). The matching feed articles are the cover for that.
+- Entries reach the judge as titles only: `payload.summary` is null on every entry fact (read 2026-12-15).
+- Another story's entries may carry the outcome; only the weekly review's confirmed links catch that.
 - A badly written outcome cannot be judged; draw quality is the largest lever.
 - The loop needs the pipeline to keep writing entries: while the model provider is down nothing can be judged `yes`.
 - Forecasts from before the question scheme (it starts 2026-09-30) have no question id and cannot be scored; they show on story pages as legacy branches. The 1,513 `PRED#` rows that no story could be found for are kept whole under `record/legacy/predictions/` (decision 0047).

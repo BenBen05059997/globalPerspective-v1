@@ -5,6 +5,8 @@
 //   tick    daily 10:30 UTC, idempotent: commit next weeks' seeds, draw every ended week, settle waiting drafts,
 //           then the nightly WATCH -> GATHER -> JUDGE -> RECORD pass (decision 0038), write a heartbeat.
 //           The only LLM calls are the judge's, for tonight's candidates (src/watch.js).
+//           The evidence is our own record: the story's entries since the draw and the matching articles of all feeds
+//           (src/gather.js, src/pick.js; decision 0069). No web search.
 //   draw    {weekId, dryRun}   reveal + draw one ended week (normally done by tick)
 //   draft   {limit, dryRun}    the same check pass on demand (cap = limit)
 //   correct {qid, verdict, reason, evidence?}  operator dispute: appends Q#<qid>/VERDICT#<n> (highest n wins)
@@ -228,31 +230,36 @@ async function watchSelect(deps, today, limit, out) {
   const questions = fromPreds;
   const known = new Set(questions.map((q) => q.qid));
   for (const g of groups.values()) if (g.sampled && !known.has(g.qid)) questions.push({ ...watch.questionFromSampled(g.sampled), qid: g.qid });
-  // GATHER's reader: the story's entry facts since each open question's draw (one read per facts day, shared)
+  // GATHER's reader: the entry and article facts since each open question's draw (one read per facts day, shared)
   const open = questions.filter((q) => !(groups.get(q.qid) || { verdicts: [] }).verdicts.length);
   const loaded = await gather.loadEntries(deps.facts, open, today);
   if (loaded.failed.size) out.errors.push(`watch: facts unreadable on ${loaded.failed.size} day(s), questions whose window holds them are not judged tonight (${[...loaded.failed.values()][0]})`);
   const moved = gather.movedThreads(loaded, today);
-  const bundles = new Map(open.map((q) => [q.qid, gather.buildBundle(q, loaded, today)]));
-  const sel = watch.selectCandidates({ questions, groups, moved, bundles, today, redraftAfterDays: REDRAFT_AFTER_DAYS, cap: limit });
+  const own = new Map(open.map((q) => [q.qid, gather.ownEntries(q, loaded, today)]));
+  const sel = watch.selectCandidates({ questions, groups, moved, own, today, redraftAfterDays: REDRAFT_AFTER_DAYS, cap: limit });
   out.watch = {
     questions: questions.length, movedThreads: moved.size, candidates: sel.candidates.length, total: sel.total, sampled: sel.sampled, others: sel.others, overflow: sel.overflow, unreadable: sel.unreadable,
     moved: sel.candidates.filter((c) => c.reason === 'moved').length, grace: sel.candidates.filter((c) => c.reason === 'grace').length,
   };
   console.log('watch', JSON.stringify(out.watch));
-  return { sel, groups };
+  return { sel, groups, loaded };
 }
 
-// GATHER + JUDGE + RECORD for tonight's candidates. The evidence bundle (own-story entries after the draw) rides along; the judge never sees p.
+// GATHER + JUDGE + RECORD for tonight's candidates. Each candidate's evidence bundle (the story's entries since the draw and the matching
+// articles of all feeds) is built here, for the candidates only; the judge never sees p.
 async function checkPass(deps, today, limit, dryRun, out) {
-  const { sel, groups } = await watchSelect(deps, today, limit, out);
+  const { sel, groups, loaded } = await watchSelect(deps, today, limit, out);
   out.dueForDraft = sel.candidates.length;
   if (dryRun) { out.wouldCheck = sel.candidates.map((c) => ({ qid: c.qid, deadline: c.deadline, reason: c.reason, sampled: c.sampled })); return; }
   const started = Date.now();
+  const outOfTime = () => Date.now() - started > (deps.budgetMs || CHECK_BUDGET_MS);
+  const skip = () => { out.skippedForTime = (out.skippedForTime || 0) + 1; };
   await mapWithConcurrency(sel.candidates, DRAFT_CONCURRENCY, async (c) => {
-    if (Date.now() - started > (deps.budgetMs || CHECK_BUDGET_MS)) { out.skippedForTime = (out.skippedForTime || 0) + 1; return; }
-    const { bundle, reason, sampled, ...q } = c;
-    const d = await draftQuestion({ ...q, bundle }, deps);
+    if (outOfTime()) return skip();
+    const { reason, sampled, ...q } = c;
+    const bundle = gather.buildBundle(q, loaded, today);
+    const d = await draftQuestion({ ...q, bundle }, { ...deps, outOfTime });
+    if (!d) return skip(); // out of time between two pages of the bundle: no draft row, the question is read again the next night
     const at = deps.now();
     const g = groups.get(q.qid) || { qid: q.qid, sampled: null, drafts: [], verdicts: [] };
     g.q = q;

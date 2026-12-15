@@ -65,10 +65,10 @@ test('a quote from today\'s entry summary is accepted and cited by eventId', asy
   assert.equal(rows(store, 'VERDICT')[0].evidence.eventId, 'ev-today');
 });
 
-test('the judge is shown only entries dated after the draw, of its own thread', async () => {
-  const store = fakeStore([PRED]); // issued 2026-10-20
+test('the judge is shown only entries written since the draw, of its own thread', async () => {
+  const store = fakeStore([PRED]); // issued 2026-10-20 at 05:00 UTC
   const facts = fakeFacts({
-    '2026-10-20': [entryFact('tA', '2026-10-20', { payload: { title: 'ON DRAW DAY', summary: 'x' } })],
+    '2026-10-20': [entryFact('tA', '2026-10-20', { at: '2026-10-20T04:00:00.000Z', payload: { title: 'ON DRAW DAY, EARLIER', summary: 'x' } }), entryFact('tA', '2026-10-20', { at: '2026-10-20T09:00:00.000Z', payload: { title: 'DRAW DAY AFTER THE DRAW', summary: 'x' } })],
     '2026-10-19': [entryFact('tA', '2026-10-19', { payload: { title: 'BEFORE THE DRAW', summary: 'x' } })],
     '2026-11-05': [entryFact('tA', '2026-11-05', { payload: { title: 'OWN LATER ENTRY', summary: 'x' } }), entryFact('tB', '2026-11-05', { payload: { title: 'OTHER THREAD', summary: 'x' } })],
     [TODAY]: [entryFact('tA', TODAY)],
@@ -77,7 +77,8 @@ test('the judge is shown only entries dated after the draw, of its own thread', 
   await run({ action: 'tick' }, deps(store, async (p) => { prompts.push(p); return { verdict: 'not_yet' }; }, { facts }));
   assert.equal(prompts.length, 1);
   assert.match(prompts[0], /OWN LATER ENTRY/);
-  assert.doesNotMatch(prompts[0], /ON DRAW DAY|BEFORE THE DRAW|OTHER THREAD/);
+  assert.match(prompts[0], /DRAW DAY AFTER THE DRAW/);
+  assert.doesNotMatch(prompts[0], /ON DRAW DAY, EARLIER|BEFORE THE DRAW|OTHER THREAD/);
 });
 
 test('no before due + 3 days: not_yet, the question stays open', async () => {

@@ -142,13 +142,15 @@ async function voidsPart(aws, day) {
   return { status: 'ok', source, day, fileAbsent: false, unparsed, ...countVoids(rows) };
 }
 
-/** The resolver's own rule: a day covers a window only with a run file of status ok or partial whose archiveDay is present. */
+/** The resolver's own rule (gather.js runGap): a day covers a window only with a run file of status ok or partial whose archiveDay and rawDay are present. */
 function coverageOf(run) {
   if (!run) return 'no run file';
   if (!['ok', 'partial'].includes(run.status)) return `run status ${run.status || 'missing'}`;
   const a = run.inputs && run.inputs.archiveDay;     // 'present' | 'missing' | { thin: n } (newsStoryRecord: fewer than THIN_ENTRIES entries)
   if (a !== 'present') return `archive day ${a && typeof a === 'object' ? `thin:${a.thin}` : a || 'unknown'}`;
   if (run.inputs && run.inputs.lateWritten) return 'stories written late';   // decision 0061: the resolver counts the day as a gap
+  const raw = run.inputs.rawDay;                     // decision 0069: the day's articles are part of the evidence, so a day without them is a gap
+  if (raw !== 'present') return `raw day ${raw && typeof raw === 'object' ? `thin:${raw.thin}` : raw || 'unknown'}`;
   return null;
 }
 

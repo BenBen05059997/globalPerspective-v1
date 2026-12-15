@@ -40,7 +40,7 @@ Not built: Google Analytics pull, Search Console pull (nothing pulls it), PostHo
 - Duplicates and merges: open situations in `world/latest.json` with the same normalised title and country set; merge files `situations/merges/YYYY/MM/DD/HH/HHMM.json` for the day.
 - Summaries that describe their sources: one regex (`QUALITY.selfReference`) over `ai.summary` of the day's entries; count, phrases, up to 5 examples.
 - Pins outside their country: `not_available`. `newsSituationIngest` moves such centroids silently and logs no count. Missing: one counter in its result line.
-- Forecast voids by reason (record gap first) from `record/inbox/verdicts/DAY.jsonl`; coverage gaps over 14 closed days from `record/runs/DAY.json` (`thin:N`, a missing run, and a Run with `inputs.lateWritten` are gaps).
+- Forecast voids by reason (record gap first) from `record/inbox/verdicts/DAY.jsonl`; coverage gaps over 14 closed days from `record/runs/DAY.json` (`thin:N`, a missing run, a Run with `inputs.lateWritten`, and a day whose articles were not saved, `inputs.rawDay` not `present`, are gaps: the resolver's rule, decision 0069).
 - Source audit: the last `newsSourceAudit` run's `[audit]` lines from its log group (Logs Insights, 7 days; the run is Mon, Wed, Fri): checked, drifted, errors, single-source. `deadOutlets` is `not_available`: the audit records no unreachable outlet.
 - Client errors: `GlobalPerspectiveClientErrors`, projected scan (`day`, `count`, `sampleUrl`), per page family, the day against the median of the 14 days before. A row's page is the first hit's URL, so the page split is approximate and the panel says so.
 

@@ -4,8 +4,9 @@
 //   - the story moved: a new `entry` fact for its threadId in yesterday's or today's record/facts file (read by
 //     gather.loadEntries), or
 //   - the branch is old: its due date passed GRACE_DAYS ago (the first day a `no` is allowed).
-// A moved branch whose story has no entry dated after the forecast's draw (and is not yet past due + GRACE_DAYS)
-// is skipped: there is nothing to judge.
+// A moved branch whose story has no entry written since the forecast's draw (and is not yet past due + GRACE_DAYS)
+// is skipped: there is nothing to judge. The articles of other feeds never make a candidate: they are read when a
+// candidate is judged (gather.buildBundle).
 // Nothing else is checked. Oldest due first. The pre-registered sample (Q#/SAMPLED rows) goes first and is never cut by the cap
 // (operator decision 2026-11-04); the cap applies to the other questions, whose overflow is logged.
 
@@ -46,11 +47,11 @@ const draftDay = (d) => String(d.SK).slice(6, 16);
  * Pick tonight's candidates. groups: Map(qid -> {sampled, drafts, verdicts}) from the Q# rows.
  * A question with a verdict row is never a candidate. A question already checked today is skipped; one whose
  * only reason is its age is re-checked only after redraftAfterDays (the old 5-day rule).
- * moved = Set of threadIds with a new entry fact; bundles = Map(qid -> gather.buildBundle result).
+ * moved = Set of threadIds with a new entry fact; own = Map(qid -> gather.ownEntries result).
  * Sampled candidates are all kept, first (oldest deadline first); `cap` limits the unsampled ones (same order); overflow counts only those.
- * -> { candidates:[{...question, reason:'moved'|'grace', bundle, sampled}], total, sampled, others, overflow, unreadable }
+ * -> { candidates:[{...question, reason:'moved'|'grace', sampled}], total, sampled, others, overflow, unreadable }
  */
-function selectCandidates({ questions, groups, moved, bundles = new Map(), today, redraftAfterDays, cap = MAX_CANDIDATES }) {
+function selectCandidates({ questions, groups, moved, own = new Map(), today, redraftAfterDays, cap = MAX_CANDIDATES }) {
   const cutoff = lib.addDays(today, -redraftAfterDays);
   const picked = [];
   let unreadable = 0;
@@ -63,10 +64,10 @@ function selectCandidates({ questions, groups, moved, bundles = new Map(), today
     const days = (g ? g.drafts : []).map(draftDay);
     if (days.includes(today)) continue;
     if (!isMoved && days.some((d) => d > cutoff)) continue;
-    const bundle = bundles.get(q.qid) || { entries: [], complete: false, failed: false };
-    if (!isOld && !bundle.entries.length) continue; // moved, but nothing of the story after the draw: nothing to judge yet
-    if (bundle.failed) { unreadable++; continue; } // a facts day in its window was unreadable: not judged on a partial bundle
-    picked.push({ ...q, reason: isMoved ? 'moved' : 'grace', bundle, sampled: Boolean(g && g.sampled) });
+    const mine = own.get(q.qid) || { entries: [], failed: false };
+    if (!isOld && !mine.entries.length) continue; // moved, but nothing of the story since the draw: nothing to judge yet
+    if (mine.failed) { unreadable++; continue; } // a facts day in its window was unreadable: not judged on a partial bundle
+    picked.push({ ...q, reason: isMoved ? 'moved' : 'grace', sampled: Boolean(g && g.sampled) });
   }
   picked.sort((a, b) => String(a.deadline).localeCompare(String(b.deadline)) || String(a.qid).localeCompare(String(b.qid)));
   const sampled = picked.filter((c) => c.sampled);

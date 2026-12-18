@@ -139,6 +139,7 @@ async function backupObject(s3, out, key, kind) {
   else { const { lines } = await s3.getLines(key); text = lines.length ? `${lines.map((l) => JSON.stringify(l)).join('\n')}\n` : ''; }
   if (!text) return { key, existed: false };
   const file = path.join(out, 'backup', key);
+  if (fs.existsSync(file)) return { key, existed: true, file };
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, text);
@@ -158,7 +159,12 @@ async function writeOut(v, deps) {
   const bucket = v.bucket || process.env.WORLD_BUCKET;
   if (!bucket && !deps.s3json) throw new Error('--write needs --bucket or WORLD_BUCKET');
   const files = fs.readdirSync(path.join(out, 'entries')).filter((f) => f.endsWith('.jsonl')).sort();
-  const plan = files.map((f) => ({ day: f.slice(0, -6), lines: readJsonl(path.join(out, 'entries', f)) }));
+  let plan = files.map((f) => ({ day: f.slice(0, -6), lines: readJsonl(path.join(out, 'entries', f)) }));
+  if (v.day) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v.day)) throw new Error(`bad --day ${v.day} (expected YYYY-MM-DD)`);
+    plan = plan.filter((p) => p.day === v.day);
+    if (!plan.length) throw new Error(`${v.day}: no generated entries file for this day`);
+  }
   for (const { day, lines } of plan) {
     if (!slotDays.has(day)) throw new Error(`${day}: not the day of a generated slot`);
     // index/today.json reads the inbox files of the last two UTC days and shows entries archived within 24 h of the newest write: the file of UTC yesterday or today must stay untouched
@@ -168,7 +174,9 @@ async function writeOut(v, deps) {
       if (hasForecast(l)) throw new Error(`${day}: a line carries a forecast (${l.inboxId})`);
     }
   }
-  const noteLines = readJsonl(path.join(out, OUT_FILES.notes));
+  const allNoteLines = readJsonl(path.join(out, OUT_FILES.notes));
+  const dayRunIds = v.day ? new Set(manifest.slots.filter((s) => s.ok && dayOf(s.slot) === v.day).map((s) => `gen-late-${Date.parse(s.slot)}`)) : null;
+  const noteLines = dayRunIds ? allNoteLines.filter((n) => n.producer && dayRunIds.has(n.producer.runId)) : allNoteLines;
   for (const n of noteLines) if (n.subtype !== 'entry' || n.part === 'prediction') throw new Error(`notes: ${n.noteId} is not a summary or cause note`);
   const s3 = deps.s3json || loadS3(bucket);
   // a second generate run has other inboxIds: refuse when the target already holds late lines of the same slot that are not these
@@ -202,11 +210,12 @@ export async function main(argv = process.argv.slice(2), injected = {}) {
       'data-dir': { type: 'string' }, out: { type: 'string', default: 'recovery-late-out' }, slots: { type: 'string' }, limit: { type: 'string', default: String(LIMIT) },
       model: { type: 'string', default: MODEL }, 'max-tokens': { type: 'string', default: AGENT_MAX_TOKENS }, cap: { type: 'string', default: '5' },
       'key-file': { type: 'string', default: path.join(os.homedir(), '.gp-anthropic-key.txt') },
-      write: { type: 'boolean', default: false }, shadow: { type: 'boolean', default: false }, bucket: { type: 'string' },
+      write: { type: 'boolean', default: false }, shadow: { type: 'boolean', default: false }, bucket: { type: 'string' }, day: { type: 'string' },
     },
   });
   const now = injected.now || (() => new Date().toISOString());
   if (v.write) return writeOut(v, { now, s3json: injected.s3json });
+  if (v.day) throw new Error('--day is only for --write (use --slots for generate)');
   let chat = injected.chat;
   let resolveProvider = injected.resolveProvider;
   if (!chat) {

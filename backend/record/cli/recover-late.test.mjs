@@ -359,3 +359,23 @@ test('write mode refuses a second generate run for slots already written, and an
     await assert.rejects(() => main(['--write', '--out', out], { s3json: fakeS3().s3json, now: () => '2026-11-18T00:00:00.000Z' }), /carries a forecast/, JSON.stringify(bad));
   }
 });
+
+test('write mode with --day writes only that day and its notes, skips other days, and keeps all guards', async () => {
+  const { out } = await generated();
+  const w = fakeS3();
+  const lines = (k) => w.objs.get(k).body.trim().split('\n').map((l) => JSON.parse(l));
+  // on 2026-11-16 UTC, 2026-11-15 is still refused, but --day 2026-11-14 writes only 11-14 and its 6 notes
+  await assert.rejects(() => main(['--write', '--out', out, '--day', '2026-11-15'], { s3json: w.s3json, now: () => '2026-11-16T20:00:00.000Z' }), /2026-11-15: refusing/);
+  await assert.rejects(() => main(['--write', '--out', out, '--day', '2026-11-13'], { s3json: w.s3json, now: () => '2026-11-16T20:00:00.000Z' }), /no generated entries file/);
+  const r14 = await quietRun(['--write', '--out', out, '--day', '2026-11-14'], { s3json: w.s3json, now: () => '2026-11-16T20:00:00.000Z' });
+  assert.equal(r14.code, 0);
+  assert.deepEqual([...w.objs.keys()].sort(), ['record/inbox/entries/2026-11-14.jsonl', 'record/notes/entry/2026-11-17.jsonl', 'record/notes/entry/manifest.json']);
+  assert.equal(lines('record/inbox/entries/2026-11-14.jsonl').length, 3);
+  assert.equal(lines('record/notes/entry/2026-11-17.jsonl').length, 6);
+  assert.ok(lines('record/notes/entry/2026-11-17.jsonl').every((n) => n.producer.runId === `gen-late-${Date.parse(S1)}`));
+  // on 2026-11-17 UTC, --day 2026-11-15 writes 11-15 and appends its 18 notes (24 total)
+  const r15 = await quietRun(['--write', '--out', out, '--day', '2026-11-15'], { s3json: w.s3json, now: () => '2026-11-17T00:00:00.000Z' });
+  assert.equal(r15.code, 0);
+  assert.equal(lines('record/inbox/entries/2026-11-15.jsonl').length, 9);
+  assert.equal(lines('record/notes/entry/2026-11-17.jsonl').length, 24);
+});

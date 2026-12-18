@@ -33,6 +33,7 @@ const require = createRequire(import.meta.url);
 const { makeS3Json } = require('../../shared/src/s3json.js');
 const notesLib = require('../../shared/src/notes.js');
 const prices = require('../../monitoring/newsHealth/src/prices.json');
+const { FOLLOWED_DAYS } = require('../../pipeline/newsInvokeGemini/src/selection.js');
 
 const MODEL = 'anthropic:claude-sonnet-5-5'; // the live GROK_MODEL of newsIngest and newsAgent (read 2026-11-17)
 const AGENT_MAX_TOKENS = '1500'; // the live newsAgent MAX_TOKENS (decision 0060)
@@ -89,7 +90,7 @@ async function generate(v, deps0) {
       if (!Number.isFinite(slotMs)) throw new Error(`bad slot ${slot}`);
       const articleLines = [];
       for (let i = 3; i >= 0; i--) articleLines.push(...await reader.lines('articles', addDays(dayOf(slot), -i)));
-      for (let i = 8; i >= 0; i--) { const d = addDays(dayOf(slot), -i); if (!(d in liveByDay)) liveByDay[d] = await reader.lines('entries', d); }
+      for (let i = FOLLOWED_DAYS; i >= 0; i--) { const d = addDays(dayOf(slot), -i); if (!(d in liveByDay)) liveByDay[d] = await reader.lines('entries', d); }
       console.log(`\n== ${slot}: ${articleLines.length} saved article lines`);
       const r = await replaySlot({
         slot, articleLines, liveByDay, replayed, deps: { call: meter.call, now: deps.now },

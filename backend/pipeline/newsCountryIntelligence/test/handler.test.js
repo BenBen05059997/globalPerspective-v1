@@ -421,8 +421,9 @@ test('the editorial block reaches the model prompt: operator facts for Iran, aut
     const prompts = llm.calls.map((c) => c.user);
     const japan = prompts.find((u) => /Country: Japan/.test(u));
     const iran = prompts.find((u) => /Country: Iran/.test(u));
-    assert.match(japan, /EDITORIAL CONTEXT for Japan/);
-    assert.match(japan, /▸ Current leadership: Sanae Example/);
+    assert.match(japan, /REFERENCE CONTEXT for Japan \(auto-fetched from Wikidata \/ ACLED, not operator-verified\)/);
+    assert.doesNotMatch(japan, /OPERATOR-VERIFIED/);
+    assert.match(japan, /▸ Current leadership \(Wikidata\): Sanae Example/);
     assert.match(iran, /EDITORIAL CONTEXT for Iran .*\(last reviewed 2026-04-18 by operator\)/);
     assert.match(iran, /Iran-Israel War \(started 2026-02-28\)/);
   });

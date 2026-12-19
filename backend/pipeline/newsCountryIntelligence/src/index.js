@@ -12,12 +12,26 @@ const { resolveIso3 } = require('./_shared/resolveIso3');
 const NR = require('./_shared/noteReads');
 const { normalizeDimensions, deriveRisk, clampScore, tierFromScore } = require('./_shared/riskDimensions');
 
-let EDITORIAL_FACTS = {};
+let RAW_EDITORIAL_FACTS = {};
 try {
-  EDITORIAL_FACTS = require('./country_facts.json');
+  RAW_EDITORIAL_FACTS = require('./country_facts.json');
 } catch (err) {
   console.warn('country_facts.json not found — editorial context disabled');
 }
+// Per-run merged facts (verified operator entries + auto-fetched Wikidata/ACLED). Reset per invocation so warm
+// containers never carry stale auto-loaded fields across runs, and unverified JSON entries never enter.
+function verifiedEditorial(countryName) {
+  const entry = RAW_EDITORIAL_FACTS[countryName];
+  return entry && typeof entry === 'object' && entry.verified === true ? entry : null;
+}
+let EDITORIAL_FACTS = {};
+function resetEditorialFacts() {
+  EDITORIAL_FACTS = {};
+  for (const [k, v] of Object.entries(RAW_EDITORIAL_FACTS)) {
+    if (v && typeof v === 'object' && v.verified === true) EDITORIAL_FACTS[k] = { ...v };
+  }
+}
+resetEditorialFacts();
 
 const REGION = process.env.AWS_REGION || 'ap-northeast-1';
 const GROK_MODEL = process.env.GROK_MODEL || 'deepseek-v4-pro'; // fallback only; the env sets the live model
@@ -88,6 +102,7 @@ const iso3Of = (name) => { const r = resolveIso3(name); return r && r.iso3; };
 
 exports.handler = async (event = {}) => {
   RUN_ID = new Date().toISOString();
+  resetEditorialFacts();
   src.reset(); // a run reads the notes as its previous run left them
   const dryRun = Boolean(event && event.dryRun);
   console.log(`Country intelligence started${dryRun ? ' (DRY RUN: no LLM, no writes)' : ''}`);
@@ -349,50 +364,69 @@ async function loadAndMergeDDBFacts(countryName) {
       return row ? { PK: `FACTS#${countryName}`, SK: 'COUNTRY_FACTS', ...row } : null;
     });
     if (!record) return;
-    const existing = EDITORIAL_FACTS[countryName] || {};
-    EDITORIAL_FACTS[countryName] = {
+    const verified = verifiedEditorial(countryName);
+    const merged = {
       currentLeadership: record.leadershipString,
       _autoSource: 'wikidata',
       _autoUpdatedAt: record.lastUpdatedAt,
-      ...existing, // JSON fields win if set
+      ...(verified || {}), // only operator-verified JSON fields win
     };
-    if (record.acledData && !existing.activeConflicts?.length) {
+    if (record.acledData && !(verified && Array.isArray(verified.activeConflicts) && verified.activeConflicts.length)) {
       const acled = record.acledData;
-      EDITORIAL_FACTS[countryName]._acledSummary =
+      merged._acledSummary =
         `${acled.eventCount30d} conflict events in past 30 days (ACLED, as of ${acled.retrievedAt?.slice(0, 10) || '?'}). Latest: ${acled.latestEventSummary}`;
     }
+    EDITORIAL_FACTS[countryName] = merged;
   } catch (e) {
     console.warn(`DDB facts load failed for ${countryName}:`, e.message);
   }
 }
 
-// Operator-verified facts — highest authority. Supplemented by Wikidata auto-facts from DDB.
+// Operator-verified facts (only entries with verified: true) are kept separate from auto-fetched Wikidata/ACLED data
+// so unverified or automated facts are never labelled "OPERATOR-VERIFIED, HIGHEST AUTHORITY".
 function buildEditorialBlock(countryName) {
-  const facts = EDITORIAL_FACTS[countryName];
-  if (!facts || typeof facts !== 'object') return '';
-  if (!facts.currentLeadership && !Array.isArray(facts.activeConflicts)) return '';
+  const verified = verifiedEditorial(countryName);
+  const merged = EDITORIAL_FACTS[countryName];
+  const blocks = [];
 
-  const lines = [];
-  if (facts.currentLeadership) lines.push(`▸ Current leadership: ${facts.currentLeadership}`);
-  if (facts.government) lines.push(`▸ Government: ${facts.government}`);
-  if (Array.isArray(facts.activeConflicts) && facts.activeConflicts.length) {
-    lines.push(`▸ Active conflicts:`);
-    facts.activeConflicts.forEach(c => {
-      lines.push(`    - ${c.name} (started ${c.startDate})`);
-      if (c.trigger) lines.push(`      Trigger: ${c.trigger}`);
-      if (c.currentStatus) lines.push(`      Current status: ${c.currentStatus}`);
-    });
-  }
-  if (facts._acledSummary) lines.push(`▸ Conflict activity (auto): ${facts._acledSummary}`);
-
-  if (!lines.length) return '';
-
-  const stamp = facts.lastUpdated ? ` (last reviewed ${facts.lastUpdated} by operator)` : '';
-  return `\n=== EDITORIAL CONTEXT for ${countryName}${stamp} — OPERATOR-VERIFIED, HIGHEST AUTHORITY ===
+  if (verified) {
+    const vLines = [];
+    if (verified.currentLeadership) vLines.push(`▸ Current leadership: ${verified.currentLeadership}`);
+    if (verified.government) vLines.push(`▸ Government: ${verified.government}`);
+    if (Array.isArray(verified.activeConflicts) && verified.activeConflicts.length) {
+      vLines.push(`▸ Active conflicts:`);
+      verified.activeConflicts.forEach(c => {
+        vLines.push(`    - ${c.name} (started ${c.startDate})`);
+        if (c.trigger) vLines.push(`      Trigger: ${c.trigger}`);
+        if (c.currentStatus) vLines.push(`      Current status: ${c.currentStatus}`);
+      });
+    }
+    if (vLines.length) {
+      const stamp = verified.lastUpdated ? ` (last reviewed ${verified.lastUpdated} by operator)` : '';
+      blocks.push(`\n=== EDITORIAL CONTEXT for ${countryName}${stamp} — OPERATOR-VERIFIED, HIGHEST AUTHORITY ===
 These are facts verified by the platform operator. They override the archive if contradicted. Use the names, dates, and triggers below as the canonical reference.
 
-${lines.join('\n')}
-`;
+${vLines.join('\n')}
+`);
+    }
+  }
+
+  if (merged && typeof merged === 'object') {
+    const aLines = [];
+    if (merged._autoSource && merged.currentLeadership && !(verified && verified.currentLeadership)) {
+      aLines.push(`▸ Current leadership (Wikidata): ${merged.currentLeadership}`);
+    }
+    if (merged._acledSummary) aLines.push(`▸ Conflict activity (ACLED): ${merged._acledSummary}`);
+    if (aLines.length) {
+      blocks.push(`\n=== REFERENCE CONTEXT for ${countryName} (auto-fetched from Wikidata / ACLED, not operator-verified) ===
+Automated reference data (not manually verified by the operator). Prefer current archive reports if they show a newer change.
+
+${aLines.join('\n')}
+`);
+    }
+  }
+
+  return blocks.join('');
 }
 
 async function generateCountryIntelligence(country) {
@@ -581,4 +615,4 @@ async function invokeGrok(prompt, item) {
   return { modelId: r.model, content: r.content, latencyMs: r.latencyMs };
 }
 
-exports.reads = { loadThreadAnalyses, readExisting, buildDriftBlock, loadAndMergeDDBFacts, editorialFacts: () => EDITORIAL_FACTS }; // for tests (NOTES_READS)
+exports.reads = { loadThreadAnalyses, readExisting, buildDriftBlock, loadAndMergeDDBFacts, buildEditorialBlock, resetEditorialFacts, editorialFacts: () => EDITORIAL_FACTS }; // for tests

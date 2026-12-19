@@ -103,6 +103,11 @@ test('X1: precision is exact with publishedAt, day (fetch day) without it or whe
     const f = inboxArticleFact(rawArticle(o), 'r');
     assert.deepEqual([f.precision, f.at], ['day', '2026-10-20T00:00:00.000Z'], JSON.stringify(o));
   }
+  const gdelt = inboxArticleFact(rawArticle({
+    publishedAt: '2026-10-14T15:30:00.000Z', fetchedAt: '2026-10-25T09:00:00.000Z',
+    recoveredAt: '2026-10-25T09:00:00.000Z', recoveredFrom: 'gdelt-gkg', precision: 'day',
+  }), 'r');
+  assert.deepEqual([gdelt.precision, gdelt.at, gdelt.date], ['day', '2026-10-14T00:00:00.000Z', '2026-10-14']);
   for (const o of [{url: ''}, {url: 'ftp://x.test/a', canonicalUrl: null}, {title: ''}, {fetchedAt: 'nope'}]) assert.throws(() => inboxArticleFact(rawArticle(o), 'r'), /inbox article/, JSON.stringify(o));
   assert.throws(() => inboxArticleFact(null, 'r'), /inbox article/);
 });

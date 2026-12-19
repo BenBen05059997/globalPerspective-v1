@@ -251,10 +251,12 @@ function inboxArticleFact(line, runId) {
   const fetched = isoOrNull(l.fetchedAt);
   if (!fetched) throw new Error(`facts: inbox article ${canonicalUrl} needs a valid fetchedAt`);
   const published = isoOrNull(l.publishedAt);
-  const exact = published && Date.parse(published) <= Date.parse(fetched) ? published : null;
+  const usablePublished = published && Date.parse(published) <= Date.parse(fetched) ? published : null;
+  const exact = l.precision !== 'day' ? usablePublished : null;
+  const dayStart = `${(usablePublished || fetched).slice(0, 10)}T00:00:00.000Z`;
   const sourceKey = `inbox:articles/${canonicalUrl}`;
   return makeFact({
-    kind: 'article', eventId: R.sha1(`article${canonicalUrl}`), sourceKey, at: exact || `${fetched.slice(0, 10)}T00:00:00.000Z`, precision: exact ? 'exact' : 'day', threadId: null,
+    kind: 'article', eventId: R.sha1(`article${canonicalUrl}`), sourceKey, at: exact || dayStart, precision: exact ? 'exact' : 'day', threadId: null,
     sourceIds: [R.sourceIdOf(canonicalUrl)], sourceRow: {store: 'record', key: sourceKey}, runId,
     payload: {url: l.url, canonicalUrl, title: l.title, outlet: l.outlet ?? null, feed: l.feed ?? null, snippet: l.snippet ?? null, lang: l.lang ?? null, recoveredAt: isoOrNull(l.recoveredAt), recoveredFrom: l.recoveredFrom ?? null},
   });

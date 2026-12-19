@@ -9,7 +9,7 @@ Solo developer; no CI by design.
 ## Facts come from code and live AWS, never from docs
 Docs go stale; check the source of truth yourself before acting or reporting:
 - Lambdas, env, runtimes: `aws lambda list-functions` / `get-function-configuration` (provider and
-  model = live env, not variable names: `GROK_*`/`XAI_*` hold DeepSeek).
+  model = live env value prefix on `*_MODEL`, e.g. `anthropic:claude-*`; variable names like `GROK_*`/`XAI_*` are legacy).
 - Schedules: `aws events list-rules` + `aws scheduler list-schedules`.
 - Routes: `src/app/App.jsx`. Features: `ls src/features`. Deployed frontend: the served bundle hash.
 - Deployed Lambda zips can differ from the repo (`newsAnalyze` especially: the repo carries parked
@@ -29,7 +29,7 @@ Docs are for design intent and navigation: `project-docs/START_HERE.md` (map + w
 
 ## Verify
 - `cd global-perspectives-starter/frontend && npm run verify` (pre-push runs it when frontend changed;
-  pre-commit runs the `quality/check_*.mjs` style ratchets).
+  pre-commit runs offline style/boot ratchets on frontend commits and `check_docs`/`check_links`/`check-shared-sync` on doc/backend commits; run `quality/check_aws_inventory.mjs` on demand when `scripts/functions.json` or live AWS changes).
 - UI changes: click every touched control in a browser before calling it done; if you can't, say so.
 
 ## Docs

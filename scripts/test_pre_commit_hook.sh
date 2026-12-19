@@ -30,6 +30,15 @@ cat > "$WORK/quality/check_stub.mjs" <<'EOF'
 import fs from 'node:fs';
 if (fs.existsSync(new URL('./.ratchet-fail', import.meta.url))) { console.log('stub ratchet: rise'); process.exit(1); }
 EOF
+# Stub live-AWS check: must NEVER run on frontend commits.
+cat > "$WORK/quality/check_aws_inventory.mjs" <<'EOF'
+console.log('aws inventory should not run in pre-commit'); process.exit(2);
+EOF
+# Stub doc check: runs on backend/doc commits, not frontend source commits.
+cat > "$WORK/quality/check_docs.mjs" <<'EOF'
+import fs from 'node:fs';
+if (fs.existsSync(new URL('./.docs-fail', import.meta.url))) { console.log('docs check: broken'); process.exit(1); }
+EOF
 echo "seed" > "$WORK/README.md"
 echo "# Changes" > "$WORK/CHANGES.md"
 g add -A && g commit -q -m "seed" --no-verify
@@ -70,6 +79,17 @@ echo ".a{}" > "$WORK/global-perspectives-starter/frontend/src/features/foo/a.css
 g add global-perspectives-starter/frontend/src/features/foo/a.css
 if commit_ok "css with rise"; then fail "(f) CSS change should run the ratchets"; else pass "(f) CSS change runs the ratchets"; fi
 g reset -q; rm -f "$WORK/quality/.ratchet-fail"
+
+# (g) backend/doc commits run check_docs.mjs (and never check_aws_inventory.mjs)
+touch "$WORK/quality/.docs-fail"
+mkdir -p "$WORK/project-docs"
+echo "# Doc" > "$WORK/project-docs/START_HERE.md"
+g add project-docs/START_HERE.md
+if commit_ok "doc with broken check"; then fail "(g) doc change should run check_docs.mjs"; else
+  grep -q "docs check: broken" "$WORK/.log" && pass "(g) doc change runs check_docs.mjs and prints output" || fail "(g) unexpected output: $(cat "$WORK/.log")"
+fi
+rm -f "$WORK/quality/.docs-fail"
+commit_ok "doc clean" && pass "(h) clean doc commit passes without calling check_aws_inventory.mjs" || fail "(h) should pass: $(cat "$WORK/.log")"
 
 echo
 if [ "$FAIL" -eq 0 ]; then echo "ALL CASES PASSED"; exit 0; fi

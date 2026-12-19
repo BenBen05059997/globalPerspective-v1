@@ -13,8 +13,23 @@ if printf '%s\n' "$STAGED" | grep -qx 'docs/config.js'; then
   echo "==> docs/config.js is operator-owned; unstage it (or --no-verify if the operator asked)."; exit 1
 fi
 
-# Frontend style ratchets (colour literals; more checks live in quality/) when frontend source is staged.
+# Frontend style/link ratchets (offline only; excludes live-AWS check_aws_inventory.mjs and check_docs.mjs).
 if printf '%s\n' "$STAGED" | grep -qE '^global-perspectives-starter/frontend/src/.*\.(css|jsx|js)$'; then
-  for c in quality/check_*.mjs; do [ -f "$c" ] && node "$c" >/dev/null || { node "$c"; exit 1; }; done
+  for c in quality/check_*.mjs; do
+    [ -f "$c" ] || continue
+    case "$c" in
+      quality/check_aws_inventory.mjs|quality/check_docs.mjs) continue ;;
+    esac
+    node "$c" >/dev/null || { node "$c"; exit 1; }
+  done
+  [ -f quality/boot_tokens_guard.mjs ] && { node quality/boot_tokens_guard.mjs >/dev/null || { node quality/boot_tokens_guard.mjs; exit 1; }; }
+fi
+
+# Doc layout, internal-link, and shared-module sync checks (offline) when backend or docs change.
+# Live AWS check (quality/check_aws_inventory.mjs) runs on demand, e.g. when scripts/functions.json changes.
+if printf '%s\n' "$STAGED" | grep -qE '^(backend/|project-docs/|CLAUDE\.md$|global-perspectives-starter/frontend/src/features/.*/README\.md$|scripts/functions\.json$)'; then
+  for c in quality/check_docs.mjs quality/check_links.mjs scripts/check-shared-sync.mjs; do
+    [ -f "$c" ] && { node "$c" >/dev/null || { node "$c"; exit 1; }; }
+  done
 fi
 exit 0

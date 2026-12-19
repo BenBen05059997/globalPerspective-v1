@@ -10,7 +10,7 @@
 const archive = require('./_shared/archiveEntries');
 const archiveReads = require('./_shared/archiveReads');
 const { isCountryName, usableCountryRecord } = require('./_shared/placeFilter');
-const { chat, failIfCutOff, stripCodeFence } = require('./_shared/llm');
+const { chat, failIfCutOff, stripCodeFence, providerKey } = require('./_shared/llm');
 const { iso3List, resolveIso3 } = require('./_shared/resolveIso3');
 const { writeBriefNote } = require('./_shared/briefNotes');
 const NR = require('./_shared/noteReads');
@@ -20,7 +20,7 @@ const { DynamoDBDocumentClient, GetCommand, PutCommand } = require('@aws-sdk/lib
 const REGION = process.env.AWS_REGION || 'ap-northeast-1';
 // Legacy GROK_* names hold the model id (live: Claude Haiku since 2026-11-16); the fallback is the DeepSeek way back.
 const LLM_MODEL = process.env.GROK_MODEL || 'deepseek-v4-pro'; // fallback only; the live env sets GROK_MODEL
-const LLM_KEY = process.env.XAI_API_KEY || '';
+const { varName: LLM_KEY_VAR, key: LLM_KEY } = providerKey(LLM_MODEL, { env: process.env });
 const MAX_TOKENS = parseInt(process.env.MAX_TOKENS || '3500', 10);
 const TEMPERATURE = Number(process.env.TEMPERATURE || '0.3');
 
@@ -46,7 +46,7 @@ const rows = NR.rowReaders(src, (pk, sk) => getRecord(pk, sk));
 
 const generateBrief = async (event = {}) => {
   if (!TOPICS_TABLE || !SUMMARY_TABLE) return fail('Missing table config');
-  if (!LLM_KEY) return fail('Missing LLM key (XAI_API_KEY)');
+  if (!LLM_KEY) return fail(`Missing LLM key (${LLM_KEY_VAR})`);
 
   const weekKey = (event.weekKey || new Date().toISOString().slice(0, 10));
   // {mode:'grounded'} or the default 'free' is only logged: both send the same prompt.

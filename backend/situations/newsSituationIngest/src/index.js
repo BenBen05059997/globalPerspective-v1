@@ -10,14 +10,14 @@
 // earlier run are reused from stories/classify-cache.json (2026-10-05), so only new ones cost a call.
 
 const core = require('./classifier-core');
-const { chat, failIfCutOff } = require('./_shared/llm');
+const { chat, failIfCutOff, providerKey } = require('./_shared/llm');
 const { parseRssXml, decodeEntities } = require('./_shared/rss');
 const { buildMessages, parseClassification, normalizeClassified, clusterStories, splitByCache, nextCache } = core;
 
 const REGION = process.env.AWS_REGION || 'ap-northeast-1';
 const BUCKET = process.env.WORLD_BUCKET || 'globalperspective-world-280362093938';
 const MODEL = process.env.GROK_MODEL || 'deepseek-flash'; // fallback only; the live env sets GROK_MODEL
-const API_KEY = process.env.XAI_API_KEY;
+const API_KEY = providerKey(MODEL, { env: process.env }).key;
 const BATCH = Number(process.env.CLASSIFY_BATCH) || 35;
 const MAX_BATCHES = Number(process.env.MAX_BATCHES_PER_RUN) || 12; // ≤ ~420 articles/run
 const CONCURRENCY = Number(process.env.CLASSIFY_CONCURRENCY) || 4; // parallel LLM calls (else 300s timeout)

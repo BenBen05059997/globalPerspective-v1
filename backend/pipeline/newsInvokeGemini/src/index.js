@@ -1,6 +1,6 @@
 'use strict';
 
-const { chat } = require('./_shared/llm');
+const { chat, providerKey } = require('./_shared/llm');
 const { captureRawArticles } = require('./rawCapture');
 const { makeS3Json } = require('./_shared/s3json');
 // The selection rules (feeds, prompt, validation, filters, seen list) live in selection.js, shared with the recovery script (decision 0061).
@@ -265,9 +265,9 @@ exports.handler = async (event) => {
   };
 
   try {
-    const apiKey = process.env.XAI_API_KEY;
+    const { varName: keyVar, key: apiKey } = providerKey(MODEL_NAME, { env: process.env });
     if (!apiKey) {
-      const msg = 'Missing XAI_API_KEY environment variable';
+      const msg = `Missing ${keyVar} environment variable`;
       if (isScheduledEvent(event)) {
         throw new Error(msg);
       }

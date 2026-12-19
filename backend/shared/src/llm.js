@@ -66,6 +66,15 @@ function resolveProvider({ provider = 'deepseek', model }) {
   return m && PROVIDERS[m[1]] ? { provider: m[1], model: m[2] } : { provider, model };
 }
 
+/** Env var name and value required for `model` (decision 0059: each provider reads only its own key). */
+function providerKey(model, { provider = 'deepseek', env = process.env } = {}) {
+  const resolved = resolveProvider({ provider, model }).provider;
+  const varName = resolved === 'anthropic' ? 'ANTHROPIC_API_KEY'
+    : resolved === 'openrouter' ? 'OPENROUTER_API_KEY'
+    : 'XAI_API_KEY';
+  return { provider: resolved, varName, key: env[varName] || '' };
+}
+
 /** Pure: the fetch URL, headers and body for one call (exported for tests). Also returns the resolved provider and model. */
 function buildRequest(opts) {
   const {
@@ -300,4 +309,4 @@ function jsonText(text) {
   return stripCodeFence(jsonOnly(text));
 }
 
-module.exports = { chat, failIfCutOff, buildRequest, resolveProvider, stripCodeFence, parseJsonContent, jsonText };
+module.exports = { chat, failIfCutOff, buildRequest, resolveProvider, providerKey, stripCodeFence, parseJsonContent, jsonText };

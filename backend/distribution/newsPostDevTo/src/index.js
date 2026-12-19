@@ -7,7 +7,7 @@ const {
   PutCommand,
 } = require('@aws-sdk/lib-dynamodb');
 const { keepDayZero } = require('./_shared/dayZero');
-const { chat, failIfCutOff, jsonText } = require('./_shared/llm');
+const { chat, failIfCutOff, jsonText, providerKey } = require('./_shared/llm');
 const { resolveStoryThreadIds, linkCountryToWatch } = require('./threadLinks');
 const { resolveIso3 } = require('./_shared/resolveIso3');
 const { writeBriefNote } = require('./_shared/briefNotes');
@@ -19,8 +19,8 @@ const { formatDisplayDate, CATEGORY_LABEL } = require('./buildDailySummary');
 const REGION        = process.env.AWS_REGION || 'ap-northeast-1';
 const TOPICS_TABLE  = process.env.TOPICS_DDB_TABLE;
 const SUMMARY_TABLE = process.env.SUMMARIZE_PREDICT_TABLE;
-const XAI_API_KEY   = process.env.XAI_API_KEY || '';
 const GROK_MODEL    = process.env.GROK_MODEL || 'deepseek-v4-pro'; // fallback only; matches the live env (checked 2026-10-19)
+const { varName: LLM_KEY_VAR, key: LLM_KEY } = providerKey(GROK_MODEL, { env: process.env });
 const BRIEF_TTL_DAYS     = 90;
 
 // RECORD_READS=ddb|record|compare (decision 0054): where the day's entries come from; the analyses and briefings follow NOTES_READS (0053)
@@ -163,7 +163,7 @@ Return ONLY valid JSON. No markdown fences, no commentary, no extra keys.`;
 }
 
 async function callGrok(prompt, item) {
-  if (!XAI_API_KEY) return null;
+  if (!LLM_KEY) return null;
   // json: an Anthropic answer that does not parse is asked once more (llm.js); 2026-11-20 had no brief for want of this.
   const r = await chat({ step: 'daily_brief', model: GROK_MODEL, user: prompt, maxTokens: 4000, temperature: 0.3, json: true });
   failIfCutOff(r, item); // half a brief fails the run (no brief is stored), it is not parsed
@@ -179,7 +179,7 @@ function checkSummaryFormat(summary) {
 }
 
 async function generateAndStoreDailyBrief(entries, dateKey) {
-  const missing = [['SUMMARIZE_PREDICT_TABLE', SUMMARY_TABLE], ['XAI_API_KEY', XAI_API_KEY]].filter(([, v]) => !v).map(([k]) => k);
+  const missing = [['SUMMARIZE_PREDICT_TABLE', SUMMARY_TABLE], [LLM_KEY_VAR, LLM_KEY]].filter(([, v]) => !v).map(([k]) => k);
   if (missing.length) {
     // a misconfigured function must fail the run (Errors metric), not report ok
     throw Object.assign(new Error(`Missing required env vars: ${missing.join(', ')}`), { missingConfig: true });

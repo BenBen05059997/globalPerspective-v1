@@ -2,7 +2,7 @@
 
 const archive = require('./_shared/archiveEntries');
 const archiveReads = require('./_shared/archiveReads');
-const { chat, failIfCutOff, stripCodeFence } = require('./_shared/llm');
+const { chat, failIfCutOff, stripCodeFence, providerKey } = require('./_shared/llm');
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
 const { DynamoDBDocumentClient, GetCommand, PutCommand } = require('@aws-sdk/lib-dynamodb');
 const { normalizeDimensions, deriveRisk, clampScore } = require('./_shared/riskDimensions');
@@ -11,7 +11,7 @@ const { writeStoryNote } = require('./recordNotes');
 
 const REGION = process.env.AWS_REGION || 'ap-northeast-1';
 const GROK_MODEL = process.env.GROK_MODEL || 'deepseek-flash'; // fallback only; the env sets the live model
-const GROK_KEY = process.env.XAI_API_KEY || '';
+const { varName: GROK_KEY_VAR, key: GROK_KEY } = providerKey(GROK_MODEL, { env: process.env });
 const MAX_TOKENS = parseInt(process.env.MAX_TOKENS || '3500', 10);
 const TEMPERATURE = Number(process.env.TEMPERATURE || '0.2');
 const TOP_P = Number(process.env.TOP_P || '0.9');
@@ -45,7 +45,7 @@ exports.handler = async (event = {}) => {
   }
 
   if (!GROK_KEY) {
-    console.error('Missing XAI_API_KEY');
+    console.error(`Missing ${GROK_KEY_VAR}`);
     return { statusCode: 500, body: 'Missing API key' };
   }
 

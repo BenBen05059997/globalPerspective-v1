@@ -17,7 +17,7 @@ const { DynamoDBDocumentClient, QueryCommand, GetCommand, PutCommand } = require
 const { keepDayZero } = require('./_shared/dayZero');
 const archiveReads = require('./_shared/archiveReads');
 const { latestSelection } = require('./_shared/entriesInbox');
-const { chat, failIfCutOff, jsonText } = require('./_shared/llm');
+const { chat, failIfCutOff, jsonText, providerKey } = require('./_shared/llm');
 const { resolveIso3 } = require('./_shared/resolveIso3');
 const NR = require('./_shared/noteReads');
 const dir = require('./directionCheck');
@@ -28,7 +28,7 @@ const SUMMARY_TABLE = process.env.SUMMARIZE_PREDICT_TABLE;
 const TOPICS_TABLE = process.env.TOPICS_DDB_TABLE;
 // GROK_MODEL is an old env name; its value is the model id.
 const LLM_MODEL = process.env.GROK_MODEL || 'deepseek-flash'; // fallback only; the env sets the live model
-const LLM_KEY = process.env.XAI_API_KEY || '';
+const LLM_KEY = providerKey(LLM_MODEL, { env: process.env }).key;
 const DRIFT_TTL_DAYS = parseInt(process.env.DRIFT_TTL_DAYS || '60', 10);
 const LOOKBACK_DAYS = parseInt(process.env.DRIFT_LOOKBACK_DAYS || '10', 10); // only note RECENT moves
 // Where the archive days and `latest` are read from (decision 0035 step 5d): ddb (default) | inbox (record/inbox/entries/ under ENTRIES_INBOX_PREFIX) | compare.

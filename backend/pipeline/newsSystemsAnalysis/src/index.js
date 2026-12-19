@@ -3,7 +3,7 @@
 const archive = require('./_shared/archiveEntries');
 const archiveReads = require('./_shared/archiveReads');
 const { isCountryName } = require('./_shared/placeFilter');
-const { chat, failIfCutOff, stripCodeFence } = require('./_shared/llm');
+const { chat, failIfCutOff, stripCodeFence, providerKey } = require('./_shared/llm');
 const { pickSpreadEntries } = require('./spreadEntries');
 const { buildWebIndex } = require('./webRecords');
 const { writeLinkNotes } = require('./recordNotes');
@@ -17,7 +17,7 @@ const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3');
 
 const REGION = process.env.AWS_REGION || 'ap-northeast-1';
 const GROK_MODEL = process.env.GROK_MODEL || 'deepseek-v4-pro'; // fallback only; the env sets the live model
-const GROK_KEY = process.env.XAI_API_KEY || '';
+const { varName: GROK_KEY_VAR, key: GROK_KEY } = providerKey(GROK_MODEL, { env: process.env });
 const MAX_TOKENS = parseInt(process.env.MAX_TOKENS || '3000', 10);
 const TEMPERATURE = Number(process.env.TEMPERATURE || '0.3');
 
@@ -60,7 +60,7 @@ exports.handler = async (event = {}) => {
     return { statusCode: 500, body: 'Missing table config' };
   }
   if (!GROK_KEY) {
-    console.error('Missing XAI_API_KEY');
+    console.error(`Missing ${GROK_KEY_VAR}`);
     return { statusCode: 500, body: 'Missing API key' };
   }
 

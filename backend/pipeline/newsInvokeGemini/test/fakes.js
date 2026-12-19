@@ -75,6 +75,7 @@ async function runHandler({ feedXml, feedReply, env = {}, s3 = new FakeS3(), top
       '@aws-sdk/client-s3': { S3Client: class { constructor() { return client; } }, GetObjectCommand, PutObjectCommand },
       '@aws-sdk/lib-dynamodb': { DynamoDBDocumentClient: { from: () => ddb }, GetCommand: class { constructor(i) { this.input = i; } }, PutCommand: class { constructor(i) { this.input = i; } } },
       './_shared/llm': {
+        ...require('../../../shared/src/llm'),
         chat: async ({ user }) => {
           events.push('model');
           prompts.push(user);

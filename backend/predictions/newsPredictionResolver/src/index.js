@@ -26,12 +26,12 @@ const watch = require('./watch');
 const gather = require('./gather');
 const inbox = require('./inbox');
 const questionSources = require('./questions');
-const { chat, failIfCutOff, parseJsonContent } = require('./_shared/llm');
+const { chat, failIfCutOff, parseJsonContent, providerKey } = require('./_shared/llm');
 
 const REGION = process.env.AWS_REGION || 'ap-northeast-1';
 const LOG_TABLE = process.env.PREDICTION_LOG_TABLE || 'GlobalPerspectivePredictionLog';
-const LLM_KEY = process.env.XAI_API_KEY || '';
 const DRAFT_MODEL = process.env.DRAFT_MODEL || 'deepseek-v4-pro'; // the judge model (judgment on evidence)
+const { varName: LLM_KEY_VAR, key: LLM_KEY } = providerKey(DRAFT_MODEL, { env: process.env });
 const DRAFT_CONCURRENCY = parseInt(process.env.LLM_CONCURRENCY || '3', 10);
 const DEFAULT_DRAFT_LIMIT = parseInt(process.env.MAX_RESOLVE_PER_RUN || String(watch.MAX_CANDIDATES), 10); // candidates per run
 const CHECK_BUDGET_MS = 420000; // stop starting checks after 7 minutes (Lambda timeout is 10)
@@ -369,7 +369,7 @@ function defaultDeps() {
     draftModel: DRAFT_MODEL,
     usage: () => ({ ...usage, model: DRAFT_MODEL }),
     async llm(prompt, qid) {
-      if (!LLM_KEY) throw new Error('LLM key is not configured');
+      if (!LLM_KEY) throw new Error(`LLM key (${LLM_KEY_VAR}) is not configured`);
       const r = await chat({ step: 'settle_draft', model: DRAFT_MODEL, user: prompt, temperature: 0.1, maxTokens: 500, json: true });
       usage.llmCalls++;
       usage.promptTokens += r.usage?.prompt_tokens || 0;

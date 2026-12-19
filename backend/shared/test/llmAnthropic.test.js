@@ -261,3 +261,23 @@ test('jsonText: clean JSON equals stripCodeFence; fenced, prose before/after and
   assert.equal(jsonText('```json\n{"a":1,\n```'), '{"a":1,');
   assert.equal(jsonText('no json'), 'no json');
 });
+
+test('providerKey: requires only the key of the model prefix (0059 §1)', () => {
+  const { providerKey } = require('../src/llm');
+  assert.deepEqual(
+    providerKey('anthropic:claude-haiku-5-5', { env: { ANTHROPIC_API_KEY: 'sk-ant-only' } }),
+    { provider: 'anthropic', varName: 'ANTHROPIC_API_KEY', key: 'sk-ant-only' },
+  );
+  assert.deepEqual(
+    providerKey('anthropic:claude-sonnet-5-5', { env: { XAI_API_KEY: 'sk-ds-only' } }),
+    { provider: 'anthropic', varName: 'ANTHROPIC_API_KEY', key: '' },
+  );
+  assert.deepEqual(
+    providerKey('deepseek-v4-pro', { env: { XAI_API_KEY: 'sk-ds-only' } }),
+    { provider: 'deepseek', varName: 'XAI_API_KEY', key: 'sk-ds-only' },
+  );
+  assert.deepEqual(
+    providerKey('openrouter:foo/bar', { env: { OPENROUTER_API_KEY: 'sk-or' } }),
+    { provider: 'openrouter', varName: 'OPENROUTER_API_KEY', key: 'sk-or' },
+  );
+});

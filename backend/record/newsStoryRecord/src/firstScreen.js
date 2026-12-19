@@ -81,7 +81,7 @@ function readOf(analysis, steps, refs, lastRun) {
  * moved axes (`changeDimensions`): `otherWay` = the note names a cause and every moved axis went against the score, so that cause is not this
  * move's: its event is dropped and the note is kept as written. Mixed axes are not otherWay: the cause can be that of the axis that went with the score.
  */
-function moveOf(reads, notes, today) {
+function moveOf(reads, notes, today, steps = []) {
   const list = reads || [];
   let i = list.length - 1;
   while (i > 0 && list[i].score === list[i - 1].score) i -= 1;
@@ -96,9 +96,12 @@ function moveOf(reads, notes, today) {
   const moved = p ? Object.values(p.changeDimensions || {}).filter((d) => d && Number.isFinite(d.delta) && d.delta !== 0) : [];
   const otherWay = !noSingleDriver && moved.length > 0 && moved.every((d) => Math.sign(d.delta) !== Math.sign(to - from));
   const t = p && !otherWay && p.triggerEvent;
+  // Drift notes carry the archive day of the cited event; prefer the step's record date (publish day) so Today matches the story view.
+  const matched = t && ((t.topicId && (steps || []).find((e) => e.topicId === t.topicId)) || (t.title && (steps || []).find((e) => e.title === t.title)));
+  const eventDate = matched ? matched.date : (t && t.date ? t.date : null);
   return {
     from, to, on, tierFrom: tierFromScore(from), tierTo: tierFromScore(to), recent: on >= addDays(today, 1 - RECENT_DAYS) && on <= today,
-    note: p ? {why: p.whyChanged ?? null, noSingleDriver, otherWay, event: t && t.title ? {title: t.title, date: t.date ?? null} : null} : null,
+    note: p ? {why: p.whyChanged ?? null, noSingleDriver, otherWay, event: t && t.title ? {title: t.title, date: eventDate} : null} : null,
   };
 }
 
@@ -181,9 +184,10 @@ function withFirstScreen(view, stories, {today, steps, refs, reads, changes, las
   for (const [id, card] of Object.entries(view.stories)) {
     const s = stories.get(id);
     const analysis = (s && s.analysis) || null;
+    const storySteps = steps.get(id) || [];
     cards[id] = {
-      ...card, read: readOf(analysis, steps.get(id) || [], refs, lastRun), move: moveOf(reads.get(id), changes.get(id), today),
-      stepDates: [...new Set((steps.get(id) || []).map((e) => e.date))].sort(), watchDated: datedQuestions(card.watch, card.watchAt, today),
+      ...card, read: readOf(analysis, storySteps, refs, lastRun), move: moveOf(reads.get(id), changes.get(id), today, storySteps),
+      stepDates: [...new Set(storySteps.map((e) => e.date))].sort(), watchDated: datedQuestions(card.watch, card.watchAt, today),
     };
   }
   const newestAt = (id) => { const n = cards[id].newestStep; const row = n && (steps.get(id) || []).find((e) => e.eventId === n.eventId); return row ? row.at : null; };

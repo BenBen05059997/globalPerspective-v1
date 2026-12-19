@@ -114,6 +114,22 @@ test('moveOf: the last score change between consecutive reads, its change note w
   assert.equal(F.moveOf(undefined, [], '2026-12-06'), null);
 });
 
+test('moveOf: uses the matched step record date (publish day) over the drift note archive date', () => {
+  const reads = [{at: '2026-12-11T04:40:00.000Z', score: 68}, {at: '2026-12-12T04:40:00.000Z', score: 80}];
+  const id = 'thread-ceasefire';
+  const notes = [driftNote(id, '2026-12-12T05:30:00.000Z', '2026-12-12', 68, 80, {
+    triggerEvent: {topicId: 'ceasefire-1', threadId: id, title: 'Ceasefire proposal backed', date: '2026-12-12'},
+  })];
+  const steps = [{eventId: 'e1', date: '2026-12-10', at: '2026-12-10T18:00:00.000Z', topicId: 'ceasefire-1', title: 'Ceasefire proposal backed'}];
+  assert.deepEqual(F.moveOf(reads, notes, '2026-12-14', steps).note.event, {title: 'Ceasefire proposal backed', date: '2026-12-10'});
+  // falls back to title match when topicId is absent, and to note.date when no step matches
+  const noIdNote = [driftNote(id, '2026-12-12T05:30:00.000Z', '2026-12-12', 68, 80, {
+    triggerEvent: {threadId: id, title: 'Ceasefire proposal backed', date: '2026-12-12'},
+  })];
+  assert.equal(F.moveOf(reads, noIdNote, '2026-12-14', steps).note.event.date, '2026-12-10');
+  assert.equal(F.moveOf(reads, notes, '2026-12-14', []).note.event.date, '2026-12-12');
+});
+
 test('moveOf: a note whose moved axes all went against the score names no cause of this move (otherWay): no event, the note kept as written', () => {
   // live 6 Dec: DR Congo Ebola, score 92 -> 88 while the political axis rose 45 -> 55 on a rising death toll
   const reads = [{at: '2026-11-29T04:40:00.000Z', score: 92}, {at: '2026-11-30T04:40:00.000Z', score: 88}];

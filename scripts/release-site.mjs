@@ -44,7 +44,7 @@ async function runGit(args) {
 
 // Production uploads only what is committed and pushed. `git` is injectable for tests.
 export async function assertProductionSourceReleasable(git = runGit) {
-  const dirty = (await git(['status', '--porcelain', '--untracked-files=no', '--', ...PACKAGE_SOURCE_PATHS])).trimEnd();
+  const dirty = (await git(['status', '--porcelain', '--untracked-files=normal', '--', ...PACKAGE_SOURCE_PATHS])).trimEnd();
   if (dirty) throw new Error(`Production upload refused: uncommitted changes in packaged source (${dirty.split('\n').map((line) => line.slice(3)).join(', ')}).`);
   try {
     await git(['fetch', 'origin', 'main']);

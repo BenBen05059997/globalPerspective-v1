@@ -32,7 +32,7 @@ for f in "${NAMES[@]}"; do
   if [ -z "$d" ] || [ ! -d "$src" ]; then printf '%-36s %-14s %s\n' "$f" "no-repo-src" "(no repo src in functions.json; sandbox or external)"; continue; fi
   url="$(aws lambda get-function --region "$REGION" --function-name "$f" --query Code.Location --output text)"
   mkdir -p "$TMP/$f"; curl -s -o "$TMP/$f.zip" "$url"; unzip -q -o "$TMP/$f.zip" -d "$TMP/$f"
-  out="$(diff -rq -x node_modules -x package-lock.json "$TMP/$f" "$src" 2>&1 | sed "s#$TMP/$f#deployed#; s#$src#repo#" || true)"
+  out="$(diff -rq -x node_modules -x package-lock.json -x '*.test.js' -x '*.test.mjs' -x 'test-*' -x 'test_*' -x '.gitignore' "$TMP/$f" "$src" 2>&1 | sed "s#$TMP/$f#deployed#; s#$src#repo#" || true)"
   if [ -z "$out" ]; then printf '%-36s %-14s\n' "$f" "identical"
   elif ! echo "$out" | grep -qv '^Only in repo'; then printf '%-36s %-14s %s\n' "$f" "repo-only-files" "$(echo "$out" | sed 's/^Only in repo//' | tr '\n' ' ')"
   else printf '%-36s %-14s %s\n' "$f" "DIFFERS" "$(echo "$out" | grep -v '^Only in repo' | sed 's/^Files //; s/ differ$//' | tr '\n' ';')"; fi

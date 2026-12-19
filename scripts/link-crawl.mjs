@@ -23,8 +23,8 @@ const T = 15000;
 // crawl from these covers the "aggregate → detail across a rolling window"
 // dangling-reference class everywhere it can occur.
 const HUBS = [
-  '/', '/weekly', '/weekly/countries',
-  '/briefings?mode=read', '/map', '/about', '/contact', '/privacy', '/disclosures', '/whitepaper',
+  '/', '/today', '/weekly', '/weekly/countries', '/board', '/track-record',
+  '/briefings?mode=read', '/about', '/contact', '/privacy', '/disclosures', '/whitepaper',
 ];
 
 // Hard dead-ends: the user landed somewhere broken.

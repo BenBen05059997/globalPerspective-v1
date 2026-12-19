@@ -73,19 +73,19 @@ describe('Page render smoke tests', () => {
     expect(() => renderPage(SignIn)).not.toThrow();
   });
 
-  it('WeeklyPage renders (auth gate)', () => {
+  it('WeeklyPage renders', () => {
     expect(() => renderPage(WeeklyPage)).not.toThrow();
   });
 
-  it('CountryListPage renders (auth gate)', () => {
+  it('CountryListPage renders', () => {
     expect(() => renderPage(CountryListPage)).not.toThrow();
   });
 
-  it('ThreadPage renders (auth gate)', () => {
+  it('ThreadPage renders', () => {
     expect(() => renderPage(ThreadPage, '/weekly/thread/test-thread')).not.toThrow();
   });
 
-  it('CountryPage renders (auth gate)', () => {
+  it('CountryPage renders', () => {
     expect(() => renderPage(CountryPage, '/weekly/country/TestCountry')).not.toThrow();
   });
 });

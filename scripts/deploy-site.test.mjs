@@ -125,10 +125,20 @@ test('production guard passes for a clean, pushed source', async () => {
   assert.deepEqual(calls, ['status', 'fetch', 'merge-base']);
 });
 
-test('production guard refuses dirty packaged source before touching the remote', async () => {
+test('production guard refuses dirty or untracked packaged source before touching the remote', async () => {
   const { run, calls } = fakeGit({ status: ' M global-perspectives-starter/frontend/src/a.js\n' });
   await assert.rejects(assertProductionSourceReleasable(run), /uncommitted changes in packaged source \(global-perspectives-starter\/frontend\/src\/a\.js\)/);
   assert.deepEqual(calls, ['status']);
+
+  const seenArgs = [];
+  await assert.rejects(
+    assertProductionSourceReleasable(async (args) => {
+      seenArgs.push(args);
+      return '?? global-perspectives-starter/frontend/src/scratch.js\n';
+    }),
+    /uncommitted changes in packaged source \(global-perspectives-starter\/frontend\/src\/scratch\.js\)/,
+  );
+  assert.ok(seenArgs[0].includes('--untracked-files=normal'));
 });
 
 test('production guard refuses when the fetch fails or HEAD is not in origin/main', async () => {

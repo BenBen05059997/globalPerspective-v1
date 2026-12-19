@@ -2,7 +2,7 @@
   "note": "Per-file count of raw px in font-size / border-radius / spacing properties in frontend src (see quality/check_style_px.mjs). Counts may only fall; lower them with --lower after moving to tokens.",
   "totals": {
     "spacing": 170,
-    "fontSize": 49,
+    "fontSize": 48,
     "radius": 14
   },
   "files": {
@@ -50,7 +50,7 @@
       "fontSize": 1
     },
     "shared/ui/atoms.css": {
-      "fontSize": 8,
+      "fontSize": 7,
       "radius": 2,
       "spacing": 20
     },

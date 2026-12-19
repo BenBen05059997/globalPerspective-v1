@@ -407,7 +407,6 @@ describe('the visit date', () => {
     views.fetchCounts.mockImplementation(async (d) => ({ date: d, byStory: { 'thread-a': { newEntries: 1, branchesDue: 0, verdicts: 0 } } }));
     boardStore = { ...baseBoard(), recordAvailable: true, lastVisitedAt: '2026-10-20T08:00:00Z', pins: baseBoard().pins.map((p) => ({ ...p, recordAvailable: true })) };
     renderPage();
-    await new Promise((r) => setTimeout(r, 300)); console.log("DBG", document.body.textContent.slice(0, 1500));
     await screen.findByText(/new entries since 20 Oct/);
     serverVisit = `${today}T09:00:00Z`; // the arrivals read has since moved the stamp on
     fireEvent.click(screen.getByRole('button', { name: /Board name/ }));

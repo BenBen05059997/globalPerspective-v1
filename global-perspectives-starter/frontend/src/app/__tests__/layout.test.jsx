@@ -73,7 +73,7 @@ beforeEach(() => {
 });
 
 describe('Layout — N1 menu', () => {
-  it('renders exactly the four menu items with the right hrefs', async () => {
+  it('renders the five menu items (no Studio) with the right hrefs', async () => {
     fetchDailyBrief.mockResolvedValue({ data: null });
     renderLayout('/weekly');
     const nav = document.querySelector('.gp-nav-links');

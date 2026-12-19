@@ -75,9 +75,8 @@ function usePreloadNavPages() {
   }, []);
 }
 
-// Deliberate render crash — the deterministic trigger the smoke-test ERROR
-// BOUNDARY leg drives (and a quick manual /__boom check). Not linked anywhere in
-// nav; harmless in prod unless explicitly navigated to.
+// Deliberate render crash — manual /__boom check for the root error boundary.
+// Not linked anywhere in nav; harmless in prod unless explicitly navigated to.
 function Boom() {
   throw new Error('BOOM: deliberate error-boundary test crash');
 }

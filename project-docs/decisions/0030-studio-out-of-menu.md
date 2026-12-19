@@ -17,6 +17,6 @@ working; in-context links (a story's "Analyze this arc") stay. Its redesign as a
 sharing working end to end, and a deployed `newsAnalyze` that matches the repo.
 
 ## Consequences
-- `quality/verify_pages.sh` asserts the menu has no Studio item; a new record supersedes this one when it returns.
+- `global-perspectives-starter/frontend/src/app/__tests__/layout.test.jsx` asserts the main menu and phone tab bar list only the five live items (no Studio; previously guarded by `quality/verify_pages.sh`, deleted 2026-12-19); a new record supersedes this one when it returns.
 
 Source: `project-docs/plans/PLAN_2026-10-19_linking_and_pages.md` (deleted 2026-10-26; in git history) (Decisions 4).

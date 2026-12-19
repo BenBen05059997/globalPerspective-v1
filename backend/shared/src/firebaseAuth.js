@@ -21,7 +21,10 @@ async function getGoogleCerts() {
   const now = Date.now();
   if (_certCache && now < _certCacheExpiry) return _certCache;
   const res = await fetch(CERT_URL, { signal: AbortSignal.timeout(CERT_TIMEOUT_MS) });
-  _certCache = await res.json();
+  if (!res.ok) throw new Error(`Google certs HTTP ${res.status}`);
+  const certs = await res.json();
+  if (!certs || typeof certs !== 'object') throw new Error('Google certs reply is not an object');
+  _certCache = certs;
   _certCacheExpiry = now + 3600 * 1000;
   return _certCache;
 }
@@ -35,8 +38,9 @@ function makeFirebaseVerifier({ projectId, logLabel } = {}) {
     try {
       const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
       const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+      if (header.alg !== 'RS256') return null;
       const now = Math.floor(Date.now() / 1000);
-      if (payload.exp < now) return null;
+      if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp) || payload.exp < now) return null;
       if (projectId && payload.aud !== projectId) return null;
       if (projectId && payload.iss !== `https://securetoken.google.com/${projectId}`) return null;
       const certs = await getGoogleCerts();

@@ -12,8 +12,8 @@ const pem = (k) => k.publicKey.export({ type: 'spki', format: 'pem' });
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const nowS = () => Math.floor(Date.now() / 1000);
 
-function token(payload, { key = good, kid = 'k1' } = {}) {
-  const head = b64({ alg: 'RS256', kid });
+function token(payload, { key = good, kid = 'k1', alg = 'RS256' } = {}) {
+  const head = b64({ alg, kid });
   const body = b64(payload);
   const sig = createSign('SHA256').update(`${head}.${body}`).sign(key.privateKey).toString('base64url');
   return `${head}.${body}.${sig}`;
@@ -21,7 +21,7 @@ function token(payload, { key = good, kid = 'k1' } = {}) {
 const claims = (extra = {}) => ({ aud: PROJECT, iss: `https://securetoken.google.com/${PROJECT}`, sub: 'u1', user_id: 'u1', exp: nowS() + 600, ...extra });
 
 let fetches;
-test.beforeEach(() => { fetches = 0; global.fetch = async () => { fetches++; return { json: async () => ({ k1: pem(good) }) }; }; });
+test.beforeEach(() => { fetches = 0; global.fetch = async () => { fetches++; return { ok: true, status: 200, json: async () => ({ k1: pem(good) }) }; }; });
 
 async function withLogs(fn) {
   const warns = []; const original = console.warn; console.warn = (...a) => warns.push(a);
@@ -88,7 +88,29 @@ test('a certs fetch that hangs ends at the 10 s limit: the token is refused, the
   assert.equal(warns[0][0], 'verifyFirebaseToken failed');
   assert.match(warns[0][1], /timeout/i);
   // nothing was kept from the failed fetch
-  global.fetch = async () => ({ json: async () => ({ k1: pem(good) }) });
+  global.fetch = async () => ({ ok: true, status: 200, json: async () => ({ k1: pem(good) }) });
+  const c = claims();
+  assert.deepEqual(await verify(`Bearer ${token(c)}`), c);
+});
+
+test('non-RS256 alg and missing or non-numeric exp are rejected before fetching certs', async () => {
+  const verify = makeFirebaseVerifier({ projectId: PROJECT });
+  assert.equal(await verify(`Bearer ${token(claims(), { alg: 'none' })}`), null);
+  assert.equal(await verify(`Bearer ${token(claims(), { alg: 'HS256' })}`), null);
+  const noExp = claims(); delete noExp.exp;
+  assert.equal(await verify(`Bearer ${token(noExp)}`), null);
+  assert.equal(await verify(`Bearer ${token(claims({ exp: String(nowS() + 600) }))}`), null);
+  assert.equal(await verify(`Bearer ${token(claims({ exp: null }))}`), null);
+});
+
+test('a non-200 certs reply refuses the token and is NOT cached for the next request', async () => {
+  delete require.cache[require.resolve('../src/firebaseAuth')];
+  const verify = require('../src/firebaseAuth').makeFirebaseVerifier({ projectId: PROJECT, logLabel: 'verifyFirebaseToken failed' });
+  global.fetch = async () => ({ ok: false, status: 503, json: async () => ({ error: 'unavailable' }) });
+  const [r1, w1] = await withLogs(() => verify(`Bearer ${token(claims())}`));
+  assert.equal(r1, null);
+  assert.match(w1[0][1], /HTTP 503/);
+  global.fetch = async () => ({ ok: true, status: 200, json: async () => ({ k1: pem(good) }) });
   const c = claims();
   assert.deepEqual(await verify(`Bearer ${token(c)}`), c);
 });

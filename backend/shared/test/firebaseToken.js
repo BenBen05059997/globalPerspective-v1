@@ -27,7 +27,7 @@ const bearer = (claims, opts) => `Bearer ${token(claims, opts)}`;
 let realFetch;
 function installCerts() {
   realFetch = globalThis.fetch;
-  globalThis.fetch = async () => ({ json: async () => ({ k1: pem(goodKey) }) });
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ k1: pem(goodKey) }) });
 }
 function restoreFetch() { globalThis.fetch = realFetch; }
 

@@ -240,7 +240,8 @@ exports.createHandler = createHandler;
 exports.handler = async (event) => {
   if (!_handler) {
     const { makeStore } = require('./store');
-    const { verifyFirebaseToken } = require('./firebaseAuth');
+    const { makeFirebaseVerifier } = require('./_shared/firebaseAuth');
+    const verifyFirebaseToken = makeFirebaseVerifier({ projectId: process.env.FIREBASE_PROJECT_ID, logLabel: 'verifyFirebaseToken: parse/verify failed' });
     const { liveRecordViews } = require('./recordViews');
     _handler = createHandler({ store: makeStore(), verify: verifyFirebaseToken, records: liveRecordViews() });
   }

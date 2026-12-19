@@ -13,7 +13,10 @@ async function defaultCerts(fetchImpl = fetch) {
   const now = Date.now();
   if (certCache && now < certExpiry) return certCache;
   const res = await fetchImpl(CERT_URL, { signal: AbortSignal.timeout(CERT_TIMEOUT_MS) });
-  certCache = await res.json();
+  if (!res.ok) throw new Error(`Google certs HTTP ${res.status}`);
+  const certs = await res.json();
+  if (!certs || typeof certs !== 'object') throw new Error('Google certs reply is not an object');
+  certCache = certs;
   certExpiry = now + 3600 * 1000;
   return certCache;
 }
@@ -33,7 +36,7 @@ export async function verifyFirebaseToken(authHeader, { projectId, getCerts = de
     const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
     const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
     if (header.alg !== 'RS256') return null;
-    if (!(payload.exp > Math.floor(now() / 1000))) return null;
+    if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp) || !(payload.exp > Math.floor(now() / 1000))) return null;
     if (payload.aud !== projectId) return null;
     if (payload.iss !== `https://securetoken.google.com/${projectId}`) return null;
     const uid = payload.user_id || payload.sub;

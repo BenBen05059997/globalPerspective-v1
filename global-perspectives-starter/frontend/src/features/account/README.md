@@ -11,7 +11,7 @@ This folder is stage 9: the account desk. Timeline: reads country history and pr
 
 ## Status
 - Live. Polar membership is live; analysis credits are parked (decision 0002) and no page mentions credits
-  (`verify_pages.sh` guards it).
+  (`membershipPage.test.jsx` guards it).
 - `BREAKING_CRON_LIVE` and `DRIFT_CRON_LIVE` are hard-coded `false` in `Account.jsx`: those alert channels show
   paused with toggles disabled. Live: `TriggerBreakingEmailSend` and `TriggerDriftEmailSend` are DISABLED,
   `TriggerWeeklyEmailSend` is ENABLED (Sundays 14:00 UTC).

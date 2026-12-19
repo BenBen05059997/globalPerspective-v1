@@ -1,7 +1,7 @@
 // boot_tokens_guard — the boot loader may use ONLY the site's existing colour tokens. Its CSS
 // (and the inline copy in index.html, which cannot read tokens.css before the CSS has loaded)
 // hard-codes fallbacks; this fails if any fallback drifts from tokens.css, or if a literal colour
-// appears that is not a token fallback. Run by quality/verify_pages.sh and by a vitest test.
+// appears that is not a token fallback. Run by .githooks/pre-commit and by a vitest test.
 import fs from 'node:fs';
 import path from 'node:path';
 

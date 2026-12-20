@@ -20,11 +20,11 @@ Docs are for design intent and navigation: `project-docs/START_HERE.md` (map + w
 
 ## Layout
 - Frontend `global-perspectives-starter/frontend/src/`: `app/` → `features/<name>/` → `shared/`
-  (direction enforced by eslint). Imports use the `@/` alias. Shared tokens in
-  `shared/styles/tokens.css`, shared blocks in `shared/ui/` — reuse them, never re-style locally.
-- `docs/` is build output — don't hand-edit; `docs/config.js` is operator-owned.
+  (`@/` alias; layer direction, token/px/shared-block ratchets enforced by eslint + pre-commit).
+  Shared tokens live in `shared/styles/tokens.css`, shared blocks in `shared/ui/`.
+- `docs/` holds the emergency Pages fallback build plus operator/static inputs (`docs/config.js`, `docs/blog/`, `docs/WHITEPAPER.md`); never hand-edit built assets.
 - Lambdas: `backend/<group>/<name>/src/`, shared helpers in `backend/shared/src/`; `scripts/functions.json`
-  maps deployed name -> `dir` and the features each serves. Deploy with `scripts/lambda.sh` (diff first).
+  maps deployed name -> `dir` and the features each serves. Deploy with `scripts/lambda.sh` (diffs and load-checks the built package before upload).
 - Scripts/checks: `scripts/`, `quality/`, `predictions/`.
 
 ## Verify
@@ -35,8 +35,7 @@ Docs are for design intent and navigation: `project-docs/START_HERE.md` (map + w
 ## Docs
 Update `ARCHITECTURE.md` (and `START_HERE.md` for a new doc) only when the architecture changes: a Lambda,
 store/S3 prefix, schedule, route, feature or data flow is added or removed. Record design decisions
-in the relevant architecture doc or a decision record. Routine code changes need no doc edit; git log is the change log
-(old docs and CHANGES.md were deleted 2026-10-19; git history keeps them).
+in the relevant architecture doc or a decision record. Routine code changes need no doc edit; git log is the change log.
 
 ## Working style
 - Reversible work: keep going; report what changed and why. Diagnose-first requests: report, then wait.

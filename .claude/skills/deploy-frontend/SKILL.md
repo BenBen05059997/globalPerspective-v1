@@ -47,7 +47,7 @@ would replace the selected archive with current build output. The cutover itself
 
 ## Notes
 
-- Backend Lambdas are not touched by this skill — they deploy separately via the AWS CLI.
+- Backend Lambdas are not touched by this skill — they deploy separately via `scripts/lambda.sh`.
 - Never overwrite `docs/config.js` — it's operator-owned runtime config. Cloudflare packaging
   validates the approved production runtime config separately; the ignored local
   `frontend/public/config.js` is incomplete.

@@ -99,6 +99,7 @@ run_diff() {
 
 package() {
   stage "$TMP/build" deps
+  node "$ROOT/scripts/verify-lambda-package.mjs" "$TMP/build" || { echo "✗ $NAME package failed to load (missing module or syntax error); aborting" >&2; exit 1; }
   mkdir -p "$BACKUPS"; rm -f "$BACKUPS/build.zip"
   (cd "$TMP/build" && zip -qrX "$BACKUPS/build.zip" .)
   echo "$BACKUPS/build.zip  $(du -h "$BACKUPS/build.zip" | cut -f1)  sha256(b64)=$(sha_b64 "$BACKUPS/build.zip")"

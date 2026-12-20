@@ -20,6 +20,10 @@ if (!entries.length) {
 const pkgPath = path.join(absDir, 'package.json');
 const pkg = fs.existsSync(pkgPath) ? JSON.parse(fs.readFileSync(pkgPath, 'utf8')) : {};
 const isEsm = pkg.type === 'module';
+const stubLinuxSharp =
+  process.platform !== 'linux' &&
+  fs.existsSync(path.join(absDir, 'node_modules/sharp/package.json')) &&
+  fs.existsSync(path.join(absDir, 'node_modules/@img/sharp-linux-x64/package.json'));
 
 function makeAwsProxy() {
   const fn = function Stub() { return makeAwsProxy(); };
@@ -39,6 +43,9 @@ let hasHandler = false;
 if (isEsm) {
   const hookSrc = `
     export async function resolve(specifier, context, nextResolve) {
+      if (specifier === 'sharp' && ${JSON.stringify(stubLinuxSharp)}) {
+        return { url: 'aws-stub:sharp', shortCircuit: true };
+      }
       if (specifier.startsWith('@aws-sdk/')) {
         try { return await nextResolve(specifier, context); }
         catch { return { url: 'aws-stub:' + specifier, shortCircuit: true }; }
@@ -70,6 +77,9 @@ if (isEsm) {
 } else {
   const origLoad = Module._load;
   Module._load = function patchedLoad(request, parent, isMain) {
+    if (stubLinuxSharp && request === 'sharp') {
+      return makeAwsProxy();
+    }
     if (typeof request === 'string' && request.startsWith('@aws-sdk/')) {
       try {
         return origLoad.call(this, request, parent, isMain);

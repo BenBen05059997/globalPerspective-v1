@@ -417,7 +417,7 @@ async function viewCountryPreview(countryName, env) {
   } : null;
 }
 
-function renderStoryTimelineHtml(view, threadId, countriesMap) {
+function renderStoryTimelineHtml(view, threadId, countriesMap, trackView) {
   const url = `${SITE_URL}/weekly/thread/${encodeURIComponent(threadId)}`;
   const rawEntries = dropRedatedRepeats((Array.isArray(view.entries) ? view.entries : []).filter((e) => e && e.kind !== 'article' && e.title));
   const rows = [...rawEntries];
@@ -528,11 +528,17 @@ function renderStoryTimelineHtml(view, threadId, countriesMap) {
       return `<li>${pct}${linkOpen}${escapeHtml(t.text)}${linkClose} — by ${escapeHtml(t.deadline)} · status: ${escapeHtml(statusWord)}${escapeHtml(sampleTag)}</li>`;
     }).join('');
     const drawnDay = validIsoDay(fc.drawnAt);
+    const c = trackView?.schemaVersion === 1 && trackView.legacy ? trackView.questions?.counts : null;
+    const resolvedGlobal = Number.isFinite(c?.resolved) ? c.resolved : null;
+    const scoreNote = resolvedGlobal === null
+      ? `(an accuracy score appears from ${ACCURACY_UNLOCK_AT} settled sampled questions; see the <a href="${SITE_URL}/track-record">Track record</a>).`
+      : resolvedGlobal < ACCURACY_UNLOCK_AT
+        ? `and <strong>not enough settled forecasts yet</strong> to publish an accuracy score (${resolvedGlobal} of ${ACCURACY_UNLOCK_AT} needed; see the <a href="${SITE_URL}/track-record">Track record</a>).`
+        : `(${resolvedGlobal} sampled questions settled; see the <a href="${SITE_URL}/track-record">Track record</a>).`;
     judgmentBlocks.push(
       `<h3>Living forecast${drawnDay ? ` (logged ${escapeHtml(drawnDay)})` : ''}</h3>`
       + `<p>Dated, falsifiable triggers logged when the forecast was made (${resolvedN} of ${totalN} settled on this story so far). `
-      + `Only questions drawn into a weekly sample count toward our accuracy score, and <strong>not enough settled forecasts yet</strong> to publish an accuracy score `
-      + `(an accuracy score appears only after ${ACCURACY_UNLOCK_AT} sampled questions are settled; see the <a href="${SITE_URL}/track-record">Track record</a>).</p>`
+      + `Only questions drawn into a weekly sample count toward our accuracy score ${scoreNote}</p>`
       + `<ul>${fLis}</ul>`,
     );
   }
@@ -577,8 +583,12 @@ async function renderThreadPage(threadId, env) {
       if (view && !view.aliasOf) {
         const hasEntries = Array.isArray(view.entries) && view.entries.some((e) => e && e.kind !== 'article' && e.title);
         if (hasEntries) {
-          const countriesMap = await viewCountriesMap(env);
-          return renderStoryTimelineHtml(view, id, countriesMap);
+          const needTrack = Array.isArray(view.forks) && view.forks.length > 0;
+          const [countriesMap, trackView] = await Promise.all([
+            viewCountriesMap(env),
+            needTrack ? viewJson('track-record.json', env) : Promise.resolve(null),
+          ]);
+          return renderStoryTimelineHtml(view, id, countriesMap, trackView);
         }
         if (view.analysis?.threadTitle) {
           return renderThreadPreviewHtml({

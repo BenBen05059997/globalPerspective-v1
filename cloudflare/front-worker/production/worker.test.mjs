@@ -780,6 +780,7 @@ test('bot story page renders unanalysed, analysed, writtenLate, and aliased stor
   const views = {
     ...fresh(),
     'index/countries.json': { countries: { USA: { countryName: 'United States' } } },
+    'track-record.json': trackRecordView(),
     'stories/thread-korea.json': unanalysed,
     'stories/thread-hormuz.json': analysed,
     'stories/thread-old.json': { aliasOf: 'thread-korea' },
@@ -813,6 +814,20 @@ test('bot story page renders unanalysed, analysed, writtenLate, and aliased stor
   assert.equal(alias.status, 200);
   assert.equal(canonical(alias.body), `${H}/weekly/thread/thread-korea`);
   assert.deepEqual(apiCalls(alias), []);
+
+  const at149 = await run(patched, `${H}/weekly/thread/thread-korea`, {
+    ua: GOOGLEBOT,
+    views: { ...views, 'track-record.json': trackRecordView({ counts: { ...scoredCounts, resolved: 149 }, scoring: null }) },
+  });
+  assert.match(at149.body, /not enough settled forecasts yet/);
+  assert.match(at149.body, /149 of 150 needed/);
+
+  const at150 = await run(patched, `${H}/weekly/thread/thread-korea`, {
+    ua: GOOGLEBOT,
+    views: { ...views, 'track-record.json': trackRecordView({ counts: scoredCounts, scoring: SCORING }) },
+  });
+  assert.doesNotMatch(at150.body, /not enough settled forecasts yet|of 150 needed/);
+  assert.match(at150.body, /150 sampled questions settled/);
 });
 
 test('bot /today enriched view groups by kind, keeps extra edition items and source titles without snippets, gates country links, and shows 24h earlier items', async () => {

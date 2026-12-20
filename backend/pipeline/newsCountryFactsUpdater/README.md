@@ -26,5 +26,10 @@ without an end time; unparseable values dropped). Optional `event.countries` lim
 - A failed ACLED login is not retried per country. 600 ms sleep between countries for Wikidata rate limits.
 - Missing `SUMMARIZE_PREDICT_TABLE` throws.
 
+## Invariants and limits
+- Unlabeled Wikidata capitals returning a raw QID (`/^Q\d+$/`) and non-positive/non-finite populations are dropped.
+- `TARGET_COUNTRIES` names (`FACTS#<name>`) must match the canonical short display names (`"DR Congo"`, `"UAE"`) used by `newsCountryIntelligence` as `COUNTRY#` keys.
+- A country's first record (no prior `leadershipString`) never sets `leadershipChanged: true`.
+
 ## Tests
 - `cd backend/pipeline/newsCountryFactsUpdater/src && npm test` (`node --test ../test/*.test.js`).

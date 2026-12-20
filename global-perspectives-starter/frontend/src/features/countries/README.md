@@ -3,7 +3,7 @@
 Country views. The URLs sit under `/weekly/...` for historical reasons (the Stories page is `/weekly`). This folder holds the country list with an overview map (`/weekly/countries`), the per-country page (`/weekly/country/:countryName`: Situation, Story Arcs and Coverage tabs) and `CountryCardV2`, the one-screen country card the map console also mounts. Readers use them to see a country's risk, what changed, and which stories touch it. Nothing is generated on view; every page reads stored data. The country page doubles as the country "sheet": each section carries its `ClaimTag` mark, plus a computed "What we don't know", Copy as text, Print and a private "Your view".
 
 <!-- pipeline:begin (generated from project-docs/architecture/pipeline.json; do not edit) -->
-Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → 4 One reader → 5 Facts → 6 Review → 7 Views → 8 Weekly report → **9 Delivery** → 10 Watch
+Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → 4 One reader → 5 Facts → 6 Review → 7 Views → 8 Weekly report (dropped) → **9 Delivery** → 10 Watch
 This folder is stage 9: the country pages. Timeline: reads the country views (briefing, what changed) and the country index; member drift depth, facts and the cross-country ledger stay on the actions. See [ARCHITECTURE_TIMELINE.md](../../../../../project-docs/architecture/ARCHITECTURE_TIMELINE.md).
 <!-- pipeline:end -->
 
@@ -23,38 +23,22 @@ This folder is stage 9: the country pages. Timeline: reads the country views (br
 - `CountryPage.jsx` - hero, map band, `CountryCardV2`, the three tabs, rails; phone gets Read / Map tabs
 - `components/CountryCardV2.jsx` - facts, summary, risk, change, stories, triggers; the name links out
 - `components/CountrySheet.jsx` (+css, print) - How it connects (each row "A feeds into B"; a medium or strong row carries the shared `LinkSign`, its places from the links views of the rows' `from` stories, `useLinksViews`; a weak row has words only), What we don't know, Your view (localStorage only), Copy as text, Print
-- `components/CountryWhatChanged.jsx`, `BackgroundTimeline.jsx`, `CountryOverviewMap.jsx` (Google Maps; "Map unavailable" without
-  `window.GOOGLE_MAPS_API_KEY`)
-- `hooks/` - `useCountryIntelligence`, `useCountryHistory`, `useCountryFacts`, `useCountryStories`
-- `lib/` - pure helpers: `countryDirection`, `countryDrift`, `viewDrift` (country view -> drift notes), `viewIntelligence` (country view -> briefing), `countryFacts`, `countryMatch`,
-  `countryTier`, `countryTriggers`, `countryWatch`; sheet: `countryUnknowns`, `countryConnections` (story-web links, "judged to feed
-  into", negative lag = "order unclear"), `countryChange`, `countryText` (plain-text sheet, numbered absolute footnotes), `countryYourView`
-- Public API (`index.js`): `CountryCardV2` (used by `map`)
-- Imports from other features: `@/features/threads` -> `useWeeklyArchive`, `useThreadAnalyses`, `useWebIndex`, `deriveFromIndex`, plus a lazy
-  `import()` of `threads/components/WeeklyMap` (a static import pulled it into the main chunk).
+- `components/CountryWhatChanged.jsx`, `BackgroundTimeline.jsx`, `CountryOverviewMap.jsx` (Google Maps; "Map unavailable" without `window.GOOGLE_MAPS_API_KEY`)
+- `hooks/` - `useCountryIntelligence`, `useCountryHistory`, `useCountryFacts`, `useCountryStories` (uses `useArchiveDayMap`, not `useWeeklyArchive`, because `/` tests render outside `AuthProvider`)
+- `lib/` - pure helpers: `countryDirection`, `countryDrift`, `viewDrift` (country view -> drift notes), `viewIntelligence` (country view -> briefing), `countryFacts`, `countryMatch`, `countryTier`, `countryTriggers`, `countryWatch`; sheet: `countryUnknowns`, `countryConnections` (story-web links, "judged to feed into", negative lag = "order unclear"), `countryChange`, `countryText` (plain-text sheet, numbered absolute footnotes), `countryYourView`
+- Thresholds & caps: `countryFacts.js` hides Wikidata facts if `checkedAt > 10d` (`FACTS_MAX_AGE_DAYS`) and population if year > 8y (`POP_MAX_AGE_YEARS`), omitting capital for multi-capital countries. `countryDirection.js` compares median within 3d ("Now") vs nearest 4–10d earlier ("Before"), requiring `|Δ| >= 15` (and named axis `>= 15`; both `>= 95` shows `"at top of scale"`). `countryDrift.js` uses `|Δscore| >= 8`, trajectory Jaccard `< 0.6`, headline `< 0.4` (null axis != 0); `countryForecast.js` checks up to 20 newest topics and returns `null` if any story view fails. `countryYourView.js` caps localStorage at `280` chars & `3` rows (`200/120/10/8`); `countryWatch.js` flags `iso3_affected[0]`, `escalating` & `<24h` (GDACS `elevated`/`high`).
+- Public API (`index.js`): `CountryCardV2` (used by `map`). Imports from other features: `@/features/threads` -> `useWeeklyArchive`, `useThreadAnalyses`, `useWebIndex`, `deriveFromIndex`, plus lazy `import()` of `threads/components/WeeklyMap` (a static import pulled it into the main chunk).
 - Shared: `@/shared/lib/deadlines.js` (`buildDeadlines`), `useArchiveDayMap`, `@/shared/map/countryRiskLayer.js`, `countryCoordinates.js`, `@/shared/ui/risk/*`
 
 ## Backend
-- Group guides: [pipeline](../../../../../backend/pipeline/README.md)
-- `newsCountryIntelligence` (Scheduler `countryIntelliegence`, 05:15 UTC daily) writes `COUNTRY#<name>` / `COUNTRY_INTELLIGENCE`
-  and `HISTORY#<date>`; `newsCountryFactsUpdater` (Scheduler `Fact`, Mondays 05:00 Asia/Tokyo) writes `FACTS#<name>`;
-  `newsDriftCorrector` (rule `TriggerDriftCorrector`, 05:30 UTC) writes `DRIFT#` notes; `newsSystemsAnalysis` (05:00 UTC) the story web;
-  `newsReadApi` (repo dir `backend/read-api/newsSensitiveData`) serves all.
+- Group guides: [pipeline](../../../../../backend/pipeline/README.md). `newsCountryIntelligence` (Scheduler `countryIntelliegence`, 05:15 UTC daily) writes `COUNTRY#<name>` / `COUNTRY_INTELLIGENCE` and `HISTORY#<date>`; `newsCountryFactsUpdater` (Scheduler `Fact`, Mondays 05:00 Asia/Tokyo) writes `FACTS#<name>`; `newsDriftCorrector` (rule `TriggerDriftCorrector`, 05:30 UTC) writes `DRIFT#` notes; `newsSystemsAnalysis` (05:00 UTC) the story web; `newsReadApi` (repo dir `backend/read-api/newsSensitiveData`) serves all.
 
 ## Data
-- `useCountryIntelligence` (several countries: the list page) -> the record's countries index (`/data/record/views/index/countries.json`, one request for every briefed country; `@/shared/api/countryBriefingsIndex.js`: the fields the list and the risk layer read, only the first risk signal, no drift), falling back when the index is missing or unreadable (missing, unusable and failed reads are each reported once) to `country_intelligence`, chunked to the backend's 15-name cap (`@/shared/map/countryRiskLayer.js`);
-  not cached here (the index is memoised 30 min); one country: localStorage `gp_country_intel_v2`, 30 min per entry, so the list's thin items never reach the page. Record files are fetched once per page load (`lib/countryViews.js`). The auth header is sent when signed in; the action is not tier-gated.
-  One country (page, `CountryCardV2`) reads the view's `intelligence` first (0042 step 4, `lib/viewIntelligence.js`; equal to the action's item
-  for all 48 views), falling back to the action on a missing view or failed fetch (reported); the list page and the map layer read the countries index (compared field by field with the action for 40 live briefings, 2026-10-31: no difference).
-- `useCountryHistory` -> `country_history` (localStorage `gp_country_history_<name>`, 1 h). Drift-note depth is capped by tier on the
-  server; the call sends the auth header when signed in, so members get full depth (anonymous: latest note plus a count).
-  The drift notes are read from the record's country view (`/data/record/views/countries/<ISO3>.json`, decision 0042 step 4: notes only, as
-  `newsDriftCorrector` stored them) when it holds at least as many as the action returned and its newest note is at least as new, cut to that many
-  (`lib/viewDrift.js`); a 404, a failed view fetch, a shorter or older view keeps the action's notes. Snapshots, the total and the gate always come from `country_history`.
-  The Desk (`account` `useDeskChanges`) and the corrections ledger (`track-record` `useCorrectionsFeed`, `corrections_feed`) stay on actions.
-- `useCountryFacts` -> `country_facts` (memory, 30 min); `useCountryStories` -> `useArchiveDayMap` (the record's weekly index, `archive_range` for the newest days; decision 0046) + the newest forecast among the card's stories from the record's `forecasts/<threadId>.json` views (`lib/countryForecast.js`, `shared/api/forecastViews.js`, decision 0052), no deadlines from a story whose view cannot answer (reported); no `prediction_snapshot` fallback.
-- `useWebIndex` -> the record's web view (`index/web.json`), `web_index` as fallback (memory, 30 min): How it connects and the story-web coverage line.
-- `useWeeklyArchive` -> the record's weekly index, `archive_range` for the newest days and as fallback (decision 0046); `useThreadAnalyses` (`light`) -> the record's analyses index, `thread_analysis` as fallback.
+- `useCountryIntelligence` (list page) -> `/data/record/views/index/countries.json` (`@/shared/api/countryBriefingsIndex.js`, memoised 30 min; first risk signal only, no drift), falling back when missing/unreadable (reported once) to `country_intelligence` (15-name cap, `@/shared/map/countryRiskLayer.js`). One country (`CountryPage`, `CountryCardV2`): reads the country view's `intelligence` first (0042 step 4, `lib/viewIntelligence.js`; matches action across 48 views), else action (reported); cached in localStorage `gp_country_intel_v2` (30 min) so thin list items never reach the page. Record files fetched once per load (`lib/countryViews.js`); auth header sent when signed in, not tier-gated.
+- `useCountryHistory` -> `country_history` (localStorage `gp_country_history_<name>`, 1 h; auth header sent when signed in so members get full depth, anon gets latest + count). Drift notes read from `/data/record/views/countries/<ISO3>.json` (0042 step 4, `lib/viewDrift.js`) when at least as many and as new as the action's; 404, failure, shorter or older view keeps the action's notes. Snapshots, total and gate always come from `country_history`. Desk (`account` `useDeskChanges`) and corrections ledger (`track-record` `corrections_feed`) stay on actions.
+- `useCountryFacts` -> `country_facts` (memory, 30 min); `useCountryStories` -> `useArchiveDayMap` (weekly index + `archive_range` for newest days, 0046) + newest forecast from `forecasts/<threadId>.json` (`lib/countryForecast.js`, `shared/api/forecastViews.js`, 0052; failed view yields no deadlines, reported; no `prediction_snapshot` fallback).
+- `useWebIndex` -> `index/web.json`, `web_index` fallback (memory, 30 min): How it connects and story-web coverage line.
+- `useWeeklyArchive` -> weekly index + `archive_range` (0046); `useThreadAnalyses` (`light`) -> analyses index, `thread_analysis` fallback.
 
 ## Pipeline
 1. `newsIngest` / `newsAgent` (3x a day) write topics with `regions` into NewsCache `archive#<date>`.

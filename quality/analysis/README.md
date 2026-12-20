@@ -21,10 +21,15 @@ byte-identical copies in `backend/read-api/newsSharedAnalysis/src/` (`node scrip
 | code | severity | meaning |
 |------|----------|---------|
 | `phantom_citation` | **error** | Cites `[n]` for a source that wasn't provided — a fabricated reference. |
-| `no_citations` | warn | A long answer that anchors none of its claims. |
+| `no_citations` | **error** | A substantive uncited answer (>400 chars) that anchors none of its claims. |
 | `invented_figure` | warn | A `%` figure that appears nowhere in the source material. Soft (the model may round). |
 | `unused_source` | info | A provided story was never referenced — coverage note, not a defect. |
 | `thin_input` | info | The source material was thin; scenario specifics are lightly supported (set when the thin-input guard, `assessRichness`, is active). |
+
+## Invariants and limits
+
+- `no_citations` is a hard **error** (not a warning) for substantive uncited answers (>400 chars).
+- `invented_figure` uses a 48-char look-behind (widened from 32) for estimative keywords so scenario headings are not false-flagged, and skips comparison-operator thresholds like `>50%`.
 
 ## Running
 
@@ -47,8 +52,8 @@ ANALYSIS_EVAL_MODEL=claude-haiku-5-5 \
 - **Layer A** asserts the validator emits the exact warning codes each golden
   fixture expects. A failure here means the guardrail logic regressed.
 - **Layer B** builds the real prompt, calls the model, and validates the output. A
-  case **fails** only on an error-severity warning (a phantom citation). Soft
-  warns (invented figure, no citations) are printed for review but don't fail —
+  case **fails** only on an error-severity warning (`phantom_citation` or `no_citations`). Soft
+  warns (e.g., `invented_figure`) are printed for review but don't fail —
   they're verify-flags, not breaches.
 
 Exit code is non-zero if anything failed, so this can gate a manual pre-deploy

@@ -20,5 +20,9 @@ Kept off the content proxy on purpose (bursty, untrusted traffic). Read rows bac
 - Abuse bounds: body > 16 KB -> 413; per-field caps (message 2000, stack 8000, url 1000, UA 500); missing `message` -> 400.
 - Missing `CLIENT_ERRORS_TABLE` env -> 500 on every request.
 
+## Invariants and limits
+- Handler emits no `Access-Control-Allow-Origin` header (Function-URL CORS config owns CORS) and checks only HTTP method (`POST`, plus a bare `200` `OPTIONS` fallback) and JSON body — no `Origin` or source-IP check.
+- Abuse bounds: body > 16 KB -> `413`; per-field caps (`message` 2000, `stack` 8000, `url` 1000, `userAgent` 500, `kind` 40, `release` 40); missing `message` -> `400`.
+
 ## Tests
 - `node --test backend/read-api/newsClientErrors/test/*.js backend/read-api/newsClientErrors/test/*.mjs`: the handler and the CORS config (`test/client-errors-cors.test.mjs`, offline).

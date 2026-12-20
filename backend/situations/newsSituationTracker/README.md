@@ -42,5 +42,11 @@ Each source freezes independently when its input cannot be trusted. Frozen situa
 
 GDACS events that drop off the feed keep their last real alert level (`evidence.gdacs_level`) and get `evidence.gdacs_listed: false`. When one returns, it re-opens (`reopened`, state `peak`, no false "Alert raised") whether it was cooling or already closed (inside `CLOSED_KEEP_HOURS`). A listed event is never closed or expired for lack of change: each world summary carries `listed` for GDACS situations and the map does not hide a listed alert after 30 days without a change.
 
+## Invariants and limits
+- Defaults: `GDACS_STALE_MIN=45` (>2x 20-min GDACS cadence), `CLOSE_AFTER_COOL_CHECKS=3`, `STORY_MAP_MIN_OUTLETS=3` / `STORY_MAP_MIN_SEVERITY=4` / `STORY_MAP_CAP=40` (higher map bar than ingest persistence), `RAISE_COOLDOWN_MIN=180`.
+- `CORROBORATION_CAP` (default on, `!== 'false'`) caps news tier by outlet count: 1 outlet -> `moderate`, 2 -> `elevated`, >=3 -> `high`.
+- Frozen GDACS situations still own their countries, so humanitarian news stories in those countries remain skipped.
+- `threads/story-map.json` read is best-effort: missing or unreadable fails open to `null` `threadId` and never blocks the sweep.
+
 ## Tests
 - `cd src && npm test` runs `degraded.test.js`, `handler.test.js` (fake S3: live vs shadow write set, archive-then-delete) and `index.test.mjs`. All offline.

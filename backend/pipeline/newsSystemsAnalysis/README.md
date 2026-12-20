@@ -17,13 +17,20 @@ Daily cross-domain causal "web" per country. Reads 30 days of topic archives plu
 - Other env names: `SYSTEMS_TEST_COUNTRIES` (comma list restricting targets), `MAX_TOKENS` (default 3000), `TEMPERATURE` (default 0.3)
 
 ## Models
-- `GROK_MODEL` (the name is old; the value is a model id) through the shared client `src/_shared/llm.js`. Live since 2026-11-16: Claude Haiku 5.5 (decision 0060: quality equal to Sonnet). Code fallback `deepseek-v4-pro`. The prefix `anthropic:` uses `ANTHROPIC_API_KEY`; a bare name such as `deepseek-flash` uses DeepSeek (`GROK_API_URL`, fallback `https://api.deepseek.com`, key `XAI_API_KEY`). Claude needs `MAX_TOKENS` 6000 here (a 15-thread country needed 4,298 tokens on Haiku and was cut off at 3000); the live env holds 6000 and the code default is 3000. Temperature and top_p are not sent to Claude, so `TEMPERATURE`/`TOP_P` only apply to DeepSeek. Thinking is off. The code logs `Missing XAI_API_KEY` and stops when that key is unset.
+- `GROK_MODEL` (the name is old; the value is a model id) through the shared client `src/_shared/llm.js`. Live since 2026-11-16: Claude Haiku 5.5 (decision 0060: quality equal to Sonnet). Code fallback `deepseek-v4-pro`. The prefix `anthropic:` uses `ANTHROPIC_API_KEY`; a bare name such as `deepseek-flash` uses DeepSeek (`GROK_API_URL`, fallback `https://api.deepseek.com`, key `XAI_API_KEY`). Claude needs `MAX_TOKENS` 6000 here (a 15-thread country needed 4,298 tokens on Haiku and was cut off at 3000); the live env holds 6000 and the code default is 3000. Temperature and top_p are not sent to Claude, so `TEMPERATURE`/`TOP_P` only apply to DeepSeek. Thinking is off. The required key follows the `GROK_MODEL` prefix via `providerKey()` (`ANTHROPIC_API_KEY` for `anthropic:`, `XAI_API_KEY` only for DeepSeek); the code logs `Missing <keyVar>` and stops when that key is unset.
 
 ## Gotchas
 - `SYSTEMS#` rows carry a 14-day `ttl`, but the table's TTL is disabled, so old webs never expire; readers judge freshness from `generatedAt`.
 - A web-index failure is logged and does not undo the country webs already written.
 - Cites are kept only if the model was shown that entry (short `E12` codes mapped back to topicIds).
 - `dayZero`, `placeFilter` (+ name tables) and `llm` come from `backend/shared/src` through the `src/_shared` symlink; `scripts/lambda.sh` zips them as real files. Shared-module tests live in `backend/shared/test`.
+
+## Invariants and limits
+- Graph & validation caps: countries need `>= 4` entries and `>= 2` threads (threads need `>= 2` entries), max `15` threads/country (`MAX_THREADS_PER_COUNTRY`), max `8` actors/node (`MAX_ACTORS_PER_NODE`), max `3` outgoing causal edges/node (`MAX_EDGES_PER_NODE`), `lagDays` clamped to `[-90, 90]`; confidence downgrades if citations are too thin (`strong >= 3`, `medium >= 2`).
+- Backbone edges exclude "ambient" actors (the country itself or any actor in `>= 60%` of nodes, `AMBIENT_FRACTION = 0.6`) and cap degree at `4` per node (`BACKBONE_MAX_DEGREE`), greedily by weight.
+- Prompt shows up to `10` (`MAX_SHOWN`) dated entries spread across each story's full span (titles capped at `110` chars).
+- `buildWebIndex` ignores `SYSTEMS#` rows older than `30` days (`MAX_AGE_DAYS`), scopes active stories to `14` days (`SCOPE_DAYS`), and keeps each web's own confidence rather than taking max across webs.
+- A cut-off answer (`failIfCutOff`) fails that country and leaves its stored web intact.
 
 ## Tests
 - `cd backend/pipeline/newsSystemsAnalysis/src && npm test` (`node --test ../test/*.test.js`)

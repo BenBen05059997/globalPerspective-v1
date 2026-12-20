@@ -5,7 +5,7 @@ account features (saved items, notification settings, country follows, share lin
 takes browser error reports.
 
 <!-- pipeline:begin (generated from project-docs/architecture/pipeline.json; do not edit) -->
-Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → 4 One reader → 5 Facts → 6 Review → 7 Views → 8 Weekly report → **9 Delivery** → 10 Watch
+Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → 4 One reader → 5 Facts → 6 Review → 7 Views → 8 Weekly report (dropped) → **9 Delivery** → 10 Watch
 This folder is stage 9: the read proxy and the per-user endpoints that serve every page. Timeline: writes no facts or readings; serves raw tables and S3 JSON; most pages now read the record views first and ask these actions only for what a view lacks, so the actions shrink as step 5 retires the world tables. See [ARCHITECTURE_TIMELINE.md](../../project-docs/architecture/ARCHITECTURE_TIMELINE.md).
 <!-- pipeline:end -->
 
@@ -13,7 +13,7 @@ This folder is stage 9: the read proxy and the per-user endpoints that serve eve
 
 | Lambda | What it does | README |
 |---|---|---|
-| newsReadApi (repo dir newsSensitiveData; was newsSensitiveData-dev) | The site's public read proxy; one handler, many `action` values. | [README](newsSensitiveData/README.md) |
+| newsReadApi (repo dir `newsSensitiveData`; replaces `newsSensitiveData-dev`, kept `deployBlocked` for rollback) | The site's public read proxy; one handler, many `action` values. | [README](newsSensitiveData/README.md) |
 | newsRecommend | Recommendations, notification preferences, country follows, breaking-alert feed, email unsubscribe. | [README](newsRecommend/README.md) |
 | newsSavedItems | Saves, unsaves and lists a member's bookmarks. | [README](newsSavedItems/README.md) |
 | newsSharedAnalysis | Creates, serves and deletes unlisted shared-run links (the site only reads and deletes since the Studio retired 2026-10-20). | [README](newsSharedAnalysis/README.md) |
@@ -39,8 +39,10 @@ Other Lambdas' actions: newsRecommend `get_prefs`, `set_prefs`, `follow_country`
 
 ## Shared code
 
-- newsReadApi: `briefs`, `links`, `noteReads`, `recordReads`, `resolveIso3`. newsRecommend: `links`, `recordReads`.
-- newsSavedItems, newsSharedAnalysis and newsClientErrors use none. See the [shared README](../shared/README.md).
+- newsReadApi: `briefs`, `categoryLabels`, `dayZero`, `firebaseAuth`, `links`, `noteReads`, `recordReads`, `resolveIso3`.
+- newsRecommend: `firebaseAuth`, `httpReply`, `links`, `recordReads`.
+- newsSavedItems: `firebaseAuth`, `httpReply`. newsClientErrors: `httpReply`.
+- newsSharedAnalysis uses none from `backend/shared/src` (ships synced copies of frontend analysis-studio modules). See the [shared README](../shared/README.md).
 
 ## Known limits
 

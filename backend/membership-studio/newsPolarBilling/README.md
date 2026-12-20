@@ -18,5 +18,9 @@ Polar.sh billing on one Function URL. A POST with a `webhook-signature` header i
 - CORS: code emits `Access-Control-Allow-Origin` (allow-list from `CORS_ORIGINS` or built-in defaults), so the Function-URL CORS config must stay empty.
 - Product IDs and credit amounts are server-side env; the client only names a plan or pack key.
 
+## Invariants and limits
+- Standard-Webhooks verification accepts both raw UTF-8 (Polar, optional `whsec_` prefix) and base64-decoded (Svix-style) secrets.
+- Unhandled webhook event types return `200` without action so Polar stops retrying.
+
 ## Tests
 - `cd backend/membership-studio/newsPolarBilling/src && npm test` (`node --test ../test/lib.test.js`, offline). DynamoDB conditional writes are not covered.

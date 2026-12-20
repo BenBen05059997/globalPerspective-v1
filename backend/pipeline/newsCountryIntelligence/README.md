@@ -23,11 +23,17 @@ then writes a 4-axis risk read (`src/_shared/riskDimensions.js`). `{ "dryRun": t
 - External: `WORLD_LATEST_URL` (default `https://globalperspective.net/data/world/latest.json`). Bundled: `src/country_facts.json` (editorial facts).
 
 ## Models
-- `GROK_MODEL` (the name is old; the value is a model id) through the shared client `src/_shared/llm.js`. Live since 2026-11-16: Claude Haiku 5.5 (decision 0060: fewer invented facts than Sonnet, which padded thin countries with invented dates). Code fallback `deepseek-v4-pro`. The prefix `anthropic:` uses `ANTHROPIC_API_KEY`; a bare name such as `deepseek-flash` uses DeepSeek (`GROK_API_URL`, fallback `https://api.deepseek.com`, key `XAI_API_KEY`). The call uses `json: true`, so on Claude an answer that is complete but does not parse is asked once more (shared `llm.js`; added 2026-11-21). Thinking is off. Tunables `MAX_TOKENS` (code default 5000; decision 0060 says 6500 if Sonnet is ever chosen), `TEMPERATURE`, `TOP_P` (DeepSeek only, see below), `LLM_CONCURRENCY` (4). Temperature and top_p are not sent to Claude, so `TEMPERATURE`/`TOP_P` only apply to DeepSeek. The code logs `Missing XAI_API_KEY` and stops when that key is unset.
+- `GROK_MODEL` (the name is old; the value is a model id) through the shared client `src/_shared/llm.js`. Live since 2026-11-16: Claude Haiku 5.5 (decision 0060: fewer invented facts than Sonnet, which padded thin countries with invented dates). Code fallback `deepseek-v4-pro`. The prefix `anthropic:` uses `ANTHROPIC_API_KEY`; a bare name such as `deepseek-flash` uses DeepSeek (`GROK_API_URL`, fallback `https://api.deepseek.com`, key `XAI_API_KEY`). The call uses `json: true`, so on Claude an answer that is complete but does not parse is asked once more (shared `llm.js`; added 2026-11-21). Thinking is off. Tunables `MAX_TOKENS` (code default 5000; decision 0060 says 6500 if Sonnet is ever chosen), `TEMPERATURE`, `TOP_P` (DeepSeek only, see below), `LLM_CONCURRENCY` (4). Temperature and top_p are not sent to Claude, so `TEMPERATURE`/`TOP_P` only apply to DeepSeek. The required key follows the `GROK_MODEL` prefix via `providerKey()` (`ANTHROPIC_API_KEY` for `anthropic:`, `XAI_API_KEY` only when selecting DeepSeek); the code logs `Missing <keyVar>` and stops when that key is unset.
 
 ## Gotchas
 - A failed world-file fetch means no alert refreshes; the weekly baseline still runs. Region / aggregate keys are not briefed (`isCountryName`); aliases (USA/US) canonicalize for alerts only, record keys stay verbatim.
 - `dayZero`, `riskDimensions`, `llm` and the name tables come from `backend/shared/src` through the `src/_shared` symlink (zipped as real files by `scripts/lambda.sh`). `src/refreshPolicy.js` re-exports `isCountryName` from shared `placeFilter.js`, so there is no copy to keep in sync.
+
+## Invariants and limits
+- Default policy caps: `COUNTRY_TOP_N = 20`, `COUNTRY_MAX_ALERT_EXTRAS = 5`, minimum `2` stories per country to enter `planRun`, and `WORLD_LATEST_URL` fetch timeout `10s`.
+- Refresh skips unchanged article counts; alerts come only from active (`emerging`/`escalating`) HIGH-tier or GDACS situations whose `since` is newer than the last briefing; `alert-extra` countries refresh only for `alert`/`new` (never baseline or coverage-jump).
+- Only `country_facts.json` entries with `verified: true` override `FACTS#` fields and enter the `"OPERATOR-VERIFIED"` prompt block; merged per-run facts reset on every invocation so warm containers never carry stale auto-fetched data.
+- A cut-off answer (`failIfCutOff`) fails that country and leaves its stored briefing intact.
 
 ## Tests
 - `cd backend/pipeline/newsCountryIntelligence/src && npm test` (`node --test ../test/*.test.js`).

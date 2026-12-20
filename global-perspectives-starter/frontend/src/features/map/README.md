@@ -5,8 +5,8 @@ radar (d3) of tracked situations beside one list of today's stories that opens o
 what is happening now and open a story or country from it. Its first line is the promise sentence (`OrientationBanner`, decision 0064). On phones it becomes tabs plus a bottom sheet; the MAP tab shows the map and the lead's card on its first screen.
 
 <!-- pipeline:begin (generated from project-docs/architecture/pipeline.json; do not edit) -->
-Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → 4 One reader → 5 Facts → 6 Review → 7 Views → 8 Weekly report → **9 Delivery** → 10 Watch
-This folder is stage 9: the home map (/). Timeline: reads world/latest.json from the map pipeline; target: a map view of the facts. See [ARCHITECTURE_TIMELINE.md](../../../../../project-docs/architecture/ARCHITECTURE_TIMELINE.md).
+Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → 4 One reader → 5 Facts → 6 Review → 7 Views → 8 Weekly report (dropped) → **9 Delivery** → 10 Watch
+This folder is stage 9: the home map (/). Timeline: reads world/latest.json from the map pipeline and record/views/index/today.json for first-screen story cards; target: a map view of the facts. See [ARCHITECTURE_TIMELINE.md](../../../../../project-docs/architecture/ARCHITECTURE_TIMELINE.md).
 <!-- pipeline:end -->
 
 ## Status
@@ -15,38 +15,23 @@ This folder is stage 9: the home map (/). Timeline: reads world/latest.json from
 ## Routes
 - `/` -> `SituationHome` (lazy; the route fallback is `BootLoader` with `WAITING_SENSORS`)
 - `/map` -> `/` keeping query and hash (`src/app/MapRedirect.jsx`); `/breaking` -> `/` the same way (route in `app/App.jsx`, `MapRedirect`)
-- Query (built by `mapHref` in `@/shared/lib/links.js`, read in `lib/deepLinks.js`): `?focus=<situation id>`, `?story=<threadId or story id>`,
-  `?country=<ISO3, ISO2 or name>` (an unknown code says so), `?layer=` (followed on every URL change). "Not on the map" / "no longer
-  tracked" show only after the data really loaded without the id; while loading it says loading, after a failed load "unavailable".
-  The detail file is fetched for the resolved situation id. A grouped situation answers to `aliases[]` for `?focus=` and every `threadIds[]` entry for `?story=` (`lib/threadKeys.js`).
+- Query (built by `mapHref` in `@/shared/lib/links.js`, read in `lib/deepLinks.js`): `?focus=<situation id>`, `?story=<threadId or story id>`, `?country=<ISO3, ISO2 or name>` (an unknown code says so), `?layer=` (followed on every URL change). "Not on the map" / "no longer tracked" show only after the data really loaded without the id; while loading it says loading, after a failed load "unavailable". Detail is fetched for the resolved situation id; a grouped situation answers to `aliases[]` for `?focus=` and every `threadIds[]` entry for `?story=` (`lib/threadKeys.js`).
+
 ## Frontend
-- `SituationHome.jsx` - the console: selection, focus, boot sensors, layer and view state. Globe: `@/shared/map/SituationMap3D.jsx` (lazy); radar: `@/shared/map/RadarMap.jsx`
+- `SituationHome.jsx` - the console: selection, focus, boot sensors, layer and view state. Globe: `@/shared/map/SituationMap3D.jsx` (lazy); radar: `@/shared/map/RadarMap.jsx`. Layout/focus invariants: `<1100px` drops orientation kind chips; `<1180px` hides imagery credit & shrinks Key to 4 dots; map props use module-level empty `[]` (inline `[]` drops SVG focus); phone `?country=` opens at `peek` (~128px); `BottomSheet` sits outside the stale-feed CSS filter (containing block for `position: fixed`).
 - `components/` - `StoryList` (header, `LeadCard`, rows), `LeadCard` (the lead story), `OtherAlerts` (`AlertRow`, the `PinFold` under a story's row, `RedAlertLines`), `Hud*` panels (status line, brief, sensor, country-risk feed), `StoryCard` (its "Linked stories" block: "→ Feeds into" / "← Fed by" rows, each medium or strong link with the shared `LinkSign`; places from `useLinksView` of the story), `MapLegend`, `MapAbout`, `OrientationBanner` (the promise sentence, plus the kind chips on desktop only); phone uses `@/shared/ui/Tabs` and `BottomSheet`. The brief panel ("Map summary") and the sensor panel ("Data checks") are closed `FoldRow`s from `@/shared/ui`; the kind chips on a phone are in the Map key (`MapLegend`, `kinds`)
-- `api/worldData.js` - the only fetch of the world bundle; `hooks/` - `useWorld` (the same file exports `useSituationDetail`), `useStoryCardData`, `useCountryRiskLayer`, `useGdacsStatus`, `usePausedSince`
-- `lib/` - pure helpers: `firstScreen` (rows in the stamped order, the lead, each pin's story and the story's level on it, where each pin goes), lead lighting (`leadLighting`, the maps lead's), alert stack, boot sensors, deep links, card mentions, layer mode, phone sheet, story shading, `threadKeys` (a situation's `threadId` plus `threadIds[]`; used by deep links and story shading, so a grouped situation shades its countries and hides its topics once)
-- Public API (`index.js`): `HudStatusLine`, `useGdacsStatus`, `usePausedSince` (used by `app/layout/Layout.jsx`),
-  `WAITING_SENSORS` (used by `app/App.jsx`)
-- Imports from other features: `@/features/briefings` -> `useWeeklyBrief`; `@/features/countries` -> `CountryCardV2`;
-  `@/features/threads` -> `useWebIndex`, `deriveFromIndex`
-- Shared: `@/shared/map/*` (legend, radar, globe, country-risk layer), `useGeminiTopics`, `useDailyBrief`, `useArchiveDayMap`
+- `api/worldData.js` - the only fetch of the world bundle (applies tracker's S3/URL-safe `#` key encoding); `hooks/` - `useWorld` (also exports `useSituationDetail`; client-side `stale` triggers > 90 min old), `useStoryCardData`, `useCountryRiskLayer`, `useGdacsStatus` (`"live"` only within `2 h`; future timestamps -> `'unknown'`), `usePausedSince`
+- `lib/` - pure helpers: `firstScreen` (rows in stamped order, lead, each pin's story and level, where each pin goes), `leadLighting`, alert stack, boot sensors, deep links, `cardMentions` (skips titles `< 15` chars, duplicate titles, or strings whose `toLowerCase()` length changes), layer mode, phone sheet, story shading, `threadKeys` (`threadId` plus `threadIds[]`, so a grouped situation shades its countries and hides its topics once)
+- Public API (`index.js`): `HudStatusLine`, `useGdacsStatus`, `usePausedSince` (used by `app/layout/Layout.jsx`), `WAITING_SENSORS` (used by `app/App.jsx`). Imports from other features: `@/features/briefings` (`useWeeklyBrief`), `@/features/countries` (`CountryCardV2`), `@/features/threads` (`useWebIndex`, `deriveFromIndex`). Shared: `@/shared/map/*`, `useGeminiTopics`, `useDailyBrief`, `useArchiveDayMap`.
 - Situations with no change for 30+ days are hidden and counted, never dropped silently (`situationFreshness`). Exception: a GDACS alert the feed still lists (`listed: true` in the bundle) stays drawn as "older" however long since it changed; it leaves the map only when GDACS stops listing it and the tracker closes it.
 
 ## Backend
-- Group guides: [situations](../../../../../backend/situations/README.md), [pipeline](../../../../../backend/pipeline/README.md)
-- `newsGdacsIngest` (rule `TriggerGdacsIngest`, every 20 min) and `newsSituationIngest` (`TriggerSituationIngest`, hourly) feed
-  `newsSituationTracker` (`TriggerSituationTracker`, every 30 min, live `DRY_RUN=false`), which writes `world/latest.json`.
-- `newsIngest` and `newsAgent` (Scheduler, 04:15 and 04:25 UTC then every 8 h) write the topics;
-  `newsCountryIntelligence` (Scheduler `countryIntelliegence`, 05:15 UTC daily) writes the country briefings.
+- Group guides: [situations](../../../../../backend/situations/README.md), [pipeline](../../../../../backend/pipeline/README.md). `newsGdacsIngest` (`TriggerGdacsIngest`, every 20 min) and `newsSituationIngest` (`TriggerSituationIngest`, hourly) feed `newsSituationTracker` (`TriggerSituationTracker`, every 30 min, live `DRY_RUN=false`), which writes `world/latest.json`. `newsIngest` / `newsAgent` (04:15 and 04:25 UTC then every 8 h) write topics; `newsCountryIntelligence` (`countryIntelliegence`, 05:15 UTC daily) writes country briefings.
 
 ## Data
-- `useWorld()` -> `/data/world/latest.json`, polled every 5 min while the tab is visible; `useSituationDetail(id)` ->
-  `/data/situations/state/<id>.json`. A 404 reads as unavailable. The one freshness stamp is the map file's age. Dev override: `VITE_WORLD_URL`. No sign-in.
-- `useGdacsStatus` re-reads the same file (memory cache 5 min), only while analysis is paused.
-- `useGeminiTopics()` -> `topics`, and from `index/today.json` the edition's `stories` (the builder's story cards: `tier`, `name`, `newestStep`, `read`, `move`, `stepDates`, `watchDated`, …), `firstScreen` (`leadId`, `order`), the view's `updatedAt` (the edition day) and the story of each entry's thread (`threadStories`); `useStoryCardData` -> `summary` and the story analysis (the record's story view `analysis`, `thread_analysis` as fallback, `@/shared/api/storyAnalysis.js`); `useWebIndex()` -> the record's web view (`index/web.json`), `web_index` as fallback
-  (only once `?story=` is set); `useDailyBrief()` and `useWeeklyBrief()` -> the record's brief views, the `latest_daily_brief` / `weekly_brief` actions for what is newer (decision 0048).
-- `useCountryRiskLayer` -> the 30-day archive (via `useArchiveDayMap`, the record's weekly index with `archive_range` for the newest days, decision 0046) for the candidate names, then the record's countries index
-  (`index/countries.json`, one request; `@/shared/api/countryBriefingsIndex.js`), `country_intelligence` (15 names per call) only when the index is missing or unreadable (reported), up to 60
-  countries, only once the COUNTRY RISK layer is selected. Session cache; public data, no sign-in.
+- `useWorld()` -> `/data/world/latest.json`, polled every 5 min while the tab is visible; `useSituationDetail(id)` -> `/data/situations/state/<id>.json`. A 404 reads as unavailable. The one freshness stamp is the map file's age. Dev override: `VITE_WORLD_URL`. No sign-in. `useGdacsStatus` re-reads the same file (memory cache 5 min), only while analysis is paused.
+- `useGeminiTopics()` -> `topics`, and from `index/today.json` the edition's `stories` (builder's story cards: `tier`, `name`, `newestStep`, `read`, `move`, `stepDates`, `watchDated`, …), `firstScreen` (`leadId`, `order`), `updatedAt` (edition day) and `threadStories`; `useStoryCardData` -> `summary` and story analysis (`@/shared/api/storyAnalysis.js`, record story view `analysis`, `thread_analysis` fallback); `useWebIndex()` -> `index/web.json`, `web_index` fallback (only once `?story=` is set); `useDailyBrief()` / `useWeeklyBrief()` -> record brief views, actions for what is newer (0048).
+- `useCountryRiskLayer` -> 30-day archive (`useArchiveDayMap`, weekly index + `archive_range` for newest days, 0046) for candidates, then `index/countries.json` (`@/shared/api/countryBriefingsIndex.js`), `country_intelligence` (15 names/call) only when index is missing/unreadable (reported), up to 60 countries, only once COUNTRY RISK is selected. Session cache; public, no sign-in.
 - localStorage: `gp_map_last_seen`, `gp_map_layer`, `gp_map_view`, `gp_map_legend_open`.
 
 ## Pipeline

@@ -19,5 +19,10 @@ Analysis Studio share links. POST (Firebase JWT) re-fetches and freezes a run's 
 - Every response carries `X-Robots-Tag: noindex, nofollow`.
 - `analysisValidator.js`, `analysisStruct.js`, `webCitations.js`, `analysisContext.js`, `analysisPrompt.js`, `driftNote.js`, `dropRedatedRepeats.js` and `test/fixtures/contextGolden.json` are byte-identical copies of frontend files; `scripts/check-shared-sync.mjs` guards them. Edit both sides.
 
+## Invariants and limits
+- Share request caps: `MAX_PROSE_BYTES=32 KB` across all sections, `MAX_BODY_BYTES=200 KB`, `MAX_SECTIONS=4`, `MAX_STORIES=8`, `MAX_WEB_SOURCES=20`; `safeHttpUrl` allows `http(s)` only with no credentials (invalid web-citation URLs become `null` while keeping their slot so `[Wn]` numbering holds).
+- Proxy fetch timeout is `8000 ms` (response body included); `forecastFromView` reads at most `MAX_TOPICS=25` topics (a story view returns `null` if asked for a topic newer than the view; a forecasts view answers for whatever forks it has).
+- CORS falls back to the first allowed origin (never `*`) for unknown origins and sends `Vary: Origin, Authorization` so browsers do not reuse an anonymous cached GET for the owner.
+
 ## Tests
 - `cd backend/read-api/newsSharedAnalysis/src && npm test` (`node --test ../test/*.test.js`)

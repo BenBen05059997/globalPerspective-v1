@@ -69,6 +69,13 @@ Read on those pages and on Bing's (https://www.bing.com/webmasters/help/which-cr
 (`OAI-AdsBot`, `meta-externalads`, `adidxbot`), the browsers that act for a user and need the app (`Claude-Agent`, `Google-Agent`) and the
 makers of page snapshots (`MicrosoftPreview`, `BingVideoPreview`, Google Web Preview). The tokens listed before 2026-12-07 were not re-read.
 
+## Invariants and limits
+
+- `/data/*`: `gp-worker-s3-reader` lacks `ListBucket`, so S3 answers missing keys with `403` — the Worker maps both `403` and `404` to `404`; public bundles send `public, max-age=60, s-maxage=300, stale-while-revalidate=600` (browser `max-age` prevents browsers from treating `s-maxage`-only copies as stale and double-fetching) and `Access-Control-Allow-Origin: *` on errors too.
+- `/briefings` bot pre-render walks back up to `7 days` from `?date=` to find the nearest earlier daily edition, and malformed `/daily/:date` redirects fall back to the latest edition.
+- `thread_preview` record-view lookup returns `null` for a merged story's alias (falling back to the read API action).
+- `POST /api/errors` relies on `newsClientErrors` checking only method + JSON body (no Origin or source IP check).
+
 ## Tests
 
 Offline; each compares against the baseline.

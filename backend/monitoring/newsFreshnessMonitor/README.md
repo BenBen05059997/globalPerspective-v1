@@ -15,7 +15,7 @@ Freshness alerts are persistent transitions: one alert when it turns unhealthy, 
 - HTTP: `PROXY_URL` with `action=topics` (15 s timeout) and the three `SITE_URL/data/record/views/` files of the settle check (8 s each); no direct table access.
 - SNS: publishes to `SNS_TOPIC_ARN` on unhealthy and recovered transitions and for the settle alert.
 - Private S3 dedupe marker `monitoring/freshness/state.json` in the world bucket (`FRESHNESS_STATE_BUCKET`). The role's inline policy `freshnessStateMarker` grants GetObject and PutObject on that key only. Without ListBucket a missing key reads as AccessDenied, so the marker is seeded with `{"health":"healthy","revision":0}` (the code's default for no state). Do not delete it and do not put a short expiration rule on it.
-- Env: `PROXY_URL`, `SNS_TOPIC_ARN`, `STALE_HOURS`, `FRESHNESS_STATE_BUCKET`, `SITE_URL` (origin override; the settle alert's track record link comes from `src/_shared/links.js`, a symlink to `backend/shared/src` that `scripts/lambda.sh` zips as real files). The live env also sets `SETTLE_SOURCE=record` (read 2026-11-16); the repo code no longer reads it, because the record is the only settle source.
+- Env: `PROXY_URL`, `SNS_TOPIC_ARN`, `STALE_HOURS`, `FRESHNESS_STATE_BUCKET`, `SITE_URL` (origin override; the settle alert's track record link comes from `src/_shared/links.js`, a symlink to `backend/shared/src` that `scripts/lambda.sh` zips as real files). The record is the only settle source.
 
 ## Settle check source (decision 0052)
 The settle check reads `SITE_URL/data/record/views/track-record.json` (its `questions.settleHealth`, from the facts), `manifest.json` (`builtAt`) and `health/settle-tick.json` (the resolver's heartbeat), through `settleFromRecord`. The tick is stale after 3 days without a heartbeat and the board after 9 hours without a build (the views' own rhythm); with no heartbeat object yet, a missing or unreadable file, the check is `skipped` (logged), never an alert. No new IAM: the three files are public under `/data`.
@@ -24,6 +24,10 @@ The settle check reads `SITE_URL/data/record/views/track-record.json` (its `ques
 - The settle alert is sent only on the 12:30 UTC run (at most once a day). It runs first, in its own try/catch, and never blocks the freshness check.
 - Test event flags: `dryRun` (never sends and never touches the marker, returns the message), `fixture` (made-up board), `forceSend`, `settleCheckOnly`, `now`.
 - Not a Function URL; the code emits no CORS headers.
+
+## Invariants and limits
+- `verdicts_overdue` triggers only when a sampled question is past `due + 3-day grace + OVERDUE_DAYS (10)` with no verdict.
+- All settle alerts stay silent until at least one seed commitment exists.
 
 ## Tests
 `cd backend/monitoring/newsFreshnessMonitor/src && npm test` (`node --test ../test/*.test.js`; no AWS calls). Covers overlap, failed delivery and retry, recovery, dry run and the settle check.

@@ -5,18 +5,18 @@ the route table, the layout (top bar, nav, footer), the error boundary, auth wir
 retired addresses. Every page itself lives in a folder under `features/`.
 
 ## What it does
-- `main.jsx` (one level up) loads `index.css`, runs `bootstrapProxy.js`, installs the error sink, then renders `App`.
+- `main.jsx` (one level up) loads `index.css` (deck.gl writes `outline: none` inline, so focus-ring rules on deck.gl surfaces need `!important`), runs `bootstrapProxy.js`, installs the error sink, then renders `App`.
 - `bootstrapProxy.js` reads `window.SENSITIVE_PROXY_ENDPOINT` (set by the runtime `config.js`) and calls `configureProxy`,
   so `shared/api/restProxy.js` knows the one backend door.
-- `App.jsx` wraps everything in `AuthProvider` and a router, then `Layout`, `ErrorBoundary`, `Suspense` and the `Routes`.
+- `App.jsx` wraps everything in `AuthProvider` and a router (`useTransitions={false}` so map-animation commits do not starve route re-renders), then `Layout`, `ErrorBoundary`, `Suspense` and the `Routes`.
   `AuthBridge` hands Firebase's `getIdToken` to `restProxy` so gated requests carry the token.
 - `pageViews.jsx` - `PageViewBridge` sends the Google Analytics `page_view` (`index.html` sets `send_page_view:false`): one per route,
-  once the page has set `document.title` (or after 1.5 s if it keeps its title), so views carry the route's title. A write of the site title (`shared/lib/siteTitle.js`, what a page shows while it loads its own name) does not count as naming the page.
+  once the page has set `document.title` (or after 1.5 s if it keeps its title), so views carry the route's title. A write of the site title (`shared/lib/siteTitle.js`, what a page shows while it loads its own name) does not count as naming the page. It must use `useLayoutEffect` so the `<title>` observer mounts before passive effects update `document.title` and flushes any pending prior-route view.
   The Worker route list (`APP_ROUTES` in `cloudflare/front-worker/production/worker.mjs`) must match the `<Route path>` values here.
-- Lazy pages: every page except Today (`features/home`, eager) is `lazy(import(...))`, a chunk fetched on first visit. The nav pages (Map, Stories, story, Briefings, Track record, country pages) use `lazyPage`, which renders directly once its code is here and is preloaded when the first page is idle.
+- Lazy pages: every page except Today (`features/home`, eager) is `lazy(import(...))`, a chunk fetched on first visit. The nav pages (Map, Stories, story, Briefings, Track record, country pages) use `lazyPage`, which renders directly once its code is here (preventing `React.lazy` from suspending on preloaded chunks) and is preloaded when the first page is idle.
   While a chunk loads, `RouteFallback` shows the shared `BootLoader` (full-screen sensor list on `/`, inline elsewhere).
   `removeStaticBoot()` hands off from the pre-JS boot screen in `index.html`.
-- `layout/Layout.jsx` - top nav (Map, Today, Stories, Briefings, Track record), a "?" button that opens `HelpPanel.jsx` (how the site works, over the current page; the map's About stays one link away; the breaking-alert bell is unmounted since 2026-11-06),
+- `layout/Layout.jsx` - top nav (Map, Today, Stories, Briefings, Track record), a "?" button that opens `HelpPanel.jsx` (`HelpPanel` must stay imported **after** `Layout.css` because of equal-specificity `.gp-btn` rules; guarded by `layout.test.jsx`; how the site works, over the current page; the map's About stays one link away; the breaking-alert bell is unmounted since 2026-11-06),
   a Board link (every visitor on desktop, a signed-in non-guest member on a phone, only when `boardAvailable()`; a signed-out phone visitor finds it in the "?" panel), an Ops link (only after the server's `ops` action answered 200 once this session, `useOpsAccess`), Account or Sign in; the
   paused-analysis status line (not on `/`), the footer (About, Membership, Privacy, Disclosures, Contact; hidden on the
   desktop map console) and a phone tab bar with the five main items.

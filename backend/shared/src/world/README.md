@@ -117,6 +117,9 @@ dropped entry never shifts the next one's index.
 require it with a relative path. The board reads `record/*` views and uses this reader only for what the record does not
 hold (ARCHITECTURE_TIMELINE §6).
 
+## Invariants and limits
+- `makeDynamoClient` bounds `scan()` with default `maxScanItems = 20000`.
+
 ## Test
 `cd backend/shared && node --test test/world.*.test.js` (fixtures in `test/world.fake.js` are shaped like the live rows).
 newsBoard: `cd backend/board/newsBoard/src && npm test`.

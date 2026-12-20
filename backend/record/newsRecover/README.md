@@ -27,5 +27,11 @@ aws lambda create-function --function-name newsRecover --runtime nodejs22.x --ha
 ```
 First check, writes nothing: `aws lambda invoke --function-name newsRecover --payload '{"day":"YYYY-MM-DD","dryRun":true,"noWayback":true}' --cli-binary-format raw-in-base64-out --region ap-northeast-1 /dev/stdout` (use a closed day). Done on 2026-10-22: status `ok`, 96 of 96 GKG files read, 1,213 lines found, about 14 s. The same call at 1024 MB ran out of memory, hence 3008.
 
+## Invariants and limits
+- Lambda time budgets: `WAYBACK_BUDGET_MS = 600s` (10 of 15 min) and `SAFETY_MS = 90s` reserved for the inbox append and result file write.
+- `readFeeds` parses `RSS_FEEDS` from `selector-source.js` source text instead of `require()`-ing the selector handler so it does not pull in the AWS SDK.
+- `DOMAIN_ALIASES` expands `bbc.com` to include `bbc.co.uk` for GDELT matching; Wayback drops undated items and items outside the target UTC day; `unzipFirst` reads the ZIP central directory because local headers can have size `0` with data descriptors.
+- `recoverGkg` downloads `4` zips concurrently with `retries = 6` (`defaultGapMs = 1000`, 429 backoff 60s–10m plus a 10m cool-down after 3 consecutive 429s).
+
 ## Tests
 `cd src && npm test` (`node --test ../test/*.test.js`, offline: fake fetcher and S3). Covers a closed day rebuilt from GKG rows (only our domains, every line marked), a second run adding nothing, GDELT down (status failed, nothing written), a missing quarter (partial), dryRun, the Wayback time budget, and the refusals. The library's own tests are `node --test backend/record/cli/recover.test.mjs`.

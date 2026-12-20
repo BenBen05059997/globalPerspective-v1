@@ -18,13 +18,13 @@ The six-stage loop (select, assemble, read, check, write, build) is drawn in [AR
 |---|---|
 | no cites / an eventId not in the bundle | `no_citation` / `unknown_eventId` |
 | link or merge not citing both stories, or an unknown other story | `cites_not_from_both` / `unknown_story` |
-| link the model rates `low` confidence | `low_confidence` |
+| link (and only `link`) the model rates `low` confidence | `low_confidence` |
 | chapter citing no dated fact (its span comes from the cited facts) | `no_dated_citation` |
 | alias without a Q-number, with an actor not in the bundle, conflicting with the operator file, or already in it | `alias_no_wikidata`, `alias_unknown_actor`, `alias_conflicts_operator`, `alias_in_operator_file` |
 | assignment proposal: entry neither shown in this story nor a cited neighbour entry, a target that is not an active story (or `new`), or the entry's own story | `entry_not_in_scope`, `unknown_story`, `already_assigned` (and `unknown_eventId` for any cite the model was not shown) |
 | wrong shape or length (line 200, chapter summary 300, mechanism 200), repeat of the same item, over the per-story cap | `bad_shape`, `duplicate`, `over_cap` |
 
-Merge rule (the 5% rule of 0037): a `merge_proposal` is always a reading; it also goes to the inbox only if the two stories share a specific actor (fewer than 5% of active stories carry it) and a country, their last entries are within 14 days, the reading cites both stories, and confidence is `high`. The older story (earlier `born`) survives. One inbox line per pair and per `from` story.
+Merge rule (the 5% rule of 0037): a `merge_proposal` is always a reading (a failed auto-merge check still stays as a `merge_proposal` reading); it also goes to the inbox only if the two stories share a specific actor (fewer than 5% of active stories carry it) and a country, their last entries are within 14 days, the reading cites both stories, and confidence is `high`. The older story (earlier `born`) survives. One inbox line per pair and per `from` story.
 
 Assignment proposals (0040 rule 3, operator answer 6: proposals only): reading subtype `assignment`, payload `{entryId, threadId, why}` where `threadId` is an active story or `new`; key = `entryId`; cap 5 per story. They are written to the readings file and nothing else: no inbox line, no fact, no view change. The operator applies one by writing a line `{entryId, threadId, by:'operator', at, reason}` to `record/inbox/assignments/DAY.jsonl`, which `newsStoryRecord` turns into an `assignment` fact. Recovered article headlines placed on a story are bundle items marked `kind:"article"`, citable, no detail. The prompt also forbids clauses about what is missing and naming the bundle (`review-6`).
 
@@ -69,6 +69,11 @@ Reading: `{schemaVersion, readingId, week, threadId, subtype, payload, cites, co
 - Env: `REVIEW_MODEL`, `WORLD_BUCKET`, `ANTHROPIC_API_KEY`, `GROK_API_URL` and `XAI_API_KEY` (DeepSeek, kept for a fallback), and `REVIEW_CONCURRENCY` (set live; the code default is 6). The provider and model are the live env value, not the variable names.
 - Watch the first full Run's `notReached` after a change: a re-run of the same week re-reads every story (only earlier weeks' readings count for the skip rule), so raise `REVIEW_CONCURRENCY` or split by `threadIds` if it times out.
 - Golden week: `node scripts/golden-week.js capture|real|replay DIR` runs this handler on the frozen fixture in memory; results under `fixtures/golden-week/runs/` (see its README). `scripts/golden-week-claude.js haiku|sonnet` runs the same fixture on Claude with a per-call log (the 2026-11-16 comparison; it reads the Anthropic key from a file in the home directory).
+
+## Invariants and limits
+- `low` confidence rejects `link` readings only; a `merge_proposal` failing auto-merge rules remains a `merge_proposal` reading; a same-week rerun replaces stored lines only for the stories it read.
+- A cut-off answer (`failIfCutOff`) fails that story (preserving earlier readings) rather than counting as "no readings".
+- Placed recovered articles in bundles have titles trimmed to `200` chars and cannot be targets of `assignment` proposals (only `entry` facts can).
 
 ## Tests
 

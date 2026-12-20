@@ -47,7 +47,7 @@ FORECAST LOOP  (nightly stages of newsPredictionResolver; draw and review live e
 |  |           record-gap void: latest draft `coverage_gap` with a complete bundle, made at or after due + 3 -> void `record gap` (below)
 |  |           empty bundle (no entry since the draw, no matching article): not_yet before due + 3; after it a `no` made by
 |  |           rule, no model call
-|  +- model  : yes, at most 2 calls per check
+|  +- model  : yes, one call per page plus a 2nd independent pass on yes / criterion_met_at_issue void
 |
 +- 5 RECORD      no model                            [newsPredictionResolver -> Q#/VERDICT -> newsStoryRecord -> verdict fact]
    +- rule   : put-once Q#<qid>/VERDICT for ANY judged question {verdict, decidedAt, decidedBy (model id), evidence {eventId,quote,date},
@@ -64,7 +64,7 @@ FORECAST LOOP  (nightly stages of newsPredictionResolver; draw and review live e
 - Deployed name `newsPredictionResolver` · runtime `nodejs22.x` · group `predictions` (scripts/functions.json)
 - Trigger: EventBridge rule `TriggerPredictionResolver` `cron(30 10 * * ? *)` (UTC, ENABLED), input `{"action":"tick"}`
 - Deploy: `scripts/lambda.sh newsPredictionResolver diff|package|deploy` (deploy needs operator authorization per CLAUDE.md). Zip does not ship node_modules.
-- Env names: `PREDICTION_LOG_TABLE`, `WORLD_BUCKET`, `QUESTIONS_SOURCE` (`log` default | `record` | `compare`, decision 0052; live `record` since 2026-11-02 ~13:40Z; the 10:30Z compare had this week's eligible pool (W44) identical, 295 = 295, and its 16 differences in the full list were all questions drawn that day, before the nightly put them in the facts), `SETTLE_HEARTBEAT_KEY` (unset = no heartbeat), `DRAFT_MODEL`, `ANTHROPIC_API_KEY`, `GROK_API_URL`, `XAI_API_KEY`, `LLM_CONCURRENCY`, `MAX_RESOLVE_PER_RUN`; `BRAVE_SEARCH_API_KEY` is set but unused. Timeout 600 s, 512 MB.
+- Env names: `PREDICTION_LOG_TABLE`, `WORLD_BUCKET`, `QUESTIONS_SOURCE` (`log` default | `record` | `compare`, decision 0052; live `record` since 2026-11-02 ~13:40Z; the 10:30Z compare had this week's eligible pool (W44) identical, 295 = 295, and its 16 differences in the full list were all questions drawn that day, before the nightly put them in the facts), `SETTLE_HEARTBEAT_KEY` (unset = no heartbeat), `DRAFT_MODEL`, `ANTHROPIC_API_KEY`, `GROK_API_URL`, `XAI_API_KEY`, `LLM_CONCURRENCY`, `MAX_RESOLVE_PER_RUN`; `BRAVE_SEARCH_API_KEY` is set but unused. Timeout 600 s, 1024 MB (bumped from 512 MB for the decision 0069 all-feeds article index).
 - IAM inline policies (the heartbeat needs `s3:PutObject` on `record/views/health/settle-tick.json`, decision 0052): `ddb-predictionlog` (PredictionLog), `newsPredictionResolver-record` (GetObject `record/facts/*`; GetObject and PutObject `record/inbox/verdicts/*`, `record/inbox/draws/*` and the shadow prefixes) and `newsPredictionResolver-runs` (GetObject `record/runs/*`, ListBucket).
 
 ## Reads / writes
@@ -78,7 +78,7 @@ The weekly draw (the questions issued in the week that pass the 7-90 day lead ru
 At the end of a non-dry `tick` the resolver also writes `{schemaVersion, at, committed, drawn, drafted, settled, errors}` to `SETTLE_HEARTBEAT_KEY` (`record/views/health/settle-tick.json`) for the freshness monitor; best-effort, off while the key is unset.
 
 ## Models
-- `DRAFT_MODEL` (the only model env this Lambda reads; there is no `GROK_MODEL` step) runs the settle-draft call. Live since 2026-11-16: Claude Sonnet 5.5 (decision 0060: Haiku wrote `yes` where its own reason said the criterion was not shown, in 2 of 3 yes cases, and a wrong `yes` goes into the public record; five test cases only). Code default `deepseek-v4-pro`. `anthropic:` values use `ANTHROPIC_API_KEY`; a bare name uses DeepSeek (`GROK_API_URL`, `XAI_API_KEY`). `json: true`, `maxTokens` 500, thinking off. Concurrency `LLM_CONCURRENCY` (3), candidate cap `MAX_RESOLVE_PER_RUN` (code default 60; live 40, read 2026-12-06). The code throws `LLM key is not configured` when `XAI_API_KEY` is unset, whichever model is set. Live ticks on Claude run daily (log read 2026-12-06: the 2026-12-05 10:30 UTC tick drafted 42 and settled 30 of 1720 candidates). `scripts/claude-compare.js` is the one-off offline model comparison behind that choice (2026-11-16); it writes nothing to AWS.
+- `DRAFT_MODEL` (the only model env this Lambda reads; there is no `GROK_MODEL` step) runs the settle-draft call. Live since 2026-11-16: Claude Sonnet 5.5 (decision 0060: Haiku wrote `yes` where its own reason said the criterion was not shown, in 2 of 3 yes cases, and a wrong `yes` goes into the public record; five test cases only). Code default `deepseek-v4-pro`. `anthropic:` values use `ANTHROPIC_API_KEY`; a bare name uses DeepSeek (`GROK_API_URL`, `XAI_API_KEY`). `json: true`, `maxTokens` 500, thinking off. Concurrency `LLM_CONCURRENCY` (3), candidate cap `MAX_RESOLVE_PER_RUN` (code default 60; live 40, read 2026-12-06). The required key follows the `DRAFT_MODEL` prefix via `providerKey()` (`ANTHROPIC_API_KEY` for `anthropic:`, `XAI_API_KEY` only for DeepSeek); the code throws `LLM key (<keyVar>) is not configured` when unset. Live ticks on Claude run daily (log read 2026-12-06: the 2026-12-05 10:30 UTC tick drafted 42 and settled 30 of 1720 candidates). `scripts/claude-compare.js` is the one-off offline model comparison behind that choice (2026-11-16); it writes nothing to AWS.
 
 ## Gotchas
 - A missing seed secret or a commit-hash mismatch blocks that week's draw; a new seed is never invented.
@@ -114,6 +114,12 @@ Any change to the judge model, prompt or rules must pass the judge benchmark des
 `test/fixtures/judgeCases.json` holds real questions the judge got wrong, each with the items it was shown and the verdict those items support, in the shape of the `replay` action (first case: a date inside a named period, qid `1663c3b79af0be700855`). `test/judge-cases.test.js` checks the prompt text and the code rules on them without a model; the model's own reading is checked by sending the items to `replay` (model calls, no writes).
 
 `scripts/no-verdict-proof.js DIR` reads a local copy of `record/facts` and `record/runs`, rebuilds the evidence bundle of every question whose first verdict was `no` with this Lambda's own `gather.js`, and prints what the judge would be shown (`--prompt` the whole prompt, `--replay` the questions as `replay` items). No model, no writes.
+
+## Invariants and limits
+- Timestamp boundary rules: a question with only a draw date (`YYYY-MM-DD`) is treated as drawn at `23:59:59Z` (nothing on the draw day counts as after it), and a fact with `precision: 'day'` counts from `00:00:00Z` (never "after the draw" on the draw day).
+- LLM errors and cut-off answers (`failIfCutOff` -> `needs_human` with `'llm error'` note) never count as unclear drafts toward the 3-draft void.
+- Feed-article matching uses distinct lowercased words `>= 3` chars (accents/possessives/stop-words stripped, plural-only stemming on words `> 4` chars); query words absent from all saved articles are excluded from the weight denominator.
+- Weekly draw reads `record/facts/` one day past Sunday because a forecast drawn at `23:59:59` can land on the next day's fact file.
 
 ## Tests
 - `cd backend/predictions/newsPredictionResolver/src && npm test` (`node --test ../test/*.test.js`, offline; also loads `predictions/settle-correct.js`). The store-interface test skips without the AWS SDK on NODE_PATH.

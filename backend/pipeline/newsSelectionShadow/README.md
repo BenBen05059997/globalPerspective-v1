@@ -20,5 +20,11 @@ Shadow run of the layered story selector (plan P7). Shortly after each live topi
 - Hard guard: throws when a run would need more than `MAX_JEV_CALLS` (default 300) Jev calls.
 - `classifier-core.js` is a symlink to `newsSituationIngest/src/classifier-core.js` (one clustering source); `scripts/lambda.sh` follows the link, so the zip holds the real file.
 
+## Invariants and limits
+- `src/` currently lacks `countryBoxes.json` (required by linked `classifier-core.js`; do not redeploy until linked).
+- Jev cost logging assumes `$0.042 / 1M` input tokens and free output.
+- Candidate merge & scoring thresholds: same-story merge uses same primary country + (shared non-frequent entity `<= 5%` of window event articles, or title Jaccard `>= 0.3`); Jev scores only stories with `>= 2` outlets or `severity === 5`.
+- Selection gates & quotas: `P(done) >= 0.6`, `new >= 0.4`, `impact` (+`0.5` policy lift for `policy/economy/markets/diplomacy/election`) `>= 1.5` (`>= 2` for severity 2); 1-outlet rescue needs lifted impact `>= 3.5` (max `2` rescues); GDACS-alerted disaster stories skip done/impact gates and a Red alert gets a reserved slot; quotas cap categories at `ceil(25%)`, primary countries at `2`, shared-country conflict wars at `1`, and reserve `1` slot per `MUST_HAVE` category (`climate, science, society, energy, business`) with lifted impact `>= 2`.
+
 ## Tests
 - `cd backend/pipeline/newsSelectionShadow/src && node selection-core.test.mjs` (offline).

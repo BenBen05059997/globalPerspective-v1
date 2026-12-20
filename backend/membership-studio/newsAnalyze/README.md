@@ -33,5 +33,8 @@ Rules: do not edit the snapshot files (no secret literal in them, only `process.
 - `SYSTEM_PROMPT` mirrors the frontend analysis prompt; keep them in sync. The header comment in `src/index.js` still describes the daily cap and member-only gate, which only the deployed code has.
 - Repo src does not send `thinking: { type: 'disabled' }`; the deployed code does.
 
+## Invariants and limits
+- In parked `src/`: credit decrement is atomic/conditional (`creditBalance >= 1`) and refunded on LLM failure, whereas the member monthly allowance is a soft counter and is not restored on LLM failure.
+
 ## Tests
 - `cd backend/membership-studio/newsAnalyze/src && npm test` (`node --test ../test/lib.test.js`).

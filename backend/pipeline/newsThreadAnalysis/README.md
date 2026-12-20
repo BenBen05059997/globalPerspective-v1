@@ -22,13 +22,17 @@ Daily thread-level AI analysis. Reads 30 days of topic archives, groups entries 
 - Other env names: `MAX_TOKENS` (3500), `TEMPERATURE` (0.2), `TOP_P` (0.9), `INTER_CALL_DELAY_MS`
 
 ## Models
-- `GROK_MODEL` (the name is old; the value is a model id) through the shared client `src/_shared/llm.js`. Live since 2026-11-16: Claude Haiku 5.5 (decision 0060: the judge could not separate it from Sonnet; 1 unparseable JSON answer in 20 on each model). Code fallback `deepseek-flash`. The prefix `anthropic:` uses `ANTHROPIC_API_KEY`; a bare name such as `deepseek-flash` uses DeepSeek (`GROK_API_URL`, fallback `https://api.deepseek.com`, key `XAI_API_KEY`). The call uses `json: true`, so on Claude an answer that is complete but does not parse is asked once more. Live `MAX_TOKENS` is 6000 (code default 3500). Temperature and top_p are not sent to Claude, so `TEMPERATURE`/`TOP_P` only apply to DeepSeek. The code logs `Missing XAI_API_KEY` and stops when that key is unset.
+- `GROK_MODEL` (the name is old; the value is a model id) through the shared client `src/_shared/llm.js`. Live since 2026-11-16: Claude Haiku 5.5 (decision 0060: the judge could not separate it from Sonnet; 1 unparseable JSON answer in 20 on each model). Code fallback `deepseek-flash`. The prefix `anthropic:` uses `ANTHROPIC_API_KEY`; a bare name such as `deepseek-flash` uses DeepSeek (`GROK_API_URL`, fallback `https://api.deepseek.com`, key `XAI_API_KEY`). The call uses `json: true`, so on Claude an answer that is complete but does not parse is asked once more. Live `MAX_TOKENS` is 6000 (code default 3500). Temperature and top_p are not sent to Claude, so `TEMPERATURE`/`TOP_P` only apply to DeepSeek. The required key follows the `GROK_MODEL` prefix via `providerKey()` (`ANTHROPIC_API_KEY` for `anthropic:`, `XAI_API_KEY` only for DeepSeek); the code logs `Missing <keyVar>` and stops when that key is unset.
 
 ## Gotchas
 - `ttl` attributes are set, but the SummarizeAndPredict table's TTL is disabled, so rows do not expire.
 - `riskDimensions`, `dayZero` and `llm` come from `backend/shared/src` through the `src/_shared` symlink (one copy, shared with newsCountryIntelligence and others); `scripts/lambda.sh` zips them as real files. Shared-module tests live in `backend/shared/test`.
 - Threads ageing out of the 30-day window never trigger a re-analysis.
 - A failed thread does not fail the run: it logs `Failed to analyze <threadId>: <reason>` and is counted in the summary line (`Thread analysis complete: N generated, N skipped ..., N failed`). `newsHealth` reads the Lambda `Errors` metric and the `[usage]` and `[archive-compare]` lines, not these two (checked 2026-12-06), so a failed re-read shows only in this log. The stored read stays as it was.
+
+## Invariants and limits
+- Legacy `THREAD_ANALYSIS` rows lacking `entryTopicIds` fall back to count-only staleness (`thread.entries.length > existing.entryCount`, growth only).
+- Stale threads are prioritized by newest activity first, then larger entry count, up to `maxThreads`.
 
 ## Tests
 - `cd backend/pipeline/newsThreadAnalysis/src && npm test` (`node --test ../test/*.test.js`)

@@ -14,14 +14,14 @@ The topic selector at the head of the content pipeline. Despite the name, it doe
 - Env: `WORLD_BUCKET`, `RAW_CAPTURE_SHADOW`, `SOURCE_ENRICH_ENABLED`, `SOURCE_ENRICH_THRESHOLD`, `SOURCE_ENRICH_MAX`, `SOURCE_ENRICH_CROSS_TOPIC`, `TOPICS_LIMIT`.
 
 ## Models
-- `GROK_MODEL` (the name is old; the value is a model id) through the shared client `src/_shared/llm.js` (`backend/shared/src`, plain fetch, no SDK). Live since 2026-11-16: Claude Sonnet 5.5 (`anthropic:claude-sonnet-5-5`, decision 0060: Sonnet won 8 of 8 against Haiku on topic selection). The prefix picks Anthropic with key `ANTHROPIC_API_KEY`; a bare name such as `deepseek-flash` picks DeepSeek (`GROK_API_URL`, fallback `https://api.deepseek.com`, key `XAI_API_KEY`). The code fallback when `GROK_MODEL` is unset is `deepseek-v4-pro`. Thinking is off. The handler still stops with a missing-key error when `XAI_API_KEY` is unset, whichever model is set.
+- `GROK_MODEL` (the name is old; the value is a model id) through the shared client `src/_shared/llm.js` (`backend/shared/src`, plain fetch, no SDK). Live since 2026-11-16: Claude Sonnet 5.5 (`anthropic:claude-sonnet-5-5`, decision 0060: Sonnet won 8 of 8 against Haiku on topic selection). The prefix picks Anthropic with key `ANTHROPIC_API_KEY`; a bare name such as `deepseek-flash` picks DeepSeek (`GROK_API_URL`, fallback `https://api.deepseek.com`, key `XAI_API_KEY`). The code fallback when `GROK_MODEL` is unset is `deepseek-v4-pro`. Thinking is off. The required key follows the `GROK_MODEL` prefix via `providerKey()` (`ANTHROPIC_API_KEY` for `anthropic:`, `XAI_API_KEY` only when selecting DeepSeek); the handler stops with `Missing <keyVar> environment variable` when unset.
 
 ## Gotchas
 - Model-reply checks (whole or salvaged from a truncated reply): source URLs match the fetched pool after one HTML-entity decode and a trim (`&amp;` vs `&`); category `diplomacy` is mapped to `politics`, any other unlisted category is dropped; after the repeat drop, only the first `limit` topics are kept. Test: `test/topicFilters.test.js`.
 - A failed run on a scheduled event (missing key, model/upstream error, empty reply) throws, so the Lambda `Errors` metric counts it; only direct HTTP invocations get a 4xx/5xx response body. Test: `node --test src/scheduled-failure.test.js`.
 - The names "Gemini" and "Grok" in the code, logs and env names are historical.
 - It emits `Access-Control-Allow-Origin: *` on its HTTP-shaped responses. If a Function URL is ever added, its CORS config must stay empty.
-- `max_tokens` is 16000; truncated JSON output goes through `salvageTruncatedTopics`.
+- `maxTokens` is `16000`; truncated JSON output goes through `salvageTruncatedTopics`.
 
 ## Source field contract
 
@@ -49,6 +49,11 @@ Before any model call the run appends every fetched item (the url-deduped pool, 
 - Known wart: entity decoding applies to titles and snippets, not to `url`. BBC links keep a literal `&amp;` as fetched, so their canonical urls contain `amp;at_campaign`; kept on purpose so entry ids (sha1 of the canonical url) do not change across the deploy.
 - Fetch cap vs prompt pool (decision 0040 answer 2): `FEED_FETCH_CAP = 25` items per feed are fetched and captured; after collapse, `PROMPT_POOL_PER_FEED = 8` (newest by publishedAt, undated last) per feed go to the model. The full fetched pool still serves source validation and enrichment.
 - The inbox write uses `WORLD_BUCKET`, falling back to the bucket name hard-coded for `audit/ingest-capture`.
+
+## Invariants and limits
+- Per-feed RSS fetch timeout is `10s` covering the full response body.
+- Selection LLM call uses `timeoutMs = 480000` (8 of Lambda's 10 min) and `retries = 2`.
+- Source enrichment defaults: `threshold = 0.20`, `maxEnriched = 12` (`tier='secondary'`), `allowCrossTopic = false`; output must never contain `undefined` (DDB v3 marshaller rejects it), and publication dates are bound only to the fetched URL, never trusted from the model.
 
 ## Tests
 - `cd backend/pipeline/newsInvokeGemini && node --test` (offline, no AWS SDK needed): `src/*.test.js` (source fields, scheduled failure) and `test/` (parser on a 26-feed fixture set in `test/fixtures/feeds/`, prompt text, dedupe, raw capture and the whole handler with a fake S3, model and DynamoDB).

@@ -6,7 +6,7 @@ these files through its committed `src/_shared -> ../../../shared/src` symlink, 
 under `_shared/`. An edit here changes every Lambda that requires the file on its next deploy.
 
 <!-- pipeline:begin (generated from project-docs/architecture/pipeline.json; do not edit) -->
-Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → **4 One reader** → 5 Facts → 6 Review → 7 Views → 8 Weekly report → 9 Delivery → 10 Watch
+Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → **4 One reader** → 5 Facts → 6 Review → 7 Views → 8 Weekly report (dropped) → 9 Delivery → 10 Watch
 This folder is stage 4: world/, the only reader of the raw tables, plus the shared rules, the actor table and the S3 helpers. Timeline: writes no facts or readings; every other stage reads raw tables only through world/. See [ARCHITECTURE_TIMELINE.md](../../project-docs/architecture/ARCHITECTURE_TIMELINE.md).
 <!-- pipeline:end -->
 
@@ -100,6 +100,21 @@ The raw-table reader
   (`backfill-forecasts`, `backfill-history`, `build-entries-inbox`, `build-forecasts-inbox`, `check-eligible`, `check-history`);
   other Lambdas still parse their own rows and move to it as they are touched. Front door: `src/world/README.md` (row table, exact derivation
   rules, decisions). When step 5 retires a table, its reader here is what changes.
+
+## Invariants and limits
+- `llm.js`: Anthropic defaults `max_tokens` to `4096`; Claude Sonnet 5.5 rejects `thinking.type: 'disabled'` (HTTP 400) and requires `'between_tools'`; Anthropic 5.5 rejects non-default `temperature`/`top_p`/`top_k`; Gemini OpenAI-compat rejects `reasoning_effort`; Anthropic `stop_reason: 'refusal'` arrives as HTTP 200 and throws `LLM refusal`; transport retries default to `1` with `1s * 2^n` backoff.
+- `firebaseAuth.js`: Google certs cache `1 h` per warm Lambda (only after `res.ok`), requires `alg === 'RS256'` and numeric `exp`; omitting `projectId` skips `aud`/`iss` checks (non-strict, unlike `newsSharedAnalysis/src/auth.js`); `newsBoard` uses it alongside `newsRecommend`, `newsSavedItems`, and `newsSensitiveData`.
+- `entriesInbox.js`: `MAX_ARCHIVE_ENTRIES = 50`, `MAX_AI_CHARS = 1500` (summaries trim cleanly at line break/sentence/space+`...`; other fields cut at 1500+`...`), `TODAY_WINDOW_MS = 24h`, topics with `> 10` sources keep all sources in `latest.sources`.
+- `manifest.js` / `s3json.js`: 412 conditional-write retries default to `5` in `manifest.addDays` and `3` (after initial attempt) in `s3json.appendLines`.
+- `noteReads.js`: `countryHistory`/`countryDrift` cap at `90`; `makeNoteReader` caches `300s` (`batch = 24`); `lambdaSource` defaults to `NOTES_CACHE_SECONDS = 60s` (`reset()` per invocation); `rowReaders.country(name)` matches exact DynamoDB record name only (aliases like `"USA"` return `null`).
+- `placeFilter.js`: `usableCountryRecord` requires a real country AND `generatedAt` within `30 days` (`RECORD_MAX_AGE_MS`).
+- `questionPool.js`: `LEGACY_LEAD_MAX = 84` (pre-0045 window used by W41/W42); `poolOfDraw` tries `90` then `84` days to reproduce a draw.
+- `questionScoring.js`: `computeScoring` returns `null` below `150` resolved questions (`STAGE2_AT`); `reliability` uses 10-point bins dropping bins with `n < 20`; cluster bootstrap runs `2000` resamples with fixed seed `n * 2654435761`.
+- `record.js`: `PIN_BUDGET = 12` (retired pins excluded); co-movement thresholds `MOVE_MIN = 8` pts, `LAG_MAX_DAYS = 3`, `COMOVE_WINDOW_DAYS = 30`, `COMOVE_MIN_PAIRS = 2` (shared outlets alone stay `'weak'`).
+- `recordReads.js`: `TODAY_SOURCES = 3`, `THREAD_TTL_DAYS = 90` (synthesized since notes lack `ttl`), `makeRecordReads` memo `ttlMs = 60s`, `threadAnalysisRow` follows `aliasOf` up to `5` hops.
+- `regions.js`: `ATF`, `BVT`, `HMD`, `IOT`, `SGS` stay unassigned intentionally; `EUU` maps to Europe while `WLD`, `LAT`, `UNK` yield no region.
+- `riskDimensions.js`: `clampScore` maps `null`/`undefined`/`''` to `null` (preserving sparsity; explicit `0` stays `0`).
+- `situations-core.js`: re-check cadence `TIER_CADENCE_MIN = {high: 30, elevated: 120, moderate: 360, low: 360}` min; `coolSituation` preserves pre-cool tier while cooling (closed after `3` checks); news grouping joins on `>= 2` shared non-live URLs (`LIVE_URL_PATTERNS` excluded, `MEMBER_URL_CAP = 200`) from `>= 2` outlets, or identical title + shared country, or (trial) identical `iso3` + `opened_at` gap `<= 12h` + Jaccard `>= 0.40` (no chaining; oldest open situation survives); corroboration caps news tier at `moderate` (1 outlet) / `elevated` (2 outlets) / uncapped (`>= 3`), escalation velocity requires `prev.outlets >= 2`, and `threadId` latches for the situation's lifetime (`leadThreadId` tracks lead story's thread when merged).
 
 ## Scripts (`scripts/`)
 - `claude-compare-lib.js`: helpers for the Claude model comparison of 2026-11-16 (decision 0060): a logged `chat()` wrapper, a 429

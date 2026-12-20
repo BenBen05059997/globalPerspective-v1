@@ -23,11 +23,16 @@ Served by `newsSensitiveData` (`driftNotes`); `newsEmailSender` `drift_alert` ma
 - `scripts/claude-compare.js` and `claude-compare-caps.js` are one-off offline model comparisons (2026-11-16, decision 0060); they read public views and write nothing to AWS.
 
 ## Models
-- `GROK_MODEL` (the name is old; the value is a model id; code fallback `deepseek-flash`) through the shared client `src/_shared/llm.js`. Live since 2026-11-16: Claude Haiku 5.5 (decision 0060; low confidence, Sonnet was slightly more disciplined). The prefix `anthropic:` uses `ANTHROPIC_API_KEY`; a bare name uses DeepSeek (`GROK_API_URL`, `XAI_API_KEY`). `maxTokens` is 1000. The call uses `json: true`, so on Claude an answer that is complete but does not parse is asked once more (shared `llm.js`; added 2026-11-21); the reply is still read through `jsonText`. Thinking is off. The code still skips a country or thread with status `no-llm-key` when `XAI_API_KEY` is unset, whichever model is set.
+- `GROK_MODEL` (the name is old; the value is a model id; code fallback `deepseek-flash`) through the shared client `src/_shared/llm.js`. Live since 2026-11-16: Claude Haiku 5.5 (decision 0060; low confidence, Sonnet was slightly more disciplined). The prefix `anthropic:` uses `ANTHROPIC_API_KEY`; a bare name uses DeepSeek (`GROK_API_URL`, `XAI_API_KEY`). `maxTokens` is 1000. The call uses `json: true`, so on Claude an answer that is complete but does not parse is asked once more (shared `llm.js`; added 2026-11-21); the reply is still read through `jsonText`. Thinking is off. The required key follows the `GROK_MODEL` prefix via `providerKey()` (`ANTHROPIC_API_KEY` for `anthropic:`, `XAI_API_KEY` only for DeepSeek); when that key is unset, the country or thread is skipped with status `no-llm-key`.
 
 ## Gotchas
 - Idempotent per date: an existing `DRIFT#<date>` row is skipped (`alreadyNoted`). `dayZero` and `llm` come from `backend/shared/src` through the `src/_shared` symlink. `src/directionCheck.js` holds the direction-check prose rules (the frontend copy no longer exists).
 - A model answer cut off at the token limit (first answer or retry) fails that one move: no note is written for it (not the numbers-only one either), the shared `failIfCutOff` logs `[llm] cut-off job=newsDriftCorrector item=<country or threadId>`, and the other moves of that country or story are still noted. A country or story whose only pending move was cut off reports `parse-fail`, the status of a move that got no note. The move has no `DRIFT#` row, so the next run asks again while it is inside `DRIFT_LOOKBACK_DAYS`. Any other model error still ends that country or story with `status: 'error'`.
+
+## Invariants and limits
+- Deterministic move thresholds: scalar or any single risk-axis `|delta| >= 8` (`SCORE_MOVE`), trajectory Jaccard `< 0.6` (`TRAJ_SIM`), and for threads (no `riskLevel`) `threadTitle` Jaccard `< 0.5` (`TITLE_SIM`); every ungrounded consecutive move in the lookback window is noted.
+- An out-of-range `triggerEventNumber` in the model reply degrades to `noSingleDriver` rather than inventing an event.
+- `directionCheck.js` fails toward silence on neutral/mixed clauses and neutralizes negated-worsening phrases (e.g., `"easing tensions"`, `"reducing ... risk"`) so valid explanations are not falsely rejected.
 
 ## Tests
 - `cd backend/pipeline/newsDriftCorrector/src && npm test` (`node --test ../test/*.test.js`).

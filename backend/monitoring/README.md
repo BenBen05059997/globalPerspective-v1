@@ -4,7 +4,7 @@ This group watches the site and the pipeline and tells the operator when somethi
 None of these Lambdas changes site content, and a quiet run sends nothing. Alert email goes through the SNS topic `GlobalPerspectiveAlerts`; since 2026-11-06 the operator has cut it back (the `/ops` page now shows what the emails used to say): the error digest is switched off, the source audit no longer publishes, the freshness monitor is still on but planned to be switched off, and the model guard's DeepSeek balance email is the one that stays. There are no CloudWatch alarms and the operator does not want pipeline alarms (no per-stage, per-Lambda, 402 or record alarms; do not create any without a fresh request); the hourly `newsHealth` view replaces them. The live env `SNS_TOPIC_ARN` is set on newsFreshnessMonitor, newsModelGuard and newsErrorDigest (disabled), and not on newsSourceAudit. The client-error CORS config now lives with [newsClientErrors](../read-api/newsClientErrors/README.md).
 
 <!-- pipeline:begin (generated from project-docs/architecture/pipeline.json; do not edit) -->
-Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → 4 One reader → 5 Facts → 6 Review → 7 Views → 8 Weekly report → 9 Delivery → **10 Watch**
+Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → 4 One reader → 5 Facts → 6 Review → 7 Views → 8 Weekly report (dropped) → 9 Delivery → **10 Watch**
 This folder is stage 10: model guard, freshness monitor, error digest (disabled), audits, health view. Timeline: writes no facts or readings; Run objects are the record's own signal and the operator does not want pipeline alarms (2026-10-31). See [ARCHITECTURE_TIMELINE.md](../../project-docs/architecture/ARCHITECTURE_TIMELINE.md).
 <!-- pipeline:end -->
 

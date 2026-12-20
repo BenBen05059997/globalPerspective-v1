@@ -6,7 +6,7 @@ the Today page strip shows the latest alert from the last 24 hours; a hook resol
 `/breaking/:id` redirect, which is the one piece still live. Readers never see a "breaking" page.
 
 <!-- pipeline:begin (generated from project-docs/architecture/pipeline.json; do not edit) -->
-Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → 4 One reader → 5 Facts → 6 Review → 7 Views → 8 Weekly report → **9 Delivery** → 10 Watch
+Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → 4 One reader → 5 Facts → 6 Review → 7 Views → 8 Weekly report (dropped) → **9 Delivery** → 10 Watch
 This folder is stage 9: breaking-alert redirects; bell and strip switched off 2026-11-06. Timeline: reads breaking alerts; not a record view. See [ARCHITECTURE_TIMELINE.md](../../../../../project-docs/architecture/ARCHITECTURE_TIMELINE.md).
 <!-- pipeline:end -->
 

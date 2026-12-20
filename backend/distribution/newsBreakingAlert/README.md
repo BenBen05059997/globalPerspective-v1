@@ -28,5 +28,10 @@ emails `ALERT_EMAIL_TO` (operator, not subscribers) and marks the row `sent`. Th
 - Tune via `SIGNIFICANCE_THRESHOLD` (code default 2.0). `node index.js` runs a local pass against prod tables (writes the proposal row).
 - Subscriber breaking sends live in `newsEmailSender` (its breaking rule is DISABLED).
 
+## Invariants and limits
+- Scoring (`src/significance.js`): weights `popularity: 1.0` (10 sources ~= 1.0), `breadth: 1.0` (1 topic = 0, 4+ ~= 1.0), `risk: 1.0` (capped at `RISK_CAP=50` / contribution `0.5`, using the category-relevant risk axis with blended fallback), `velocity: 1.5` (~5 new angles/sources ~= 1.0); continuations multiply the threshold by `1.8`.
+- Region risk ignores non-country aggregate keys and country records older than 30 days.
+- Raw JSON `PREDICTION` blobs and unparseable `TRACE_CAUSE` JSON are silently omitted from rendered alerts.
+
 ## Tests
 - `cd backend/distribution/newsBreakingAlert/src && npm test` (node --test ../test/*.test.js + `node test-significance.mjs`).

@@ -27,5 +27,13 @@ Actions: `topics`, `summary` / `prediction` / `trace_cause`, `today`, `rss`, `da
 - Country and story rows (decision 0053): `thread_analysis`, `country_intelligence`, `country_facts`, `country_history`, `corrections_feed`, `country_preview`, `thread_preview` go through `src/records.js`, which reads DynamoDB (`NOTES_READS` unset or `ddb`), the record's notes (`notes`, via shared `noteReads.js`; cache `NOTES_CACHE_SECONDS` 300, prefix `NOTES_READ_PREFIX`) or DynamoDB with `[notes-compare]` log lines (`compare`). It returns full ungated rows; `capForTier` and the 5-note ledger teaser are applied in `index.js` afterwards, so gated depth is never in a view and the response bodies do not change. The role needs `s3:GetObject` on the five prefixes and `s3:ListBucket`. `corrections_feed` still scans the summary table in `ddb` mode (the DRIFT# rows never expire: TTL is off on the table).
 - `archive_range` returns light entries (6 MB payload limit). `resolveIso3` and links come from `backend/shared/src` through the `src/_shared` symlink.
 
+## Invariants and limits
+- `country_facts` omits any part missing both its source and as-of date (`lastUpdatedAt` for leadership; `checkedAt` for capital/population, plus data year for population) and strips ACLED data.
+- `latest_daily_brief` clamps `lookbackDays` to `1..60` (default `30`).
+- `corrections_feed` covers a 60-day window (matching live `DRIFT#` rows) and passes `directionFlag` so clients show numbers-only text for flagged notes.
+- `web_index` with `{threadId}` returns a story's record only when `rec.runId === index.runId` (current run), so dropped stories never show stale links.
+- Day-0 reads (`archive_range`, `narrative_thread`) label `latest` with its own `updatedAt`/`activatedAt` UTC date (never today's date, avoiding re-dating a stalled run) and union `archive#<today>` (deduped by `topicId`, `latest` first) so earlier runs today stay reachable.
+- RSS `<guid>` is `topicId` (or title if absent), not the story URL, because multiple topics share one story page.
+
 ## Tests
 `cd backend/read-api/newsSensitiveData/src && npm test` (`node --test ../test/*.test.js`, offline). Includes that removed actions do no database or network work.

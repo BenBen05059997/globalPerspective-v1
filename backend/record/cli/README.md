@@ -147,3 +147,9 @@ RECORD_SDK_DIR=<sdk dir> node backend/record/cli/hold-weekly-brief.mjs --week 20
 RECORD_SDK_DIR=<sdk dir> node backend/record/cli/hold-weekly-brief.mjs --week 2026-10-25 --publish --row --write   # publish again
 ```
 `--week` is the brief's `weekOf`. Dry run by default (reads S3, writes nothing; `--row` is only printed). `--write` appends the note; `--row` also sets the row's `status` (conditional on the row existing). `--prefix` (default `record/`) and `--bucket` as the other CLIs. Test: `node --test backend/record/cli/hold-weekly-brief.test.mjs`.
+
+## Invariants and limits
+- `recover-late-slots.mjs`: `FETCH_WINDOW_MS = 5 min` after slot start; `poolAsOf` cannot reconstruct items that fell out of a feed's top 25 before the slot, and undated items stay permanently at the end of their feed; `--cap` conservatively estimates worst-case spend at `1 char = 1 token` for input plus full `maxTokens` output before calling, and wraps the clock to be strictly increasing so `batch`-prefixed `inboxId`s never collide; `--day YYYY-MM-DD` filters `--write` to one day.
+- `backfill-forecasts.mjs`: title-fallback placement (`payload.threadFrom: 'title'`) matches only entries within `TITLE_DAYS = 3` days of the forecast.
+- `reconcile-actors.mjs`: office-holder windowing clamps an open-ended holder to the start of the next dated holder, and uses undated holders only when no dated holder overlaps.
+- `hold-weekly-brief.mjs`: if the wall clock is behind the newest note's `at`, the appended note's `at` is forced to `1 ms` past it so `newsStoryRecord`'s latest-`at` rule selects it.

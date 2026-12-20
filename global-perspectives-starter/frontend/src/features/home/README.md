@@ -6,7 +6,7 @@ folder is called `home` because it was the home page until the map console took 
 Readers use it to scan the edition by kind and open a stored Summary, Prediction or Trace Cause for any item.
 
 <!-- pipeline:begin (generated from project-docs/architecture/pipeline.json; do not edit) -->
-Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → 4 One reader → 5 Facts → 6 Review → 7 Views → 8 Weekly report → **9 Delivery** → 10 Watch
+Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → 4 One reader → 5 Facts → 6 Review → 7 Views → 8 Weekly report (dropped) → **9 Delivery** → 10 Watch
 This folder is stage 9: the today page (/today). Timeline: reads the record's today view (index/today.json) first and falls back to the topics and today actions when the view is missing, stale or cannot answer (decision 0051). See [ARCHITECTURE_TIMELINE.md](../../../../../project-docs/architecture/ARCHITECTURE_TIMELINE.md).
 <!-- pipeline:end -->
 
@@ -21,17 +21,11 @@ This folder is stage 9: the today page (/today). Timeline: reads the record's to
 ## Frontend
 - `Home.jsx` - the page: the promise sentence as its title (`ReaderPromise`), the count line, then cards grouped by kind, per-card Summary / Predict / Trace buttons, retry loop, trust strip. A card is one story (`StoryCard` pieces from `@/shared/ui`): kind chip, "since {date} · {n} steps", the story's first step, the steps in between and "Also today", the newest step, one link line (`StoryLinkLine` in `@/shared/ui`: the link sign, "→ feeds into" / "← fed by", the other story, strength bars; only a medium or strong judged link, read from the story's links view and the views of its merged stories), and "What we watch next" with a Track record link. The story's `name` (decision 0065), when set, is the title and the newest headline closes the step list; with no name the headline is the title. Groups: stories that moved, new stories that began, measured changes, then other items with no kind; on a phone a link jumps to the new stories. The old tagline and the figure boxes sit below the first group. Region grouping feeds the right rail only.
 - `lib/composeTopicsLede.js` - a pure function with no LLM call that picks the lead story and the lede meta line. It keeps relative imports because `quality/briefing/verify_lede.mjs` loads it in Node
-- `components/AiResultCard.jsx` - the one frame for a result (loading, unavailable, card); `SummaryDisplay`,
-  `PredictionDisplay`, `TraceCauseDisplay` render inside it; `AiUnavailable` is the honest unavailable state with Retry / Close
-- `components/TodayArchiveSidebar.jsx` + `ArchiveTopicModal.jsx` - the earlier-today rail and its modal (the archive keeps 1,500
-  chars of a forecast / trace cause, so a cut note is read in full by topicId; none -> the tab is left out); `TopicNav.jsx` - right rail
-- `lib/topics.js` - topic ids and region order (Home, TopicNav) and the stored-JSON parse of the result cards
-- `lib/noForecast.js` - Predict says "no new forecast" at once when the today view shows the latest run wrote the topic without one (0038)
-- `hooks/useTodayArchive.js` - the only hook in this folder
-- Public API (`index.js`): `Home`
-- Imports from other features: `@/features/track-record` -> `useTrackRecord`,
-  `useCorrectionsFeed` (trust strip)
-- Shared: `useGeminiTopics`, `contentService`, `EntityLink`, `@/shared/lib/links.js`
+- `components/AiResultCard.jsx` - the one frame for a result (loading, unavailable, card); `SummaryDisplay`, `PredictionDisplay`, `TraceCauseDisplay` render inside it; `AiUnavailable` is the honest unavailable state with Retry / Close
+- `components/TodayArchiveSidebar.jsx` + `ArchiveTopicModal.jsx` - earlier-today rail and modal (the archive keeps 1,500 chars of a forecast / trace cause, so a cut note is read in full by topicId; none -> the tab is left out; `ArchiveTopicModal` portals to `document.body` to escape the sticky rail stacking context); `TopicNav.jsx` - right rail
+- `Home.css`: `.home-shell` center column needs an explicit width (not `fit-content`; trust-strip `min-content` is 564px); mobile resets `.es-left` from sticky 100vh flex to static.
+- `lib/topics.js` - topic ids, region order (Home, TopicNav) and stored-JSON parse of result cards; `lib/noForecast.js` - distinguishes intentional 7-day fork cooldown (decision 0038) from a cache miss via `index/today.json`, saying "no new forecast" at once when the latest run wrote the topic without one
+- `hooks/useTodayArchive.js` - the only hook in this folder; Public API (`index.js`): `Home`; imports `@/features/track-record` (`useTrackRecord`, `useCorrectionsFeed`) and shared `useGeminiTopics`, `contentService`, `EntityLink`, `@/shared/lib/links.js`
 - Every count and card fact (`role`, `storyId`, `stories[storyId]`, `latest.roles`) is the builder's stamp from `index/today.json`; the page counts and derives nothing. Without the stamps (older view, or no view) the page shows one list in edition order with no step or watch lines.
 - Failures render inline (no modal) and go to `reportFetchError` (an empty result counts as a failure; the archive rail says it could
   not load, with Retry). Summary and Predict retry on cache miss or 503 up to `MAX_RETRIES` (6), `RETRY_DELAY_MS` 10 s apart, stopped

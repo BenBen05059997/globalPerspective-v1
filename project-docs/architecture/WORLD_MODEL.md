@@ -27,7 +27,7 @@ Inside the record, stable ids are by content:
 ## 3. Type system
 Two axes, nothing else classifies "what kind of event":
 - **`axis`** (4 values: `conflict, political, economic, humanitarian`): the display hue.
-- **`event_type`** (11 values: `war, unrest, diplomacy, election, policy, economy, markets, disaster, health, tech, other`): the classifier's category enum, also the editorial fingerprint's `event_type` (and `eventType` on entries).
+- **`event_type`** (12 values: `war, unrest, diplomacy, election, policy, economy, markets, disaster, health, tech, other`, plus `measure` added by decision 0063 for measured-change entries): the classifier's category enum, also the editorial fingerprint's `event_type` (and `eventType` on entries).
 
 The editorial selector's 12 display categories (`politics, economy, military, conflict, disaster, technology, health, climate, science, business, society, energy`, `VALID_CATEGORIES` in `newsIngest`) are a display mapping, not a second taxonomy. A story is tagged once by the 11-item vocabulary and the category is derived for rendering. Seven map cleanly (military and conflict to war/conflict, economy to economy, business to markets, disaster to disaster, health to health, politics to policy). Five are lossy; the proposed mapping is not ruled on by the operator:
 

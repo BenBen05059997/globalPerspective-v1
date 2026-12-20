@@ -19,10 +19,14 @@ Despite the name, this no longer posts to Dev.to (publish path removed 2026-05-1
 - `GROK_MODEL` (the name is old; the value is a model id), through the shared client `src/_shared/llm.js` (thinking off). Live `anthropic:claude-haiku-5-5` since 2026-11-16 (read 2026-12-06; decision 0060: same content quality as the earlier model, no invented fact in either; neither Claude model keeps the "exactly 4 bold phrases" rule, Haiku writes none). Code fallback `deepseek-v4-pro`. The prefix `anthropic:` uses `ANTHROPIC_API_KEY`; a bare name such as `deepseek-flash` uses DeepSeek (`GROK_API_URL`, fallback `https://api.deepseek.com`, key `XAI_API_KEY`). `maxTokens` is 4000 (raised from 2000 for Claude: complete answers ran 2,014 to 2,432 tokens). The call sets `json: true`: an Anthropic answer that is complete but does not parse is asked once more (`llm.js`; 2026-11-20 had no brief for want of this, fixed 2026-11-21). A cut-off answer is not retried.
 
 ## Gotchas
-- The handler rejects (`Missing required env vars: <names>`, never the values) when `SUMMARIZE_PREDICT_TABLE` or `XAI_API_KEY` is unset, so the Errors metric moves; it checks after the no-entries skip, so an empty day still answers 200 skipped. Other failures (unset `TOPICS_DDB_TABLE`, a bad model reply, a failed put) are returned as `500` and do not move Errors.
+- The handler rejects (`Missing required env vars: <names>`, never the values) when `SUMMARIZE_PREDICT_TABLE` or the API key for `GROK_MODEL` (`ANTHROPIC_API_KEY` for `anthropic:` models, `XAI_API_KEY` for bare DeepSeek names, resolved via `providerKey`) is unset, so the Errors metric moves; it checks after the no-entries skip, so an empty day still answers 200 skipped. Other failures (unset `TOPICS_DDB_TABLE`, a bad model reply, a failed put) are returned as `500` and do not move Errors.
 - `topStories[]` carry `threadId` (matched to an archive entry, never from the model; ambiguous or unmatched = `null`) and `iso3[]` (their regions through `resolveIso3`); `countryToWatch` carries `iso3[]` and the `threadId` of today's thread with most entries in that country.
 - The brief prompt carries a hard limit line for `summary` (at most 350 words, exactly 4 bold phrases); the handler logs `summary words=N bold=N` after the reply and never rejects on format.
 - Thinking mode is disabled on purpose (2026-07-26 outage: thinking burned `max_tokens`).
+
+## Invariants and limits
+- `risingThread.threadId` is resolved deterministically by matching the model's title against loaded thread analyses (`null` on no confident match) because the LLM tends to echo the title into `threadId`.
+- Cut-off LLM responses fail the run via `failIfCutOff` (no partial brief stored).
 
 ## Tests
 - `cd backend/distribution/newsPostDevTo/src && npm test` (`node --test ../test/*.test.js`, offline). `dayZero`, `placeFilter` and `llm` (from `backend/shared/src` via the `src/_shared` symlink) are tested in `backend/shared/test`.

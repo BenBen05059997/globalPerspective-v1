@@ -4,7 +4,7 @@ The map's data group. It ingests disaster alerts and world news, folds them into
 for the home map. It serves readers of the home page. Two of the Lambdas also leave raw corpus files; nothing reads them now.
 
 <!-- pipeline:begin (generated from project-docs/architecture/pipeline.json; do not edit) -->
-Pipeline: **1 Ingest** → **2 Stories** → 3 Daily notes → 4 One reader → 5 Facts → 6 Review → 7 Views → 8 Weekly report → 9 Delivery → 10 Watch
+Pipeline: **1 Ingest** → **2 Stories** → 3 Daily notes → 4 One reader → 5 Facts → 6 Review → 7 Views → 8 Weekly report (dropped) → 9 Delivery → 10 Watch
 This folder is stage 1, 2: the map ingest and GDACS ingest (1), the map tracker (2). Timeline: writes no facts yet; future source of situation facts; the map becomes a view later. See [ARCHITECTURE_TIMELINE.md](../../project-docs/architecture/ARCHITECTURE_TIMELINE.md).
 <!-- pipeline:end -->
 

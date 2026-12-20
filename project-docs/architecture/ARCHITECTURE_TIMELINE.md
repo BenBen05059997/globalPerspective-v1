@@ -47,10 +47,11 @@ Ten detailed stages map onto five: Ingest = 1-3, Commit = 4-5, Review = 6, Build
 
 | # | Stage | What runs | Produces |
 |---|---|---|---|
-| | **Daily, no model** | | |
+| | **Daily, model** | | |
 | 1 | Ingest | selector `newsIngest` 3x/day (26 feeds, up to 25 items each fetched, 8 per feed in the prompt, done-not-said rule, code dedupe, significance floor); map ingest `newsSituationIngest` hourly, `newsGdacsIngest` every 20 min | topics; raw articles in `record/inbox/articles/`; map clusters; disaster alerts |
 | 2 | Stories | `newsAgent` joins topics to threads, draws at most 3 outcomes per story per week, reconciles each `PRED#` row to the entry's final thread; `newsSituationTracker` | threads, daily archive, forecasts (`PRED#`), map pins |
 | 3 | Daily notes | the agent (entry summary, forecast and cause texts), `newsThreadAnalysis` (story analysis), `newsDriftCorrector` (drift), `newsCountryIntelligence` (country briefings), `newsSystemsAnalysis` (story web), `newsDailyBrief` and `newsWeeklyBrief` (briefs); the forecast watch and judge `newsPredictionResolver` | notes in `record/notes/<subtype>/` (the DynamoDB rows are still written beside them until step 5); verdict and draw lines in `record/inbox/verdicts/` and `record/inbox/draws/` |
+| | **Daily, no model** | | |
 | 4 | One reader | `backend/shared/src/world/` | normalised rows with provenance; the only parser of raw tables |
 | 5 | Facts | `newsStoryRecord` reads the world reader and every inbox | `record/facts/YYYY-MM-DD.jsonl`, the daily Run, then the views |
 | | **Weekly, Monday 01:00 UTC after the ISO week ends** | | |
@@ -119,10 +120,11 @@ A note is model text or a model judgment about a subject the record names, never
 | `weekly_brief` | a week | `newsWeeklyBrief` | `briefs/weekly/{weekOf}`, `index/briefs.json` |
 Each writer sends its notes to `<NOTES_PREFIX>notes/...`. Every note writer has `NOTES_PREFIX=record/` live (`newsAgent`, `newsThreadAnalysis`, `newsDriftCorrector`, `newsCountryIntelligence`, `newsCountryFactsUpdater`, `newsSystemsAnalysis`, `newsDailyBrief`, `newsWeeklyBrief`; read 2026-12-06). Without it the brief writers and `newsCountryFactsUpdater` write no note and `newsThreadAnalysis` defaults to `record/shadow/`; check each writer's code. The briefs already in the record came from `backend/record/cli/backfill-brief-notes.mjs`. Backfill CLIs for each subtype are in `backend/record/cli/`. The DynamoDB rows are still written beside the notes until step 5. Drift depth beyond the newest note is a member perk and stays on the gated `country_history` action; views are public.
 
-### Readings (one kind, `reading`, six subtypes)
+### Readings (one kind, `reading`, seven subtypes)
 | subtype | payload (essentials) |
 |---|---|
 | `line` | the story's one-sentence line |
+| `name` | short label for the whole story (at most 8 words and 80 chars, decision 0065) |
 | `chapter` | title, summary; `from`/`to` are the dates of its cited facts, set by code |
 | `link` | typed link between two stories: otherThreadId, mechanism, direction drives\|driven_by\|shared_cause |
 | `merge_proposal` | another story that may be the same one |
@@ -152,7 +154,7 @@ Later: Situation (a group above stories), place below country, indicators.
 Views live under `record/views/` (shadow: `record/shadow/views/`), each with `schemaVersion: 1` and `builtFrom: {factsThrough, readingsThrough}`; reading-derived fields are null or empty with a reason until a reading exists. Field-level shapes and size caps: `backend/record/newsStoryRecord/schema/views/` and its README.
 | View | Built from | Stored as |
 |---|---|---|
-| Story | facts, readings and notes for one `threadId`: entries (newest 400, each non-article one with a `role`: start, move, measure or null) with their notes, the step counts and first and newest step, `primaryIso3` (the country its entries name most), the story `name`, forks with each branch's latest verdict, question scoring and state, merges, corrections, line, chapters, `analysis`, `driftNote`; a merged story is `{aliasOf}` only | `stories/{threadId}.json` |
+| Story | facts, readings and notes for one `threadId`: entries (newest 400, each non-article one with a `role`: start, move, measure or null) with their notes, the step counts and first and newest step, `primaryIso3` (the newest step's primary country), the story `name`, forks with each branch's latest verdict, question scoring and state, merges, corrections, line, chapters, `analysis`, `driftNote`; a merged story is `{aliasOf}` only | `stories/{threadId}.json` |
 | Active index | stories with any fact of their own in the last 60 UTC days | `index/active.json` |
 | All index | every story, same row shape (over 5 MB the build fails) | `index/all.json` |
 | Links | one per story: `judgedLinks` and `web` from notes, cheap grounds with other active stories (specific shared actors, countries, sources; 14-day window), `confirmedLinks` from link readings; a survivor's file also holds the links of the stories merged into it | `links/{threadId}.json` |
@@ -195,7 +197,7 @@ Invariants: (1) one writer per prefix and per table field. (2) Facts, readings a
 ## 7. Open design items
 Dated state (what is deployed, which rule is enabled, which release is live) comes from AWS and `START_HERE.md`.
 - **Step 4, pages onto views:** what is left is the readers still on the world tables, listed in `STEP5_AUDIT.md`. Each page keeps its action as a fallback until its view is live.
-- **Step 5, retire the world tables** (`STEP5_AUDIT.md`; the all-stories index is 3.3 MB of its 5 MB cap, read 2026-12-06): SummarizeAndPredict, NewsCache and the PredictionLog `PRED#` rows go once no reader is left, each deletion on its own operator yes. User tables, EMAILLOG, BreakingAlerts, ClientErrors and the PredictionLog commitment state stay. The economy product is retired (decision 0049): its Lambdas and rules are deleted, and only its data awaits deletion. Before the rows go, the full rebuild test: delete the world rows in a copy and prove the site rebuilds from the record.
+- **Step 5, retire the world tables** (`STEP5_AUDIT.md`; the all-stories index is 3.3 MB of its 5 MB cap, read 2026-12-06): SummarizeAndPredict, NewsCache and the PredictionLog `PRED#` rows go once no reader is left, each deletion on its own operator yes. User tables, EMAILLOG, BreakingAlerts, ClientErrors and the PredictionLog commitment state stay. The economy product is retired (decision 0049): its Lambdas, rules, `GlobalPerspectiveMarkets` table (deleted 2026-11-01) and `SummarizeAndPredict` economy rows are gone; its backup stays under `backup/economy-2026-10-31/`. Before the rows go, the full rebuild test: delete the world rows in a copy and prove the site rebuilds from the record.
 - **Briefs writers:** `newsDailyBrief` and `newsWeeklyBrief` write briefs to the record (`NOTES_PREFIX=record/` live, read 2026-12-06) beside the DynamoDB rows; the email sender and the Worker keep the rows as fallback until each reads the record alone or is retired (0048).
 - **Alarms:** the operator does not want pipeline alarms; Run objects are the record's own signal and the freshness monitor watches the public topics.
 - **Weekly report** (stage 8) was dropped 2026-11-03.

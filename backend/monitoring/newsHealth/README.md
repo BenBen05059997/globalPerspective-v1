@@ -2,17 +2,17 @@
 
 The operator's health and cost view (design: [ARCHITECTURE_OPS.md](../../../project-docs/architecture/ARCHITECTURE_OPS.md)). Once an hour it reads the pipeline's own files and AWS metrics and writes two JSON files. It uses no model and sends no alert (the operator removed pipeline alarms 2026-11-02): it only writes what it saw, and a source it cannot read is `nodata` with the error text, never a made-up value.
 
-## Status (read 2026-12-06)
-- Deployed `newsHealth`, `nodejs24.x`, handler `index.handler`, 256 MB, 120 s, last deployed 2026-11-16. Rule `TriggerHealth` `rate(1 hour)`, ENABLED, no input.
-- Live env: `WORLD_BUCKET`, `CF_ANALYTICS_TOKEN` (secret; the Cloudflare pull reads `ok`), `HEAL=dry`: self-healing decides and reports in `now.heal` and writes and invokes nothing. `HEAL=on` is the operator's call after reading a dry tick; once it is on, the plan is to disable the rule `TriggerFreshnessMonitor`.
-- Repo ahead of live: the money section is named `models` ("AI models", commit 1c2a2e9d, 2026-11-27) in the code, but the deployed zip predates it, so the live `monitoring/ops.json` still carries the section as `deepseek` (read 2026-12-06). The first run after a deploy reads the old `deepseek` section as the previous days and writes `models`; the `/ops` page reads `models`.
+## Status
+- Deployed `newsHealth`, `nodejs24.x`, handler `index.handler`, 256 MB, 120 s. Rule `TriggerHealth` `rate(1 hour)`, ENABLED, no input.
+- Env: `WORLD_BUCKET`, `CF_ANALYTICS_TOKEN` (secret), `HEAL` (`on` | `dry` | anything else = `off`, default `off`; check live env with `aws lambda get-function-configuration`). In `dry`, self-healing decides and reports in `now.heal` without writing or invoking; turning `HEAL=on` is the operator's call, after which `TriggerFreshnessMonitor` can be disabled.
+- Money section key: `monitoring/ops.json` writes AI-model spend under `models` (the `/ops` page reads `models`); if an older `ops.json` carries `deepseek`, the code reads it once as previous history and writes `models`.
 - The `ops` action is in `newsReadApi` (env `OPS_OPERATOR_UIDS`); the `/ops` page shows the files.
 - Recovery step of self-healing is the Lambda `newsRecover` ([README](../../record/newsRecover/README.md)).
 
 ## Files it writes (world bucket)
 | File | Who reads it | What |
 |---|---|---|
-| `record/views/health.json` | Public, through the Worker (`/data/record/views/health.json`) | The pipeline panel: the last 14 UTC days, one row per stage per day (`ok`, `thin`, `missing`, `failed`, `nodata`, `recovered`), each with its facts, source and the source's time. Schema: `backend/record/schema/health.schema.json`. |
+| `record/views/health.json` | Public, through the Worker (`/data/record/views/health.json`) | The pipeline panel: the last 14 UTC days, one row per stage per day (`ok`, `thin`, `missing`, `failed`, `nodata`, `recovered`, `late`), each with its facts, source and the source's time. Schema: `backend/record/schema/health.schema.json`. |
 | `monitoring/ops.json` | `newsReadApi` action `ops`, operator uid only | Private. Sections `models`, `aws`, `readers`, `quality`, `unitCosts`. Not under `record/views/`, so the Worker never serves it. Keeps up to 62 days so the month to date survives the 14-day query window. |
 
 ## Stages (health.json)
@@ -56,6 +56,12 @@ Runs first on every tick, before `health.json` is built. Code `src/heal.js`, set
 - Switch: env `HEAL` = `on` | `dry` | anything else (off, the default). `dry` decides and reports with nothing written or invoked. Event flags `{"heal":"dry"}`, `{"heal":"off"}`, `{"dry":true}` can only lower the mode.
 - Never: an alert, an email, a second agent run for a day, a forecast on a recovered day, made-up articles. A re-run costs what a scheduled ingest and agent run cost, at most once each per day; recovery uses no model and no paid API.
 - Turn on (needs the operator's yes): fetch the env, merge `HEAL=on`, write the full map, keeping `WORLD_BUCKET` and `CF_ANALYTICS_TOKEN`.
+
+## Invariants and limits
+- An existing `health.json` or `ops.json` that cannot be read from S3 aborts overwriting that file so history is not lost.
+- Agent stage also emits status `late` (never `ok`) when a day holds late-written entries (decision 0061).
+- Healer blackout windows: starts nothing `:10`–`:55` of `04`/`12`/`20` UTC or `23:40`–`00:10` UTC, and waits `inflightMin=20` min for an invoked run to show results.
+- AWS/pricing gotchas: Logs Insights chunks queries beyond 50 log groups; Cost Explorer is pinned to `us-east-1`; `promptTokens` includes `cacheHitTokens` (DeepSeek reports `prompt_tokens = hit + miss`); Cloudflare GraphQL `rowLimit` is `10000` (API max); `READERS.lambdaFeatures` copies `scripts/functions.json` (checked by `test/readers.test.js`).
 
 ## Deploy
 `scripts/lambda.sh newsHealth diff|package|deploy` (needs operator authorization per CLAUDE.md). The zip does not ship node_modules (the runtime's AWS SDK v3). Role `newsHealth-role`; its policy is `iam/policy.json` (trust `iam/trust.json`; `iam/read-api-ops-read.json` lets the read API's shared role read `monitoring/ops.json`). The policy reads `record/*`, `situations/merges/*`, `world/latest.json`, `monitoring/ops.json`, `monitoring/heal/*`; scans the three readers tables and `GlobalPerspectiveClientErrors` (projected); gets `staging` from `NewsCache`; runs Logs Insights on `/aws/lambda/news*`, `cloudwatch:GetMetricData`, `ce:GetCostAndUsage`; writes only `record/views/health.json`, `monitoring/ops.json` and `monitoring/heal/*`; invokes `newsPredictionResolver`, `newsAgent`, `newsIngest`, `newsStoryRecord`, `newsRecover`. Not a Function URL; the code emits no CORS headers.

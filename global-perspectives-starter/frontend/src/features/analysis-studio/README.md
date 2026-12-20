@@ -7,7 +7,7 @@ working) and the analysis libraries that the share Lambda and the offline eval h
 Readers of an old share link see it; nobody creates new ones from the site.
 
 <!-- pipeline:begin (generated from project-docs/architecture/pipeline.json; do not edit) -->
-Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → 4 One reader → 5 Facts → 6 Review → 7 Views → 8 Weekly report → **9 Delivery** → 10 Watch
+Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → 4 One reader → 5 Facts → 6 Review → 7 Views → 8 Weekly report (dropped) → **9 Delivery** → 10 Watch
 This folder is stage 9: shared-run pages of the retired Studio. Timeline: reads none of the record. See [ARCHITECTURE_TIMELINE.md](../../../../../project-docs/architecture/ARCHITECTURE_TIMELINE.md).
 <!-- pipeline:end -->
 
@@ -26,18 +26,11 @@ This folder is stage 9: shared-run pages of the retired Studio. Timeline: reads 
   bot-renders `/analyze/s/*`.
 
 ## Frontend
-- Screen: `SharedAnalysisPage.jsx` (+ `SharedAnalysis.css`), `components/SharedAnalysisView.jsx`,
-  `components/AnalysisVisuals.jsx` (`gp-struct` visuals), `components/SharedTimeBar.jsx`.
-- `lib/shareApi.js` (`fetchShare`, `deleteShare`, `shareConfigured`, `httpOnly`), `formatDate.js`, `webCitations.js`.
-- Kept for other code, no page uses them: `lib/analysisPrompt.js` (`LENSES`, prompts, source typing),
-  `analysisValidator.js`, `analysisStruct.js`, `analysisContext.js` (pure context builder) and `llm.js`
-  (`runChat`, with `shared/lib/llmProviders.js`). `quality/analysis/*.mjs` import prompt, validator, struct and
-  `llm.js`; five of them are byte-identical copies in `backend/read-api/newsSharedAnalysis/src/`
-  (`scripts/check-shared-sync.mjs`): keep their relative imports and change both sides together.
-- `__tests__/fixtures/contextGolden.json` is the canonical copy of the context golden; the Lambda's test and
-  the sync check compare against it.
-- Public API: none (no `index.js`). Shared: `shared/ui/Markdown.jsx`, `SectionHeader`, `EntityLink`, `Button`,
-  `shared/lib/links.js`, `shared/hooks/useNoIndex.js`.
+- Screen: `SharedAnalysisPage.jsx` (+ `SharedAnalysis.css`), `components/SharedAnalysisView.jsx`, `components/AnalysisVisuals.jsx` (`gp-struct` visuals), `components/SharedTimeBar.jsx`.
+- `lib/shareApi.js` (`fetchShare`, `deleteShare`, `shareConfigured`, `httpOnly`), `formatDate.js`, `webCitations.js` (rewrites Perplexity `[n]` markers to `[Wn]` and drops non-`http(s)` URLs).
+- Kept for other code, no page uses them: `lib/analysisPrompt.js` (`LENSES`, prompts, source typing; `PER_STORY_BUDGET_CHARS = 1800`, `MAX_NEWS_PER_STORY = 4`, trim priority `ANALYSIS > FORECAST > DRIFT > NEWS`), `analysisContext.js` (pure context builder; normalizes stored forecast `probability` across `0–1` and `0–100`), `analysisStruct.js` (strips unclosed trailing ```` ```gp-struct ```` fences; `validateStruct` drops scenarios whose `pLow`/`pHigh` or `by` day digits don't appear literally in prose), `analysisValidator.js` (`no_citations` hard error sets `shareable: false` at >400 chars with 0 `[n]` citations, exempt if `"Limits of this analysis"`; estimative-percent look-behind is 48 chars), and `llm.js` (`runChat`, with `shared/lib/llmProviders.js`; deep-research mode refused on providers without real web search). `quality/analysis/*.mjs` import prompt, validator, struct and `llm.js`; five of them are byte-identical copies in `backend/read-api/newsSharedAnalysis/src/` (`scripts/check-shared-sync.mjs`): keep their relative imports and change both sides together.
+- `__tests__/fixtures/contextGolden.json` is the canonical copy of the context golden; the Lambda's test and the sync check compare against it.
+- Public API: none (no `index.js`). Shared: `shared/ui/Markdown.jsx`, `SectionHeader`, `EntityLink`, `Button`, `shared/lib/links.js`, `shared/hooks/useNoIndex.js`.
 
 ## Backend
 - Guides: [membership-studio](../../../../../backend/membership-studio/README.md) (`newsAnalyze`),

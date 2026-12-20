@@ -3,7 +3,7 @@
 The operator's page (`/ops`): what the pipeline did each day and what it cost. A monitoring page, not a reader feature; it writes nothing.
 
 <!-- pipeline:begin (generated from project-docs/architecture/pipeline.json; do not edit) -->
-Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → 4 One reader → 5 Facts → 6 Review → 7 Views → 8 Weekly report → 9 Delivery → **10 Watch**
+Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → 4 One reader → 5 Facts → 6 Review → 7 Views → 8 Weekly report (dropped) → 9 Delivery → **10 Watch**
 This folder is stage 10: the operator page (/ops): money and pipeline health. Timeline: reads the public record/views/health.json through the Worker and the gated ops action for the private money file; writes nothing. See [ARCHITECTURE_TIMELINE.md](../../../../../project-docs/architecture/ARCHITECTURE_TIMELINE.md).
 <!-- pipeline:end -->
 
@@ -15,7 +15,7 @@ The model spend is the `models` section of `ops.json`, shown as "AI models" (eve
 ## Routes
 - `/ops` (`OPS_ROUTE` in `index.js`; lazy in `app/App.jsx`; noindex). Not in `shared/lib/links.js`, whose core is mirrored into the Lambdas' link code.
 - Signed out or a guest: one sign-in line, no request. Signed in: the `ops` action decides; a 403 gives one line, "The ops page is not available for this account.", and nothing else is fetched. A failed call says it could not be loaded and goes to the error sink.
-- The account-area **Ops** link (`app/layout/Layout.jsx`, next to Board) shows only after `ops` answered 200 once this session (`useOpsAccess`, in memory per uid). Each signed-in non-guest account makes that one probe at load, so a non-operator's network log shows one 403.
+- The account-area **Ops** link (`app/layout/Layout.jsx`, next to Board) shows only after `ops` answered 200 once this session (`useOpsAccess`, in memory per uid; network/5xx probe failures are not cached—only `200`/`403`—so next mount retries). Each signed-in non-guest account makes that one probe at load, so a non-operator's network log shows one 403.
 
 ## Frontend
 - `OpsPage.jsx` holds the states. `MoneyPanel`: AI-model spend yesterday and month to date (labelled estimate), AWS yesterday and month to date, 14 daily bars (a day with no data has no bar), AI-model spend by Lambda (a model with no price reads "unpriced"), unit costs, the weekly review's spend; a source that failed on the last run is named above the numbers.

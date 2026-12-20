@@ -77,13 +77,24 @@ the draw cadence, never freshness), `dryRun` (plan only, no LLM, no writes).
 - `http()` emits `Access-Control-Allow-Origin: *`. `package.json` lists Bedrock SDK deps the code does not use.
 - Models: `GROK_MODEL` (summary and cause chain; the name is old, the value is a model id) and `PREDICTION_MODEL` (the forecast;
   falls back to `GROK_MODEL` when unset). Both run on Claude Sonnet 5.5 since 2026-11-16 (decision 0060). Calls go through shared
-  `_shared/llm.js` `chat()` (thinking off, 180 s for the whole call, one transport retry while half of it is left). The provider comes from the value: `anthropic:<model>` uses
-  `ANTHROPIC_API_KEY` (decision 0059); a bare name such as `deepseek-flash` uses DeepSeek (`GROK_API_URL`, `XAI_API_KEY`). Token caps: `MAX_TOKENS`
+  `_shared/llm.js` `chat()` (thinking off, 180 s for the whole call, one transport retry while half of it is left). The provider and required API key follow the `*_MODEL` prefix: `anthropic:<model>` uses
+  `ANTHROPIC_API_KEY` (decision 0059); `XAI_API_KEY` (with `GROK_API_URL`) is only required when a bare name such as `deepseek-flash` selects DeepSeek. Token caps: `MAX_TOKENS`
   (code default 600, live 1500: Claude's cause chain was cut off at 600) and `PREDICTION_MAX_TOKENS` (2500).
 - A summary, cause chain or forecast cut off at the token limit (finish reason `length`) is not stored: `storyAnswer` (`src/story-text.js`)
   throws through the shared `failIfCutOff`, which logs `[llm] cut-off job=newsAgent item=<topic id>`. A cause chain or forecast that is
   not JSON throws too (`normalizeJsonResponse`), so raw model text never lands in a JSON field. Either way the topic counts as `failed`
   like any model error: its remaining texts are not asked for in that run, the other topics go on, and `agentProcessedAt` is not set.
+
+## Invariants and limits
+- `entity-normalize.js` (`normalizeEntity`, `ACTOR_ALIASES`, title/org regexes) must stay byte-identical with `backend/situations/newsSituationIngest/src/classifier-core.js` (checked by `scripts/check-shared-sync.mjs`) so Tier-2 R3 fingerprint matching normalizes identically.
+- Matcher Tier 1 (exact normalized URL overlap) and Tier 2 (R3 fingerprint: `>= 2` shared ISO3 codes AND `>= 1` shared normalized actor, gated by `ENABLE_R3_TIER`) are null-on-ambiguity (multiple candidate threads = no link), and an ambiguous Tier-1 match does not fall through to Tier 2; matcher reads full S3 `stories/state/*.json`, never the 80-cap `stories/index.json`.
+- `url-normalize.js` is a verbatim port of the Phase 0 baseline `normalize_url()`; changing its rules invalidates the Tier-1 match baseline.
+- Forecast gates also drop relative-window/historical-precedent triggers (G4) and pure sporting results requiring BOTH sport context AND result verb so sport-adjacent governance triggers survive (G6); G5 stale-leader rejection stays dormant until `newsCountryFactsUpdater` records outgoing office-holders.
+- `qid` is the first 20 hex chars of `sha256(pk|sk|triggerId)`.
+- Sibling reuse probes positions `0..30` (`maxPosition = 30`) of `<title>-<pos>` so rank shifts reuse cached items; forecasts copy same-day thread siblings so at most one forecast is generated per thread per UTC day.
+- `TRACE_CAUSE_PROMPT_VERSION = 2` is stamped on `TRACE_CAUSE` items/notes separately from forecast `PROMPT_VERSION = 5`.
+- Threading composite score weights are `0.5*keywords + 0.3*regions + 0.2*category` (`kwScore >= 0.15` required because same region + category alone scores `0.5`).
+- `generatedDate` is a human display string (`"July 4, 2026"`), never an ISO date; gates must use UTC today.
 
 ## Tests
 - `cd src && npm test` (`node --test ../test/*.test.js`). `test/inbox-reads.test.js` writes a fixture world with the agent's own code and

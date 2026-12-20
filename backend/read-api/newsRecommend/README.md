@@ -21,7 +21,11 @@ Content-based recommendations (no ML) plus notification preferences. Default act
 - Profile caching is fire-and-forget; a failure only logs.
 - `list_alerts` returns `[]` when the alerts table is absent or empty.
 - Site addresses (story, map) come from `src/_shared/links.js` (symlink to `backend/shared/src`, zipped as real files); env `SITE_URL` only overrides the origin.
-- Following a country also opts the user into drift email and stamps consent + unsubscribe token.
+- Following a country defaults drift email on only if the user has not explicitly muted it before (`if_not_exists(driftOptIn, :true)`), and stamps consent + unsubscribe token.
+
+## Invariants and limits
+- Scoring (`scoring.js`): saved threads are excluded up front; `daily` and `pair` saves add no profile tags; recency decays with `HALF_LIFE_DAYS=2` (missing/invalid timestamps get neutral `0.5`); popularity squashes source count via `log10(1+n)/log10(11)` (10 sources ~= 1.0).
+- Following a country defaults drift email on only if the user has not explicitly muted it before.
 
 ## Tests
 - `cd backend/read-api/newsRecommend/src && npm test` (`node test-scoring.mjs`, then `node --test ../test/*.test.js`; offline).

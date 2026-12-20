@@ -28,5 +28,10 @@ The social poster. Posts new topics from the latest topic pool to LinkedIn and B
 - A platform that attempted posts and posted none makes the run throw after all platforms ran (`Every attempted post failed on <PLATFORM>`), so the Lambda Errors metric counts it; partial success returns normally. A 401/403/429 stops that platform's run.
 - The live env also carries Mastodon, Telegram, Farcaster and Nostr settings, and `nostr-tools` and `ws` are dependencies, but the code posts only to LinkedIn and Bluesky.
 
+## Invariants and limits
+- `fontSetup.js` must copy bundled TTFs to `/tmp/fonts` and configure fontconfig before `sharp` renders (Lambda has no `/usr/share/fonts` and `librsvg` ignores `@font-face`/woff2); `"Fraunces 72pt"` must stay quoted in SVG/CSS or `librsvg` rejects `72pt` and falls back to Times.
+- `pickLinkLine`, `pickForecast`, and `CATEGORY_MAP` are manual mirrors of frontend `shared/lib/linkLine.js`, `features/threads/lib/forecastOutcome.js`, and `shared/lib/crisisHue.js` (not guarded by `scripts/check-shared-sync.mjs`).
+- Story-card map invariants: frame width capped at 1/3 of world (`MAX_W`), islands >`100` map units (~30 deg) from main landmass omitted, date-line rings split at >`500`-unit jumps, and link arrows require >=24 px separation, stop 8 px short of borders, and zoom up to 90% fill (`MIN_ZOOM_W=10`) to reach >=70 px visible length.
+
 ## Tests
 - `cd backend/distribution/newsPostLinkedIn/src && npm test` (`node --test ../test/*.test.js`, offline: DynamoDB, site fetch, picture drawing and platform fetch stubbed). `test/renderStoryCards.js` is a helper that renders sample cards to look at.

@@ -30,6 +30,39 @@ import from here; here imports from no feature and not from `app/`.
 - Error sink: `api/errorSink.js` (`installErrorSink`, `reportBoundaryError`, `reportFetchError`). It posts to `window.CLIENT_ERRORS_ENDPOINT` (the `newsClientErrors` Lambda); read the log with `node scripts/errors.mjs`.
 - LLM providers: `lib/llmProviders.js` (pure data for `analysis-studio/lib/llm.js` and the eval harness; no page uses it).
 
+## Limits, invariants & runtime contracts
+
+### Timeouts, caches & caps
+- `api/restProxy.js`: `PROXY_TIMEOUT_MS = 15s`; `TOKEN_TIMEOUT_MS = 4s` (falls back to anonymous on timeout); `503` stale payload returns without throwing; `keepalive` body cap is 64 KB.
+- `api/recordViews.js` / `withTimeout`: `VIEW_TIMEOUT_MS = 15s` with explicit abort rejection.
+- `api/viewsFresh.js` / `api/todayView.js`: `9h` max manifest age; `todayView` trims `today` sources to 3 and uses a 5-min in-memory memo.
+- `api/briefViews.js` / `api/countryBriefingsIndex.js`: 30-min in-memory memo; misses are not cached.
+- `hooks/useDailyBrief.js`: `MAX_LOOKBACK_DAYS = 30`, `PROBE_DAYS = 7`; reads `localStorage` directly for testability.
+- `data/useGeminiTopics.js`: 1 h cache + 10-min poll; fetches 13 topics.
+
+### Error sink & chunk reload
+- `api/errorSink.js`: `MAX_SENDS_PER_SESSION = 20` plus per-message deduplication; suppresses `navigator.webdriver` and network-error strings while hidden, offline, or after `pagehide`; skips resource 404s.
+- `preloadReload`: listens to `vite:preloadError` and reloads at most once per 5 min via `gp:preloadReloadAt`, never while offline.
+
+### Freshness & time
+- `lib/freshness.js`: `PAUSE_THRESHOLD_MS = 36h`; age buckets `<24h` live / `1–7d` plain / `7–30d` older / `30d+` hidden; `COUNTRY_OLDER_AFTER_DAYS = 14`; clamps negative clock skew to 0.
+- `lib/analysisFreshness.js`: `FUTURE_SLACK_MS = 10 min`; timestamps only advance.
+- `lib/dateUtils.js`: `"Today"` / `"Yesterday"` labels use JST while archive keys are UTC.
+- `StatusStrip`: drops `"LIVE"` if `updatedAt` is missing or older than `6 h`.
+
+### Map kit (`shared/map/`)
+- `SituationMap3D.jsx`: `MARK_LIFT_M = 30000m`, halos set `depthWriteEnabled: false`, `IconLayer` uses `cullMode: 'none'`, `globeHorizon.js` performs vertex-shader horizon culling; idle spin runs at `3°/s` (~30 fps via React) and stops on route change; pulse updates push via `deckRef.current.deck.setProps`; night-texture idle timeout is `2s`.
+- `pulse` / `radar` / `RadarMap` / `mapLabels`: `MOTION_BUDGET = { movers: 3, pulses: 5 }`, `HAPPENING_NOW_MS = 12h`, `LAP_MS = 4500ms` (270°/30°), `CARD_MS = 3000ms` (220 px), `MAX_LABELS = 8`, `SHORT_MAP_PX = 240px`; default array props must be module-level empty `[]` constants.
+- `globeSpin`: visible disc ≈ `0.85×`, targeting `78%` height and `<= 92%` width.
+
+### UI & providers
+- `ui/StoryRow.jsx`: `StoryPeek` portals to `document.body` to escape `backdrop-filter` containing blocks.
+- `DayStrip`: merges runs past 60 days.
+- `ui/boot/BootLoader`: `SWEEP_MS = 2600ms`, `slowAfterMs = 8000ms`.
+- `hooks/usePeek.js`: `150ms` hover delay; suppressed on `(hover: none)`.
+- `ui/deck.css`: no wide negative inset on phone dots.
+- `lib/llmProviders.js`: disables DeepSeek V4 & Qwen 3.x thinking mode; Alibaba `sk-ws-` keys require the workspace host.
+
 ## Rules
 - Shared never imports `features/` or `app/` (eslint and `quality/check_feature_cycles.mjs`).
 - Reuse the shared block; never re-style one locally. A new block used by two features goes here.

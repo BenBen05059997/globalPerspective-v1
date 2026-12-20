@@ -26,5 +26,9 @@ country). Sends via Resend with a List-Unsubscribe link served by newsRecommend.
 - `*Verified` fields: missing counts as OK, only `false` blocks. Scans page through all results (cap 50 pages).
 - `DRIFT#` prefix match excludes the permanent `DRIFTLOG#` archive; `DRIFT_FRESH_HOURS` default 36.
 
+## Invariants and limits
+- `EMAILLOG#weekly#<weekOf>` stores email addresses in `sentTo` only for non-subscriber `TEST_RECIPIENT` sends (otherwise uids).
+- `renderDriftEmail.js` `AXIS_LABELS` is a manual mirror of frontend `riskTiers.js` (not checked by `scripts/check-shared-sync.mjs`).
+
 ## Tests
 - `cd backend/distribution/newsEmailSender/src && npm test` runs `test-sender.js` (hermetic, stubs AWS + fetch) and `test/*.test.js` (drift_alert mode, send-failure markers, record reads).

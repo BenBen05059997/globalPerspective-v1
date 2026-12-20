@@ -16,5 +16,8 @@ Per-user saves/bookmarks. Actions `save_item`, `unsave_item`, `get_saved_items` 
 - CORS: code does not emit `Access-Control-Allow-Origin` (by design, per code comment) and relies on the Function-URL CORS config, which must stay populated. Emitting it in code too would duplicate headers and break the browser.
 - OPTIONS returns a bare 200 only as a fallback; preflight is normally answered by the Function URL config.
 
+## Invariants and limits
+- `get_saved_items` filters `board#` rows in code (DynamoDB rejects `FilterExpression` on sort key `savedKey`) and keeps paging (up to `MAX_QUERY_PAGES=10`) until 500 saves are collected because `Limit` counts boards read too.
+
 ## Tests
 - `node --test backend/read-api/newsSavedItems/test/index.test.js` (Function URL actions, auth, validation, no CORS headers).

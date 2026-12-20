@@ -1,6 +1,6 @@
 # 60. Each job runs on Claude Haiku 5.5 or Sonnet 5.5, chosen by a recorded test; all twelve jobs are switched, seven of them not yet seen running
 
-Status: accepted (operator decision 2026-11-16); follows 0056 (method) and 0059 (provider). Round one (five jobs) went live about 14:20 UTC; round two (seven jobs) after the operator's yes at about 15:05 UTC, env set 15:17 to 15:18 UTC.
+Status: accepted (operator decision 2026-11-16); follows 0056 (method) and 0059 (provider). Round one (five jobs) went live about 14:20 UTC; round two (seven jobs) after the operator's yes at about 15:05 UTC, env set 15:17 to 15:18 UTC. Later updates: `newsDailyBrief`, `newsCountryIntelligence` and `newsDriftCorrector` also gained `json: true`, and `newsIngest` `maxTokens` moved to `16000`.
 Date: 2026-11-16
 
 ## Context

@@ -5,8 +5,8 @@ subscribers, a breaking-news alert (paused since 2026-11-06), and social posts. 
 used to be emailed each breaking alert, which is off for now. It reads what the pipeline group wrote and writes briefs and alert rows that the site serves.
 
 <!-- pipeline:begin (generated from project-docs/architecture/pipeline.json; do not edit) -->
-Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → 4 One reader → 5 Facts → 6 Review → 7 Views → 8 Weekly report → **9 Delivery** → 10 Watch
-This folder is stage 9: the weekly email, the old weekly brief, breaking alerts (paused) and social posts. Timeline: writes no facts or readings; newsDailyBrief and newsWeeklyBrief write the daily_brief and weekly_brief notes (decision 0048, when NOTES_PREFIX is set); the email sender still reads WEEKLY_BRIEF# rows. See [ARCHITECTURE_TIMELINE.md](../../project-docs/architecture/ARCHITECTURE_TIMELINE.md).
+Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → 4 One reader → 5 Facts → 6 Review → 7 Views → 8 Weekly report (dropped) → **9 Delivery** → 10 Watch
+This folder is stage 9: the weekly email, daily/weekly briefs, breaking alerts (paused) and social posts. Timeline: writes no facts or readings; newsDailyBrief and newsWeeklyBrief write daily_brief and weekly_brief notes (decision 0048, NOTES_PREFIX=record/); newsEmailSender runs RECORD_READS=compare against briefs views and WEEKLY_BRIEF# rows. See [ARCHITECTURE_TIMELINE.md](../../project-docs/architecture/ARCHITECTURE_TIMELINE.md).
 <!-- pipeline:end -->
 
 ## Architecture

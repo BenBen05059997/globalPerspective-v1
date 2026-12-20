@@ -17,7 +17,6 @@ Deployed names are the new ones (`newsIngest`, `newsAgent`, `newsDailyBrief`, `n
 | `ENTRIES_SOURCE` (`newsStoryRecord` `src/store.js`) | `archive` (default), `inbox`, `compare` | `newsStoryRecord`: `inbox` |
 | `FORECASTS_SOURCE` (same) | `log` (default), `inbox`, `compare` | `newsStoryRecord`: `inbox` |
 | `QUESTIONS_SOURCE` (`backend/predictions/newsPredictionResolver/src/questions.js`) | `log` (default), `record`, ... | `newsPredictionResolver`: `record` |
-| `SETTLE_SOURCE` (`newsFreshnessMonitor`) | `action` (default), `record` | `newsFreshnessMonitor`: `record` |
 | `ARCHIVE_READS` (shared `archiveReads.js`; `inbox` and `compare` need `ENTRIES_INBOX_PREFIX`, else it reads `ddb`) | `ddb` (default), `inbox`, `compare` | `inbox` on `newsAgent`, `newsThreadAnalysis`, `newsSystemsAnalysis`, `newsCountryIntelligence`, `newsDriftCorrector`; **`compare` on `newsWeeklyBrief`** |
 | `FORKS_READS` (`newsAgent`, the 90-day forecast forks) | `ddb`, `inbox` | `newsAgent`: `inbox` (`FORECASTS_INBOX_PREFIX=record/`) |
 | `NOTES_READS` (shared `noteReads.js`; any other value means `ddb`) | `ddb` (default), `notes`, `compare` | `notes` on `newsReadApi`, `newsBreakingAlert`, `newsDailyBrief`, `newsWeeklyBrief`, `newsCountryIntelligence`, `newsDriftCorrector`, `newsSystemsAnalysis`; unset on `newsThreadAnalysis` |
@@ -54,12 +53,14 @@ The old economy rows (`ECON#`, `PAIR#`, `WEEKLY_MARKETS#`) no longer appear in t
 - `staging` and `seen-today` are the handoff between `newsIngest` and `newsAgent` (and `newsHealth`'s heal pass reads `staging`): needs a design decision before NewsCache can go.
 - `latest` and `today-archive` are still read by `newsPostLinkedin`, `newsBreakingAlert`, `newsRecommend`, `newsDailyBrief` and the read API behind `RECORD_READS`; with `record` they read the views and fall back to DynamoDB, so they are not DynamoDB-free until the fallback is removed.
 - Read API actions `topics`, `today`, `archive_range`, `narrative_thread` and `summary` / `prediction` / `trace_cause` answer from NewsCache and the `TOPIC#` rows only (`readTopicsCache`, `readTodayArchive`, `readArchiveRange`, `readNarrativeThread`, `readSummaryPredictionCache` in `backend/read-api/newsSensitiveData/src/index.js`); `rss` has a record path. The front Worker prerender is record-first and falls back to the actions `topics`, `daily_brief`, `latest_daily_brief`, `weekly_brief`. The frontend still calls the actions (`shared/api/restProxy.js`, `archiveRange.js`, `recordViews.js`, `contentService.js`, threads hooks); which calls are only fallbacks needs checking per call site.
-- `newsFreshnessMonitor` probes `?action=topics` (the rule is ENABLED).
+- `newsFreshnessMonitor` probes `?action=topics` (the rule is ENABLED); its settle check reads `record/views/track-record.json` and `health/settle-tick.json` directly (no `SETTLE_SOURCE` switch).
+- `newsSourceAudit` calls the read API proxy (`topics`, `summary`) to check source coverage.
 
 ## 4. SummarizeAndPredict and PredictionLog `PRED#`: blockers
 SummarizeAndPredict:
 - The writers read their own rows for refresh policy and merges (`newsThreadAnalysis`, `newsCountryIntelligence`, `newsDriftCorrector`, the `newsSystemsAnalysis` `SYSTEMS#` scan, the `newsCountryFactsUpdater` merge). Without the rows they regenerate everything (paid model calls).
 - Read API actions with no record path: `daily_brief`, `latest_daily_brief`, `weekly_brief`, `systems_analysis` (`SYSTEMS#` has no note type), `web_index` (the record has `index/web.json`, which `newsBoard` reads). `thread_analysis`, `country_*`, `corrections_feed` and the previews read the notes behind `NOTES_READS=notes`.
+- `newsWeeklyBrief` reads `WEB#INDEX` from `SummarizeAndPredict` alongside `ARCHIVE_READS=compare`.
 - `newsEmailSender` (weekly email, rule ENABLED Sun 14:00Z) reads `WEEKLY_BRIEF#` and `EMAILLOG#weekly#` and is on `compare`; the sent marker stays in DynamoDB unless moved by a separate design.
 - `newsCountryFactsUpdater` writes `country_facts` notes; its merge still reads `FACTS#`.
 - The agent's `TOPIC#` cache and the `THREAD#/TOPICS` pointer.

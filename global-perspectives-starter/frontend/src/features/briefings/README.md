@@ -6,7 +6,7 @@ for the day's brief or the weekly signals brief. Three modes: **read** (default,
 fields the brief carries, and links are built only to real ids.
 
 <!-- pipeline:begin (generated from project-docs/architecture/pipeline.json; do not edit) -->
-Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → 4 One reader → 5 Facts → 6 Review → 7 Views → 8 Weekly report → **9 Delivery** → 10 Watch
+Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → 4 One reader → 5 Facts → 6 Review → 7 Views → 8 Weekly report (dropped) → **9 Delivery** → 10 Watch
 This folder is stage 9: the daily and weekly briefs page. Timeline: reads the briefs views (record/views/briefs/, index/briefs.json) with the actions as fallback; target: daily facts and the weekly report. See [ARCHITECTURE_TIMELINE.md](../../../../../project-docs/architecture/ARCHITECTURE_TIMELINE.md).
 <!-- pipeline:end -->
 
@@ -28,19 +28,14 @@ This folder is stage 9: the daily and weekly briefs page. Timeline: reads the br
   `/daily` -> `?mode=read`, `/daily/:date` -> `?mode=read&date=`, `/weekly-brief` -> `?mode=weekly`.
 
 ## Frontend
-- `BriefingsPage.jsx` - URL parsing, mode switch (`Tabs`), `PresentMode` (`BriefingMode` desktop / `PhoneBriefingMode` phone)
-- `components/ReadMode.jsx` - date prev/next, takeaways, stats, top stories, rising thread, country to watch,
-  Share / Copy / Save (`itemType: daily`), empty state
+- `BriefingsPage.jsx` - URL parsing, mode switch (`Tabs`), `PresentMode` (`BriefingMode` desktop / `PhoneBriefingMode` phone); in `BriefingMode`, arrow-key slide stepping runs in capture phase with `stopPropagation` (else deck.gl globe pans), and height re-measures after mount because the async paused strip shifts layout without `resize`.
+- `components/ReadMode.jsx` - date prev/next, takeaways, stats (category breakdown tallied from `topStories`, not the brief's own count), top stories, rising thread, country to watch, Share / Copy / Save (`itemType: daily`), empty state
 - `components/WeeklyMode.jsx` - KPIs, signal cards, watch list, method note, `SubscribeCard`, Save (`itemType: weekly`), week navigation
-- `components/BriefingSlides.jsx` (slide bodies; the weekly deck ends with `SubscribeCard`), `EditionsStrip.jsx`, `BriefingError.jsx`
-  (failed request: reported, with retry), `Trajectory.jsx`, `PlaceLinks.jsx`
-- `lib/dateKey.js`, `lib/briefingSlides.js` (slide builders, map focus), `lib/editions.js` (date helpers, `nearestWeek`)
-- `hooks/` - `useWeeklyBrief`, `useDailyEditionsIndex`, `useBriefEditions` (`useWeeklyEditionKeys`: weekly edition keys), `useStoryQuestion`;
-  the daily brief hook is shared (`@/shared/hooks/useDailyBrief.js`).
-  Both brief hooks read the record through `@/shared/api/briefViews.js`.
+- `components/BriefingSlides.jsx` (slide bodies; the weekly deck ends with `SubscribeCard`), `EditionsStrip.jsx`, `BriefingError.jsx` (failed request: reported, with retry), `Trajectory.jsx`, `PlaceLinks.jsx`
+- `lib/dateKey.js`, `lib/briefingSlides.js` (slide builders, map focus), `lib/editions.js` (date helpers, `nearestWeek`; daily editions always show UTC dates, never `"Today"`/`"Yesterday"`)
+- `hooks/` - `useWeeklyBrief`, `useDailyEditionsIndex`, `useBriefEditions` (`useWeeklyEditionKeys`), `useStoryQuestion`; the daily brief hook is shared (`@/shared/hooks/useDailyBrief.js`). Both brief hooks read the record through `@/shared/api/briefViews.js`.
 - Public API (`index.js`): `useWeeklyBrief` (used by `account` and `map`; keep its return shape). Imports from other features: none.
-- Shared: `useDailyBrief`, `StoryMap`, `EntityLink`, `SubscribeCard`, `SaveButton`, `@/shared/lib/links.js` (`briefingHref`, `storyHref`,
-  `countryHref`). A story links only with a real `threadId`; a region or bloc is plain text.
+- Shared: `useDailyBrief`, `StoryMap`, `EntityLink`, `SubscribeCard`, `SaveButton`, `@/shared/lib/links.js` (`briefingHref`, `storyHref`, `countryHref`). A story links only with a real `threadId`; a region or bloc is plain text.
 
 ## Backend
 - Group guide: [distribution](../../../../../backend/distribution/README.md); inputs come from [pipeline](../../../../../backend/pipeline/README.md)
@@ -57,7 +52,7 @@ This folder is stage 9: the daily and weekly briefs page. Timeline: reads the br
 - Record views (`/data/record/views/`): `index/briefs.json` (which briefs exist), `briefs/daily/<date>.json`, `briefs/weekly/<weekOf>.json`. Rebuilt after every ingest and brief and nightly, so a brief shows up to 15 minutes after it is written. A failed read is reported and answers null, never "no brief".
 - `useDailyBrief(date)` -> no date: the record's newest in the 30-day window plus `daily_brief` for today alone unless the record already has it, and `latest_daily_brief` when the record holds none; a date: the requested day, else the newest edition before it from the record's index (the action is asked only for days the index cannot hold: the requested day when newer than the index, at most 8 days when the views are stale or the index is missing; an impossible date means no date). Also returns `latestDateKey` (the newest published edition). localStorage `gp_daily_brief_v1`, 30 min. A date with no edition falls back to the nearest earlier one (the page heading names it).
 - `useWeeklyBrief(week)` -> the record's copy; the action when that week is missing or, for the latest, when the views are not fresh (`manifest.builtAt` over 9 h old, `shared/api/viewsFresh.js`; the newer wins). If the action fails and the record has the brief, the record's copy is shown and the failure reported. localStorage `gp_weekly_brief_v1[:week]`, 30 min. A read API without the lookup answers latest and the page says so. "Week before" goes to the nearest earlier edition in the record's index (`nearestWeek`), never a bare 7 days.
-- `useDailyEditionsIndex` -> the record's index, then `latest_daily_brief` editions, then `daily_brief` probes for dates still unknown, at most 14 days (sessionStorage `gp_briefings_daily_editions_v1`; a probe's "no edition" is kept 10 min only, the index's answers for the session); `useStoryQuestion(threadId)` -> the record's `forecasts/<threadId>.json` view while the views are fresh (`shared/api/forecastViews.js`, decision 0052), no question when the record cannot answer, reported by the shared freshness check (memory). No sign-in.
+- `useDailyEditionsIndex` -> the record's index, then `latest_daily_brief` editions, then `daily_brief` probes in batches of 5 (`LOOKBACK_DAYS = 14`) for dates still unknown (sessionStorage `gp_briefings_daily_editions_v1`; probe misses expire after 10 min because `daily_brief` returns `null` on read errors too, while the index's answers keep for the session); `useStoryQuestion(threadId)` -> the record's `forecasts/<threadId>.json` view while the views are fresh (`shared/api/forecastViews.js`, decision 0052), no question when the record cannot answer, reported by the shared freshness check (memory). No sign-in.
 
 ## Pipeline
 1. `newsDailyBrief` (23:00 Tokyo) builds the daily brief from `today-archive`, thread analyses and country rows -> `DAILY_BRIEF#<date>` and a note.

@@ -51,12 +51,12 @@ Besides the five, these Global Perspectives tables exist (§6 says which stay): 
 | `situations/merges/YYYY/MM/DD/HH/HHMM.json` | `newsSituationTracker` | a sweep with new news joins (`NEWS_GROUPING`) | audit |
 | `world/latest.json`, `world/YYYY/MM/DD/HHMM.json`, `world/latest.member.json` | `newsSituationTracker` (assembles at the end of a sweep) | each sweep | frontend via the Worker (member file JWT-gated) |
 | `world/shadow/…` | tracker in `DRY_RUN` (live `DRY_RUN=false`, so nothing new is written) | | humans, tuning |
-| `web/latest.json`, `web/YYYY/MM/DD.json` (story web snapshot) | `newsSystemsAnalysis` | daily 05:00 UTC | `newsStoryRecord` (world reader) |
+| `web/latest.json`, `web/YYYY/MM/DD.json` (story web snapshot) | `newsSystemsAnalysis` | daily 05:00 UTC | `world` reader fallback (`newsStoryRecord` reads `record/notes/web/`) |
 | `threads/story-map.json` (storyId and threadId pairs) | `newsAgent` | each story run | `newsSituationTracker` |
 | `tags/backfill/2026-09-11.json` | one-off backfill, writer not in the repo | | none |
 | `corpus/gdacs/latest.json` | `newsGdacsIngest` | each run | nothing (its reader `newsImpactAudit` was removed 2026-11-01) |
 | `corpus/gdelt/<day>.json` | `newsGdeltConflict` | every 6 h | nothing (its reader `newsImpactAudit` was removed 2026-11-01) |
-| `audit/ingest-capture/latest.json` | `newsIngest` | each generation | `newsSelectionShadow`, `predictions/jev-backtest` |
+| `audit/ingest-capture/YYYY-MM-DD/HHMM.json`, `latest.json` | `newsIngest` | each generation | `newsSelectionShadow`, `predictions/jev-backtest` |
 | `audit/selection-shadow/YYYY-MM-DD/HHMM.json`, `latest.json` | `newsSelectionShadow` | 3x/day (rule ENABLED) | operator review only |
 | `monitoring/freshness/state.json` (alert dedupe marker) | `newsFreshnessMonitor` | each run | `newsFreshnessMonitor` |
 | `monitoring/ops.json` (the private money, readers and quality panels) | `newsHealth` | hourly (Cost Explorer once per UTC day) | `newsReadApi` action `ops`, operator uids only; never served by the Worker |
@@ -141,7 +141,7 @@ Rule for every drop: nothing reads the table (grep and CloudWatch) before `delet
 
 - `newsReadApi` (the read proxy) still answers the actions the views do not cover (today's topics, member extras, country history depth, corrections) and is the fallback for the rest; it shrinks to user actions as step 5 completes.
 - The client concurrency limiter (`shared/api/restProxy.js`, cap 4) stays while content goes through the proxy.
-- The tracker computes the map's `lede` and `ranked` once per sweep; `/today` composes its own lede in the browser (`features/home/lib/composeTopicsLede.js`).
+- The tracker computes `world.lede` (currently unread by the browser) and `ranked` once per sweep; `/today` composes its own lede in the browser (`features/home/lib/composeTopicsLede.js`).
 - The bucket, prefixes and per-role IAM are read from AWS; this file records the intent.
 
 ## 8. Not chosen (and why)

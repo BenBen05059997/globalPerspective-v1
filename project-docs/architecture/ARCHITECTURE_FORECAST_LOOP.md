@@ -17,8 +17,8 @@ FORECAST LOOP  (weekly draw, nightly watch; one story = one thread)
 |  |           an outcome already true at the draw, institution names that are not exact, a statement as the act (said, not
 |  |           done), p of 90 or more due within 14 days (a routine step), the absence of something
 |  |           (G-gates in lib.js and questions.js; the three last rules are explained under the diagram)
-|  +- output : a PRED# row in the prediction log; newsStoryRecord turns it into a forecast_drawn fact (never changed);
-|              branch.text is the event text
+|  +- output : a PRED# row in the prediction log and a line in record/inbox/forecasts/; newsStoryRecord turns the inbox line
+|              into a forecast_drawn fact (never changed; `FORECASTS_SOURCE=inbox` live); branch.text is the event text
 |
 +- 2 WATCH    nightly, no model                       [newsPredictionResolver  src/watch.js]
 |  +- rule   : candidates = open branches on stories with a new entry fact (yesterday or today)
@@ -89,7 +89,7 @@ The per-run cap on candidates is 60 in code (`MAX_CANDIDATES`, `watch.js`); the 
 ## 3. Objects and ownership
 | Object | Where | Notes |
 |---|---|---|
-| `forecast_drawn` fact | `record/facts/` | forkId, branches {branchId, text, p, trigger, resolutionSource, due, qid}; written by `newsStoryRecord` from `PRED#` rows (it scans the prediction log for the 30-day window, so a forecast whose topic left the day's entries is still found) |
+| `forecast_drawn` fact | `record/facts/` | forkId, branches {branchId, text, p, trigger, resolutionSource, due, qid}; written by `newsStoryRecord` from `record/inbox/forecasts/` (`FORECASTS_SOURCE=inbox` live; falls back to scanning `PRED#` rows only when `FORECASTS_SOURCE=log`) |
 | `verdict` fact | `record/facts/` | qid, result, voidReason, quote, url, at, decidedBy, evidence, revision; `eventId = sha1('verdict' + qid + revision)`; only `newsStoryRecord` writes it, from the inbox |
 | forecasts inbox | `record/inbox/forecasts/YYYY-MM-DD.jsonl` (shadow `record/shadow/inbox/forecasts/`) | a `drawn` line for each `PRED#` row the agent puts and a `thread` line for each reconcile update, written only by the agent (decision 0052); `newsStoryRecord` reads it in place of the `PRED#` Scan (`FORECASTS_SOURCE`) |
 | verdict inbox | `record/inbox/verdicts/YYYY-MM-DD.jsonl` (shadow `record/shadow/inbox/verdicts/`) | one line per final verdict, written only by the resolver |
@@ -133,6 +133,6 @@ Shared in `shared/lib/branchWording.js`; never "not checked yet", never "DEAD".
 - A badly written outcome cannot be judged; draw quality is the largest lever.
 - The loop needs the pipeline to keep writing entries: while the model provider is down nothing can be judged `yes`.
 - Forecasts from before the question scheme (it starts 2026-09-30) have no question id and cannot be scored; they show on story pages as legacy branches. The 1,513 `PRED#` rows that no story could be found for are kept whole under `record/legacy/predictions/` (decision 0047).
-- The `PRED#` rows are still the source of `forecast_drawn` facts unless `FORECASTS_SOURCE=inbox`; the forecasts inbox (decision 0052) exists, and `STEP5_AUDIT.md` holds what is left before the `PRED#` rows can be retired.
+- `newsStoryRecord` reads `record/inbox/forecasts/` (`FORECASTS_SOURCE=inbox` live, decision 0052); `newsAgent` still puts `PRED#` rows beside the inbox until step 5 retires them (`STEP5_AUDIT.md`).
 
 Decisions: [0038](../decisions/0038-forecast-loop.md) (this loop), [0011](../decisions/0011-track-record-and-studio.md) (sampled track record), [0034](../decisions/0034-auto-verdicts-no-human-gate.md) (resolver writes verdicts), [0036](../decisions/0036-facts-file-format.md) (fact formats), [0043](../decisions/0043-question-draws-in-the-record.md) (draws in the record), [0044](../decisions/0044-track-record-view.md) (track-record view), [0045](../decisions/0045-eligibility-window-90-days.md) (eligibility window).

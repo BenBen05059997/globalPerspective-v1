@@ -6,7 +6,7 @@ calls newsAnalyze any more. Credits are parked, so the live billing and Studio f
 code in this repo.
 
 <!-- pipeline:begin (generated from project-docs/architecture/pipeline.json; do not edit) -->
-Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → 4 One reader → 5 Facts → 6 Review → 7 Views → 8 Weekly report → **9 Delivery** → 10 Watch
+Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → 4 One reader → 5 Facts → 6 Review → 7 Views → 8 Weekly report (dropped) → **9 Delivery** → 10 Watch
 This folder is stage 9: billing (Polar) and the retired Studio Lambda. Timeline: writes no facts or readings; reads none. See [ARCHITECTURE_TIMELINE.md](../../project-docs/architecture/ARCHITECTURE_TIMELINE.md).
 <!-- pipeline:end -->
 
@@ -37,7 +37,7 @@ This folder is stage 9: billing (Polar) and the retired Studio Lambda. Timeline:
 - Billing code, env and Polar config change only with a fresh operator yes. The live newsPolarBilling matches the repo package (`scripts/lambda.sh newsPolarBilling diff`, read 2026-12-06); its live env has no credit-pack setting, so credit packs are off.
 - newsAnalyze and newsPolarBilling emit their own CORS headers, so their Function-URL CORS must stay empty; live it is.
 - `deploy-credits-prod.sh` in this folder would push the credits code to production. Do not run it without a go-live decision.
-- `_sandbox/` holds `deploy-sandbox.sh`, which creates the two `-sandbox` Lambdas; both exist live.
+- `_sandbox/` holds `deploy-sandbox.sh`, which creates the two `-sandbox` Lambdas; both exist live. It reuses production IAM roles and shares production `GlobalPerspectiveUserTable` by default (creating test-uid rows unless `USERS_DDB_TABLE` is overridden and granted on the role).
 
 ## How to check it
 

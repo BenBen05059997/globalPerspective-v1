@@ -134,8 +134,8 @@
     "iso3": ["ARE", "IRN", "USA"],
     "tier": "high",
     "riskScore": 84,
-    "stepCount": 1,
-    "stepDays": 1,
+    "stepCount": 24,
+    "stepDays": 18,
     "aliasOf": null,
     "analysis": {
       "threadTitle": "Strait of Hormuz Shipping Attacks Escalate Under US Naval Blockade",
@@ -159,6 +159,14 @@
             "tier": "primary"
           }
         ]
+      },
+      {
+        "eventId": "e-hormuz-redated",
+        "date": "2026-12-21",
+        "at": "2026-12-21T01:00:00.000Z",
+        "role": "move",
+        "title": "IRGC Says Four Tankers on Fire After Explosions During Ship-to-Ship Transfers in Strait of Hormuz",
+        "sources": []
       }
     ]
   },

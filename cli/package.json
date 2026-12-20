@@ -5,6 +5,9 @@
   "bin": {
     "gp": "./index.js"
   },
+  "files": [
+    "index.js"
+  ],
   "scripts": {
     "test": "node --test"
   },

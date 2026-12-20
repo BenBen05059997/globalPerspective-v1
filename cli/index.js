@@ -409,13 +409,36 @@ function formatSource(s) {
   return out;
 }
 
-function orderSteps(entries) {
-  const steps = (Array.isArray(entries) ? entries : []).filter((e) => e && e.kind !== 'article');
-  const startIdx = steps.findIndex((e) => e.role === 'start');
-  if (startIdx > 0) {
-    return [steps[startIdx], ...steps.slice(0, startIdx), ...steps.slice(startIdx + 1)];
+function dropRedatedRepeats(entries) {
+  if (!Array.isArray(entries)) return entries;
+  const earliest = new Map();
+  for (const e of entries) {
+    const key = String(e?.title || '').trim().toLowerCase();
+    if (!key) continue;
+    const prev = earliest.get(key);
+    if (!prev || String(e.date || '') < String(prev.date || '')) earliest.set(key, e);
   }
-  return steps;
+  return entries.filter((e) => {
+    const key = String(e?.title || '').trim().toLowerCase();
+    return !key || earliest.get(key) === e;
+  });
+}
+
+function orderSteps(entries, firstStep, newestStep) {
+  const steps = dropRedatedRepeats((Array.isArray(entries) ? entries : []).filter((e) => e && e.kind !== 'article'));
+  const rows = [...steps];
+  const pull = (id) => {
+    const i = id ? rows.findIndex((r) => r.eventId === id) : -1;
+    return i < 0 ? null : rows.splice(i, 1)[0];
+  };
+  const firstRow = pull(firstStep?.eventId) || (() => {
+    const idx = rows.findIndex((r) => r.role === 'start');
+    return idx > 0 ? rows.splice(idx, 1)[0] : null;
+  })();
+  const newestRow = newestStep?.eventId && newestStep.eventId !== firstStep?.eventId ? pull(newestStep.eventId) : null;
+  if (firstRow) rows.unshift(firstRow);
+  if (newestRow) rows.push(newestRow);
+  return rows;
 }
 
 async function fetchView(viewPath, fetchImpl = fetch) {
@@ -434,7 +457,7 @@ async function loadStory(threadId, fetchImpl = fetch) {
     if (target) story = target;
   }
   const canonicalId = story.threadId || threadId;
-  const entries = orderSteps(story.entries).map((e) => ({
+  const entries = orderSteps(story.entries, story.firstStep, story.newestStep).map((e) => ({
     date: e.date || null,
     at: e.at || null,
     role: e.role || null,
@@ -508,13 +531,14 @@ async function cmdThread(threadId, { json = false, fetchImpl = fetch, log = cons
 
   const metaParts = [];
   if (story.born) metaParts.push(`Since ${story.born}`);
-  metaParts.push(`${story.entries.length} step${story.entries.length === 1 ? '' : 's'}`);
+  const shownStepCount = story.stepCount ?? story.entries.length;
+  metaParts.push(`${shownStepCount} step${shownStepCount === 1 ? '' : 's'}`);
   if (story.stepDays) metaParts.push(`${story.stepDays} day${story.stepDays === 1 ? '' : 's'}`);
   if (story.category) metaParts.push(story.category);
   log(`${c.dim}  ${metaParts.join(' · ')}${c.reset}\n`);
 
   if (story.analysis) {
-    log(`${c.bold}ANALYSIS${c.reset}`);
+    log(`${c.bold}ANALYSIS (our model's judgment)${c.reset}`);
     if (story.riskScore != null || story.tier) {
       const riskColor = RISK_COLORS[story.tier] || c.gray;
       const tierText = story.tier ? `${story.tier.toUpperCase()} ` : '';
@@ -654,6 +678,7 @@ module.exports = {
   cleanUrl,
   primaryFirst,
   formatSource,
+  dropRedatedRepeats,
   orderSteps,
   loadStory,
   loadCountries,

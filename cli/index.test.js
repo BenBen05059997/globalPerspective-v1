@@ -89,9 +89,12 @@ test('gp thread orders start step first and prints writtenLate markers', async (
   assert.doesNotMatch(out, /&amp;/);
 });
 
-test('gp thread prints analysis summary for analysed stories and follows aliasOf', async () => {
+test('gp thread prints analysis judgment header, uses view stepCount, drops redated repeats, and follows aliasOf', async () => {
   const story = await loadStory('thread-saudi-arabia-and-yemen-call-fo-4e946d', mockFetch);
   assert.equal(story.threadId, 'thread-iranian-navy-reports-tanker-on-efc81f');
+  assert.equal(story.stepCount, 24);
+  assert.equal(story.entries.length, 1);
+  assert.equal(story.entries[0].date, '2026-12-20');
 
   const lines = [];
   await cmdThread('thread-saudi-arabia-and-yemen-call-fo-4e946d', {
@@ -103,9 +106,11 @@ test('gp thread prints analysis summary for analysed stories and follows aliasOf
   const out = lines.join('\n');
 
   assert.match(out, /Tanker fires in the Strait of Hormuz/);
-  assert.match(out, /ANALYSIS/);
+  assert.match(out, /24 steps · 18 days/);
+  assert.match(out, /ANALYSIS \(our model's judgment\)/);
   assert.match(out, /HIGH \(84\/100\)/);
   assert.match(out, /First paragraph summary of the maritime escalation\./);
+  assert.doesNotMatch(out, /2026-12-21/);
   assert.match(out, /Full story at https:\/\/globalperspective\.net\/weekly\/thread\/thread-iranian-navy-reports-tanker-on-efc81f/);
 });
 

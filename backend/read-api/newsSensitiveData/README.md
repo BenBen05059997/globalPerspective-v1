@@ -33,7 +33,7 @@ Actions: `topics`, `summary` / `prediction` / `trace_cause`, `today`, `rss`, `da
 - `corrections_feed` covers a 60-day window (matching live `DRIFT#` rows) and passes `directionFlag` so clients show numbers-only text for flagged notes.
 - `web_index` with `{threadId}` returns a story's record only when `rec.runId === index.runId` (current run), so dropped stories never show stale links.
 - Day-0 reads (`archive_range`, `narrative_thread`) label `latest` with its own `updatedAt`/`activatedAt` UTC date (never today's date, avoiding re-dating a stalled run) and union `archive#<today>` (deduped by `topicId`, `latest` first) so earlier runs today stay reachable.
-- RSS `<guid>` is `topicId` (or title if absent), not the story URL, because multiple topics share one story page.
+- RSS `<guid>` is `topicId` (or title if absent), not the story URL, because multiple topics share one story page. RSS items sort newest-first (`archivedAt` descending, preserving intra-run order), cut `ai.summary` at a whole sentence or word boundary (`<= 700` chars), normalize `&amp;` in URLs, link `primary`-first outlet names with stored `publishedAt` dates only (no excerpts, no guessed dates), and carry `writtenLate` notes and AI-headline attribution.
 
 ## Tests
 `cd backend/read-api/newsSensitiveData/src && npm test` (`node --test ../test/*.test.js`, offline). Includes that removed actions do no database or network work.

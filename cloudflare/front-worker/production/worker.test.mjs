@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import baseline from '../baseline/worker2.mjs';
 import patched from './worker.mjs';
+import { fixedSitemapPaths, readAppRoutes } from '../../../scripts/sitemap.mjs';
 
 const env = { S3_ACCESS_KEY_ID: 'AKIATEST', S3_SECRET_ACCESS_KEY: 'secret' };
 const GOOGLEBOT = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
@@ -30,6 +31,7 @@ function makeFetch(log, api = () => null, views = null) {
     if (u.pathname === '/blog/pair-intelligence/') return new Response('<title>Article</title>', { status: 200 });
     if (u.pathname === '/blog/feed.xml') return new Response('<feed/>', { status: 200 });
     if (u.pathname === '/app.js') return new Response('js', { status: 200 });
+    if (u.pathname === '/sitemap.xml') return new Response('<urlset>ORIGIN</urlset>', { status: 200, headers: { 'content-type': 'application/xml' } });
     if (u.pathname === '/config.js' || u.pathname === '/assets/index-z7F9oR-P.js') return new Response('js', { status: 200, headers: { 'cache-control': 'max-age=14400' } });
     return new Response('origin 404', { status: 404 });
   };
@@ -215,10 +217,16 @@ test('/data/record/views/* is served with the shared cache rule; other record pr
   const absent = await run(patched, `${H}/data/record/views/stories/missing.json`);
   assert.equal(absent.status, 404);
   assert.equal(JSON.parse(absent.body).error, 'not generated yet');
-  for (const key of ['record/facts/2026-10-21.jsonl', 'record/facts/x.json', 'record/runs/x.json', 'record/readings/x.json', 'record/shadow/views/index/active.json', 'record/index.json', 'record/views/x.txt']) {
+  for (const key of ['stories/state/conflict_AFG_afghan-defence.json', 'stories/state/story-a.json', 'record/facts/2026-10-21.jsonl', 'record/facts/x.json', 'record/runs/x.json', 'record/readings/x.json', 'record/shadow/views/index/active.json', 'record/index.json', 'record/views/x.txt']) {
     const r = await run(patched, `${H}/data/${key}`);
     assert.equal(r.status, 404, key);
+    assert.deepEqual(JSON.parse(r.body), { error: 'not found' }, key);
+    assert.equal(r.headers['access-control-allow-origin'], '*', key);
     assert.deepEqual(r.log, [], key);
+  }
+  for (const allowed of ['world/latest.json', 'situations/state/gdacs_EQ_1583419.json']) {
+    const r = await run(patched, `${H}/data/${allowed}`);
+    assert.equal(r.status, 200, allowed);
   }
 });
 
@@ -568,6 +576,10 @@ const LISTED_ROBOTS = [
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4.1 Mobile/15E148 Safari/604.1 (Applebot/0.1; +http://www.apple.com/go/applebot)',
   'GoogleMessages',
   'Snap URL Preview Service; bot; snapchat; https://developers.snap.com/robots',
+  'Mozilla/5.0 (compatible; ExaSearchBot/1.0; +https://crawler.exa.ai/)',
+  'ExaSearchBot-Images/1.0 (+https://crawler.exa.ai/)',
+  'Mozilla/5.0 (compatible; ExaUser/1.0; +https://exauser.crawler.exa.ai/)',
+  'ExaUser-Images/1.0 (+https://exauser.crawler.exa.ai/)',
 ];
 const BROWSERS = [
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
@@ -686,4 +698,303 @@ test('/api/errors is not an app route (never answered with the SPA shell)', () =
   const src = readFileSync(new URL('./worker.mjs', import.meta.url), 'utf8');
   const routes = [...src.match(/const APP_ROUTES = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
   assert.ok(!routes.some((r) => r === '/api/errors' || r === '/api'));
+});
+
+test('every bot-rendered page carries the RSS alternate link in <head>', async () => {
+  const views = {
+    ...fresh(),
+    'index/countries.json': { countries: { IRN: { countryName: 'Iran', riskScore: 82, riskLevel: 'high', headline: 'Iran read', generatedAt: new Date(Date.now() - 3600000).toISOString() } } },
+    'countries/IRN.json': { intelligence: { headline: 'Iran read', bluf: 'Summary', riskLevel: 'high', keyDevelopments: [] } },
+    'index/today.json': todayView(),
+    'index/weekly.json': { days: { '2026-12-20': { updatedAt: '2026-12-20T04:00:00Z', entries: [{ threadId: 'thread-a', title: 'Step 2', iso3: ['IRN'] }, { threadId: 'thread-a', title: 'Step 1', iso3: ['IRN'] }] } }, titles: { 'thread-a': 'Story A' } },
+    'stories/thread-a.json': { threadId: 'thread-a', title: 'Story A', entries: [{ eventId: 'e1', date: '2026-12-20', role: 'start', title: 'Step 1', sources: [{ outlet: 'Reuters', url: 'https://reuters.com/1' }] }], analysis: null },
+    'track-record.json': trackRecordView(),
+    'index/briefs.json': { daily: [{ dateKey: '2026-12-19' }], weekly: [] },
+    'briefs/daily/2026-12-19.json': { brief: daily('2026-12-19') },
+  };
+  for (const p of ['/', '/today', '/weekly', '/weekly/countries', '/weekly/thread/thread-a', '/weekly/country/Iran', '/briefings', '/track-record']) {
+    const r = await run(patched, `${H}${p}`, { ua: GOOGLEBOT, views });
+    assert.equal(r.headers['x-rendered-by'], 'cf-worker-bot', p);
+    assert.match(r.body, /<link rel="alternate" type="application\/rss\+xml" title="Global Perspectives" href="https:\/\/globalperspective\.net\/rss">/, p);
+  }
+});
+
+test('bot story page renders unanalysed, analysed, writtenLate, and aliased stories under Option 5A without excerpts, source titles, or guessed dates', async () => {
+  const unanalysed = {
+    threadId: 'thread-korea',
+    title: 'US-Korea Troop Warning',
+    born: '2026-12-18',
+    stepCount: 2,
+    stepDays: 2,
+    category: 'politics',
+    iso3: ['USA', 'CHL'],
+    firstStep: { eventId: 'ev-1', date: '2026-12-18', title: 'First Korea step', role: 'start' },
+    newestStep: { eventId: 'ev-2', date: '2026-12-20', title: 'Second Korea step', role: 'move' },
+    entries: [
+      {
+        eventId: 'ev-2', topicId: 'T2', date: '2026-12-20', role: 'move', title: 'Second Korea step',
+        sources: [
+          { outlet: 'BBC', title: 'SECRET SOURCE TITLE TWO', snippet: 'SECRET OUTLET EXCERPT TWO', publishedAt: '2026-12-20T03:00:00Z', url: 'https://www.bbc.com/news/1?at_medium=RSS&amp;at_campaign=rss', tier: 'primary' },
+        ],
+      },
+      {
+        eventId: 'ev-dup', topicId: 'T1-dup', date: '2026-12-19', role: 'move', title: 'First Korea step',
+        sources: [{ outlet: 'DuplicateWire', url: 'https://dup.example/1' }],
+      },
+      {
+        eventId: 'ev-1', topicId: 'T1', date: '2026-12-18', role: 'start', title: 'First Korea step',
+        writtenLate: { slot: '2026-12-16T20:15:00Z', writtenAt: '2026-12-18T01:00:00Z', reason: 'expired_key' },
+        sources: [
+          { outlet: 'The Guardian', title: 'SECRET SOURCE TITLE ONE', snippet: 'SECRET OUTLET EXCERPT ONE', url: 'https://www.theguardian.com/world/2026/dec/19/story' },
+        ],
+      },
+    ],
+    analysis: null,
+    forks: [{
+      drawnAt: '2026-12-19T12:00:00Z',
+      branches: [{
+        branchId: 'PRED#T2/2026-12-19/0-a', qid: 'Q-1', question: true, scoring: 'sampled', state: null,
+        p: 35, due: '2027-01-15', trigger: 'Formal troop review announced',
+      }],
+    }],
+  };
+  const analysed = {
+    ...unanalysed,
+    threadId: 'thread-hormuz',
+    name: 'Tanker fires in the Strait of Hormuz',
+    analysis: {
+      threadTitle: 'Hormuz synthesis',
+      riskScore: 84,
+      generatedAt: '2026-12-20T04:50:00Z',
+      storyArc: 'Shipping risk remains high.',
+      trajectory: 'Escalating naval patrols.',
+      rootCauseChain: 'Paragraph one.\n\nParagraph two.',
+      watchQuestions: ['Will insurers suspend transit cover?'],
+      driftNote: {
+        since: '2026-12-18',
+        changeScore: { from: 88, to: 84 },
+        whyChanged: "Event [4] is the most direct single driver on the list. Naval escorts resumed without new tanker strikes, which fits the 'de-escalation' framing.",
+      },
+    },
+  };
+  const views = {
+    ...fresh(),
+    'index/countries.json': { countries: { USA: { countryName: 'United States' } } },
+    'stories/thread-korea.json': unanalysed,
+    'stories/thread-hormuz.json': analysed,
+    'stories/thread-old.json': { aliasOf: 'thread-korea' },
+  };
+
+  const r1 = await run(patched, `${H}/weekly/thread/thread-korea`, { ua: 'ExaSearchBot/1.0', views });
+  assert.equal(r1.status, 200);
+  assert.equal(r1.headers['x-rendered-by'], 'cf-worker-bot');
+  assert.deepEqual(apiCalls(r1), []);
+  assert.ok(r1.body.indexOf('First Korea step') < r1.body.indexOf('Second Korea step'), 'oldest step first');
+  assert.match(r1.body, /<h2>Story timeline \(2 steps\)<\/h2>/, 'uses view.stepCount and drops re-dated repeats');
+  assert.doesNotMatch(r1.body, /DuplicateWire/);
+  assert.match(r1.body, /our headline, written by AI from the sources below/);
+  assert.match(r1.body, /Written 18 Dec from articles saved on 16 Dec/);
+  assert.match(r1.body, /<a href="https:\/\/www\.theguardian\.com\/world\/2026\/dec\/19\/story">The Guardian<\/a><\/li>/, 'no guessed date when publishedAt is absent');
+  assert.match(r1.body, /<a href="https:\/\/www\.bbc\.com\/news\/1\?at_medium=RSS&amp;at_campaign=rss">BBC<\/a> \(2026-12-20\)<\/li>/, 'stored publishedAt shown and &amp; normalized');
+  assert.doesNotMatch(r1.body, /&amp;amp;|SECRET SOURCE TITLE|SECRET OUTLET EXCERPT/);
+  assert.match(r1.body, /href="https:\/\/globalperspective\.net\/weekly\/country\/United%20States">United States<\/a>, Chile<\/li>/, 'unbriefed Chile is plain text');
+  assert.match(r1.body, /<h2>Model judgment<\/h2>/);
+  assert.match(r1.body, /Not scored yet/);
+  assert.match(r1.body, /not enough settled forecasts yet/);
+  assert.match(r1.body, /35% — <a href="https:\/\/globalperspective\.net\/track-record\?q=Q-1">Formal troop review announced<\/a>/);
+
+  const r2 = await run(patched, `${H}/weekly/thread/thread-hormuz`, { ua: GOOGLEBOT, views });
+  assert.match(r2.body, /<h1>Tanker fires in the Strait of Hormuz<\/h1>/);
+  assert.match(r2.body, /High \(84 \/ 100\)/);
+  assert.match(r2.body, /Naval escorts resumed without new tanker strikes\./);
+  assert.doesNotMatch(r2.body, /Event \[4\]|fits the/);
+
+  const alias = await run(patched, `${H}/weekly/thread/thread-old`, { ua: GOOGLEBOT, views });
+  assert.equal(alias.status, 200);
+  assert.equal(canonical(alias.body), `${H}/weekly/thread/thread-korea`);
+  assert.deepEqual(apiCalls(alias), []);
+});
+
+test('bot /today enriched view groups by kind, keeps extra edition items and source titles without snippets, gates country links, and shows 24h earlier items', async () => {
+  const nowIso = '2026-12-20T04:26:00.000Z';
+  const view = {
+    schemaVersion: 1,
+    updatedAt: nowIso,
+    latest: { topicIds: ['T-1', 'T-2'], generatedDate: 'December 20, 2026', updatedAt: nowIso },
+    stories: {
+      'thread-eisenkot': {
+        name: 'Eisenkot opposition bid',
+        editionRole: 'move',
+        born: '2026-12-10',
+        stepCount: 4,
+        stepDays: 3,
+        riskScore: 68,
+        firstStep: { date: '2026-12-10', title: 'Initial announcement', role: 'start' },
+        newestStep: { date: '2026-12-20', title: 'Tel Aviv rally draws thousands', role: 'move' },
+        move: { from: 60, to: 68, on: '2026-12-20', note: { noSingleDriver: true } },
+        watchDated: [{ q: 'Coalition vote scheduled', by: '2027-01-10' }],
+      },
+    },
+    entries: [
+      {
+        topicId: 'T-1', storyId: 'thread-eisenkot', threadId: 'thread-eisenkot', role: 'move',
+        title: 'Tel Aviv rally draws thousands', regions: ['Israel', 'Jordan'], archivedAt: nowIso,
+        sources: [{ outlet: 'Haaretz', title: 'Crowds gather in Tel Aviv', snippet: 'DO NOT LEAK TODAY SNIPPET 1', publishedAt: '2026-12-20T02:00:00Z', url: 'https://haaretz.com/1' }],
+      },
+      {
+        topicId: 'T-2', storyId: 'thread-eisenkot', threadId: 'thread-eisenkot', role: 'move',
+        title: 'Hamas criticises Eisenkot remarks', regions: ['Israel'], archivedAt: nowIso,
+        sources: [{ outlet: 'Reuters', title: 'Statement after rally', snippet: 'DO NOT LEAK TODAY SNIPPET 2', publishedAt: '2026-12-20T03:00:00Z', url: 'https://reuters.com/2' }],
+      },
+      {
+        topicId: 'T-earlier', storyId: 'thread-romania', threadId: 'thread-romania', role: 'start',
+        title: 'Black Sea drone strike reported', regions: ['Romania'], archivedAt: '2026-12-19T20:26:00.000Z',
+        sources: [{ outlet: 'AP', title: 'Ships hit off coast', snippet: 'DO NOT LEAK TODAY SNIPPET 3', publishedAt: '2026-12-19T19:00:00Z', url: 'https://apnews.com/3' }],
+      },
+      {
+        topicId: 'T-stale', storyId: 'thread-stale', threadId: 'thread-stale',
+        title: 'Two days old item', regions: ['Israel'], archivedAt: '2026-12-18T01:00:00.000Z',
+        sources: [],
+      },
+    ],
+  };
+  const views = {
+    ...fresh(),
+    'index/today.json': view,
+    'index/countries.json': { countries: { ISR: { countryName: 'Israel' } } },
+    'track-record.json': trackRecordView(),
+  };
+  const r = await run(patched, `${H}/today`, { ua: 'ExaUser/1.0', views });
+  assert.equal(r.headers['x-rendered-by'], 'cf-worker-bot');
+  assert.match(r.body, /not enough settled forecasts yet/);
+  assert.match(r.body, /Stories that moved \(1\)/);
+  assert.match(r.body, /Tel Aviv rally draws thousands/);
+  assert.match(r.body, /Crowds gather in Tel Aviv/);
+  assert.match(r.body, /Also in this edition:<\/strong> Hamas criticises Eisenkot remarks/);
+  assert.match(r.body, /Statement after rally/);
+  assert.match(r.body, /Our note names no single cause\./);
+  assert.match(r.body, /href="https:\/\/globalperspective\.net\/weekly\/country\/Israel">Israel<\/a>, Jordan/);
+  assert.match(r.body, /Earlier today \(last 24 hours\)/);
+  assert.match(r.body, /Black Sea drone strike reported/);
+  assert.doesNotMatch(r.body, /Two days old item|DO NOT LEAK TODAY SNIPPET/);
+  assert.deepEqual(apiCalls(r), []);
+});
+
+test('bot /weekly renders active stories from index/weekly.json without fetching index/analyses.json, and falls back when stale', async () => {
+  const views = {
+    ...fresh(),
+    'index/countries.json': { countries: { ARE: { countryName: 'UAE' } } },
+    'index/weekly.json': {
+      titles: { 'thread-hormuz': 'Tanker fires in Hormuz', 'thread-one': 'Single day update' },
+      days: {
+        '2026-12-20': {
+          updatedAt: new Date(Date.now() - 2 * 3600000).toISOString(),
+          entries: [
+            { threadId: 'thread-hormuz', title: 'Step two', iso3: ['ARE', 'GRC'], category: 'conflict' },
+            { threadId: 'thread-one', title: 'Only step', iso3: ['GRC'], category: 'politics' },
+          ],
+        },
+        '2026-12-19': {
+          updatedAt: '2026-12-19T20:00:00Z',
+          entries: [{ threadId: 'thread-hormuz', title: 'Step one', iso3: ['ARE'], category: 'conflict' }],
+        },
+      },
+    },
+  };
+  const r = await run(patched, `${H}/weekly`, { ua: GOOGLEBOT, views });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers['x-rendered-by'], 'cf-worker-bot');
+  assert.match(r.body, /Moving now \(changed in the last 24 hours\) — 1/);
+  assert.match(r.body, /href="https:\/\/globalperspective\.net\/weekly\/thread\/thread-hormuz">Tanker fires in Hormuz<\/a>/);
+  assert.match(r.body, /In 30 days: 2 steps, 2 days with news/);
+  assert.match(r.body, /href="https:\/\/globalperspective\.net\/weekly\/country\/UAE">UAE<\/a>, Greece/);
+  assert.match(r.body, /Also tracked in the 30-day archive: 1 single-step item/);
+  assert.ok(!r.log.some((l) => l.includes('analyses.json')), 'index/analyses.json must not be fetched');
+  assert.deepEqual(apiCalls(r), []);
+
+  const fallback = await run(patched, `${H}/weekly`, { ua: GOOGLEBOT, views: { ...stale(), 'index/weekly.json': views['index/weekly.json'] } });
+  assert.equal(fallback.headers['x-rendered-by'], 'cf-worker-spa-fallback');
+});
+
+test('bot /weekly/countries applies the 30-day briefing cutoff, marks 14-30d briefings older, and gates links to index/countries.json', async () => {
+  const now = Date.now();
+  const views = {
+    ...fresh(),
+    'index/countries.json': {
+      countries: {
+        IRN: { countryName: 'Iran', riskScore: 84, riskLevel: 'high', trajectory: 'escalating', headline: 'Iran active headline', generatedAt: new Date(now - 2 * 86400000).toISOString(), riskSignals: ['Nuclear talks Friday'] },
+        TUR: { countryName: 'Turkey', riskScore: 55, riskLevel: 'elevated', trajectory: 'stable', headline: 'Turkey 20d headline', generatedAt: new Date(now - 20 * 86400000).toISOString() },
+        ALB: { countryName: 'Albania', riskScore: 72, riskLevel: 'elevated', headline: 'Stale October headline', generatedAt: new Date(now - 45 * 86400000).toISOString() },
+      },
+    },
+    'index/weekly.json': {
+      days: {
+        '2026-12-20': {
+          updatedAt: '2026-12-20T04:00:00Z',
+          entries: [
+            { threadId: 'thread-1', title: 'A', iso3: ['IRN', 'ALB', 'ROU'] },
+            { threadId: 'thread-1', title: 'B', iso3: ['IRN', 'ALB', 'ROU'] },
+            { threadId: 'thread-2', title: 'C', iso3: ['TUR'] },
+            { threadId: 'thread-3', title: 'D', iso3: ['TUR'] },
+          ],
+        },
+      },
+    },
+  };
+  const r = await run(patched, `${H}/weekly/countries`, { ua: GOOGLEBOT, views });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers['x-rendered-by'], 'cf-worker-bot');
+  assert.match(r.body, /<h2>High risk \(1\)<\/h2>/);
+  assert.match(r.body, /Iran active headline/);
+  assert.match(r.body, /<h2>Elevated \(1\)<\/h2>/);
+  assert.match(r.body, /older briefing — Turkey 20d headline/);
+  assert.doesNotMatch(r.body, /Stale October headline/);
+  assert.match(r.body, /<h2>Other countries in recent coverage \(2\)<\/h2>/);
+  assert.match(r.body, /href="https:\/\/globalperspective\.net\/weekly\/country\/Albania">Albania<\/a> — 30-day coverage: 2 steps, 1 story arc \(briefing over 30 days old\)/);
+  assert.match(r.body, /<li>Romania — 30-day coverage: 2 steps, 1 story arc<\/li>/);
+  assert.doesNotMatch(r.body, /\/weekly\/country\/Romania/);
+});
+
+test('/sitemap.xml serves fixed routes, briefed countries, and only active non-alias stories with stepDays >= 2 to all clients; falls back to origin when stale', async () => {
+  const src = readFileSync(new URL('./worker.mjs', import.meta.url), 'utf8');
+  const workerFixed = JSON.parse(src.match(/const SITEMAP_FIXED_PATHS = (\[[\s\S]*?\]);/)[1].replace(/'/g, '"').replace(/,\s*\]/, ']'));
+  const expectedFixed = fixedSitemapPaths({ routes: await readAppRoutes() });
+  assert.deepEqual(workerFixed, expectedFixed, 'SITEMAP_FIXED_PATHS in worker.mjs must stay in step with scripts/sitemap.mjs');
+
+  const isoJson = JSON.parse(readFileSync(new URL('../../../backend/shared/src/iso3Names.json', import.meta.url), 'utf8'));
+  const workerIsoNames = JSON.parse(src.match(/const ISO3_NAMES = (\{[^\n]+\});/)[1]);
+  assert.deepEqual(workerIsoNames, Object.fromEntries(Object.entries(isoJson).map(([k, v]) => [k, v.name])));
+
+  const views = {
+    ...fresh(),
+    'index/countries.json': { countries: { IRN: { countryName: 'Iran' }, USA: { countryName: 'United States' } } },
+    'index/active.json': {
+      schemaVersion: 1,
+      stories: [
+        { threadId: 'thread-multiday-a', stepDays: 2, stepCount: 3, aliasOf: null },
+        { threadId: 'thread-multiday-b', stepDays: 18, stepCount: 24, aliasOf: null },
+        { threadId: 'thread-oneday', stepDays: 1, stepCount: 3, aliasOf: null },
+        { threadId: 'thread-alias', stepDays: 5, stepCount: 8, aliasOf: 'thread-multiday-a' },
+      ],
+    },
+  };
+  for (const ua of [undefined, BROWSERS[0], GOOGLEBOT]) {
+    const r = await run(patched, `${H}/sitemap.xml`, { ua, views });
+    assert.equal(r.status, 200);
+    assert.equal(r.headers['x-rendered-by'], 'cf-worker-sitemap');
+    assert.equal(r.headers['content-type'], 'application/xml; charset=utf-8');
+    assert.match(r.body, /<loc>https:\/\/globalperspective\.net\/weekly\/country\/Iran<\/loc>/);
+    assert.match(r.body, /<loc>https:\/\/globalperspective\.net\/weekly\/country\/United%20States<\/loc>/);
+    assert.match(r.body, /<loc>https:\/\/globalperspective\.net\/weekly\/thread\/thread-multiday-a<\/loc>/);
+    assert.match(r.body, /<loc>https:\/\/globalperspective\.net\/weekly\/thread\/thread-multiday-b<\/loc>/);
+    assert.doesNotMatch(r.body, /thread-oneday|thread-alias/);
+  }
+  const head = await run(patched, `${H}/sitemap.xml`, { method: 'HEAD', views });
+  assert.equal(head.status, 200);
+  assert.equal(head.body, '');
+
+  const staleRes = await run(patched, `${H}/sitemap.xml`, { views: { ...stale(), 'index/countries.json': views['index/countries.json'], 'index/active.json': views['index/active.json'] } });
+  assert.equal(staleRes.status, 200);
+  assert.equal(staleRes.body, '<urlset>ORIGIN</urlset>');
+  assert.equal(staleRes.headers['x-rendered-by'], undefined);
 });

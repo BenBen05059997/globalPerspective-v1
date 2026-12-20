@@ -868,6 +868,7 @@ async function readNarrativeThread(threadId, days) {
 const SITE_URL = 'https://globalperspective.net';
 const RSS_TITLE = 'Global Perspectives — AI-Powered World News Intelligence';
 const RSS_DESCRIPTION = 'Daily AI-curated global news topics with summaries, predictions, and root cause analysis. Covering politics, economy, conflict, technology, and more across every region.';
+const RSS_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function escapeXml(str) {
   if (!str) return '';
@@ -879,6 +880,51 @@ function escapeXml(str) {
     .replace(/'/g, '&apos;');
 }
 
+function cleanRssUrl(u) {
+  return String(u || '').trim().replace(/&amp;/gi, '&');
+}
+
+function validRssDay(v) {
+  if (typeof v !== 'string') return '';
+  const m = v.match(/^(\d{4}-\d{2}-\d{2})/);
+  return m && Number.isFinite(Date.parse(v)) ? m[1] : '';
+}
+
+function rssDayMonth(iso) {
+  const m = String(iso || '').match(/^\d{4}-(\d{2})-(\d{2})/);
+  return m ? `${+m[2]} ${RSS_MONTHS[+m[1] - 1]}` : '';
+}
+
+function rssWrittenLateText(entry) {
+  const m = entry?.writtenLate;
+  if (!m || typeof m !== 'object') return null;
+  const t1 = Date.parse(m.writtenAt);
+  const t2 = Date.parse(m.slot);
+  if (Number.isNaN(t1) || Number.isNaN(t2)) return null;
+  const w = rssDayMonth(new Date(t1).toISOString());
+  const sl = rssDayMonth(new Date(t2).toISOString());
+  return w && sl ? `Written ${w} from articles saved on ${sl}` : null;
+}
+
+function trimSummaryAtBoundary(raw, maxLen = 700) {
+  const cleaned = String(raw || '')
+    .replace(/^#{1,4}\s+/gm, '')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .trim();
+  if (!cleaned || cleaned.length <= maxLen) return cleaned;
+  const slice = cleaned.slice(0, maxLen);
+  let boundary = -1;
+  for (const m of slice.matchAll(/[.!?](?=\s|$)|\n/g)) {
+    const end = m.index + (m[0] === '\n' ? 0 : m[0].length);
+    if (end >= 120) boundary = end;
+  }
+  if (boundary > 0) return slice.slice(0, boundary).trim();
+  const lastSpace = slice.lastIndexOf(' ');
+  if (lastSpace > 0) return `${slice.slice(0, lastSpace).trimEnd()}…`;
+  const nextSpace = cleaned.indexOf(' ', maxLen);
+  return nextSpace > 0 ? `${cleaned.slice(0, nextSpace)}…` : cleaned;
+}
+
 function toRfc2822(isoDate) {
   try {
     return new Date(isoDate).toUTCString();
@@ -888,25 +934,36 @@ function toRfc2822(isoDate) {
 }
 
 function buildItemDescription(entry) {
-  const parts = [];
+  const parts = ['<em>Headline note: item title is our headline, written by AI from the sources below.</em>'];
+  const late = rssWrittenLateText(entry);
+  if (late) parts.push(`<em>Note: ${escapeXml(late)}.</em>`);
   const regions = (entry.regions || []).join(', ');
   if (regions) parts.push(`<strong>Regions:</strong> ${escapeXml(regions)}`);
 
   if (entry.ai?.summary) {
-    const summary = entry.ai.summary
-      .replace(/^#{1,4}\s+/gm, '')
-      .replace(/\*\*(.*?)\*\*/g, '$1')
-      .substring(0, 600);
-    parts.push(`<p>${escapeXml(summary)}</p>`);
+    const summary = trimSummaryAtBoundary(entry.ai.summary, 700);
+    if (summary) parts.push(`<p><strong>AI summary:</strong> ${escapeXml(summary)}</p>`);
   }
 
-  const sources = (entry.sources || []).slice(0, 5);
+  const rawSources = Array.isArray(entry.sources) ? entry.sources : [];
+  const sources = [
+    ...rawSources.filter((s) => s && s.tier !== 'secondary'),
+    ...rawSources.filter((s) => s && s.tier === 'secondary'),
+  ].slice(0, 5);
   if (sources.length > 0) {
     const sourceList = sources
-      .map(s => s.source || s.title || '')
+      .map((s) => {
+        const label = s.outlet || s.source || s.title || '';
+        if (!label) return '';
+        const day = validRssDay(s.publishedAt);
+        const datePart = day ? ` (${escapeXml(day)})` : '';
+        const url = cleanRssUrl(s.url);
+        const link = /^https?:\/\//i.test(url) ? `<a href="${escapeXml(url)}">${escapeXml(label)}</a>` : escapeXml(label);
+        return `${link}${datePart}`;
+      })
       .filter(Boolean)
       .join(', ');
-    if (sourceList) parts.push(`<strong>Sources:</strong> ${escapeXml(sourceList)}`);
+    if (sourceList) parts.push(`<strong>Sources:</strong> ${sourceList}`);
   }
 
   return parts.join('<br/>') || escapeXml(entry.title);
@@ -920,7 +977,9 @@ async function buildRssFeed(event, { getToday, getLatest }) {
     const Item = await getToday();
     if (Item && Array.isArray(Item.entries) && Item.entries.length > 0) {
       const cutoff = Date.now() - (24 * 60 * 60 * 1000);
-      entries = Item.entries.filter(e => new Date(e.archivedAt).getTime() > cutoff);
+      entries = Item.entries
+        .filter(e => new Date(e.archivedAt).getTime() > cutoff)
+        .sort((a, b) => (Date.parse(b.archivedAt) || 0) - (Date.parse(a.archivedAt) || 0));
       lastUpdated = Item.updatedAt || lastUpdated;
     }
   } catch (err) {
@@ -979,7 +1038,7 @@ function renderRss(entries, lastUpdated) {
     const pubDate = toRfc2822(entry.archivedAt || lastUpdated);
     const description = buildItemDescription(entry);
     const threadId = typeof entry.threadId === 'string' ? entry.threadId.trim() : '';
-    const publisherUrl = Array.isArray(entry.sources) && entry.sources[0]?.url ? entry.sources[0].url : null;
+    const publisherUrl = Array.isArray(entry.sources) && entry.sources[0]?.url ? cleanRssUrl(entry.sources[0].url) : null;
     const link = (threadId && absoluteUrl(storyHref(threadId), SITE_URL)) || publisherUrl || SITE_URL;
     const guid = entry.topicId || entry.title;
 

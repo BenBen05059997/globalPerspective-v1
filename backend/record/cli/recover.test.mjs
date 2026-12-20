@@ -1,4 +1,3 @@
-// node --test backend/record/cli/recover.test.mjs   (no network, no AWS)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -40,11 +39,11 @@ test('GDELT DOC JSON fixture -> inbox lines', () => {
   const arts = parseGdeltDoc(fx('gdelt-doc.json'));
   assert.equal(arts.length, 4);
   const lines = arts.map((a) => gdeltLine(a, NOW));
-  assert.equal(lines[3], null); // no title
+  assert.equal(lines[3], null);
   const l = lines[0];
   assert.deepEqual(Object.keys(l).sort(), ['canonicalUrl', 'feed', 'fetchedAt', 'lang', 'outlet', 'precision', 'publishedAt', 'rawId', 'recoveredAt', 'recoveredFrom', 'schemaVersion', 'snippet', 'title', 'url'].sort());
   assert.equal(l.schemaVersion, 1);
-  assert.equal(l.canonicalUrl, 'https://bbc.com/news/articles/c1'); // utm_ dropped
+  assert.equal(l.canonicalUrl, 'https://bbc.com/news/articles/c1');
   assert.equal(l.rawId, sha1(canonicalUrl(l.url)));
   assert.equal(l.title, 'Floods hit northern region');
   assert.equal(l.outlet, 'BBC');
@@ -55,7 +54,7 @@ test('GDELT DOC JSON fixture -> inbox lines', () => {
   assert.equal(l.recoveredFrom, 'gdelt-doc');
   assert.equal(l.recoveredAt, NOW);
   assert.equal(lines[1].outlet, 'Nikkei Asia');
-  assert.equal(lines[2].outlet, 'BBC'); // bbc.co.uk
+  assert.equal(lines[2].outlet, 'BBC');
 });
 
 test('GDELT: empty window and rate-limit text', () => {
@@ -96,11 +95,10 @@ test('dedupe: by rawId across sources and against the existing inbox; first grou
   const feed = readFeeds().find((f) => f.source === 'bbc.com');
   const w = waybackLines(fx('feed.xml'), feed, '2026-09-20', NOW);
   const g = parseGdeltDoc(fx('gdelt-doc.json')).map((a) => gdeltLine(a, NOW)).filter(Boolean);
-  // c1 is in wayback, gdelt (bbc.com) and gdelt (bbc.co.uk): one line survives, the wayback one.
   const { lines, dupes } = dedupeLines([w, g]);
   assert.equal(lines.filter((l) => l.canonicalUrl === 'https://bbc.com/news/articles/c1').length, 1);
   assert.equal(lines.find((l) => l.canonicalUrl === 'https://bbc.com/news/articles/c1').recoveredFrom, 'wayback-rss');
-  assert.equal(dupes['gdelt-doc'], 1); // bbc.com c1 (bbc.co.uk c1 has another host, another rawId)
+  assert.equal(dupes['gdelt-doc'], 1);
   assert.equal(new Set(lines.map((l) => l.rawId)).size, lines.length);
   const again = dedupeLines([w, g], lines.map((l) => ({ ...l, recoveredFrom: undefined })));
   assert.equal(again.lines.length, 0);
@@ -123,18 +121,18 @@ test('recoverGdelt splits a capped window; recoverWayback walks CDX then snapsho
   const full = JSON.stringify({ articles: Array.from({ length: 250 }, (_, i) => ({ url: `https://www.bbc.com/a${i}`, title: `t${i}`, seendate: '20260920T010000Z', domain: 'bbc.com', language: 'English' })) });
   const fetchText = async (u) => { urls.push(u); return new URL(u).searchParams.get('startdatetime') === '20260920000000' && new URL(u).searchParams.get('enddatetime') === '20260920235959' ? full : '{}'; };
   const r = await recoverGdelt({ targets: [{ domain: 'bbc.com', domains: ['bbc.com'] }], day: '2026-09-20', fetchText, now: NOW, log: quiet });
-  assert.equal(urls.length, 3); // whole day (capped) + two halves
-  assert.equal(r.lines.length, 0); // capped window was replaced by its halves, which answered {}
+  assert.equal(urls.length, 3);
+  assert.equal(r.lines.length, 0);
   const feed = readFeeds().find((f) => f.source === 'bbc.com');
   const wf = async (u) => (u.includes('/cdx/') ? fx('cdx.json') : fx('feed.xml'));
   const w = await recoverWayback({ feeds: [feed], day: '2026-09-20', fetchText: wf, now: NOW, log: quiet });
   assert.equal(w.perFeed['BBC World'].snapshots, 2);
-  assert.equal(w.lines.length, 4); // 2 snapshots x 2 items on the day; dedupe happens later
+  assert.equal(w.lines.length, 4);
   const failing = await recoverGdelt({ targets: [{ domain: 'bbc.com', domains: ['bbc.com'] }], day: '2026-09-20', fetchText: async () => { throw new Error('boom'); }, now: NOW, log: quiet, retryPassWaitMs: 0 });
   assert.equal(failing.failures.length, 1);
   let calls = 0;
   const flaky = await recoverGdelt({ targets: [{ domain: 'bbc.com', domains: ['bbc.com'] }], day: '2026-09-20', fetchText: async () => { calls += 1; if (calls === 1) throw new Error('HTTP 429'); return fx('gdelt-doc.json'); }, now: NOW, log: quiet, retryPassWaitMs: 0 });
-  assert.equal(flaky.failures.length, 0); // the second pass recovered it
+  assert.equal(flaky.failures.length, 0);
   assert.equal(flaky.lines.length, 3);
 });
 
@@ -194,8 +192,6 @@ test('throttle: 3 consecutive 429s trigger the cool-down; backoff starts at 60 s
   assert.deepEqual(sleeps.filter((ms) => ms > 1000), [60000, 120000, 5000, 480000]);
 });
 
-// ---- GKG ----
-/** A one-entry zip (deflate, central directory, no data descriptor needed; CRC left 0, the reader does not check it). */
 function zipOf(name, text, method = 8) {
   const raw = Buffer.from(text, 'utf8');
   const data = method === 8 ? zlib.deflateRawSync(raw) : raw;
@@ -209,10 +205,10 @@ function zipOf(name, text, method = 8) {
 }
 const gkgRow = (date, host, url, title) => { const f = new Array(27).fill(''); f[0] = `${date}-0`; f[1] = date; f[3] = host; f[4] = url; f[26] = title == null ? '<PAGE_AUTHORS>x</PAGE_AUTHORS>' : `<PAGE_LINKS>a</PAGE_LINKS><PAGE_TITLE>${title}</PAGE_TITLE>`; return f.join('\t'); };
 const GKG_TEXT = [
-  gkgRow('20260920061500', 'bbc.co.uk', 'https://www.bbc.co.uk/news/articles/c1?utm_source=x', 'Floods &amp; storms hit  the north'), // ours, title (entities, spaces)
-  gkgRow('20260920061500', 'scmp.com', 'https://www.scmp.com/news/a2', null), // ours, no title
-  gkgRow('20260920061500', 'example.org', 'https://example.org/x', 'Foreign'), // not ours
-  gkgRow('20260919234500', 'scmp.com', 'https://www.scmp.com/news/a0', 'Wrong day'), // ours, wrong day
+  gkgRow('20260920061500', 'bbc.co.uk', 'https://www.bbc.co.uk/news/articles/c1?utm_source=x', 'Floods &amp; storms hit  the north'),
+  gkgRow('20260920061500', 'scmp.com', 'https://www.scmp.com/news/a2', null),
+  gkgRow('20260920061500', 'example.org', 'https://example.org/x', 'Foreign'),
+  gkgRow('20260919234500', 'scmp.com', 'https://www.scmp.com/news/a0', 'Wrong day'),
   gkgRow('20260920061500', 'text.npr.org', 'https://text.npr.org/a3', 'Subdomain of npr.org'),
 ].join('\n') + '\n';
 
@@ -234,7 +230,7 @@ const GT = readFeeds() && gdeltTargets(readFeeds());
 test('parseGkg: ours with title kept; no title, foreign domain and wrong day dropped', () => {
   const r = parseGkg(GKG_TEXT, GT, '2026-09-20', NOW);
   assert.equal(r.rows, 5);
-  assert.equal(r.rowsOurs, 3); // bbc, scmp(no title), npr subdomain; the wrong-day scmp row is not counted
+  assert.equal(r.rowsOurs, 3);
   assert.deepEqual(r.lines.map((l) => l.title), ['Floods & storms hit the north', 'Subdomain of npr.org']);
   const l = r.lines[0];
   assert.deepEqual(Object.keys(l).sort(), ['canonicalUrl', 'feed', 'fetchedAt', 'lang', 'outlet', 'precision', 'publishedAt', 'rawId', 'recoveredAt', 'recoveredFrom', 'schemaVersion', 'snippet', 'title', 'url'].sort());
@@ -246,7 +242,7 @@ test('parseGkg: ours with title kept; no title, foreign domain and wrong day dro
   assert.equal(l.lang, null);
   assert.equal(l.outlet, 'BBC');
   assert.equal(l.rawId, sha1(canonicalUrl(l.url)));
-  assert.equal(l.canonicalUrl, 'https://bbc.co.uk/news/articles/c1'); // utm_ dropped
+  assert.equal(l.canonicalUrl, 'https://bbc.co.uk/news/articles/c1');
 });
 
 test('recoverGkg: 404 quarter is missing, manifest counts, dedupe vs a Wayback line', async () => {
@@ -281,7 +277,7 @@ test('main: gkg is the default GDELT source; manifest shape; failed gkg exits 2'
   assert.deepEqual(m.gkg, { status: 'ok', filesOk: 96, filesMissing: 0, filesFailed: 0, rows: 480, rowsOurs: 288 });
   assert.equal(m.gdelt.status, 'skipped');
   assert.equal(m.sources['gdelt-doc'].queried, false);
-  assert.equal(m.counts.bySource['gdelt-gkg'], 2); // same urls in every file: deduped
+  assert.equal(m.counts.bySource['gdelt-gkg'], 2);
   assert.equal(fs.readFileSync(path.join(out, '2026-09-20.jsonl'), 'utf8').trim().split('\n').length, 2);
   const out2 = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'recover-'));
   console.log = () => {};

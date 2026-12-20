@@ -1,13 +1,4 @@
 'use strict';
-// Proof for decision 0069, no model call: for every question whose first verdict was `no`, build the evidence bundle with the Lambda's
-// own gather.js from the real record and print what the judge would be shown, as draft.js writes it into the prompt: every page of
-// the bundle (a `no` stands only when the judge has answered `no` to each of them).
-// It reads a local copy of the record and writes nothing. Copy first (read-only):
-//   aws s3 sync s3://$WORLD_BUCKET/record/facts/ DIR/facts/ --exclude "*" --include "2026-09-2*" --include "2026-09-30*" --include "2026-1*"
-//   aws s3 sync s3://$WORLD_BUCKET/record/runs/  DIR/runs/  --exclude "*" --include "2026-09-2*" --include "2026-09-30*" --include "2026-1*"
-//   node no-verdict-proof.js DIR [--until 2026-12-14] [--qid <qid>] [--prompt | --replay]
-// --until: only verdicts decided on or before that day (default 2026-12-14, the day of the check). --prompt prints the whole prompt.
-// --replay prints only JSON: the questions with their bundles as `replay` items (index.js action `replay`, test/fixtures/judgeCases.json).
 const fs = require('node:fs');
 const path = require('node:path');
 const gather = require('../src/gather');
@@ -22,7 +13,6 @@ if (!dir || dir.startsWith('--')) { console.error('usage: node no-verdict-proof.
 const until = flag('--until') || '2026-12-14';
 const only = flag('--qid');
 
-// The record reader the Lambda is given (s3json: getLines, getJson), over the local copy. A missing file is an empty day / no Run.
 const read = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null);
 const facts = {
   async getLines(key) { const text = read(path.join(dir, key.replace(/^record\//, ''))); return { lines: text ? text.split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [] }; },
@@ -31,7 +21,7 @@ const facts = {
 
 (async () => {
   const days = fs.readdirSync(path.join(dir, 'facts')).map((f) => f.slice(0, 10)).filter((d) => /^\d{4}-\d\d-\d\d$/.test(d) && d <= until).sort();
-  const first = new Map(); // qid -> its first verdict fact
+  const first = new Map();
   for (const d of days) for (const f of (await facts.getLines(gather.factsKey(d))).lines) if (f.kind === 'verdict' && (f.payload.revision || 1) === 1) first.set(f.payload.qid, f);
   const noQids = [...first.values()].filter((f) => f.payload.result === 'no' && (!only || f.payload.qid === only)).map((f) => f.payload.qid);
   const all = await recordSource(facts, { today: until }).all();
@@ -50,7 +40,7 @@ const facts = {
   let calls = 0;
   for (const q of questions.sort((a, b) => String(a.issuedAt).localeCompare(String(b.issuedAt)))) {
     const v = first.get(q.qid);
-    const today = v.at.slice(0, 10); // the night the old verdict was written
+    const today = v.at.slice(0, 10);
     const b = gather.buildBundle(q, loaded, today);
     const pages = [b.entries, ...b.more];
     const items = pages.flat();

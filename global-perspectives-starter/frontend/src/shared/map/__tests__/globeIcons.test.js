@@ -19,7 +19,7 @@ describe('globeIcons (pixel-space alert and bracket sprites)', () => {
 
   it('diamond sprite height is proportional to its half-diagonal (constant in screen px)', () => {
     expect(diamondSize(10)).toBeCloseTo(2 * diamondSize(5), 6);
-    expect(diamondSize(5)).toBeGreaterThan(10); // the sprite has a little AA margin around the shape
+    expect(diamondSize(5)).toBeGreaterThan(10);
   });
 
   it('four bracket corners around the marker, one per quadrant, rotated a quarter turn each', () => {
@@ -48,7 +48,7 @@ describe('globeIcons (pixel-space alert and bracket sprites)', () => {
       expect(cv.width).toBe(ATLAS_W);
       expect(cv.height).toBe(ATLAS_H);
       expect(calls).toEqual({ fill: 1, stroke: 1 });
-      expect(getIconAtlas()).toBe(cv); // built once, shared by every layer
+      expect(getIconAtlas()).toBe(cv);
     });
   });
 });

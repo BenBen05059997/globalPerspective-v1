@@ -19,7 +19,6 @@ test('30 entries keep 10, always the oldest and the newest, spread over the whol
   assert.strictEqual(out[9].topicId, 't29');
   const idx = out.map((e) => Number(e.topicId.slice(1)));
   for (let i = 1; i < idx.length; i++) assert.ok(idx[i] > idx[i - 1]);
-  // even spread: no gap is more than twice the average step
   const avg = 29 / 9;
   for (let i = 1; i < idx.length; i++) assert.ok(idx[i] - idx[i - 1] <= Math.ceil(avg) + 1);
 });

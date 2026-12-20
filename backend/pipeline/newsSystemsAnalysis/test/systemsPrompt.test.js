@@ -1,5 +1,4 @@
 'use strict';
-// Batch 4 / E: the prompt shows dated entries; only shown entries can be cited; cites carry date + title.
 const test = require('node:test');
 const assert = require('node:assert');
 process.env.TOPICS_DDB_TABLE = 'T'; process.env.SUMMARIZE_PREDICT_TABLE = 'T'; process.env.XAI_API_KEY = 'x';
@@ -13,7 +12,6 @@ const { groupByCountry, buildSystemsPrompt, validateGraph } = require('../src/in
 Module._load = orig;
 
 const entries = [];
-// story A: 25 entries over 25 days in Japan; story B: 6 entries; story C: 4 entries (need >= 2 threads and >= 4 entries)
 for (let i = 0; i < 25; i++) entries.push({ topicId: `a${i}`, threadId: 'thA', title: `A headline ${i}`, date: `2026-09-${String(i + 1).padStart(2, '0')}`, regions: ['Japan'], category: 'politics' });
 for (let i = 0; i < 6; i++) entries.push({ topicId: `b${i}`, threadId: 'thB', title: `B headline ${i}`, date: `2026-09-${String(10 + i).padStart(2, '0')}`, regions: ['Japan'], category: 'economy' });
 const country = groupByCountry(entries, {})[0];
@@ -24,7 +22,7 @@ test('the thread list carries dated entries with short codes (10 of 25, oldest t
   assert.match(p, /E1 \| 2026-09-01 \| A headline 0/);
   assert.match(p, /\| 2026-09-25 \| A headline 24/);
   assert.ok(!/topicIds: \[/.test(p));
-  assert.ok(!/ a0 \|/.test(p)); // the long topic ids are not in the prompt at all
+  assert.ok(!/ a0 \|/.test(p));
   assert.match(p, /entry codes \(like "E12"/);
 });
 
@@ -45,7 +43,7 @@ test('the model cites codes: they map to topic ids and carry date + title; unkno
   assert.strictEqual(g.edges.length, 1);
   assert.deepStrictEqual(g.edges[0].citedEntries, [a[0].topicId, a[a.length - 1].topicId]);
   assert.ok(g.edges[0].cited.every((c) => c.date && c.title && c.topicId));
-  assert.strictEqual(g.edges[0].confidence, 'medium'); // strong needs 3 valid cites; only 2 survived
+  assert.strictEqual(g.edges[0].confidence, 'medium');
 });
 
 test('the first live run failure: a whole "E3 | date | title" line is read as the code E3; a bare shown topic id still works; a topic id that was NOT shown does not', () => {

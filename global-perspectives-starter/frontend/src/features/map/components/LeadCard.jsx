@@ -1,6 +1,3 @@
-// LeadCard — the home page's lead story (first screen SPEC §2), the top row of today's list. Every line is the builder's story
-// stamp (index/today.json `stories[leadId]`, decision 0058) drawn by the shared blocks; a missing value hides its line. Not a
-// control: the title's name tag, the note toggles, the steps-since link, the pins fold and "Full story" are.
 import { createElement, useId, useState } from 'react';
 import { Link } from 'react-router';
 import Card from '@/shared/ui/Card.jsx';
@@ -14,16 +11,13 @@ import { storyHref } from '@/shared/lib/links.js';
 import { PinFold } from '@/features/map/components/OtherAlerts.jsx';
 
 const MAX_PLACES = 5;
-const MAX_PLACES_SHORT = 3; // a short desktop column (SPEC §11.1)
+const MAX_PLACES_SHORT = 3;
 
-/** The crisis hue of a story's category as a CSS colour (neutral: the dim text colour). One rule for the card and its row. */
 export function storyHue(category) {
   const c = crisisTypeForCategory(category);
   return c === 'neutral' ? 'var(--text-dim)' : `var(--hue-${c})`;
 }
 
-/** "Where": the newest step's country first, then the story's other countries as stamped (at most `max`, then a "+N more"
- *  disclosure that shows the rest in place, so every country is on the card or one click inside it). */
 function Where({ story, max = MAX_PLACES }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -51,7 +45,6 @@ function Where({ story, max = MAX_PLACES }) {
   );
 }
 
-/** On a short column the dated questions fold into one line, "What we watch next (1) ▸"; opened, the whole block. */
 function WatchFold({ questions }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -65,13 +58,6 @@ function WatchFold({ questions }) {
   );
 }
 
-/**
- * storyId, story  the lead's id and stamp
- * editionDay      'YYYY-MM-DD' of today.json `updatedAt`: the strip's right end
- * pins            the lead's plotted pins (rank order); focusId / onSelectPin select one
- * titleAs         'h3' under the desktop list's h2; 'h2' on the phone MAP tab
- * short           a short desktop column (viewport 820 px tall or less): "Where" names 3 other countries, the questions fold
- */
 export default function LeadCard({ storyId, story, editionDay = '', pins = [], focusId = null, onSelectPin, titleAs = 'h3', short = false }) {
   const name = storyName(story.name, story.title);
   const hue = storyHue(story.category);

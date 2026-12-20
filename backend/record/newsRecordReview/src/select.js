@@ -1,26 +1,23 @@
 'use strict';
 
-// S1 SELECT + ASSEMBLE (no model). Reads the views and facts of the record and builds one bundle per
-// story for the week. Every fact in a bundle carries its eventId so the model can cite it and the check can verify it.
 const {weekRange, weekBefore, daysBetween} = require('./week');
-const {ordered, placeEntries} = require('./_shared/placement'); // the one placement rule of views and the resolver
+const {ordered, placeEntries} = require('./_shared/placement');
 
-const ENTRY_CAP = 60; // entries per bundle: the newest 60
-const FORK_CAP = 10; // forks per bundle: the newest 10
-const NEIGHBOURS = 5; // other stories shown to the model for links and merges
+const ENTRY_CAP = 60;
+const FORK_CAP = 10;
+const NEIGHBOURS = 5;
 const NEIGHBOUR_ENTRIES = 3;
-const READINGS_LOOKBACK_WEEKS = 8; // earlier reading files read back (there is no listing of record/readings)
-const SPECIFIC_SHARE = 0.05; // same constant and meaning as views.js (decision 0037, links rule)
+const READINGS_LOOKBACK_WEEKS = 8;
+const SPECIFIC_SHARE = 0.05;
 const NEAR_DAYS = 14;
 const READ_BATCH = 10;
 const FACT_KINDS = new Set(['entry', 'forecast_drawn', 'verdict', 'correction', 'story_merged', 'article']);
-const LOAD_KINDS = new Set([...FACT_KINDS, 'assignment']); // assignments are read to place entries and articles, then dropped
+const LOAD_KINDS = new Set([...FACT_KINDS, 'assignment']);
 const RECOVERED_NOTE = '[recovered headline, no text]';
 
 const LEGACY_VOID = 'issued_before_method';
 const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.at < b.at ? -1 : a.at > b.at ? 1 : a.eventId < b.eventId ? -1 : 1);
 
-/** Everything the week needs from the record: views, facts up to the week's last day, operator aliases, readings. */
 async function loadWorld({store, prefix, week}) {
   const {to} = weekRange(week);
   const manifest = await store.getJson(`${prefix}views/manifest.json`);
@@ -36,7 +33,6 @@ async function loadWorld({store, prefix, week}) {
     const parts = await Promise.all(days.slice(i, i + READ_BATCH).map((d) => store.getLines(`${prefix}facts/${d}.jsonl`)));
     for (const f of parts.flat()) if (LOAD_KINDS.has(f.kind) && f.date <= to) loaded.push(f);
   }
-  // Entries and articles sit on the thread of their latest assignment; an unassigned article has no thread and drops out here.
   const factsByThread = new Map();
   for (const f of placeEntries(ordered(loaded)).placed) {
     if (!f.threadId || !FACT_KINDS.has(f.kind)) continue;
@@ -48,7 +44,6 @@ async function loadWorld({store, prefix, week}) {
   return {week, range: weekRange(week), manifest, rows: active.stories.filter((r) => !r.aliasOf), factsByThread, operatorAliases, ...readings, prefix};
 }
 
-/** Earlier readings (up to READINGS_LOOKBACK_WEEKS weeks) and the stored file of this week, if any. */
 async function loadReadings({store, prefix, week}) {
   const earlier = [];
   for (let n = 1; n <= READINGS_LOOKBACK_WEEKS; n += 1) {
@@ -59,7 +54,6 @@ async function loadReadings({store, prefix, week}) {
   return {earlierReadings: earlier, thisWeekReadings: thisWeek};
 }
 
-/** (subtype, key) of a reading: what a later reading of the same thing supersedes. */
 function keyOf(subtype, payload) {
   if (subtype === 'line' || subtype === 'name') return '';
   if (subtype === 'chapter') return payload.from;
@@ -69,7 +63,6 @@ function keyOf(subtype, payload) {
   throw new Error(`unknown reading subtype ${subtype}`);
 }
 
-/** The newest earlier reading per (threadId, subtype, key). */
 function latestEarlier(readings) {
   const latest = new Map();
   for (const r of readings) {
@@ -80,7 +73,6 @@ function latestEarlier(readings) {
   return latest;
 }
 
-/** Share of active stories that carry an actor id / an iso3. */
 function shareIndex(rows) {
   const counts = {actorIds: new Map(), iso3: new Map()};
   for (const r of rows) {
@@ -90,10 +82,8 @@ function shareIndex(rows) {
 }
 const isSpecific = (share, kind, v) => share(kind, v) < SPECIFIC_SHARE;
 
-/** The facts of a story: its own and those of the stories merged into it (the row's aliases). */
 const factsOf = (world, row) => [row.threadId, ...(row.aliases || [])].flatMap((id) => world.factsByThread.get(id) || []).sort(byDate);
 
-/** Which stories to read this week and which to skip (with the reason). */
 function selectStories(world, {threadIds} = {}) {
   const lastCover = new Map();
   for (const r of world.earlierReadings) if (r.covers && r.covers.to > (lastCover.get(r.threadId) || '')) lastCover.set(r.threadId, r.covers.to);
@@ -115,15 +105,13 @@ function selectStories(world, {threadIds} = {}) {
 
 const trim = (s, n) => (typeof s === 'string' && s.length > n ? `${s.slice(0, n - 1)}…` : s ?? null);
 
-/** A placed article as a bundle item: headline only, marked so the model cites it for what happened and expects no detail. */
 const articleItem = (f) => ({eventId: f.eventId, date: f.date, title: trim(f.payload.title, 200), summary: RECOVERED_NOTE, category: null, eventType: null,
   outlets: f.payload.outlet ? [f.payload.outlet] : [], kind: 'article', recovered: Boolean(f.payload.recoveredFrom || f.payload.recoveredAt)});
 
-/** One bundle for a story: what the model sees. `citable` (a Set) is the check's list of valid eventIds; it is not sent. */
 function assemble(world, row, {withNeighbours = true} = {}) {
   const facts = factsOf(world, row);
   const entries = facts.filter((f) => f.kind === 'entry');
-  const items = facts.filter((f) => f.kind === 'entry' || f.kind === 'article'); // entries and placed (recovered) articles, date order
+  const items = facts.filter((f) => f.kind === 'entry' || f.kind === 'article');
   const shown = items.slice(-ENTRY_CAP);
   const verdicts = new Map();
   for (const v of facts.filter((f) => f.kind === 'verdict')) {
@@ -150,7 +138,7 @@ function assemble(world, row, {withNeighbours = true} = {}) {
   const wanted = new Set(actorIds);
   const operatorAliases = world.operatorAliases.filter((a) => [a.canonical, ...(a.variants || [])].some((x) => wanted.has(x)));
   const bundle = {
-    threadId: row.threadId, week: world.week, weekFrom: world.range.from, weekTo: world.range.to, title: row.title ?? null, name: row.name ?? null, born: row.born ?? null, // name: the stamped standing name (decision 0065), any age; null when none
+    threadId: row.threadId, week: world.week, weekFrom: world.range.from, weekTo: world.range.to, title: row.title ?? null, name: row.name ?? null, born: row.born ?? null,
     iso3, actorIds,
     entriesOmitted: items.length - shown.length,
     entries: shown.map((f) => f.kind === 'article' ? articleItem(f) : ({eventId: f.eventId, date: f.date, title: trim(f.payload.title, 200), summary: trim(f.payload.summary, 280), category: f.payload.category ?? null, eventType: f.payload.eventType ?? null,
@@ -162,12 +150,11 @@ function assemble(world, row, {withNeighbours = true} = {}) {
     ...corrections.map((c) => c.eventId), ...merges.map((m) => m.eventId)]);
   const dates = new Map([...shown, ...facts.filter((f) => f.kind !== 'entry')].map((f) => [f.eventId, f.date]));
   const covers = {from: facts[0].date, to: world.range.to};
-  const entryIds = new Set(bundle.entries.filter((e) => e.kind !== 'article').map((e) => e.eventId)); // an assignment proposal names an entry, not an article
+  const entryIds = new Set(bundle.entries.filter((e) => e.kind !== 'article').map((e) => e.eventId));
   const neighbourEntries = new Map(bundle.neighbours.flatMap((n) => n.entries.map((e) => [e.eventId, n.threadId])));
   return {bundle, citable, entryIds, neighbourEntries, dates, covers, actorIds, iso3, lastEntry: entries.length ? entries[entries.length - 1].date : null};
 }
 
-/** Other active stories that share a specific actor or country and are near in time: the model may propose links to them. */
 function neighboursOf(world, row) {
   const share = shareIndex(world.rows);
   const out = [];

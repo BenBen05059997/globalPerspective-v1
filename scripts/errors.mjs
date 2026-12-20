@@ -1,26 +1,4 @@
 #!/usr/bin/env node
-/**
- * errors.mjs — read back the client-error sink (newsClientErrors → DynamoDB).
- *
- * Passive monitoring counterpart to the active checks (smoke-test, link-crawl, auth-guard-check, contract-check): the
- * scripts there detect the SIX bug classes we already know. This surfaces the
- * NOVEL ones — a contract only exists once a bug has shipped, so a thrown error
- * nobody anticipated lands here first.
- *
- * Reads the DynamoDB table via the AWS CLI (no SDK dependency — same creds the
- * deploys use), aggregates by fingerprint, sorts by count, and — if a matching
- * source map exists in dist/ — de-minifies the top stack frame so you see the
- * real file:line instead of `index-ABC123.js:1:48210`.
- *
- * Usage:
- *   node scripts/errors.mjs                 # last 7 days, sorted by count
- *   node scripts/errors.mjs --days 30
- *   node scripts/errors.mjs --raw           # skip source-map resolution
- *
- * Env:
- *   CLIENT_ERRORS_TABLE   DynamoDB table name (default: GlobalPerspectiveClientErrors)
- *   AWS_REGION            default: ap-northeast-1
- */
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -61,7 +39,6 @@ function scanTable() {
     process.exit(1);
   }
   const { Items = [] } = JSON.parse(out);
-  // Un-marshal the DynamoDB attribute-value wire format.
   return Items.map(it => {
     const o = {};
     for (const [k, v] of Object.entries(it)) {
@@ -71,25 +48,21 @@ function scanTable() {
   });
 }
 
-// ── Best-effort source-map resolution of the first stack frame ──────────────
 let SourceMapConsumer = null;
 async function loadSourceMapLib() {
   if (RAW) return null;
-  // source-map is a script-only devDependency of the frontend, not the repo
-  // root — import it from there.
   const libPath = path.join(ROOT, 'global-perspectives-starter/frontend/node_modules/source-map/source-map.js');
   try {
     const mod = await import(pathToFileURL(libPath).href);
     return mod.SourceMapConsumer;
   } catch {
-    return null; // lib not installed → fall back to raw frames
+    return null;
   }
 }
 
 const _consumers = new Map();
 async function resolveFrame(stack) {
   if (!SourceMapConsumer || !stack) return null;
-  // Match e.g.  at x (https://host/assets/index-ABC.js:1:48210)
   const m = stack.match(/([\w.-]+\.js):(\d+):(\d+)/);
   if (!m) return null;
   const [, file, line, col] = m;
@@ -119,7 +92,6 @@ async function main() {
     return;
   }
 
-  // Fold per-day rows into per-fingerprint groups (same bug across days).
   const groups = new Map();
   for (const r of rows) {
     const g = groups.get(r.hashId) || {

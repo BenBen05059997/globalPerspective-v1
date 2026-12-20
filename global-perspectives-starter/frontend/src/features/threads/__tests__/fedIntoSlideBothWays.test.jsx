@@ -1,5 +1,3 @@
-// Story mode's FED INTO slide shows both directions with the Read-in-full wording: the news this story feeds into, then the
-// earlier news judged to feed in. The slide is there when either list has a row.
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';

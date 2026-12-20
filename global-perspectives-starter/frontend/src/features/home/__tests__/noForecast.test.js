@@ -13,9 +13,9 @@ describe('viewHasNoForecast', () => {
   it('false whenever the view cannot prove it', () => {
     expect(viewHasNoForecast(null, 'a')).toBe(false);
     expect(viewHasNoForecast({ schemaVersion: 2, entries: [] }, 'a')).toBe(false);
-    expect(viewHasNoForecast(view([entry('a', { summary: {} })], { topicIds: ['z'], generationId: 'g1' }), 'a')).toBe(false); // not in the latest run
-    expect(viewHasNoForecast(view([entry('a', { summary: {} }, 'old')]), 'a')).toBe(false); // entry of another run
-    expect(viewHasNoForecast(view([entry('a', undefined)]), 'a')).toBe(false); // no notes written yet
+    expect(viewHasNoForecast(view([entry('a', { summary: {} })], { topicIds: ['z'], generationId: 'g1' }), 'a')).toBe(false);
+    expect(viewHasNoForecast(view([entry('a', { summary: {} }, 'old')]), 'a')).toBe(false);
+    expect(viewHasNoForecast(view([entry('a', undefined)]), 'a')).toBe(false);
     expect(viewHasNoForecast(view([entry('a', {})]), 'a')).toBe(false);
     expect(viewHasNoForecast(view([]), 'a')).toBe(false);
   });

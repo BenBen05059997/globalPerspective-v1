@@ -1,4 +1,3 @@
-// tokens.js mirrors the role tokens in tokens.css :root — one palette, two spellings.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

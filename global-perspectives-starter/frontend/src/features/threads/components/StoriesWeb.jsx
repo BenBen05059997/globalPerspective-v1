@@ -20,16 +20,6 @@ import {
   layoutWeb, mergeWebLinks, nodeLinkWords, pickWebNodes, strongestLinks, webDateLabel, webFootnote,
 } from '@/features/threads/lib/storyWeb.js';
 
-// StoriesWeb — the WEB view (/weekly?view=web): the union of every
-// analysis's story links as a story graph, plus its accessible list twin "Strongest links".
-//   graph: the N most-linked stories as nodes in crisis-type lanes, x = the story's peak coverage
-//          day (the archive day with the most articles), node size = link degree, dashed edges
-//          (thicker = stronger; the confidence WORD on hover). Hover/focus = StoryPeek; click opens.
-//   twin:  "<from> ↓ feeds into · MODEL JUDGMENT · <confidence> · <n> analyses <to>", the mechanism text
-//          labelled "model judgment", dated cited headlines. Default on phones (<900 px), where the
-//          graph sits below it inside a sideways-scrolling frame.
-//   footnote: computed from the data (analyses merged, newest date, how many older than 30 days hidden).
-// Honesty: a link is a model judgment, never "caused"; nothing is padded (fewer links = fewer nodes).
 const LABEL_CHARS = LAYOUT.labelChars;
 const clip = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 const hueOf = (key) => (key === 'neutral' ? 'var(--text-dim)' : `var(--hue-${key})`);
@@ -37,7 +27,7 @@ const plural = (n, one, many) => (n === 1 ? one : many);
 
 function edgePath(a, b) {
   const mx = (a.x + b.x) / 2;
-  if (Math.abs(a.y - b.y) < 4) { // same row: arch over it so the line is visible
+  if (Math.abs(a.y - b.y) < 4) {
     return `M${a.x} ${a.y} C${mx} ${a.y - 34} ${mx} ${b.y - 34} ${b.x} ${b.y}`;
   }
   return `M${a.x} ${a.y} C${mx} ${a.y} ${mx} ${b.y} ${b.x} ${b.y}`;
@@ -58,7 +48,7 @@ function Graph({ picked, titleOf, peek }) {
   }, []);
   const layout = useMemo(() => layoutWeb(picked.nodes, w), [picked.nodes, w]);
   const [active, setActive] = useState(null);
-  const [tip, setTip] = useState(null); // { edge, x, y } (pointer position inside the graph)
+  const [tip, setTip] = useState(null);
   const pos = useMemo(() => Object.fromEntries(layout.nodes.map((n) => [n.id, n])), [layout]);
   const { width, height } = layout;
   return (
@@ -143,9 +133,6 @@ function Graph({ picked, titleOf, peek }) {
   );
 }
 
-// The list twin's row. The sign (from = solid square, to = striped) is on a medium or strong merged link that has places only; a weak
-// link, or one whose places are unknown, keeps its words and gets no sign (never bare squares). Places: the first SIGNED_ROWS signed
-// rows read their from-story's links view (cached GETs, see StoriesWeb); rows past that cap have no places and so no sign.
 const SIGNED_ROWS = 10;
 const hasPlaces = (p) => Boolean(p && (p.mine.length || p.other.length || p.same));
 function LinkItem({ edge, titleOf, categoryOf, places }) {
@@ -192,7 +179,6 @@ export default function StoriesWeb({ threads, now, peek, isPhone }) {
   );
   const list = useMemo(() => (picked ? strongestLinks(picked.edges) : []), [picked]);
 
-  // The signed rows (first SIGNED_ROWS medium/strong of the rows shown) read their from-story's links view: at most 10 small cached GETs.
   const signedEdges = useMemo(() => list.slice(0, listAll ? WEB_LIST_MAX : WEB_LIST_DEFAULT).filter((e) => signEligible(e.confidence)).slice(0, SIGNED_ROWS), [list, listAll]);
   const signViews = useLinksViews(signedEdges.map((e) => e.from)).data;
   const placesOf = (e) => (signedEdges.includes(e) ? pairPlaces([e.from], signViews, e.to) : null);

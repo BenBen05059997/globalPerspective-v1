@@ -1,11 +1,5 @@
 'use strict';
 
-// Capture-gate + structured-trigger tests for prediction methodology v1 — run with `node --test`.
-// The gates are the mechanical guarantee that no malformed trigger reaches the immutable
-// prediction log. Cases use the REAL defective triggers found by the 2026-07-04 resolution
-// pilot (their own generation dates), so a regression re-opens a defect we already diagnosed.
-// See PREDICTION_METHODOLOGY_V1_PLAN.md §3 and PREDICTION_V1_EXAMPLE.md.
-
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
@@ -16,8 +10,6 @@ const {
   addDays,
   METHODOLOGY_VERSION,
 } = require('../src/lib');
-
-// ---------- G2: retrodictions (deadline before/at generation) — the 16%-of-pilot killer ----------
 
 test('G2 rejects the New START retrodiction (pilot #2: Feb deadline, June generation)', () => {
   const r = validateTrigger(
@@ -43,10 +35,8 @@ test('G2 rejects a same-day deadline (pilot #29: window recorded as its anchor d
     '2026-06-05',
   );
   assert.equal(r.ok, false);
-  assert.equal(r.gate, 'G2'); // deadline <= generation
+  assert.equal(r.gate, 'G2');
 });
-
-// ---------- G1: no/invalid date ----------
 
 test('G1 rejects a trigger with no extractable deadline', () => {
   const r = validateTrigger(normalizeTrigger('Tensions escalate significantly', 2026), '2026-07-04');
@@ -60,15 +50,11 @@ test('G1 rejects a malformed deadline string', () => {
   assert.equal(r.gate, 'G1');
 });
 
-// ---------- G3: horizon ----------
-
 test('G3 rejects a deadline beyond the 90-day horizon', () => {
   const r = validateTrigger({ text: 'far-future junk', deadline: '2027-06-01' }, '2026-07-04');
   assert.equal(r.ok, false);
   assert.equal(r.gate, 'G3');
 });
-
-// ---------- G4: falsifiability lint ----------
 
 test('G4 rejects a relative-window trigger even if the deadline is otherwise valid', () => {
   const r = validateTrigger(
@@ -80,7 +66,6 @@ test('G4 rejects a relative-window trigger even if the deadline is otherwise val
 });
 
 test('G4 rejects a precedent reference (pilot #1)', () => {
-  // Give it a forward, valid deadline so ONLY G4 can be the reason it fails.
   const r = validateTrigger(
     { text: 'Protesters disperse within 3 days as seen in July 2023 precedent', deadline: '2026-08-01' },
     '2026-07-04',
@@ -88,9 +73,6 @@ test('G4 rejects a precedent reference (pilot #1)', () => {
   assert.equal(r.ok, false);
   assert.equal(r.gate, 'G4');
 });
-
-// ---------- G6: capture-scope — pure sporting results dropped, sport-adjacent governance kept ----------
-// Uses the REAL triggers from the 2026-07-07 first resolution run (Trump–FIFA / Balogun story).
 
 test('G6 drops a box-score participation trigger (Balogun starts vs Belgium)', () => {
   const r = validateTrigger(
@@ -115,7 +97,7 @@ test('G6 KEEPS the institutional sport-adjacent trigger (Belgium files a FIFA pr
     { text: "Belgium files an official protest with FIFA's Disciplinary Committee regarding the ban reversal", deadline: '2026-07-07' },
     '2026-07-06',
   );
-  assert.equal(r.ok, true); // FIFA governance action, no result verb — this is in-remit
+  assert.equal(r.ok, true);
 });
 
 test('G6 KEEPS a legal-action trigger even when it mentions "match" (CAS interim measure)', () => {
@@ -123,7 +105,7 @@ test('G6 KEEPS a legal-action trigger even when it mentions "match" (CAS interim
     { text: "CAS grants an emergency interim measure suspending Balogun's clearance before the match", deadline: '2026-07-07' },
     '2026-07-06',
   );
-  assert.equal(r.ok, true); // "match" is context but there is no result/participation verb
+  assert.equal(r.ok, true);
 });
 
 test('G6 does NOT catch political "wins/advances/starts" (no sporting context)', () => {
@@ -136,8 +118,6 @@ test('G6 does NOT catch political "wins/advances/starts" (no sporting context)',
   ];
   for (const t of political) assert.equal(validateTrigger(t, gen).ok, true, t.text);
 });
-
-// ---------- G5: premise check against verified FACTS# ----------
 
 test('G5 rejects a trigger naming a stale office-holder (pilot #15: Nyusi vs verified Chapo)', () => {
   const facts = [{ country: 'Mozambique', current: ['Daniel Chapo'], stale: ['Nyusi'] }];
@@ -154,12 +134,10 @@ test('G5 skips (does not fail) when there is no FACTS coverage for the region', 
   const r = validateTrigger(
     { text: 'Ramaphosa and Nyusi hold a summit', deadline: '2026-07-20' },
     '2026-07-04',
-    [], // no coverage
+    [],
   );
   assert.equal(r.ok, true);
 });
-
-// ---------- Happy path: exemplar v1 triggers all pass ----------
 
 test('exemplar v1 triggers (forward, absolute, in-horizon) all pass', () => {
   const gen = '2026-07-04';
@@ -171,8 +149,6 @@ test('exemplar v1 triggers (forward, absolute, in-horizon) all pass', () => {
   for (const t of good) assert.equal(validateTrigger(t, gen).ok, true, t.text);
 });
 
-// ---------- deadline parsing (legacy free-text fallback) ----------
-
 test('parseTriggerDeadline handles ISO, Month D YYYY, and bare Month YYYY (→ month end)', () => {
   assert.equal(parseTriggerDeadline('by 2026-08-15', 2026), '2026-08-15');
   assert.equal(parseTriggerDeadline('on August 15, 2026', 2026), '2026-08-15');
@@ -182,14 +158,12 @@ test('parseTriggerDeadline handles ISO, Month D YYYY, and bare Month YYYY (→ m
 
 test('normalizeTrigger prefers a structured ISO deadline over parsing the prose', () => {
   const n = normalizeTrigger({ text: 'happens by August 2026', deadline: '2026-08-10' }, 2026);
-  assert.equal(n.deadline, '2026-08-10'); // structured wins over the "August 2026 → month-end" parse
+  assert.equal(n.deadline, '2026-08-10');
 });
 
 test('addDays crosses month boundaries in UTC', () => {
   assert.equal(addDays('2026-07-04', 180), '2026-12-31');
 });
-
-// ---------- buildGatedScenarios: end-to-end assembly + capture report ----------
 
 test('buildGatedScenarios keeps good triggers, drops defects, and reports both', () => {
   const raw = [
@@ -199,8 +173,8 @@ test('buildGatedScenarios keeps good triggers, drops defects, and reports both',
       horizon: '2-4 weeks',
       rationale: 'grounded in the arc',
       triggers: [
-        { text: 'Ukraine strikes another refinery by 2026-07-18', deadline: '2026-07-18' }, // keep
-        { text: 'New START expired February 5, 2026', deadline: '2026-02-05' },              // drop G2
+        { text: 'Ukraine strikes another refinery by 2026-07-18', deadline: '2026-07-18' },
+        { text: 'New START expired February 5, 2026', deadline: '2026-02-05' },
       ],
     },
     {
@@ -208,7 +182,7 @@ test('buildGatedScenarios keeps good triggers, drops defects, and reports both',
       probability_range: '20-25%',
       horizon: '4-8 weeks',
       triggers: [
-        { text: 'Escalation continues within 30 days of today', deadline: '2026-08-01' },    // drop G4
+        { text: 'Escalation continues within 30 days of today', deadline: '2026-08-01' },
       ],
     },
   ];
@@ -219,14 +193,12 @@ test('buildGatedScenarios keeps good triggers, drops defects, and reports both',
   assert.equal(out.capture.dropped.length, 2);
   assert.deepEqual(out.capture.dropped.map(d => d.gate).sort(), ['G2', 'G4']);
 
-  // scenario 0 kept its one good trigger and is scoreable; scenario 1 lost its only trigger.
   assert.equal(out.scenarios[0].triggers.length, 1);
   assert.equal(out.scenarios[0].triggers[0].deadline, '2026-07-18');
   assert.equal(out.scenarios[0].scoreable, true);
   assert.equal(out.scenarios[1].triggers.length, 0);
   assert.equal(out.scenarios[1].scoreable, false);
 
-  // probability midpoints computed
   assert.equal(out.scenarios[0].probability, 0.6);
 });
 
@@ -235,7 +207,6 @@ test('buildGatedScenarios tolerates missing/empty scenarios without throwing', (
   assert.equal(buildGatedScenarios([], { generatedAtDay: '2026-07-04', fallbackYear: 2026 }).capture.kept, 0);
 });
 
-// ---------- R2 (Batch 1): regenerate only new / changed stories ----------
 const { sourceFingerprint, decideReuse, runOutcome, selectPruneKeys, restampFields } = require('../src/lib');
 
 const topicWith = (urls) => ({ sources: urls.map((url) => ({ url, snippet: 's' })) });
@@ -275,14 +246,13 @@ test('R2 forecast: once per UTC day even if the sources changed', () => {
   const ex = { contentFormat: 'json', sourceFingerprint: 'old' };
   assert.deepEqual(decideReuse({ kind: 'prediction', existing: ex, fingerprint: 'new', predictionLoggedToday: true }), { reuse: true, reason: 'once-per-day' });
   assert.equal(decideReuse({ kind: 'prediction', existing: ex, fingerprint: 'new', predictionLoggedToday: false }).reason, 'changed');
-  // no stored forecast at all -> generate even if logged today (nothing to reuse)
   assert.equal(decideReuse({ kind: 'prediction', existing: null, fingerprint: 'new', predictionLoggedToday: true }).reason, 'new');
 });
 
 test('R2 all topics skipped: the run is still usable, so the swap + archive + threadIds happen', () => {
   assert.deepEqual(runOutcome({ generated: 0, reused: 17 }), { usable: 17, swap: true });
   assert.deepEqual(runOutcome({ generated: 3, reused: 14 }), { usable: 17, swap: true });
-  assert.deepEqual(runOutcome({ generated: 0, reused: 0 }), { usable: 0, swap: false }); // nothing usable: no swap (as before)
+  assert.deepEqual(runOutcome({ generated: 0, reused: 0 }), { usable: 0, swap: false });
 });
 
 test('R2 prune after an all-skipped run keeps reused items and still drops obsolete generations', () => {
@@ -291,21 +261,18 @@ test('R2 prune after an all-skipped run keeps reused items and still drops obsol
     { PK: 'TOPIC#a', SK: 'SUMMARY', generationId: 'gen-1' },
     { PK: 'TOPIC#a', SK: 'PREDICTION', generationId: 'gen-1' },
     { PK: 'TOPIC#a', SK: 'RESEARCH_BRIEFING', generationId: 'gen-1' },
-    { PK: 'TOPIC#gone', SK: 'SUMMARY', generationId: 'gen-1' },   // story no longer in staging
-    { PK: 'TOPIC#nogen', SK: 'SUMMARY' },                         // legacy, no generationId
-    { PK: 'FACTS#Iran', SK: 'COUNTRY_FACTS', generationId: 'x' },  // other prefix: never touched
+    { PK: 'TOPIC#gone', SK: 'SUMMARY', generationId: 'gen-1' },
+    { PK: 'TOPIC#nogen', SK: 'SUMMARY' },
+    { PK: 'FACTS#Iran', SK: 'COUNTRY_FACTS', generationId: 'x' },
   ];
-  // the reuse path re-stamps every SK of story `a` (summary, forecast, research briefing)
   const after = stored.map((it) => (it.PK === 'TOPIC#a' ? restampFields(it, cur, 259200, 1_000_000) : it));
   assert.ok(after.filter((i) => i.PK === 'TOPIC#a').every((i) => i.generationId === cur && i.lastVerifiedAt && i.ttl === 1000 + 259200));
   const keys = selectPruneKeys(after, 'TOPIC#', cur);
   assert.deepEqual(keys.map((k) => k.PK).sort(), ['TOPIC#gone', 'TOPIC#nogen']);
-  // without re-stamping, the reused story would have been pruned (the trap this design avoids)
   assert.equal(selectPruneKeys(stored, 'TOPIC#', cur).filter((k) => k.PK === 'TOPIC#a').length, 3);
   assert.deepEqual(selectPruneKeys(after, 'TOPIC#', null), []);
 });
 
-// ---------- Batch 2 / D3: forecast on PREDICTION_MODEL, thinking always disabled ----------
 const { modelForKind } = require('../src/lib');
 
 test('D3 modelForKind: forecast (research + prediction) uses PREDICTION_MODEL; summary / cause stay on GROK_MODEL', () => {
@@ -322,7 +289,6 @@ test('D3 modelForKind: PREDICTION_MODEL unset or empty falls back to GROK_MODEL 
   assert.equal(modelForKind('prediction', {}), 'deepseek-flash');
 });
 
-// The agent's calls go through the shared client; its DeepSeek request must stay what the private fetch sent.
 test('D3 agent calls through the shared client: same DeepSeek body (thinking off, temp 0.2, top_p 0.9, JSON mode when asked), full or base URL', () => {
   const { buildRequest } = require('../src/_shared/llm');
   const saved = { u: process.env.GROK_API_URL, k: process.env.XAI_API_KEY };
@@ -357,8 +323,6 @@ test('R2 sibling ids: same title at every other position; none for an id without
   assert.equal(newestItem([]), null);
 });
 
-// ---------- stable keys: threadId on every per-story row + the THREAD#<id>/TOPICS pointer ----------
-
 test('threadAttr adds threadId only when known', () => {
   const { threadAttr } = require('../src/lib');
   assert.deepEqual(threadAttr('thread-a-123456'), { threadId: 'thread-a-123456' });
@@ -371,10 +335,9 @@ test('threadPointerUpdate keys the pointer by threadId and accumulates topicIds'
   const u = threadPointerUpdate('thread-x-abcdef', [{ id: 'Title-3', title: 'Title' }, { id: 'title-9', title: 'title' }], 'gen-1', '2026-10-19T00:00:00.000Z');
   assert.deepEqual(u.Key, { PK: 'THREAD#thread-x-abcdef', SK: 'TOPICS' });
   assert.match(u.UpdateExpression, /SET .*topicId = :t.* ADD topicIds :ids$/);
-  assert.equal(u.ExpressionAttributeValues[':t'], 'Title-3'); // first in rank order is current
+  assert.equal(u.ExpressionAttributeValues[':t'], 'Title-3');
   assert.ok(u.ExpressionAttributeValues[':ids'] instanceof Set);
   assert.deepEqual([...u.ExpressionAttributeValues[':ids']], ['Title-3', 'title-9']);
   assert.equal(u.ExpressionAttributeValues[':th'], 'thread-x-abcdef');
-  // the generation prune (TOPIC# rows only) never selects the pointer
   assert.deepEqual(selectPruneKeys([{ PK: u.Key.PK, SK: u.Key.SK, generationId: 'gen-0' }], 'TOPIC#', 'gen-1'), []);
 });

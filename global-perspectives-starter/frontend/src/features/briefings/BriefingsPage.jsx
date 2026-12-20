@@ -25,8 +25,6 @@ const MODES = [
 ];
 const MODE_KEYS = new Set(MODES.map((m) => m.key));
 
-// PresentMode — /briefings?mode=present: the slide deck (map + slides + editions), daily by
-// default, `deck=weekly` for the weekly deck. `date=` / `week=` pick the edition.
 function PresentMode({ deck, dateParam, weekParam }) {
   const navigate = useNavigate();
   const isPhone = useIsPhone();
@@ -74,23 +72,16 @@ function PresentMode({ deck, dateParam, weekParam }) {
   );
 }
 
-// BriefingsPage — /briefings, the one briefings page. Three modes, picked by `?mode=`:
-//   read (default)  the daily brief as a long-form read          ?date=YYYY-MM-DD
-//   weekly          the weekly signals brief as a long-form read  ?week=YYYY-MM-DD
-//   present         the slide deck (map + slides + editions)      ?deck=weekly, ?date=, ?week=
-// Old addresses (/daily, /daily/:date, /weekly-brief) redirect here (app/LegacyRedirects.jsx).
 export default function BriefingsPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const modeParam = searchParams.get('mode');
   const mode = MODE_KEYS.has(modeParam) ? modeParam : 'read';
-  // A date after today is no date: the page serves the latest edition, the same as a bare /briefings.
   const asked = dateKeyOrNull(searchParams.get('date'));
   const dateParam = asked && asked <= todayKey() ? asked : null;
   const weekParam = dateKeyOrNull(searchParams.get('week'));
   const deck = searchParams.get('deck') === 'weekly' ? 'weekly' : 'daily';
 
-  // Switching mode keeps the edition that applies to the new mode (date for read, week for weekly).
   const setMode = useCallback((next) => {
     navigate(briefingHref({
       mode: next,

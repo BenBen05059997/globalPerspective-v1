@@ -2,11 +2,6 @@ import { useEffect, useState } from 'react';
 import { fetchStoryView, fetchLinksView } from '@/features/board/lib/recordViews.js';
 import { reportFetchError } from '@/shared/api/errorSink';
 
-// The links views that stand for each story of a board, for the link sign's places (same rule as the story page: shared/lib/
-// linkLine.js `pairPlaces`). A story whose own links view carries no web (a survivor: its judged links sit on the stories merged
-// into it) also reads its story view for `merges` and those stories' links views.
-// Returns { [id]: { ids: [id, ...merged ids], views: [links view, ...] } }; empty until read. A failed read is reported and the
-// story has no places (an honest blank).
 const mergedInto = (view, id) => [...new Set((Array.isArray(view?.merges) ? view.merges : []).filter((m) => m?.into === id && m.from).map((m) => m.from))];
 
 export function useCardLinkViews(ids) {

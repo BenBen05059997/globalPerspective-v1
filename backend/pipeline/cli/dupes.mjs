@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// Read-only archive audit. Candidates require review; similarity is not event identity.
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';

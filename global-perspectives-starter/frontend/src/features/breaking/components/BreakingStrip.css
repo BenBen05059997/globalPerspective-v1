@@ -1,4 +1,3 @@
-/* Slim fresh-only BREAKING strip on Home + Map (renders nothing when no fresh alert). */
 .bk-strip {
   display: flex;
   align-items: center;
@@ -61,5 +60,5 @@
 
 @media (max-width: 600px) {
   .bk-strip-title { font-size: var(--text-base); }
-  .bk-strip-more { display: none; } /* keep the strip to one line on small screens */
+  .bk-strip-more { display: none; }
 }

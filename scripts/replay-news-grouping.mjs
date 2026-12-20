@@ -1,19 +1,4 @@
 #!/usr/bin/env node
-// Replay the news-situation grouping (backend/shared/src/situations-core.js planNewsGrouping) over saved
-// world snapshots. Offline: reads local files only, never touches S3 or AWS.
-//
-//   node scripts/replay-news-grouping.mjs --dir <folder> [--hours 24] [--out merges.md]
-//
-// <folder> holds a local copy of the tracker's own output (copy it down first, read-only), e.g.
-//   aws s3 sync s3://<world-bucket>/world/2026/11/02/ <folder>/world/2026/11/02/
-//   aws s3 sync s3://<world-bucket>/situations/state/   <folder>/state/
-//   aws s3 sync s3://<world-bucket>/situations/archive/ <folder>/archive/
-// Each world/YYYY/MM/DD/HH/HHMM.json snapshot is one sweep. Snapshots carry situation summaries, not the
-// raw stories, so each open news situation is replayed as one story whose title is its title, countries
-// its iso3_affected and thread its threadId. Article URLs come from the situation's state/archive file
-// (evidence.headlines): that is the LAST sweep's list, so a URL may count a few sweeps earlier than it
-// really appeared (a merge can show up earlier than it would live, never later). Each situation then
-// lives in the replay as the tracker would hold it (3 missed sweeps, then gone).
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -55,7 +40,7 @@ const detailOf = (id) => { if (!detailCache.has(id)) detailCache.set(id, detail(
 
 function replay(minSharedUrls, minSharedOutlets) {
   let prior = {}; const missed = {};
-  const rows = new Map(); // `${survivor}|${absorbed}` -> first row
+  const rows = new Map();
   let ungroupedLast = 0; let groupedLast = 0;
   for (const w of sweeps) {
     const open = w.situations.filter((s) => s.source === 'news' && s.state !== 'closed');
@@ -78,7 +63,6 @@ function replay(minSharedUrls, minSharedOutlets) {
     const next = {};
     for (const id of plan.absorbed) delete prior[id];
     for (const g of plan.groups) {
-      // the replayed situation keeps the real opened_at of the oldest member so "oldest survives" is honest
       const item = core.buildStorySituation(g.prev, core.mergeStories(g.stories), w.generated_at, TTL, { situationId: g.id, threadId: g.threadId, aliases: g.aliases, grouping: g.grouping }).item;
       const opened = [g.prev && g.prev.opened_at, ...g.groupIds.map((gid) => groups.find((x) => x.id === gid).opened)].filter(Boolean).sort()[0];
       next[g.id] = { ...item, opened_at: opened || item.opened_at };
@@ -105,7 +89,7 @@ const table = (list) => {
 
 const first = sweeps[0].generated_at; const last = sweeps[sweeps.length - 1].generated_at;
 const main = replay(core.MIN_SHARED_URLS, core.MIN_SHARED_OUTLETS);
-const before = replay(core.MIN_SHARED_URLS, 1); // previous rule: 2 articles, outlets not checked
+const before = replay(core.MIN_SHARED_URLS, 1);
 const kept = new Set(main.list.map((r) => r.absorbed.id));
 const dropped = before.list.filter((r) => !kept.has(r.absorbed.id));
 const out = [];

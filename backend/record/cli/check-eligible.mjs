@@ -1,15 +1,3 @@
-// Check that the resolver finds the same questions in the record as in the PredictionLog (decision 0052, QUESTIONS_SOURCE). Read only: one Scan of the PRED# rows with
-// questionSchema, GetItem on `SAMPLE#<week>/DRAW` (never on a seed row), and GET on record/facts/ and record/runs/. Nothing is written.
-//
-//   node check-eligible.mjs [--days 120] [--facts-dir DIR]
-//   --facts-dir reads record/facts/DAY.jsonl and record/runs/DAY.json from a local copy of the bucket (DIR/record/...) instead of S3. SDK: see sdk.mjs (RECORD_SDK_DIR).
-//
-// It compares, with the resolver's own code (src/questions.js, shared questionPool.js):
-//   1. WATCH: every question branch of the log against every one of the facts (watch.questionsFromPreds on both).
-//   2. For every week with a commit: the eligible set from the PRED# rows against the one from the forecast facts (lib.eligibleQuestions on both).
-//   3. For every drawn week: the facts' eligible set against the stored `SAMPLE#<week>/DRAW` pool and `eligible` (what the draw really used), and the draw recomputed
-//      from the pool with the revealed seed of the question_draw fact against its picks.
-//   4. The facts Run of each day of the weeks (the guard of the record source).
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 import { readFileSync, existsSync } from 'node:fs';
@@ -28,10 +16,8 @@ const BUCKET = process.env.WORLD_BUCKET || 'globalperspective-world-280362093938
 const TABLE = process.env.PREDICTION_LOG_TABLE || 'GlobalPerspectivePredictionLog';
 const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-/** Pure: every number and difference of the check from the log's rows, the facts, the Runs, the stored draw rows. */
 export function check({ rows, facts, runs, draws, today }) {
   const out = { watch: null, weeks: [], drawn: [] };
-  // today's forecasts reach the facts at the 23:45 run: the record lags the log by up to a day, and that lag is not a difference of rule
   const questionRows = rows.filter((r) => r.questionSchema && r.SK < today);
   const factRows = pool.rowsOfFacts(facts).filter((r) => r.SK < today);
   out.watch = Q.compareQuestions(watch.questionsFromPreds(questionRows), watch.questionsFromPreds(factRows));
@@ -56,7 +42,6 @@ export function check({ rows, facts, runs, draws, today }) {
       out.drawn.push({
         weekId: wk, storedEligible: draw.eligible, storedPool: stored.length, derivedPool: derived.length, leadMaxThatReproducesTheDraw: rebuilt ? rebuilt.leadMax : null,
         poolEqual: Boolean(rebuilt) && sameJson(stored, derived), picksReproduced: Boolean(rebuilt),
-        // when only a pick's cluster key differs, the story's thread changed after the draw: the qids and hashes of the picks still reproduce
         ...(!rebuilt ? { picksReproducedIgnoringClusterKeys: Boolean(loose) } : {}),
       });
     }
@@ -73,7 +58,6 @@ async function main() {
   const { DynamoDBDocumentClient, ScanCommand, GetCommand } = requireSdk('@aws-sdk/lib-dynamodb');
   const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({ region: REGION }));
 
-  // the log: every PRED# row with questionSchema (the resolver's allQuestionPreds)
   const rows = [];
   let ExclusiveStartKey;
   do {
@@ -82,7 +66,6 @@ async function main() {
     ExclusiveStartKey = r.LastEvaluatedKey;
   } while (ExclusiveStartKey);
 
-  // the record
   let readLines;
   let readRun;
   if (values['facts-dir']) {
@@ -103,7 +86,6 @@ async function main() {
     const run = await readRun(d);
     if (run) runs.set(d, run.status);
   }
-  // the draws the resolver stored (DRAW rows only; no seed row is read)
   const draws = new Map();
   for (const wk of facts.filter((f) => f.kind === 'question_draw').map((f) => f.payload.weekId)) {
     const r = await ddb.send(new GetCommand({ TableName: TABLE, Key: { PK: `SAMPLE#${wk}`, SK: 'DRAW' } }));

@@ -4,11 +4,6 @@ import { usePreferences } from '@/shared/hooks/usePreferences';
 import Button from '@/shared/ui/Button.jsx';
 import '@/shared/ui/ActionButtons.css';
 
-// Member-only "follow this country's read" control → drift-alert emails (MEMBER_GATING_PLAN.md P5).
-// Members get a live toggle; non-members (incl. anon) see a subtle locked CTA to /membership —
-// the upsell hint sits right where the correction history lives. Renders nothing when the prefs
-// or billing endpoints aren't configured (honest — never a dead control; feedback_no_misinformation_fallback).
-
 function Bell({ filled }) {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'}
@@ -23,11 +18,9 @@ export function FollowButton({ country, signInHref = null }) {
   const { isMember, available, loading: memLoading } = useMembership();
   const { isFollowing, follow, saving, endpointMissing } = usePreferences();
 
-  // No prefs backend or billing not configured → no control at all (honest, no dead button).
   if (!country || endpointMissing || !available) return null;
-  if (memLoading) return null; // avoid a locked→unlocked flicker while tier resolves
+  if (memLoading) return null;
 
-  // Non-member (incl. anonymous): the upsell hint.
   if (!isMember) {
     return (
       <>

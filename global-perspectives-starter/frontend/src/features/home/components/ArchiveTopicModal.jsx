@@ -12,16 +12,12 @@ import contentService from '@/shared/data/contentService';
 import { reportFetchError } from '@/shared/api/errorSink';
 import '@/features/home/components/TodayArchiveSidebar.css';
 
-// The archive keeps only the first 1,500 characters of a forecast or trace cause (the agent's archive trim), so
-// most saved JSON is cut and does not parse. A cut text is replaced by the full note read by topicId (the today
-// view's notes, else the stored result); when there is none, the tab is left out rather than shown as "failed".
 const FULL_NOTE = { prediction: 'getTopicPrediction', trace_cause: 'getTopicTraceCause' };
 
 function parses(text) {
   try { JSON.parse(text); return true; } catch { return false; }
 }
 
-// { prediction, trace_cause } -> the text to show, undefined while the full note loads, null when there is none.
 function useSavedJson(entry) {
   const [full, setFull] = useState({});
   useEffect(() => {
@@ -80,7 +76,6 @@ function ArchiveTopicModal({ entry, onClose }) {
 
   if (!entry) return null;
 
-  // Portalled to <body>: inside the sticky rail it sat in a lower stacking context than the topics rail.
   return createPortal(
     <div className="archive-modal-overlay" ref={overlayRef} onClick={handleOverlayClick}>
       <div className="archive-modal" role="dialog" aria-modal="true" aria-label={entry.title}>

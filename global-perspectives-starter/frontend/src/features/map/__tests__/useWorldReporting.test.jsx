@@ -1,4 +1,3 @@
-// useWorld error reporting: one retry before a failure counts; only a real first-load failure is reported (hidden/leaving/automation filtering lives in the error sink).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useWorld } from '@/features/map/hooks/useWorld.js';

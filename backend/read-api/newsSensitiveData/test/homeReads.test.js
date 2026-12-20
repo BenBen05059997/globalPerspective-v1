@@ -1,7 +1,4 @@
 'use strict';
-// The actions Home and Briefings call on every load: topics, today, latest_daily_brief. The fake DynamoDB serves rows in the stored
-// shape; the assertions are on what the frontend reads (shared/data/contentService.js: success / data.topics / stale / data.entries,
-// shared/hooks/useDailyBrief.js: data / dateKey / editions).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadProxy, invoke, hoursAgo, dayKey } = require('./helpers/proxyHarness');
@@ -79,7 +76,6 @@ test('today: a DynamoDB failure is a 500 so the page can fall back to its other 
   assert.deepEqual([r.status, r.body.success, r.body.error], [500, false, 'Failed to read today archive']);
 });
 
-// ── latest_daily_brief ────────────────────────────────────────────────────────────────────────────────────────────────
 const brief = (daysAgo, extra = {}) => ({
   PK: `DAILY_BRIEF#${dayKey(daysAgo)}`, SK: 'DAILY_BRIEF', ttl: 1, dateKey: dayKey(daysAgo), headline: `H${daysAgo}`,
   topStories: [{ title: 'S', regions: ['France'] }], countryToWatch: { countryName: 'Iran' }, ...extra,
@@ -145,7 +141,6 @@ test('latest_daily_brief: the retry loop stops after two attempts even if keys s
 });
 
 test('latest_daily_brief: a read error answers like "no brief" (200, data null), logged but not distinguishable by the caller', async () => {
-  // Current behaviour, pinned; whether a failed read should say so is listed in the PR under "Left for a decision".
   const { handler } = loadProxy({ send: async () => { throw new Error('throttled'); } });
   const r = await invoke(handler, { action: 'latest_daily_brief' });
   assert.equal(r.status, 200);

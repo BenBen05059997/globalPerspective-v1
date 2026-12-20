@@ -1,5 +1,3 @@
-// useThreadAnalyses({ light }): the Stories page and the country page read the record's analyses index in one request;
-// the thread_analysis action answers when the index is missing or unreadable, and always for the map (no `light`).
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 

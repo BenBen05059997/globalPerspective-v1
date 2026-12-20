@@ -3,8 +3,8 @@ import { deriveFromIndex, distinctTargets } from '@/features/threads/lib/webInde
 
 const NOW = Date.parse('2026-10-01T06:00:00Z');
 const fresh = '2026-09-30T05:00:00Z';
-const older = '2026-09-20T05:00:00Z'; // 11 days
-const stale = '2026-08-20T05:00:00Z'; // 42 days
+const older = '2026-09-20T05:00:00Z';
+const stale = '2026-08-20T05:00:00Z';
 const cited = [{ topicId: 'x1', date: '2026-09-20', title: 'Cited headline' }];
 const link = (from, to, conf, extra = {}) => ({ from, to, confidence: conf, lagDays: 4, mechanism: `${from}->${to}`, cited, country: 'Iran', generatedAt: fresh, ...extra });
 const index = {
@@ -25,7 +25,7 @@ describe('deriveFromIndex', () => {
   it('two webs on the same pair are two rows with their OWN confidence (never the max), and count as one story', () => {
     const d = deriveFromIndex(index, 'A', NOW);
     expect(d.fedInto.filter((r) => r.targetThreadId === 'B').map((r) => r.confidence)).toEqual(['strong', 'weak']);
-    expect(distinctTargets(d.fedInto)).toBe(2); // B and Y (Z is older than 30 days)
+    expect(distinctTargets(d.fedInto)).toBe(2);
   });
   it('a link from a web older than 30 days is hidden; 7-30 days is flagged "older"', () => {
     const d = deriveFromIndex(index, 'A', NOW);
@@ -55,11 +55,11 @@ describe('deriveFromIndex: shared actors, provenance, hidden older links (Read i
     ...index,
     shared: [
       sh('A', 'B', ['Donald Trump', 'Iran'], { country: 'United States' }),
-      sh('B', 'A', ['iran', 'Strait of Hormuz'], { country: 'Israel', generatedAt: older }), // union, case-insensitive
-      sh('A', 'C', ['Kyiv']),                                         // weight 1
-      sh('A', 'Z', ['Donald Trump'], { generatedAt: stale }),         // hidden (42 days)
-      sh('A', 'A', ['self']),                                         // never a self overlap
-      sh('X', 'Y', ['Elsewhere']),                                    // not this story
+      sh('B', 'A', ['iran', 'Strait of Hormuz'], { country: 'Israel', generatedAt: older }),
+      sh('A', 'C', ['Kyiv']),
+      sh('A', 'Z', ['Donald Trump'], { generatedAt: stale }),
+      sh('A', 'A', ['self']),
+      sh('X', 'Y', ['Elsewhere']),
     ],
   };
   const d = deriveFromIndex(idx, 'A', NOW);
@@ -70,10 +70,9 @@ describe('deriveFromIndex: shared actors, provenance, hidden older links (Read i
     expect(b.otherTitle).toBe('Story B');
     expect(b.webs.map((w) => w.country)).toEqual(['United States', 'Israel']);
     expect(d.shared.find((r) => r.otherThreadId === 'C').weight).toBe(1);
-    expect(d.shared.map((r) => r.otherThreadId)).toEqual(['B', 'C']); // heavier first; Z (old), self and X dropped
+    expect(d.shared.map((r) => r.otherThreadId)).toEqual(['B', 'C']);
   });
   it('counts what the 30-day rule hid, once per other story and kind', () => {
-    // links A->Z (stale) + shared A,Z (stale) = two hidden links
     expect(d.hiddenOlder).toBe(2);
   });
   it('provenance = countries of the analyses behind the rows shown (newest first) and the newest date', () => {

@@ -1,8 +1,5 @@
 'use strict';
 
-// Recovery of a missed day's raw articles from public records, no model (decision 0040 rule 2). Pure helpers, the GDELT / Wayback
-// fetchers and the line shapes. Used by the newsRecover Lambda (src/index.js) and by the operator CLI (backend/record/cli/recover-day.mjs,
-// which re-exports these names through cli/recover-lib.mjs). Moved here from the CLI so both run one copy.
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
@@ -10,12 +7,9 @@ const { canonicalUrl, sha1 } = require('./_shared/record.js');
 const { getOutletMeta, registrableDomain } = require('./_shared/outlets.js');
 const { parseRssXml, decodeEntities } = require('./_shared/rss.js');
 
-// selector-source.js is a symlink to the ingest Lambda's selection.js, where the feed list lives (scripts/lambda.sh follows symlinks, so the zip carries the text):
-// the feed list has one copy.
 const SELECTOR_INDEX = path.join(__dirname, 'selector-source.js');
 const GDELT_MAX = 250;
 
-/** The selector's RSS_FEEDS ([{name,url,source}]), read from its source text: requiring the selector's handler would pull in the AWS SDK. */
 function readFeeds(file = SELECTOR_INDEX) {
   const text = fs.readFileSync(file, 'utf8');
   const feeds = [];
@@ -23,10 +17,8 @@ function readFeeds(file = SELECTOR_INDEX) {
   return feeds;
 }
 
-/** Extra hosts GDELT files an outlet under (BBC articles live on bbc.com and bbc.co.uk). */
 const DOMAIN_ALIASES = { 'bbc.com': ['bbc.co.uk'] };
 
-/** The domains to query: every feed's source, once. -> [{ domain, outlet, domains: [domain, ...aliases] }]. */
 function gdeltTargets(feeds) {
   const seen = new Set();
   const out = [];
@@ -39,8 +31,6 @@ function gdeltTargets(feeds) {
 }
 
 const compact = (d) => d.replace(/-/g, '');
-/** GDELT DOC 2.0 article-list URL. `from`/`to` are 'YYYYMMDDHHMMSS' (default: the whole UTC day). Parameters per
- *  https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/ (STARTDATETIME/ENDDATETIME, MAXRECORDS, MODE, FORMAT; domainis: and sourcelang: operators). */
 function gdeltUrl(domains, day, { from, to, englishOnly = true } = {}) {
   const list = [].concat(domains);
   const dom = list.map((d) => `domainis:${d}`).join(' OR ');
@@ -49,13 +39,11 @@ function gdeltUrl(domains, day, { from, to, englishOnly = true } = {}) {
   return `https://api.gdeltproject.org/api/v2/doc/doc?${p.toString().replace(/\+/g, '%20')}`;
 }
 
-/** GDELT's `seendate` ('20260920T063000Z') -> ISO, or null. */
 function seendateIso(s) {
   const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(String(s || ''));
   return m ? `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}.000Z` : null;
 }
 
-/** The DOC API answers a rate limit or an error with plain text and an empty window with `{}`. -> articles[]; throws on non-JSON. */
 function parseGdeltDoc(text) {
   const t = String(text || '').trim();
   if (!t) throw new Error('GDELT answered an empty body (rate limit or outage; not treated as an empty day)');
@@ -90,7 +78,6 @@ function baseLine({ url, title, publishedAt, lang, feed, now, recoveredFrom, hos
   };
 }
 
-/** One GDELT DOC article -> inbox line (null without url or title). publishedAt is GDELT's seendate, day precision (rule 1). */
 function gdeltLine(a, now) {
   const url = String(a && a.url || '').trim();
   const title = String(a && a.title || '').replace(/\s+/g, ' ').trim();
@@ -99,14 +86,12 @@ function gdeltLine(a, now) {
   return { ...baseLine({ url, title, publishedAt: seendateIso(a.seendate), lang, feed: 'gdelt-doc', now, recoveredFrom: 'gdelt-doc', host: a.domain || url }), precision: 'day' };
 }
 
-/** CDX search URL for one feed and day (JSON output, status 200 only). */
 function cdxUrl(feedUrl, day) {
   const d = compact(day);
   return `https://web.archive.org/cdx/search/cdx?url=${encodeURIComponent(feedUrl)}&from=${d}&to=${d}&output=json&filter=statuscode:200`;
 }
 const snapshotUrl = (timestamp, feedUrl) => `https://web.archive.org/web/${timestamp}id_/${feedUrl}`;
 
-/** CDX JSON (first row is the header) -> [{ timestamp, original, digest }], identical digests collapsed (same bytes, nothing new to parse). */
 function parseCdx(text) {
   const t = String(text || '').trim();
   if (!t) return [];
@@ -126,8 +111,6 @@ function parseCdx(text) {
   return out;
 }
 
-/** A feed snapshot's items published on `day` (UTC) -> inbox lines. Items outside the day or without a date are dropped:
- *  the day file holds the day's articles, and a snapshot also lists the days around it. */
 function waybackLines(xml, feed, day, now) {
   const out = [];
   for (const a of parseRssXml(xml, feed.source, Date.parse(now))) {
@@ -137,8 +120,6 @@ function waybackLines(xml, feed, day, now) {
   return out;
 }
 
-/** Merge line groups in priority order, first rawId wins. `existing` is the day's current inbox (kept untouched, never rewritten).
- *  -> { lines (new ones only), dupes: { source: n } }. */
 function dedupeLines(groups, existing = []) {
   const seen = new Set(existing.map((l) => l.rawId));
   const lines = [];
@@ -154,7 +135,6 @@ function dedupeLines(groups, existing = []) {
   return { lines, dupes };
 }
 
-/** Counts per source and per outlet (outlet null -> 'unknown'). */
 function tally(lines) {
   const bySource = {};
   const byOutlet = {};
@@ -167,7 +147,6 @@ function tally(lines) {
   return { bySource, byOutlet };
 }
 
-/** Days from..to inclusive, 'YYYY-MM-DD'. */
 function dayRange(from, to = from) {
   for (const d of [from, to]) if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '') || new Date(d).toISOString().slice(0, 10) !== d) throw new Error(`bad day ${d}, use YYYY-MM-DD`);
   if (from > to) throw new Error('--to is before --day');
@@ -176,7 +155,6 @@ function dayRange(from, to = from) {
   return days;
 }
 
-/** Halve a GDELT window ('YYYYMMDDHHMMSS' pair) for a query that hit the 250 cap. null when it is already 15 minutes or less. */
 function splitWindow(from, to) {
   const ms = (s) => Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8), +s.slice(8, 10), +s.slice(10, 12), +s.slice(12, 14));
   const fmt = (t) => new Date(t).toISOString().replace(/[-:T]/g, '').slice(0, 14);
@@ -186,10 +164,6 @@ function splitWindow(from, to) {
   return [[from, fmt(mid)], [fmt(mid + 1000), to]];
 }
 
-
-// ---- GDELT GKG 2.1 raw files (the primary GDELT source: static downloads, no rate limit) ----
-
-/** The day's 96 quarter-hour GKG file URLs (https://data.gdeltproject.org/gdeltv2/YYYYMMDDHHMMSS.gkg.csv.zip). */
 function gkgFileUrls(day) {
   const d = compact(day);
   const out = [];
@@ -197,8 +171,6 @@ function gkgFileUrls(day) {
   return out;
 }
 
-/** The content of the first entry of a zip buffer (stored or deflate), read through the central directory (the local header's
- *  sizes can be 0 when a data descriptor follows). No dependency: node:zlib only. Throws on a malformed zip. */
 function unzipFirst(buf) {
   let e = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i -= 1) if (buf.readUInt32LE(i) === 0x06054b50) { e = i; break; }
@@ -218,8 +190,6 @@ function unzipFirst(buf) {
 
 const gkgIso = (s) => (/^\d{14}$/.test(s) ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}T${s.slice(8, 10)}:${s.slice(10, 12)}:${s.slice(12, 14)}.000Z` : null);
 
-/** One GKG 2.1 file (text) -> { rows, rowsOurs, lines }. Keeps rows whose source domain is a target domain (exact or subdomain),
- *  whose V2.1DATE falls on `day` (UTC) and that have a PAGE_TITLE. Fields (0-based): 1 V2.1DATE, 3 V2SOURCECOMMONNAME, 4 V2DOCUMENTIDENTIFIER, 26 V2EXTRASXML. */
 function parseGkg(text, targets, day, now) {
   const doms = [];
   for (const t of targets) for (const d of t.domains || [t.domain]) doms.push(d);
@@ -246,18 +216,12 @@ function parseGkg(text, targets, day, now) {
   return { rows, rowsOurs, lines };
 }
 
-
-// ---- network: polite fetcher and the per-source recoveries ----
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const THROTTLED = /429|limit requests/i;
 const COOLDOWN_AFTER = 3;
 const COOLDOWN_MS = 600000;
 
-/** Polite fetch: at least `gapMs` between two requests to one host, retry 429/5xx/network errors with backoff.
- *  429 backoff is 60 s doubling to a 10 min cap (GDELT's limiter lasts minutes); after 3 consecutive 429s (any URL)
- *  it sleeps a 10 min cool-down instead of burning the remaining retries. A thrown error carries `.status`.
- *  `fetchText(url, { binary: true })` returns a Buffer (the GKG zips). */
 function makeFetcher({ gapMs = {}, defaultGapMs = 1000, retries = 6, fetchImpl = fetch, log = console, sleepImpl = sleep, cooldownMs = COOLDOWN_MS } = {}) {
   const last = new Map();
   let streak = 0;
@@ -292,9 +256,6 @@ function makeFetcher({ gapMs = {}, defaultGapMs = 1000, retries = 6, fetchImpl =
   };
 }
 
-/** GDELT GKG 2.1 raw files (primary GDELT source): the day's 96 quarter-hour zips, `concurrency` at a time. A 404 is a missing
- *  quarter (recorded, not fatal); any other failure after the fetcher's retries is a failed file. status: ok (all 96 read),
- *  partial (some missing/failed), failed (no file read). */
 async function recoverGkg({ targets, day, fetchBuf, now, concurrency = 4, log = console }) {
   const urls = gkgFileUrls(day);
   const results = new Array(urls.length);
@@ -326,9 +287,6 @@ async function recoverGkg({ targets, day, fetchBuf, now, concurrency = 4, log = 
   return { lines, failures, gkg: g };
 }
 
-/** GDELT DOC API: every target domain for the day. Windows that return the 250 cap are halved (down to 15 minutes).
- *  Per domain: ok (articles), zero (every window answered a parsed JSON body, none had articles), failed (a window
- *  failed and was not recovered; a domain that failed once and then answered 0 on the retry pass is still failed). */
 async function recoverGdelt({ targets, day, fetchText, now, englishOnly = true, split = true, log = console, retryPassWaitMs = 60000, sleepImpl = sleep }) {
   const lines = [];
   const perDomain = {};
@@ -354,7 +312,6 @@ async function recoverGdelt({ targets, day, fetchText, now, englishOnly = true, 
     log.log(`  gdelt ${t.domain}: ${perDomain[t.domain]}${f.length ? ` (${f.length} window(s) failed)` : ''}`);
     if (f.length) failedOnce.push({ t, f }); else domainStatus[t.domain] = perDomain[t.domain] > 0 ? 'ok' : 'zero';
   }
-  // One more pass over the domains that failed (GDELT's rate limiter often clears after a pause); what still fails is reported.
   const failures = [];
   if (failedOnce.length) {
     log.log(`  retrying ${failedOnce.length} failed domain(s) once after ${retryPassWaitMs / 1000}s`);
@@ -371,8 +328,6 @@ async function recoverGdelt({ targets, day, fetchText, now, englishOnly = true, 
   return { lines, failures, perDomain, domainStatus, gdelt: gdeltSummary(targets, domainStatus, failures) };
 }
 
-/** The manifest's gdelt block. throttled: no domain returned a body and every failure looks like the rate limiter;
- *  failed: no domain returned a body for another reason; partial: some domains failed. */
 function gdeltSummary(targets, domainStatus, failures) {
   const vals = targets.map((t) => domainStatus[t.domain]);
   const domainsOk = vals.filter((x) => x === 'ok').length;
@@ -386,8 +341,6 @@ function gdeltSummary(targets, domainStatus, failures) {
   return { status, domainsOk, domainsZero, domainsFailed };
 }
 
-/** Wayback: the day's snapshots of each feed, parsed with the selector's parser. `deadline` (epoch ms, optional): a feed not started by
- *  then is not read and is listed in `failures` (the Lambda has a time limit; the operator CLI passes none). */
 async function recoverWayback({ feeds, day, fetchText, now, log = console, deadline = null }) {
   const lines = [];
   const failures = [];
@@ -405,7 +358,6 @@ async function recoverWayback({ feeds, day, fetchText, now, log = console, deadl
   }
   return { lines, failures, perFeed };
 }
-
 
 module.exports = {
   SELECTOR_INDEX,

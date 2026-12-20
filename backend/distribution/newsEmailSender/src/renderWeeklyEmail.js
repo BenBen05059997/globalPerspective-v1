@@ -1,15 +1,9 @@
 'use strict';
 
-// Renders a published WEEKLY_BRIEF (signals format) to { subject, text, html }.
-// Mirrors what /briefings?mode=weekly shows: signals ranked by risk (fact + so-what,
-// risk/development kind marked) + a "what to watch" list. No new facts minted —
-// this only formats fields the generator already wrote.
-
 const { escapeHtml: esc } = require('./_shared/escapeHtml');
 const { briefingHref, absoluteUrl } = require('./_shared/links');
 
 function fmtWeekOf(weekOf) {
-  // weekOf is 'YYYY-MM-DD'; render "June 28, 2026" without Date parsing surprises.
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(weekOf || ''));
   if (!m) return String(weekOf || '');
   const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
@@ -17,7 +11,6 @@ function fmtWeekOf(weekOf) {
   return `${months[+m[2] - 1]} ${+m[3]}, ${m[1]}`;
 }
 
-// Decision 0013: risk tier is never a colour. One neutral ink; the tier shows as weight + border.
 const TIER_TAG_STYLE = {
   high: 'font-weight:700;border:2px solid #1a1a1a;padding:1px 6px;border-radius:3px;',
   elevated: 'font-weight:700;border:1px solid #1a1a1a;padding:2px 6px;border-radius:3px;',
@@ -36,7 +29,6 @@ function renderWeeklyEmail(brief, { siteUrl, unsubUrl } = {}) {
 
   const subject = `Weekly Signals Brief — week of ${weekLabel}`;
 
-  // ── plain text ──
   const tLines = [];
   tLines.push(`WEEKLY SIGNALS BRIEF — week of ${weekLabel}`);
   tLines.push(`${signals.length} signals · ${highRisk} at high risk · ${watch.length} to watch`);
@@ -61,7 +53,6 @@ function renderWeeklyEmail(brief, { siteUrl, unsubUrl } = {}) {
   if (unsubUrl) tLines.push(`Unsubscribe: ${unsubUrl}`);
   const text = tLines.join('\n');
 
-  // ── html ──
   const sigHtml = signals.map((s, i) => {
     const isDev = s.kind === 'development';
     const tag = isDev ? 'DEVELOPMENT' : `${String(s.riskLevel || '').toUpperCase()} RISK`;

@@ -1,12 +1,9 @@
 'use strict';
-// Offline tests for newsSituationIngest's feed side: parseRss (adapter over backend/shared/src/rss.js), fetchRss, fetchGdelt, getJson/putObj, and the
-// handler when every feed is down. Fake fetch, fake S3. Run: node --test feeds.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
 const { shortTimeouts } = require('../../../shared/test/hangingFetch');
 
-// ── fake @aws-sdk/client-s3 ──────────────────────────────────────────────────
 const store = new Map();
 const puts = [];
 let getError = null;
@@ -44,8 +41,7 @@ const NOW = Date.parse('2026-10-31T12:00:00.000Z');
 const realFetch = globalThis.fetch;
 const realSetTimeout = globalThis.setTimeout;
 const fetched = [];
-let limits; // the ms of every fetch time limit the code asked for in this test
-// A reply whose headers came and whose body never arrives: it ends only when the call's own time limit fires.
+let limits;
 const stalledBody = (opts) => ({ ok: true, status: 200, text: () => new Promise((_, rej) => opts.signal.addEventListener('abort', () => rej(opts.signal.reason), { once: true })) });
 function fakeFetch(impl) { globalThis.fetch = async (url, opts) => { fetched.push(String(url)); return impl(String(url), opts); }; }
 const xmlRes = (xml) => ({ ok: true, status: 200, text: async () => xml });
@@ -53,7 +49,6 @@ const xmlRes = (xml) => ({ ok: true, status: 200, text: async () => xml });
 test.beforeEach((t) => {
   fetched.length = 0; puts.length = 0; store.clear(); getError = null;
   t.mock.timers.enable({ apis: ['Date'], now: NOW });
-  // The fetch time limits fire after 5 ms, and GDELT's 5.2s politeness sleeps are collapsed, so failure paths run instantly.
   limits = shortTimeouts(t);
   globalThis.setTimeout = (fn, ms, ...a) => realSetTimeout(fn, ms >= 5000 ? 1 : ms, ...a);
   t.mock.method(console, 'log', () => {});
@@ -62,7 +57,6 @@ test.beforeEach((t) => {
 });
 test.afterEach(() => { globalThis.fetch = realFetch; globalThis.setTimeout = realSetTimeout; });
 
-// ── fixtures ─────────────────────────────────────────────────────────────────
 const RSS2 = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>BBC News - World</title>
 <item>
@@ -97,7 +91,6 @@ const RSS2 = `<?xml version="1.0" encoding="UTF-8"?>
 </item>
 </channel></rss>`;
 
-// ── parseRss ─────────────────────────────────────────────────────────────────
 test('parseRss reads RSS 2.0: CDATA, tags stripped, entities decoded, dates to ISO and age', () => {
   const { parseRss } = load()._internal;
   const out = parseRss(RSS2, 'bbc.com');
@@ -111,10 +104,9 @@ test('parseRss reads RSS 2.0: CDATA, tags stripped, entities decoded, dates to I
   assert.equal(a.source, 'bbc.com');
   assert.equal(a.publishedAt, '2026-10-31T10:00:00.000Z');
   assert.equal(a.ageH, 2);
-  // named and decimal numeric entities decode; an escaped tag (&lt;live&gt;) is markup, so the shared parser drops it
   assert.equal(b.title, 'Rock & roll ’s "comeback"');
   assert.equal(b.ageH, 0.5);
-  assert.equal(b.description.length, 220); // description is capped
+  assert.equal(b.description.length, 220);
 });
 
 test('parseRss: items missing title or link are dropped; missing or garbled pubDate keeps the item undated', () => {
@@ -125,7 +117,7 @@ test('parseRss: items missing title or link are dropped; missing or garbled pubD
   for (const url of ['world-5', 'world-6']) {
     const a = out.find((x) => x.url.endsWith(url));
     assert.equal(a.publishedAt, null);
-    assert.equal(a.ageH, 0); // undated items are treated as fresh, so the age filter keeps them
+    assert.equal(a.ageH, 0);
     assert.equal(a.description, '');
   }
 });
@@ -141,8 +133,8 @@ test('decodeEntities handles named, numeric, astral and unknown entities', () =>
   const { decodeEntities } = load()._internal;
   assert.equal(decodeEntities('a &amp; b &lt;c&gt; &#39;d&#39; &nbsp;e'), "a & b <c> 'd'  e");
   assert.equal(decodeEntities('&#128512;'), '😀');
-  assert.equal(decodeEntities('&#99999999999;'), '&#99999999999;'); // out of range stays literal, no throw
-  assert.equal(decodeEntities('&hellip; &amp;amp;'), '&hellip; &amp;'); // one pass: no double decoding
+  assert.equal(decodeEntities('&#99999999999;'), '&#99999999999;');
+  assert.equal(decodeEntities('&hellip; &amp;amp;'), '&hellip; &amp;');
 });
 
 test('decodeEntities decodes hex numeric entities (&#x27;)', () => {
@@ -150,7 +142,6 @@ test('decodeEntities decodes hex numeric entities (&#x27;)', () => {
   assert.equal(decodeEntities('It&#x27;s &#x2019;'), 'It\'s ’');
 });
 
-// RDF (RSS 1.0) items carry attributes and dc:date. DW English and AllAfrica are RDF feeds in RSS_FEEDS.
 test('parseRss reads RDF items (<item rdf:about> with dc:date)', () => {
   const { parseRss } = load()._internal;
   const rdf = `<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/">
@@ -220,7 +211,6 @@ test('parseRss decodes hex and decimal numeric entities in RSS 2.0 titles and de
   }]);
 });
 
-// Atom <entry> with <link href> and <updated> is read by the shared parser (new with the adapter; no Atom feed is configured today).
 test('parseRss reads Atom entries', () => {
   const { parseRss } = load()._internal;
   const atom = `<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Atom story</title><link href="https://example.org/a" rel="alternate"/><updated>2026-10-31T11:00:00Z</updated></entry></feed>`;
@@ -229,7 +219,6 @@ test('parseRss reads Atom entries', () => {
   ]);
 });
 
-// ── fetchRss ─────────────────────────────────────────────────────────────────
 const feedFor = (n, ageHours = 1) => {
   const pub = new Date(NOW - ageHours * 3.6e6).toUTCString();
   return `<rss><channel><item><title>Story ${n}</title><link>https://x.example/${n}</link><pubDate>${pub}</pubDate></item></channel></rss>`;
@@ -241,14 +230,14 @@ test('fetchRss tolerates dead feeds: non-200, network error and abort timeout gi
     if (url.includes('bbci.co.uk')) return xmlRes(feedFor('bbc'));
     if (url.includes('aljazeera')) return { ok: false, status: 503, text: async () => 'down' };
     if (url.includes('france24')) throw new Error('ECONNREFUSED');
-    if (url.includes('scmp.com')) { // hangs until the 10s abort timer fires
+    if (url.includes('scmp.com')) {
       return new Promise((_, rej) => opts.signal.addEventListener('abort', () => rej(new Error('aborted'))));
     }
     return xmlRes('<html>not a feed</html>');
   });
   const out = await fetchRss();
   assert.deepEqual(out.map((a) => [a.title, a.source]), [['Story bbc', 'bbc.com']]);
-  assert.equal(fetched.length, 25); // every configured feed was tried; none threw out of fetchRss
+  assert.equal(fetched.length, 25);
 });
 
 test('fetchRss: the 10 s limit covers the feed body too: a feed whose body stalls after the headers gives [] for that feed only', { timeout: 5000 }, async () => {
@@ -278,9 +267,9 @@ test('fetchRss drops items older than the age limit, de-duplicates by url and ca
   const many = Array.from({ length: 40 }, (_, i) => `<item><title>BBC ${i}</title><link>https://x.example/b${i}</link></item>`).join('');
   fakeFetch(async (url) => {
     if (url.includes('bbci.co.uk')) return xmlRes(`<rss><channel>${many}</channel></rss>`);
-    if (url.includes('aljazeera')) return xmlRes(feedFor('dup', 1)); // same url as france24's item
+    if (url.includes('aljazeera')) return xmlRes(feedFor('dup', 1));
     if (url.includes('france24')) return xmlRes(feedFor('dup', 2));
-    if (url.includes('scmp.com')) return xmlRes(feedFor('old', 40)); // > 36h
+    if (url.includes('scmp.com')) return xmlRes(feedFor('old', 40));
     if (url.includes('thediplomat')) return xmlRes(feedFor('edge', 35));
     return xmlRes('');
   });
@@ -291,7 +280,6 @@ test('fetchRss drops items older than the age limit, de-duplicates by url and ca
   assert.ok(out.some((a) => a.title === 'Story edge'));
 });
 
-// ── fetchGdelt ───────────────────────────────────────────────────────────────
 test('fetchGdelt is off by default: no request, empty list', async () => {
   const { fetchGdelt } = load()._internal;
   fakeFetch(async () => { throw new Error('must not be called'); });
@@ -319,7 +307,7 @@ test('fetchGdelt (enabled) skips HTTP errors, HTML overload pages and network er
     };
   });
   const out = await fetchGdelt();
-  assert.equal(call, 4); // one failure never stops the remaining queries
+  assert.equal(call, 4);
   assert.deepEqual(limits, [12000, 12000, 12000, 12000]);
   assert.deepEqual(out.map((a) => [a.title, a.url, a.source]), [
     ['Flood & fury', 'https://news.example/a', 'news.example'],
@@ -341,7 +329,6 @@ test('fetchGdelt: the 12 s limit covers the reply body too: a query whose body s
   assert.deepEqual(out.map((a) => a.url), ['https://news.example/a']);
 });
 
-// ── getJson / putObj ─────────────────────────────────────────────────────────
 test('getJson parses a stored object, returns null for missing/403/404 and rethrows other errors', async () => {
   const { getJson } = load()._internal;
   store.set('stories/index.json', JSON.stringify({ count: 2 }));
@@ -355,7 +342,7 @@ test('getJson parses a stored object, returns null for missing/403/404 and rethr
   await assert.rejects(getJson('k'), /boom/);
   getError = null;
   store.set('bad.json', '{not json');
-  await assert.rejects(getJson('bad.json')); // corrupt JSON is not silently treated as missing
+  await assert.rejects(getJson('bad.json'));
 });
 
 test('putObj stringifies objects, passes strings through and sets the content type', async () => {
@@ -370,7 +357,6 @@ test('putObj stringifies objects, passes strings through and sets the content ty
   assert.equal(puts[0].Bucket, 'globalperspective-world-280362093938');
 });
 
-// ── handler with every feed down ─────────────────────────────────────────────
 test('handler: every RSS feed failing publishes a no-articles failure marker and keeps the last good stories', async () => {
   const ingest = load();
   fakeFetch(async () => ({ ok: false, status: 500, text: async () => '' }));
@@ -389,7 +375,7 @@ test('handler: every RSS feed failing publishes a no-articles failure marker and
   const idx = objects.get('stories/index.json');
   assert.equal(idx.status, 'failed');
   assert.equal(idx.degraded, true);
-  assert.equal(idx.updated_at, '2026-10-31T08:00:00Z'); // last good timestamp kept
+  assert.equal(idx.updated_at, '2026-10-31T08:00:00Z');
   assert.deepEqual(idx.stories.map((s) => s.title), ['Last good']);
   assert.ok(writes.every((k) => !k.startsWith('corpus/') && !k.startsWith('stories/state/')));
 });

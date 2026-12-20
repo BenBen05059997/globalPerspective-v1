@@ -28,8 +28,6 @@ import FedIntoList, { FedIntoToggle } from '@/features/threads/components/FedInt
 import SharedActorsList from '@/features/threads/components/SharedActorsList';
 import { buildChapters, shortDate } from '@/features/threads/lib/storyMode';
 import { buildThreads, daysWithNews } from '@/features/threads/lib/storyGroups';
-// CompactTimeline's classes (.compact-timeline*, .story-card-chevron, .story-entry-*) live in
-// WeeklyPage.css: imported here so a cold/direct load of a thread URL styles the Timeline tab.
 import '@/features/threads/WeeklyPage.css';
 import '@/features/threads/ThreadPage.css';
 import { safeWhy, safeTriggerEvent } from '@/shared/lib/driftNote.js';
@@ -58,7 +56,6 @@ function humanizeThreadId(id) {
     .join(' ') || 'Story';
 }
 
-// Living-analysis drift note helpers: tidy the "event [n]" artifact + format the date.
 const DRIFT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 function driftDay(s) {
   const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -68,8 +65,6 @@ function driftClean(s) {
   return String(s || '').replace(/\bevent\s*\[\d+\]/gi, 'the cited event').replace(/\s*\[\d+\]/g, '').trim();
 }
 
-// Collapsible block for the Arc-Intelligence rail (progressive disclosure — the synthesis
-// column was a wall of text; secondary sections now collapse). Self-contained state.
 function RailBlock({ label, defaultOpen = false, children }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
@@ -84,9 +79,6 @@ function RailBlock({ label, defaultOpen = false, children }) {
   );
 }
 
-// Overview-tab section: a labeled, collapsible band in the center reading column.
-// The synthesis (story arc, trajectory, root cause, watch) moved here out of the
-// right rail so the page reads as one column of short sections instead of a wall.
 function OverviewSection({ label, count, unit, defaultOpen = false, children }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
@@ -102,8 +94,6 @@ function OverviewSection({ label, count, unit, defaultOpen = false, children }) 
   );
 }
 
-// Long analysis paragraph, clamped to a few lines with an inline Read-more toggle —
-// so an open section previews rather than dumping 2-3 paragraphs at once.
 function ClampText({ text, threshold = 360 }) {
   const [expanded, setExpanded] = useState(false);
   const long = (text || '').length > threshold;
@@ -119,7 +109,6 @@ function ClampText({ text, threshold = 360 }) {
   );
 }
 
-// One row of the left rail's related-story lists (same category, same region).
 function relatedRow(t) {
   return (
     <EntityLink kind="story" key={t.threadId} id={t.threadId} topic={{ title: t.title, category: t.category, regions: t.regions ? [...t.regions] : undefined }} className="tp-related">
@@ -139,25 +128,15 @@ function formatDateRange(from, to) {
   return `${a} — ${formatDateLabel(to)}`;
 }
 
-
 export default function ThreadPage() {
   const { threadId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const fromCountry = searchParams.get('from') === 'country' ? searchParams.get('country') : null;
-  // Source of truth: durable by-ID timeline (90-day server-side reconstruction),
-  // so deep-links resolve long after a story's articles age out of the 30-day
-  // rolling archive. The weekly archive (below) is used only for the
-  // related-threads sidebar — it's a best-effort enhancement, not load-bearing.
   const { entries: narrativeEntries, title: viewTitle, stamp, loading: threadLoading, error: threadError, refetch: refetchThread } = useNarrativeThread(threadId);
   const { dayMap, titles, sortedDates } = useWeeklyArchive();
-  // The URL is the state: `?tab=` opens Read in full on that tab (unknown values, an old ?tab=economy link
-  // included, decision 0049, land on Overview); no `tab` is story mode. Following the URL on every change means
-  // another story's link, Back and Forward all work, and Read in full and tab changes show in the address.
   const requestedTab = searchParams.get('tab');
   const allowedTabs = ['overview', 'timeline', 'actors', 'sources'];
   const contentTab = allowedTabs.includes(requestedTab) ? requestedTab : 'overview';
-  // Story mode is the default story page, on desktop and phone alike (PhoneStoryMode on the phone).
-  // "Read in full" is the alternate, long accessible page (same component on both breakpoints).
   const isPhone = useIsPhone();
   const readFull = requestedTab != null;
   const showStoryMode = !readFull;
@@ -167,9 +146,6 @@ export default function ThreadPage() {
     return next;
   });
 
-  // The title is the record's: the story view's `title`. Only when the story has no view (the entries came from the action) it is
-  // the list's: this story's row from the weekly archive through buildThreads (record titles, else its action-path fallback).
-  // With neither, the heading is the humanised id (displayTitle below), as for a story with no entries.
   const weeklyTitle = useMemo(
     () => (viewTitle || !dayMap || !sortedDates ? null : buildThreads(dayMap, sortedDates, Date.now(), titles).threads.find((t) => t.threadId === threadId)?.latestTitle) || null,
     [viewTitle, dayMap, titles, sortedDates, threadId],
@@ -177,7 +153,6 @@ export default function ThreadPage() {
 
   const thread = useMemo(() => {
     if (!narrativeEntries || !narrativeEntries.length) return null;
-    // Newest-first, matching the prior archive-derived ordering (entries[0] = latest).
     const entries = [...narrativeEntries].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     const allRegions = new Set();
     for (const entry of entries) for (const r of (entry.regions || [])) allRegions.add(r);
@@ -200,7 +175,6 @@ export default function ThreadPage() {
   const { analysis, loading: analysisLoading, error: analysisError, refetch: refetchAnalysis } = useStoryAnalysis(threadId);
   const category = thread?.entries[0]?.category?.toLowerCase();
 
-  // Related threads: same category + same region
   const relatedThreads = useMemo(() => {
     if (!dayMap || !thread) return { sameCategory: [], sameRegion: [] };
     const threadMap = {};
@@ -236,27 +210,19 @@ export default function ThreadPage() {
   const sourceRollup = thread?.sourceRollup || [];
   const sourceCounts = rollupCounts(sourceRollup);
 
-  // Living forecast. Fetch the thread's newest v1 prediction snapshot (across all its
-  // topic entries). Hook is unconditional (before early returns); honest-empty when no v1 forecast.
-  // A story with no entries on record (once the read has answered) asks for its forecast whole: it has no topics to name.
   const forecastTopicIds = useMemo(
     () => (thread || threadLoading ? [...new Set((thread?.entries || []).map(e => e.topicId).filter(Boolean))] : null),
     [thread, threadLoading]
   );
   const { snapshot: forecast, loading: forecastLoading } = useThreadForecast(forecastTopicIds, threadId);
   const hasForecast = !!(forecast && forecast.scenarios?.length);
-  // A merged story's page shows the survivor's record (`stamp.id`): its links and its theme board count for this story too.
   const aliasId = stamp?.id && stamp.id !== threadId ? stamp.id : null;
   const { themes } = useThemes();
   const board = useMemo(() => boardOfStory(themes, [threadId, aliasId]), [themes, threadId, aliasId]);
 
-  // The same news-based links story mode's FED INTO slide
-  // uses, read here too so the Read-in-full page can show "Show linked news" on the Timeline and
-  // the "Feeds into" / "Fed by" rows under
-  // Why. Hook is unconditional and tolerates thread/regions being undefined pre-load.
   const storyLinks = useStoryLinks(threadId, thread?.regions);
   const { fedInto: fedIntoRaw, fedFrom: fedFromRaw, shared: sharedRaw = [], hiddenOlder = 0, provenance = null, loading: fedLoading, note: linkNote } = storyLinks;
-  const linkStory = useMemo(() => ({ id: threadId, category: category || null }), [threadId, category]); // the link sign's "this story"
+  const linkStory = useMemo(() => ({ id: threadId, category: category || null }), [threadId, category]);
   const fedInto = fedLoading ? [] : fedIntoRaw;
   const fedFrom = fedLoading ? [] : fedFromRaw;
   const sharedActors = fedLoading ? [] : sharedRaw;
@@ -270,11 +236,8 @@ export default function ThreadPage() {
   );
 
   const displayTitle = thread?.latestTitle || humanizeThreadId(threadId);
-  // SPEC §6b: the stamped name, when there is one, names the page (title, crumbs, share and briefing text); the headline stays the
-  // newest step. No name: the headline, as before.
   const name = storyName(stamp?.name, displayTitle);
   const headTitle = name || displayTitle;
-  // The tab never shows the words of the address: until the record gives a title or a name, it is the site's title.
   const titleKnown = !!(thread?.latestTitle || stamp?.name);
   useEffect(() => {
     document.title = titleKnown ? `${headTitle} — Story | Global Perspectives` : SITE_TITLE;
@@ -283,11 +246,7 @@ export default function ThreadPage() {
   if (threadLoading) return <BootLoader variant="inline" label="Loading story" text="Loading story" />;
 
   if (!thread) {
-    // Beyond the 90-day durable window the timeline can't be rebuilt. Wait for the
-    // analysis record before deciding, so we never flash a dead-end
-    // while that by-ID fetch is still in flight.
     if (analysisLoading || forecastLoading) return <BootLoader variant="inline" label="Loading analysis" text="Loading analysis" />;
-    // A failed read is not "not found" and not "aged out": say it could not be loaded (the failure is already reported).
     if (threadError || analysisError) {
       return (
         <div className="tp-page tp-notfound">
@@ -298,9 +257,6 @@ export default function ThreadPage() {
         </div>
       );
     }
-    // We may still hold the analysis record (keyed by the same threadId).
-    // Show a focused fallback instead of a dead end.
-    // A story with a forecast but no news entries shows that forecast, labelled as such: nothing is invented (no title, no entries).
     if (analysis || hasForecast) {
       const fallbackTitle = humanizeThreadId(threadId);
       return (
@@ -348,7 +304,6 @@ export default function ThreadPage() {
     ? thread.entries.find(e => e.topicId === analysis.inflectionTopicId)
     : null;
 
-  // Status strip
   const statusStats = [
     analysis?.riskScore != null && { value: tierLabel(tierFromScore(analysis.riskScore)), unit: 'risk' },
     { value: thread.entries.length, unit: 'steps' },
@@ -360,7 +315,6 @@ export default function ThreadPage() {
     ? `⚑ INFLECTION · ${formatDateLabel(inflectionEntry.date).toUpperCase()}`
     : null;
 
-  // Left rail
   const leftRail = (
     <div className="tp-left">
       <div className="tp-left-crumbs">
@@ -387,14 +341,8 @@ export default function ThreadPage() {
     </div>
   );
 
-  // Right rail — a THIN "Live Signals" strip. It carries only the time-sensitive,
-  // dynamic bits (forecast, what-changed drift note, live web evidence). The static
-  // synthesis (story arc / trajectory / root cause / watch) now lives in the center
-  // "Overview" tab, so the page reads as one column instead of two competing walls.
   const hasDrift = !!safeWhy(analysis?.driftNote);
   const hasGrounding = analysis?.groundingSources?.length > 0;
-  // Scoring-v2 per-axis risk breakdown (renders only for v2 records, else null) —
-  // include it in the rail gate so it survives the thin-rail redesign.
   const hasScorecard = !!analysis && deriveHeadline(analysis).axes.length > 0;
   const hasSignalRail = hasForecast || hasDrift || hasGrounding || hasScorecard;
   const rightRail = hasSignalRail && (
@@ -434,13 +382,10 @@ export default function ThreadPage() {
     </div>
   );
 
-  // The Overview tab holds the synthesis (moved out of the rail). It exists only
-  // once we actually have narrative analysis to show.
   const hasOverview = !!(analysis && (
     analysis.storyArc || analysis.trajectory || rootCauseSteps(analysis.rootCauseChain).length || analysis.watchQuestions?.length
   ));
 
-  // Content tabs: Overview | Timeline | Actors | Sources
   const contentTabs = [
     hasOverview && { key: 'overview', label: 'Overview' },
     { key: 'timeline', label: 'Timeline', count: thread.entries.length },
@@ -448,12 +393,8 @@ export default function ThreadPage() {
     sourceRollup.length > 0 && { key: 'sources', label: 'Sources', count: sourceRollup.length },
   ].filter(Boolean);
 
-  // Effective tab, derived (not reset via effects — no race with async fetches).
-  // A deep-linked tab shows the first available tab until its data arrives, switches
-  // over when it does, and stays put if it never materializes.
   const activeTab = contentTabs.some(t => t.key === contentTab) ? contentTab : (contentTabs[0]?.key || 'timeline');
 
-  // The share row (Show on map, share, Copy briefing, save). On a phone's story view it moves down, under the story facts (SPEC §4 phone 9).
   const topbarActions = (
     <div className="tp-topbar-right">
       <Link to={mapHref({ story: threadId })} className="tp-analyze-link gp-hit" title="Show this story on the map">
@@ -462,9 +403,6 @@ export default function ThreadPage() {
       <ShareButtons threadId={thread.threadId} title={headTitle} preview={{ t: headTitle, n: thread.articleCount, d: thread.dayCount, r: thread.regions, c: category }} />
       <CopyBriefing getText={() => formatThreadBriefing(thread, analysis, name)} />
       <SaveButton itemType="thread" itemId={threadId} metadata={{ title: headTitle, category }} />
-      {/* Story mode has its own "Read in full" entry in its header — this is
-          only the way BACK, shown once we're actually on the full page, so there is never
-          more than one "Read in full"-ish control on screen at once. */}
       {readFull && (
         <Button compact onClick={() => setTab(null)}>← Story mode</Button>
       )}
@@ -473,7 +411,6 @@ export default function ThreadPage() {
   return (
     <div className={`tp-page${showStoryMode ? ' tp-page-story' : ''}`}>
 
-      {/* Topbar */}
       <div className="tp-topbar">
         <Link to={ROUTE.map} className="gp-hit">Home</Link>
         <span className="tp-topbar-sep">/</span>
@@ -531,7 +468,6 @@ export default function ThreadPage() {
         left={leftRail}
         right={rightRail}
       >
-        {/* Thread header */}
         <div className="tp-hd">
           <div className="tp-hd-kicker">
             <CategoryTag category={category} />
@@ -544,9 +480,6 @@ export default function ThreadPage() {
               {analysis.storyArc.split(/[.!?]/)[0].trim()}.
             </p>
           )}
-          {/* Meta line carries only what the stat cards below DON'T (timeframe,
-              category, countries). Risk + sentiment live in the stat cards — not
-              repeated here. */}
           <div className="tp-hd-meta">
             <span>{formatDateRange(thread.dateRange.from, thread.dateRange.to)}</span>
             {category && <span>Category <b>{thread.entries[0]?.category}</b></span>}
@@ -563,7 +496,6 @@ export default function ThreadPage() {
           </div>
         </div>
 
-        {/* Stats row */}
         <div className="tp-stats">
           <div className="tp-stat">
             <div className="tp-stat-k">How serious</div>
@@ -591,11 +523,9 @@ export default function ThreadPage() {
           </div>
         </div>
 
-        {/* Content tabs */}
         <Tabs idBase="tp" label="Story evidence views" tabs={contentTabs} active={activeTab} onChange={setTab} className="tp-views" />
         <div className="tp-tabpanel" {...tabPanelProps('tp', activeTab)}>
 
-        {/* Overview tab — the synthesis, as short collapsible sections in reading order */}
         {activeTab === 'overview' && hasOverview && (
           <div className="tp-overview">
             <AsOf generatedAt={analysis.generatedAt} source="story analysis" className="tp-ov-asof" />
@@ -619,8 +549,6 @@ export default function ThreadPage() {
                 ))}
               </OverviewSection>
             )}
-            {/* "Why" = the cause chain above, then the news this story feeds into / is fed by;
-                in from; each list shows only when it has links. */}
             {fedInto.length > 0 && (
               <OverviewSection label="Feeds into" count={distinctTargets(fedInto)} unit="stories">
                 <p className="tp-ov-text tp-ov-text--note">
@@ -639,7 +567,6 @@ export default function ThreadPage() {
                 <SharedActorsList rows={sharedActors} />
               </OverviewSection>
             )}
-            {/* Provenance + the 30-day rule's count: only when there is something real to say. */}
             {!fedLoading && provenance && (fedInto.length > 0 || fedFrom.length > 0 || sharedActors.length > 0) && (
               <p className="tp-ov-prov" data-testid="why-provenance">
                 From analyses of {provenance.countries.join(' · ')}, as of {shortDate(provenance.asOf)}.
@@ -663,7 +590,6 @@ export default function ThreadPage() {
           </div>
         )}
 
-        {/* Timeline tab */}
         {activeTab === 'timeline' && (
           analysis && thread.dayCount > 1 ? (
             <CompactTimeline
@@ -697,9 +623,6 @@ export default function ThreadPage() {
             </div>
           ) : null
         )}
-        {/* "Show linked news": the story's own chapters (same buildChapters grouping story mode's
-            CH1-CH4 slides use), each with a toggle for the links this story feeds into / from;
-            hidden entirely when there are none. */}
         {activeTab === 'timeline' && chapters.length > 0 && (fedInto.length > 0 || fedFrom.length > 0) && (
           <div className="tp-chapters-web">
             <SectionHeader as="h3" label="Chapters" />
@@ -713,7 +636,6 @@ export default function ThreadPage() {
           </div>
         )}
 
-        {/* Actors tab */}
         {activeTab === 'actors' && analysis?.keyActors?.length > 0 && (
           <div className="tp-actors-list">
             {analysis.keyActors.map((a, i) => (
@@ -732,7 +654,6 @@ export default function ThreadPage() {
           </div>
         )}
 
-        {/* Sources tab */}
         {activeTab === 'sources' && (
           <div className="tp-sources-list">
             <div className="tp-sources-hd">

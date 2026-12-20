@@ -1,14 +1,9 @@
-// HudCountryRiskFeed — the COUNTRY RISK layer's accessible twin (R4b): the ranked country list the
-// map's polygons draw from, keyboard-reachable, StoryPeek on every row. Rows are the shared
-// StoryRow (stripe = the worst axis's crisis hue, neutral TierChip with the score), like the
-// intel feed, so the two layers' feeds read as one system, not two designs.
 import { riskPeekData } from '@/shared/map/countryRiskLayer.js';
 import StoryRow from '@/shared/ui/StoryRow.jsx';
 import SectionHeader from '@/shared/ui/SectionHeader.jsx';
 import BootLoader from '@/shared/ui/boot/BootLoader.jsx';
 import AsOf from '@/shared/ui/AsOf.jsx';
 
-// The newest briefing drawn: the layer is as fresh as that (each older row says "older").
 function newestBriefing(drawn) {
   return drawn.reduce((best, c) => (c.generatedAt && (!best || c.generatedAt > best) ? c.generatedAt : best), null);
 }

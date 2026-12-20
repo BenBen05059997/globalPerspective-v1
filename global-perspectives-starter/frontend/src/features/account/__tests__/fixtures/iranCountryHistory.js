@@ -1,9 +1,3 @@
-// Trimmed from a real, read-only `country_history` response for Iran (proxy,
-// 2026-09-26, anonymous request — hence driftNotesGated: true / only 1 of 18 notes
-// returned). Dates, scores, headlines and the driftNote's text are all real; only the
-// snapshot list is trimmed to the window around the one note kept (2026-08-15 .. 2026-08-20).
-// Used to render-test the Desk against realistic data instead of invented fixtures
-// (CLAUDE.md: never invent facts/dates).
 export const IRAN_COUNTRY_HISTORY = {
   success: true,
   countryName: 'Iran',

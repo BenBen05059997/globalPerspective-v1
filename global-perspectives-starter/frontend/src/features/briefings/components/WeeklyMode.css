@@ -1,6 +1,3 @@
-/* /briefings weekly mode — the Weekly Signals Brief as a scannable digest. Cards are the shared
-   Card, the risk level is a TierChip, section labels are SectionHeader; tokens only. */
-
 .wb-page {
   display: flex;
   justify-content: center;
@@ -41,7 +38,6 @@
 .wb-status { color: var(--text-muted); font-size: var(--text-md); }
 .wb-empty { padding: var(--space-8) 0; }
 
-/* KPI row */
 .wb-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-3); margin-bottom: var(--space-8); }
 .wb-kpi-n { font-family: var(--mono); font-size: var(--text-2xl); font-weight: var(--weight-semibold); line-height: 1; color: var(--text-head); }
 .wb-kpi-n--chip { display: flex; align-items: center; min-height: 22px; }
@@ -49,7 +45,6 @@
 
 .wb-sec-watch { margin-top: var(--space-8); }
 
-/* Signal card */
 .wb-sig { margin-bottom: var(--space-3); }
 .wb-sig-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
 .wb-sig-lede { font-family: var(--serif); font-size: var(--text-xl); font-weight: var(--weight-semibold); line-height: var(--leading-tight); color: var(--text-head); }
@@ -70,13 +65,11 @@
 .wb-rel { color: var(--text-body); }
 .wb-src-label { opacity: 0.7; }
 
-/* Signal → thread arc linkage (trust-loop): make the lede a quiet link, add an explicit arc CTA. */
 .wb-sig-lede-link { color: inherit; text-decoration: none; cursor: pointer; }
 .wb-sig-lede-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .wb-sig-arc { font-weight: var(--weight-semibold); text-decoration: none; color: var(--accent); }
 .wb-sig-arc:hover { text-decoration: underline; }
 
-/* What to watch */
 .wb-watch { padding: var(--space-1) var(--space-5); }
 .wb-w-row { padding: var(--space-3) 0; border-bottom: 1px solid var(--hairline); }
 .wb-w-row:last-child { border-bottom: none; }

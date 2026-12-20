@@ -11,7 +11,7 @@ function snap(dateKey, score, dims = null) {
 }
 
 describe('computeCountryDirection', () => {
-  const now = Date.UTC(2026, 8, 27); // 2026-09-27
+  const now = Date.UTC(2026, 8, 27);
 
   it('hides when the latest reading is older than 30 days', () => {
     const snaps = [snap(iso(40, now), 80), snap(iso(35, now), 82), snap(iso(31, now), 85)];
@@ -24,7 +24,6 @@ describe('computeCountryDirection', () => {
   });
 
   it('says not enough readings when there is no reading 4-10 days before the latest', () => {
-    // only same-week and 20-day-old readings: nothing near 7 days earlier
     const snaps = [snap(iso(20, now), 50), snap(iso(2, now), 50), snap(iso(0, now), 50)];
     const d = computeCountryDirection(snaps, now);
     expect(d.state).toBe('not_enough');
@@ -47,7 +46,7 @@ describe('computeCountryDirection', () => {
     expect(d.state).toBe('arrow');
     expect(d.arrow).toBe('up');
     expect(d.delta).toBe(16);
-    expect(d.priorAsOf).toBe(iso(7, now));   // not the 14-day-old one
+    expect(d.priorAsOf).toBe(iso(7, now));
     expect(directionLabel(d)).toBe('worse');
   });
 
@@ -64,7 +63,7 @@ describe('computeCountryDirection', () => {
       expect(d.state).toBe('unchanged');
       expect(d.arrow).toBeNull();
     }
-    expect(computeCountryDirection([snap(iso(7, now), 30), snap(iso(0, now), 45)], now).state).toBe('arrow'); // exactly 15
+    expect(computeCountryDirection([snap(iso(7, now), 30), snap(iso(0, now), 45)], now).state).toBe('arrow');
   });
 
   it('accepts a prior reading 4-10 days back, picks the one nearest 7, rejects 3 and 11', () => {
@@ -84,7 +83,7 @@ describe('computeCountryDirection', () => {
 
   it('names an axis only when its own delta is >= 15', () => {
     const dimsPrior = { conflict: 30, political: 40, economic: 20, humanitarian: 10 };
-    const dimsLater = { conflict: 30, political: 60, economic: 20, humanitarian: 10 }; // +20 political
+    const dimsLater = { conflict: 30, political: 60, economic: 20, humanitarian: 10 };
     const d = computeCountryDirection([snap(iso(7, now), null, dimsPrior), snap(iso(0, now), null, dimsLater)], now);
     expect(d.state).toBe('arrow');
     expect(d.axis?.key).toBe('political');

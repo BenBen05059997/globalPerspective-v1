@@ -1,5 +1,3 @@
-// The /briefings editions strip (daily marks and the pause), the weekly edition step links, and the
-// failed-request panel. Marks and wording come from real dates only; a gap is explained, never hidden.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -17,7 +15,6 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); });
 
-// newest first, as the hook hands them over
 const marks = [
   { dateKey: '2026-10-30', status: 'exists', current: true },
   { dateKey: '2026-10-29', status: 'none', current: false },

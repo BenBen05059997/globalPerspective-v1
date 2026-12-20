@@ -1,41 +1,17 @@
 #!/usr/bin/env node
 'use strict';
 
-/**
- * severity_agreement.js — Phase 3 severity-benchmark agreement baseline.
- * Spec: ONE_TRUTH_EXECUTION_PLAN.md Phase 3 Step 3.3 (deleted 2026-10-19; git history keeps it).
- *
- * Reads ONLY quality/severity_gold_set.json (or a path given as the first positional arg, for
- * the toy-example self-check). No live DDB reads — the frozen model_dimensions vs. the
- * operator-filled gold labels is the entire comparison.
- *
- * Refuses to run (and prints a count of incomplete labels) if the gold set is not fully labeled.
- *
- * Computes, per axis and overall:
- *   - exact-band agreement %
- *   - within-one-band agreement %
- *   - worst-axis-match % (does the model's and operator's worst axis agree)
- *   - per-axis n (non-null gold labels)
- *
- * Usage:
- *   node quality/severity_agreement.js                       # real gold set, writes report
- *   node quality/severity_agreement.js path/to/toy.json       # toy/self-test file, writes report there too
- */
-
 const fs = require('fs');
 const path = require('path');
-// the axes and the 25/50/75 bands are the generators' (riskDimensions: AXES, tierFromScore); the grader reads the same ones
 const { AXES, tierFromScore: band } = require('../backend/shared/src/riskDimensions');
 
 let inputPath = path.join('quality', 'severity_gold_set.json');
 let rubricVersion = 'v1 (pre-Phase-4 prompt)';
 
-// Parse positional argument (if it doesn't look like a flag)
 if (process.argv[2] && !process.argv[2].startsWith('--')) {
   inputPath = process.argv[2];
 }
 
-// Parse named arguments
 const rubricVersionIdx = process.argv.indexOf('--rubric-version');
 if (rubricVersionIdx !== -1 && rubricVersionIdx + 1 < process.argv.length) {
   rubricVersion = process.argv[rubricVersionIdx + 1];
@@ -49,7 +25,6 @@ function bandDistance(a, b) {
 }
 
 function worstAxis(scores) {
-  // scores: {conflict, political, economic, humanitarian} -> {axis, score} | null
   let best = null;
   for (const axis of AXES) {
     const s = scores[axis];
@@ -72,11 +47,6 @@ function main() {
     process.exit(1);
   }
 
-  // ── completeness guard ────────────────────────────────────────────────────
-  // A gold label is "considered" if it's either a finite number or explicit null (JSON null).
-  // It's "unconsidered" only if the key is missing entirely, which shouldn't happen given
-  // pick_severity_sample.js always initializes gold to {axis: null, ...} — but check anyway in
-  // case a record's gold object was replaced with something partial by hand-editing.
   let incomplete = 0;
   const incompleteIds = [];
   for (const r of records) {
@@ -91,9 +61,6 @@ function main() {
     }
   }
 
-  // Additionally: if EVERY gold value across the whole file is still null, the operator almost
-  // certainly hasn't started labeling — refuse in that case too, even though structurally each
-  // gold object has all 4 keys present (as pick_severity_sample.js writes them).
   const anyNonNullGold = records.some(r => AXES.some(a => (r.gold || {})[a] != null));
   if (!anyNonNullGold) {
     console.error(`Refusing to compute agreement: 0 of ${records.length} records have any non-null gold label. ` +
@@ -108,7 +75,6 @@ function main() {
     process.exit(1);
   }
 
-  // ── agreement computation ───────────────────────────────────────────────────
   const perAxis = {};
   for (const axis of AXES) perAxis[axis] = { n: 0, exact: 0, withinOne: 0 };
 
@@ -122,7 +88,7 @@ function main() {
     for (const axis of AXES) {
       const g = gold[axis];
       const m = typeof model[axis] === 'number' ? model[axis] : null;
-      if (g == null || m == null) continue; // n counts only pairs where BOTH sides are non-null
+      if (g == null || m == null) continue;
       const gb = band(g);
       const mb = band(m);
       perAxis[axis].n++;
@@ -131,7 +97,6 @@ function main() {
       if (d != null && d <= 1) perAxis[axis].withinOne++;
     }
 
-    // worst-axis-match: only meaningful when both sides have at least one non-null axis
     const goldScores = {};
     const modelScores = {};
     for (const axis of AXES) {
@@ -146,7 +111,6 @@ function main() {
     }
   }
 
-  // overall (pooled across axes)
   let overallN = 0, overallExact = 0, overallWithinOne = 0;
   for (const axis of AXES) {
     overallN += perAxis[axis].n;
@@ -156,14 +120,12 @@ function main() {
 
   const fmtPct = (num, den) => (den === 0 ? 'n/a' : `${((num / den) * 100).toFixed(1)}%`);
 
-  // ── stamping metadata ────────────────────────────────────────────────────────
   const modelIds = [...new Set(records.map(r => r.model).filter(Boolean))].sort();
   const generatedAts = records.map(r => r.generatedAt).filter(Boolean).sort();
   const genRange = generatedAts.length
     ? `${generatedAts[0]} .. ${generatedAts[generatedAts.length - 1]}`
     : 'unknown';
 
-  // ── console summary ───────────────────────────────────────────────────────
   console.log(`Gold set: ${inputPath} (${records.length} records)`);
   console.log(`Model id(s): ${modelIds.join(', ') || 'unknown'}`);
   console.log(`generatedAt range: ${genRange}`);
@@ -177,7 +139,6 @@ function main() {
   console.log(`Overall (pooled): n=${overallN}  exact=${fmtPct(overallExact, overallN)}  within-one=${fmtPct(overallWithinOne, overallN)}`);
   console.log(`Worst-axis match: n=${worstMatchN}  match=${fmtPct(worstMatchHits, worstMatchN)}`);
 
-  // ── markdown report ────────────────────────────────────────────────────────
   const today = new Date().toISOString().slice(0, 10);
   const reportPath = path.join('quality', 'calibration', `severity-${today}.md`);
 

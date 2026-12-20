@@ -2,14 +2,9 @@ import { deriveHeadline, AXES, AXIS_LABELS, tierLabel } from '@/shared/lib/riskT
 import { riskScoreToVar } from '@/shared/styles/tokens';
 import '@/shared/ui/risk/RiskScorecard.css';
 
-// Scoring-model-v2 scorecard. Renders a
-// country/thread record's dimension breakdown: a worst-axis headline + one bar
-// per axis + the per-axis grounding ("why"), so risk explains itself rather than
-// hiding behind one number. Renders NOTHING for scalar-only (pre-v2) records —
-// the surrounding page still shows the derived tier/score elsewhere.
 export default function RiskScorecard({ record, title = 'Risk profile' }) {
   const h = deriveHeadline(record);
-  if (!h.axes.length) return null; // no dimensions vector → nothing to break down
+  if (!h.axes.length) return null;
 
   const byAxis = Object.fromEntries(h.axes.map((a) => [a.axis, a]));
 

@@ -1,7 +1,3 @@
-// DeskFollowing and DeskSinceLastVisit rendered directly (the DeskPanel tests cover them only as
-// part of the whole desk): member gate, empty states, the chip/row content that traces back to the
-// data passed in, links, and the "last visit" stamp that is written only after rows were shown.
-// Country data below is test input, not claims about any real country.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -30,7 +26,6 @@ describe('DeskFollowing', () => {
     const countryResults = [
       {
         country: 'Iran',
-        // out of order on purpose: the chip must use the newest dateKey, not the last array entry
         snapshots: [
           { dateKey: '2026-08-17', riskScore: 80 },
           { dateKey: '2026-08-15', riskScore: 30 },
@@ -46,7 +41,6 @@ describe('DeskFollowing', () => {
     const japan = screen.getByRole('link', { name: /Japan/ });
     expect(japan).toHaveTextContent('🔔 Japan · risk 12 · low');
     expect(japan).toHaveAttribute('href', '/weekly/country/Japan');
-    // the controls are links: clicking one must not throw or remove anything
     fireEvent.click(iran);
     fireEvent.click(japan);
     expect(screen.getAllByRole('link')).toHaveLength(2);
@@ -85,8 +79,6 @@ describe('DeskSinceLastVisit', () => {
   };
   const NOTE_OLD = { asOf: '2026-08-01', changeScore: { from: 10, to: 20 }, whyChanged: 'Stored explanation for the older note.' };
 
-  // Pin "today" two days after the newer note so the "no new changes since ..." staleness line
-  // (7+ days old) does not depend on the real clock. Only Date is faked: timers stay real.
   beforeEach(() => {
     window.localStorage.clear();
     vi.useFakeTimers({ toFake: ['Date'] });

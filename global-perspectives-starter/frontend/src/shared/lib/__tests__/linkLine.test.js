@@ -33,10 +33,10 @@ describe('pickLinkLine', () => {
     expect(pickLinkLine(['a'], [view({ confirmedLinks: c, judgedLinks: [judged({ to: 'c', confidence: 'weak' })] })])).toBeNull();
   });
   it('reads both records of an alias: links on the alias target count for the story, and a link to its own alias is no link', () => {
-    const own = view({ judgedLinks: [judged({ to: 'T' })] }); // the story to its own alias target
+    const own = view({ judgedLinks: [judged({ to: 'T' })] });
     const own2 = view({ judgedLinks: [judged({ to: 'egypt', otherTitle: 'Egypt' })] });
     const target = view({ threadId: 'T', confirmedLinks: [{ otherThreadId: 'egypt', direction: 'driven_by', week: '2026-W44', mechanism: 'm', cites: [] }], judgedLinks: [] });
-    expect(pickLinkLine(['a', 'T'], [own2, target])).toEqual({ dir: 'feeds', otherId: 'egypt', title: 'Egypt', strength: 'medium', confirmed: true, places: NONE }); // judged on one record, confirmed on the other
+    expect(pickLinkLine(['a', 'T'], [own2, target])).toEqual({ dir: 'feeds', otherId: 'egypt', title: 'Egypt', strength: 'medium', confirmed: true, places: NONE });
     expect(pickLinkLine(['a', 'T'], [own])).toBeNull();
   });
 });

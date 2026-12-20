@@ -1,7 +1,5 @@
 'use strict';
 
-// The money panel (monitoring/ops.json, private). AI-model spend (`models`, every provider) is an ESTIMATE from the [usage] log lines priced with prices.json;
-// AWS is Cost Explorer's own daily figure. Facts only: a source that failed keeps the earlier days and says why in `errors`.
 const { CONFIG } = require('./config');
 const { lastDays, dayOf, isoWeek } = require('./days');
 const { usageUsd, round } = require('./pricing');
@@ -10,10 +8,6 @@ const { buildQuality } = require('./quality');
 
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 
-/**
- * usageRows: [{ hourIso, fn, step, model, calls, promptTokens, completionTokens, cacheHitTokens }] from the Logs Insights query.
- * Returns the per-day lines for the days in `window`: { [day]: { lines:[{fn,step,model,calls,promptTokens,completionTokens,cacheHitTokens,usd}] } }.
- */
 function usageDays(usageRows, prices, window) {
   const days = Object.fromEntries(window.map((d) => [d, new Map()]));
   for (const r of usageRows) {
@@ -34,7 +28,6 @@ function usageDays(usageRows, prices, window) {
 
 const linesUsd = (lines) => round(sum(lines.map((l) => l.usd || 0)), 4);
 
-/** Spend of the lines that match a unit (fn list and step list; null = any). */
 function matchUsd(lines, fn, steps) {
   return round(sum(lines.filter((l) => (!fn || fn.includes(l.fn)) && (!steps || steps.includes(l.step))).map((l) => l.usd || 0)), 6);
 }
@@ -78,26 +71,16 @@ function monthToDate(days, today) {
   return inMonth.length ? { month, from: inMonth[0].date, days: inMonth.length, usd: round(sum(inMonth.map((d) => d.usd || 0)), 4) } : { month, from: null, days: 0, usd: null };
 }
 
-/**
- * Build ops.json.
- *   usage: { rows, error }       Logs Insights result (rows null when the query failed)
- *   cost:  { rows, error, pulledAt } | null   Cost Explorer pull, null when not pulled this run (the earlier AWS days stay)
- *   readers: the daily pull from readers.pullReaders, null when not due this run (the earlier readers section stays)
- *   quality: the daily pull from quality.pullQuality, null when not due this run (the earlier quality section stays; null when never built)
- *   raw:   per-day facts from buildHealth (run counts, country notes, daily brief)
- */
 function buildOps({ usage, cost, readers: readersPull, quality: qualityPull = null, raw, prices, prev, now }) {
   const window = lastDays(now, CONFIG.days);
   const today = window[window.length - 1];
   const keep = CONFIG.retainOpsDays;
   const p = prev || {};
 
-  // `deepseek` was this section's name until 2026-11-27: only the first run after the rename reads it; delete this fallback after that run.
   let modelDays = (p.models || p.deepseek || {}).days || [];
   let unitDays = (p.unitCosts && p.unitCosts.days) || [];
   if (usage.rows) {
     const perDay = usageDays(usage.rows, prices, window);
-    // No usage line at all for a day means no data (log retention, or an outage), not a free day.
     modelDays = mergeDays(modelDays, window.map((d) => ({ date: d, usd: perDay[d].length ? linesUsd(perDay[d]) : null, lines: perDay[d] })), keep);
     unitDays = mergeDays(unitDays, window.map((d) => unitCostsFor(d, perDay[d], raw[d])), keep);
   }
@@ -152,7 +135,6 @@ function buildOps({ usage, cost, readers: readersPull, quality: qualityPull = nu
   };
 }
 
-/** True when the AWS cost pull is due: never pulled, or the last pull was on an earlier UTC day. */
 const awsPullDue = (prev, now) => !(prev && prev.aws && prev.aws.pulledAt) || prev.aws.pulledAt.slice(0, 10) < dayOf(now);
 
 module.exports = { buildOps, usageDays, awsDays, mergeDays, monthToDate, awsPullDue };

@@ -1,6 +1,4 @@
 /* global process */
-// S7 + S8: archive day keys are UTC days, so day maths gives the same answer in every reader's time zone;
-// buildThreads drops re-dated repeats exactly as the story page does.
 import { describe, it, expect, afterAll } from 'vitest';
 import {
   daysSince, dayKeyAgo, buildThreads, dayCounts, deriveBoardStatus, timelineLayout, timelineTicks, filterStandalone, ageDaysOf,
@@ -10,8 +8,6 @@ const ZONES = ['America/Los_Angeles', 'Asia/Tokyo', 'UTC'];
 const ORIGINAL_TZ = process.env.TZ;
 afterAll(() => { if (ORIGINAL_TZ === undefined) delete process.env.TZ; else process.env.TZ = ORIGINAL_TZ; });
 
-// 2026-11-05 05:00Z: 21:00 on Nov 4 in Los Angeles (the key 2026-11-05 already exists), 14:00 in Tokyo.
-// 2026-11-04 18:00Z: 03:00 on Nov 5 in Tokyo (the UTC day is still Nov 4).
 const LA_EVENING = Date.parse('2026-11-05T05:00:00Z');
 const TOKYO_MORNING = Date.parse('2026-11-04T18:00:00Z');
 

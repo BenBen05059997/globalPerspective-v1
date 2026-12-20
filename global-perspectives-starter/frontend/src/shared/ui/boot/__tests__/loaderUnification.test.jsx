@@ -32,7 +32,7 @@ describe('one loader', () => {
     const bar = screen.getByRole('progressbar', { name: 'Loading data' });
     expect(bar).not.toHaveAttribute('aria-valuenow');
     act(() => { window.dispatchEvent(new CustomEvent('gp-loading-start')); window.dispatchEvent(new CustomEvent('gp-loading-end')); });
-    expect(screen.getByRole('progressbar')).toBeInTheDocument(); // one still in flight
+    expect(screen.getByRole('progressbar')).toBeInTheDocument();
   });
   it('nothing imports the retired IntelligenceLoader / LoadingBar', () => {
     for (const f of walk(SRC)) {

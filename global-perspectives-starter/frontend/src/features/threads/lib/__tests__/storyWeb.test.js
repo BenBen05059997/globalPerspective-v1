@@ -1,5 +1,3 @@
-// P7b (2026-10-02): the Stories WEB view's pure logic: merge / dedupe, 30-day hiding and counts,
-// footnote numbers, peak date, top-N, lanes + x positions, list order. Hand-checked fixtures.
 import { describe, it, expect } from 'vitest';
 import {
   mergeWebLinks, webFootnote, peakDate, pickWebNodes, layoutWeb, strongestLinks, nodeLinkWords, webDateLabel,
@@ -7,9 +5,9 @@ import {
 } from '@/features/threads/lib/storyWeb.js';
 
 const NOW = Date.parse('2026-10-02T12:00:00Z');
-const D0 = '2026-10-01T05:00:00Z'; // 1 day: fresh
-const D10 = '2026-09-22T05:00:00Z'; // 10 days: older (amber)
-const D40 = '2026-08-23T05:00:00Z'; // 40 days: hidden
+const D0 = '2026-10-01T05:00:00Z';
+const D10 = '2026-09-22T05:00:00Z';
+const D40 = '2026-08-23T05:00:00Z';
 const L = (from, to, confidence, country, generatedAt, extra = {}) => ({ from, to, confidence, country, generatedAt, lagDays: 3, mechanism: `${country}: ${from} to ${to}`, cited: [], ...extra });
 
 const index = {
@@ -23,9 +21,9 @@ const index = {
     L('A', 'B', 'weak', 'Iran', D0, { cited: [{ title: 'Older cite', date: '2026-09-01' }, { topicId: 'no-title-1' }] }),
     L('A', 'B', 'strong', 'US', D0, { cited: [{ title: 'Newer cite', date: '2026-09-20' }, { title: 'Older cite', date: '2026-09-01' }] }),
     L('B', 'C', 'medium', 'Japan', D10),
-    L('C', 'A', 'medium', 'Venezuela', D40), // hidden: 40 days
-    L('A', 'A', 'strong', 'US', D0), // self link: ignored
-    L('', 'B', 'strong', 'US', D0), // no from: ignored
+    L('C', 'A', 'medium', 'Venezuela', D40),
+    L('A', 'A', 'strong', 'US', D0),
+    L('', 'B', 'strong', 'US', D0),
   ],
 };
 
@@ -36,7 +34,6 @@ describe('mergeWebLinks', () => {
     const ab = m.edges.find((e) => e.key === 'A->B');
     expect(ab.confidence).toBe('strong');
     expect(ab.webs).toHaveLength(2);
-    // each analysis keeps its OWN word (never the max), strongest first
     expect(ab.webs.map((w) => [w.country, w.confidence])).toEqual([['US', 'strong'], ['Iran', 'weak']]);
     expect(m.hiddenLinks).toBe(1);
   });
@@ -56,7 +53,7 @@ describe('mergeWebLinks', () => {
   it('without websUsed the analyses are derived from the link rows (country + generatedAt)', () => {
     const { websUsed, ...rest } = index; // eslint-disable-line no-unused-vars
     const d = mergeWebLinks(rest, NOW);
-    expect(d.analyses.merged).toBe(3); // Iran, US, Japan (Venezuela hidden; US counted once)
+    expect(d.analyses.merged).toBe(3);
     expect(d.analyses.hidden).toBe(1);
   });
   it('same pair, opposite direction = two edges; an empty / missing index merges to nothing', () => {
@@ -92,12 +89,12 @@ describe('peakDate', () => {
 });
 
 const T = {
-  A: thread('A', 'conflict', ['2026-09-01', '2026-09-01', '2026-09-02']), // peak 09-01
+  A: thread('A', 'conflict', ['2026-09-01', '2026-09-01', '2026-09-02']),
   B: thread('B', 'economy', ['2026-09-10']),
   C: thread('C', 'politics', ['2026-09-20', '2026-09-20']),
   D: thread('D', 'technology', ['2026-09-30']),
   E: thread('E', 'conflict', ['2026-09-05']),
-  F: thread('F', null, []), // no archive day: not drawable
+  F: thread('F', null, []),
 };
 const E = (from, to, confidence = 'medium') => ({ key: `${from}->${to}`, from, to, confidence, webs: [{ country: 'X', confidence, generatedAt: D0 }], cited: [], newest: D0 });
 
@@ -105,12 +102,12 @@ describe('pickWebNodes', () => {
   const edges = [E('A', 'B'), E('A', 'C'), E('A', 'D'), E('B', 'C'), E('E', 'A'), E('Z', 'A'), E('F', 'A')];
   it('the N most-linked become nodes (degree = merged edges touching a story); ties -> later peak', () => {
     const r = pickWebNodes({ edges, threadsById: T, limit: 3 });
-    expect(r.nodes.map((n) => [n.id, n.degree])).toEqual([['A', 4], ['C', 2], ['B', 2]]); // A: B, C, D, E (F has no day, Z not in the archive: not counted)
+    expect(r.nodes.map((n) => [n.id, n.degree])).toEqual([['A', 4], ['C', 2], ['B', 2]]);
   });
   it('edges to stories outside the shown set (filtered / not in the archive / no date) are counted as outside, never drawn', () => {
     const r = pickWebNodes({ edges, threadsById: T, limit: 10 });
-    expect(r.outside).toBe(2); // Z->A has no archive thread, F->A has no archive day
-    expect(r.nodes.find((n) => n.id === 'F')).toBeUndefined(); // F has no peak day
+    expect(r.outside).toBe(2);
+    expect(r.nodes.find((n) => n.id === 'F')).toBeUndefined();
     expect(r.edges.every((e) => e.from !== 'F' && e.to !== 'F' && e.from !== 'Z')).toBe(true);
   });
   it('limit cuts the node set and the edges follow; shownDegree counts only drawn edges', () => {
@@ -139,8 +136,8 @@ describe('layoutWeb', () => {
     expect(pos.A.lane).toBe('conflict'); expect(pos.C.lane).toBe('political'); expect(pos.B.lane).toBe('economic'); expect(pos.D.lane).toBe('neutral');
   });
   it('x = peak date on the nodes\' own span: first peak at the left pad, last at the right edge, proportional between', () => {
-    expect(pos.A.x).toBeCloseTo(150); // 09-01 is the earliest peak
-    expect(pos.D.x).toBeCloseTo(940); // 09-30 is the latest
+    expect(pos.A.x).toBeCloseTo(150);
+    expect(pos.D.x).toBeCloseTo(940);
     const frac = (Date.parse('2026-09-10') - Date.parse('2026-09-01')) / (Date.parse('2026-09-30') - Date.parse('2026-09-01'));
     expect(pos.B.x).toBeCloseTo(150 + frac * 790);
   });

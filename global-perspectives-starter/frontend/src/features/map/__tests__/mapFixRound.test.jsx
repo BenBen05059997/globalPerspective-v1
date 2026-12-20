@@ -1,6 +1,3 @@
-// Map fix round (2026-11-03): honest loading/unavailable/gone texts, the detail fetch keyed by the
-// resolved situation, ?layer= followed after mount, ?country=<ISO2>, one freshness stamp, one
-// place per pin (a listed story's fold or Other alerts), and no outlet-count contradiction in the card header.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter, useNavigate } from 'react-router';
@@ -177,7 +174,7 @@ describe('?country=', () => {
 describe('one freshness stamp and one count', () => {
   it('the phone header and the desktop sensor row both say the map file\'s own age', async () => {
     const desktop = await renderAt('/');
-    expect(screen.getByText(/updated 1h ago/)).toBeInTheDocument(); // sensor row: generated_at 05:00, now 06:00
+    expect(screen.getByText(/updated 1h ago/)).toBeInTheDocument();
     desktop.unmount();
     S.isPhone = true;
     vi.resetModules();
@@ -262,7 +259,7 @@ describe('one place per pin: a listed story\'s fold, or "Other alerts on the map
     const cards = within(fold()).getAllByRole('button').filter((b) => b.classList.contains('al-card'));
     expect(cards.map((b) => b.querySelector('.al-title').textContent)).toEqual(['Mexico — tropical cyclone', 'A quiet one']);
     for (const b of [...sub, ...cards]) { expect(b.tabIndex).toBeGreaterThanOrEqual(0); expect(b.tagName).toBe('BUTTON'); }
-    fireEvent.click(sub[1]); // each alert in the fold selects its own pin
+    fireEvent.click(sub[1]);
     expect(document.querySelector('.sh-detail-title')).toHaveTextContent('Ukraine — dup of the same thread');
   });
   it('a quiet day is a dated header with zero stories, no placeholder text', async () => {

@@ -9,7 +9,6 @@ import '@/features/home/components/TodayArchiveSidebar.css';
 
 const CATEGORY_ORDER = ['conflict', 'politics', 'economy', 'military', 'disaster', 'technology', 'health'];
 
-// The known categories first in this order, any other category the data carries after them (alphabetical).
 const byCategory = (a, b) => {
   const ai = CATEGORY_ORDER.indexOf(a);
   const bi = CATEGORY_ORDER.indexOf(b);
@@ -17,8 +16,6 @@ const byCategory = (a, b) => {
   return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
 };
 
-// TodayArchiveSidebar — the /today left rail (inside EditorialShell): topics that already left
-// today's list, filterable by category chip and title search; a row opens its saved AI analysis.
 function TodayArchiveSidebar({ entries }) {
   const [selectedEntry, setSelectedEntry] = useState(null);
   const [search, setSearch] = useState('');

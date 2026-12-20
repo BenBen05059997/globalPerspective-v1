@@ -3,7 +3,6 @@ import { render, screen } from '@testing-library/react';
 import DayStrip from '@/shared/ui/DayStrip.jsx';
 import FIX from './fixtures/firstScreenStories.json';
 
-// Real stamps from the builder's 6 Dec output; the edition day is the day of `updatedAt` (BOARD decision 2f).
 const UNTIL = FIX.updatedAt.slice(0, 10);
 const { hormuz, houthi, rekoDiq, mangione, russiaSpring } = FIX.stories;
 const strip = (s, extra = {}) => (
@@ -20,12 +19,10 @@ describe('DayStrip', () => {
     expect(img.getAttribute('preserveAspectRatio')).toBe('none');
     const b = bars(container);
     expect(b).toHaveLength(12);
-    // Up to 60 days each bar keeps a gap: 0.8 of a day, centred in its unit.
     expect(b.map((r) => Number(r.getAttribute('width')))).toEqual(Array(12).fill(0.8));
-    expect(Number(b[0].getAttribute('x'))).toBeCloseTo(0.1); // Nov 5 = day 0
-    expect(Number(b[11].getAttribute('x'))).toBeCloseTo(30.1); // Dec 5 = day 30; Dec 6 (day 31) is an empty day
+    expect(Number(b[0].getAttribute('x'))).toBeCloseTo(0.1);
+    expect(Number(b[11].getAttribute('x'))).toBeCloseTo(30.1);
     expect(b.every((r) => r.getAttribute('height') === '1')).toBe(true);
-    // Every day has the baseline; the bars are hidden from assistive tech (the image's name carries the count).
     expect(container.querySelector('.gp-days__base').getAttribute('width')).toBe('32');
     expect(b.every((r) => r.getAttribute('aria-hidden') === 'true')).toBe(true);
     expect(container.querySelector('.gp-days').style.getPropertyValue('--days-hue')).toBe('var(--hue-conflict)');
@@ -50,10 +47,9 @@ describe('DayStrip', () => {
     expect(img.getAttribute('viewBox')).toBe('0 0 90 1');
     const b = bars(container);
     const widths = b.map((r) => Number(r.getAttribute('width')));
-    expect(widths.every(Number.isInteger)).toBe(true); // no gap past 60 days
-    expect(widths.reduce((a, w) => a + w, 0)).toBe(48); // every step day drawn, each once
-    expect(b.length).toBeLessThan(48); // consecutive days merged into runs
-    // Runs never touch: a single empty day between two runs stays a notch.
+    expect(widths.every(Number.isInteger)).toBe(true);
+    expect(widths.reduce((a, w) => a + w, 0)).toBe(48);
+    expect(b.length).toBeLessThan(48);
     const xs = b.map((r) => [Number(r.getAttribute('x')), Number(r.getAttribute('width'))]);
     for (let i = 1; i < xs.length; i += 1) expect(xs[i][0]).toBeGreaterThan(xs[i - 1][0] + xs[i - 1][1]);
   });
@@ -81,7 +77,7 @@ describe('DayStrip', () => {
     rerender(strip(rekoDiq));
     expect(container.textContent).toBe('Began Dec 5 · 4 steps on 1 day');
     rerender(strip(rekoDiq, { stepCount: undefined }));
-    expect(container.textContent).toBe('Began Dec 5'); // no count stamped: none is written
+    expect(container.textContent).toBe('Began Dec 5');
   });
 
   it('renders nothing with no dates', () => {

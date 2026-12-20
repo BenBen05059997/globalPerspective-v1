@@ -1,5 +1,3 @@
-// The idle spin commits camera state ~30x/s; once the URL leaves the page the map mounted on it must
-// stop, or those commits starve React Router's navigation and the map stays on screen.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, act } from '@testing-library/react';
 
@@ -23,7 +21,7 @@ describe('SituationMap3D idle spin', () => {
     window.history.pushState({}, '', '/map');
     render(<SituationMap3D situations={[]} spinOn height={300} width={400} />);
     const frames = (n) => act(() => { for (let i = 0; i < n; i++) vi.advanceTimersByTime(34); });
-    frames(3); // first frame only records a start time
+    frames(3);
     const spinning = deck.props.viewState.longitude;
     frames(10);
     expect(deck.props.viewState.longitude).not.toBe(spinning);

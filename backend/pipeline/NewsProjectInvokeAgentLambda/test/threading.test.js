@@ -1,8 +1,5 @@
 'use strict';
 
-// Thread join rule — run with `node --test`. Cases are real archive topics from the 2026-10-06..19
-// measurement (.board/linking/joins.md): judged wrong joins must start new threads, right ones join.
-
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { joinScore, passesJoin, matchThread, relatedEntries, generateThreadId, normalizeTitle, joinRecord } = require('../src/threading');
@@ -39,7 +36,6 @@ test('a judged right join (Russia plague, kw >= 0.15) joins the thread by score'
 });
 
 test('the best passing entry wins, not the best composite overall', () => {
-  // flyingCar vs rogueAgent scores 0.5 with kw 0; a weaker-composite entry that shares words wins.
   const teslaFollowUp = { title: 'Tesla Flying Car Prototype Faces Regulators', category: 'business', regions: ['United States'], search_keywords: ['Tesla', 'flying car'] };
   const m = matchThread(flyingCar, [past(rogueAgent, 'thread-agent'), past(teslaFollowUp, 'thread-tesla')]);
   assert.equal(m.threadId, 'thread-tesla');
@@ -66,8 +62,6 @@ test('generateThreadId is the founding-title slug + sha1 prefix', () => {
   assert.match(generateThreadId(plagueRu), /^thread-russia-plague-quarantine-follo-[0-9a-f]{6}$/);
 });
 
-// ---------- normalised titles ----------
-
 test('normalizeTitle folds case, whitespace and punctuation', () => {
   assert.equal(normalizeTitle("  Sri Lanka's Ex-First  Lady Arrested! "), normalizeTitle('sri lanka’s ex first lady arrested'));
   assert.equal(normalizeTitle(''), '');
@@ -87,8 +81,6 @@ test('the same title (case variant) joins by title, taking the newest entry', ()
   assert.equal(m.via, 'title');
   assert.equal(m.threadId, 'thread-newer');
 });
-
-// ---------- [join] log record ----------
 
 test('joinRecord carries topicId, threadId, via, score and kwScore for a score join', () => {
   const rec = joinRecord({ ...plagueRu, id: 'Russia plague-3' }, [past(plagueUs, 'thread-plague')]);
@@ -147,13 +139,12 @@ test('same-run comparison keeps unrelated US technology topics apart', () => {
  assert.notEqual(rows[0].threadId, rows[1].threadId);
 });
 
-// AB: the forecast and the entry carry one final threadId.
 const lib = require('../src/lib');
 
 test('a topic without continues_topic threads differently from the raw topic (golden-week PRED# vs archive mismatch)', () => {
   const glued = { ...past({ title: 'Ahead of US Midterms, Voters Frustrated with Trump', category: 'politics', regions: ['United States'], search_keywords: ['midterms'] }, 'thread-old-glued') };
   const raw = { id: 't1', title: 'Voter anger builds as midterms near', category: 'politics', regions: ['United States'], search_keywords: ['anger'], continues_topic: 'Ahead of US Midterms, Voters Frustrated with Trump' };
-  const { continues_topic, category, search_keywords, ...built } = raw; // buildTopic() drops these
+  const { continues_topic, category, search_keywords, ...built } = raw;
   assert.equal(joinRecord(raw, [glued]).threadId, 'thread-old-glued');
   assert.notEqual(joinRecord(built, [glued]).threadId, 'thread-old-glued');
 });
@@ -176,7 +167,6 @@ test('predThreadFix does nothing when the row is missing, agrees, or no final id
   assert.equal(lib.predThreadFix({ PK: 'PRED#b', SK: 'd' }, 'thread-y').ExpressionAttributeValues[':old'], 'none');
 });
 
-// continues_thread: the picking step's thread id joins straight to that thread.
 const daysAgo = (n) => new Date(Date.UTC(2026, 10, 18) - n * 864e5).toISOString();
 const quiet = (t, threadId, n) => ({ ...past(t, threadId), archivedAt: daysAgo(n) });
 

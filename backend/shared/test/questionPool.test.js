@@ -1,12 +1,10 @@
 'use strict';
-// The weekly pool and draw rules shared by the resolver and the record's track-record view (decisions 0038, 0045, 0052).
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const P = require('../src/questionPool');
 
 const SEED = 'cd'.repeat(32);
-const WEEK = '2026-W41'; // 2026-10-05 .. 2026-10-11
-// a PRED# row with one question per entry of `leads` (days from the issue day to the deadline)
+const WEEK = '2026-W41';
 const row = (topic, sk, leads, thread = `thread-${topic}`) => ({
   PK: `PRED#${topic}`, SK: sk, topicId: topic, title: topic, generatedAt: `${sk}T05:00:00.000Z`, threadId: thread,
   scenarios: [{ triggers: leads.map((l, i) => ({ id: `0-${i}`, text: `t${i}`, deadline: P.addDays(sk, l), question: true, qid: `${topic}-${sk}-${i}`, resolutionSource: 'src' })) }],
@@ -59,7 +57,6 @@ test('the UTC day helpers the resolver and questionState share: day, ms, addDays
   assert.equal(P.weekStart('2020-W53'), '2020-12-28');
   assert.equal(P.weekEnd('2020-W53'), '2021-01-03');
   assert.throws(() => P.weekStart('2026-41'), /bad week id/);
-  // questionState reads the same lead window and the same day arithmetic
   assert.deepEqual([S.LEAD_MIN, S.LEAD_MAX], [P.LEAD_MIN, P.LEAD_MAX]);
   assert.equal(S.isoWeekOfDay('2020-12-31'), '2020-W53');
   assert.equal(S.isoWeekOfDay(P.weekStart('2026-W41')), '2026-W41');

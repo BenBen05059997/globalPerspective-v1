@@ -1,6 +1,4 @@
 'use strict';
-// Brief notes (decision 0048): the stored row becomes one daily_brief / weekly_brief note; NOTES_PREFIX unset writes nothing;
-// a failing writer never throws. Rows are live-shaped (backend/record/cli/fixtures/brief-rows.json).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const rows = require('../../record/cli/fixtures/brief-rows.json');
@@ -48,7 +46,7 @@ test('a failing writer or an unusable row never throws: the run goes on and the 
     const args = { subtype: 'daily_brief', lambda: 'l', runId: 'r', prefix: 'record/shadow/' };
     assert.equal(await writeBriefNote({ ...args, item: rows.daily[0], writer: { write: async () => { throw new Error('s3 down'); } } }), null);
     assert.equal(await writeBriefNote({ ...args, item: { ...rows.daily[0], generatedAt: 'not a date' }, writer: fakeWriter() }), null);
-    assert.equal(await writeBriefNote({ ...args, item: null, writer: fakeWriter() }), null); // nothing to write is not an error
+    assert.equal(await writeBriefNote({ ...args, item: null, writer: fakeWriter() }), null);
   } finally { console.error = orig; }
   assert.equal(errors.length, 2);
   assert.match(errors[0], /^\[notes\] daily_brief note not written: s3 down/);

@@ -11,18 +11,12 @@ const SUMMARY_TABLE = process.env.SUMMARIZE_PREDICT_TABLE;
 const ACLED_USERNAME = process.env.ACLED_USERNAME || '';
 const ACLED_PASSWORD = process.env.ACLED_PASSWORD || '';
 
-let acledAccessToken = null; // cached per-invocation
-let acledTokenFailed = false; // do not retry a failed login for every country
+let acledAccessToken = null;
+let acledTokenFailed = false;
 
 const ddbClient = new DynamoDBClient({ region: REGION });
 const ddb = DynamoDBDocumentClient.from(ddbClient, { marshallOptions: { removeUndefinedValues: true } });
 
-// Countries to update. The first 12 keep their hard-coded QIDs and ACLED lookup (the original set,
-// matches DEFAULT_PAIRS) and are the ONLY ones with leadership (Wikidata head-of-state / government
-// statements are stale or wrong for several other countries and leadership feeds the country-briefing
-// prompts: Batch 3 / D2 found Australia, Sudan, DR Congo, Taiwan wrong); the rest (Batch 3 / D2) are resolved from their ISO 3166-1 alpha-3 code
-// (Wikidata P298) in one query. Names are the canonical short display names the site uses (FACTS#<name> key;
-// decided 2026-10-19: "DR Congo", "UAE") and must equal the COUNTRY# keys newsCountryIntelligence writes.
 const TARGET_COUNTRIES = [
   { name: 'Iran',            wikiQid: 'Q794',  leadership: true, acled: true },
   { name: 'Israel',          wikiQid: 'Q801',  leadership: true, acled: true },
@@ -48,29 +42,14 @@ const TARGET_COUNTRIES = [
   { name: 'Nigeria', iso3: 'NGA' }, { name: 'Taiwan', iso3: 'TWN' }, { name: 'Australia', iso3: 'AUS' },
 ];
 
-// Stop starting new countries after this many ms; the rest are simply not updated this run and
-// keep their previous record (the order puts the original 12 first).
 const TIME_BUDGET_MS = parseInt(process.env.FACTS_TIME_BUDGET_MS || '150000', 10);
 
-// ─── HTTP helpers ─────────────────────────────────────────────────────────────
-
-// Time limits of the Wikidata and ACLED calls, each for the whole call: connecting, the first byte of the answer and the rest of it.
-// The per-country calls get 30 s; the batched capital / population / QID queries, which run before the country loop and are slower, 60 s.
 const CALL_LIMIT_MS = 30000;
 const BATCH_QUERY_LIMIT_MS = 60000;
 
-// The run's hard stop, set when a run starts: HARD_STOP_MARGIN_MS before the function's own time limit. No call runs past it: each
-// call gets min(its own limit, the time left to the hard stop), a call that would start after it fails at once, and no country is
-// started after it. A Wikidata or ACLED that never answers therefore ends the run with failed and skipped countries and cannot get
-// the function killed. The margin is for what follows the last call: one country's DynamoDB read and write, its record note and the
-// pacing sleeps (the AWS calls carry no limit of their own).
 const HARD_STOP_MARGIN_MS = 15000;
 let hardStopAt = Infinity;
 
-// Starts a request (`start` returns it) and makes sure the call ends: `reject` is the call's own. When its time is up the request is
-// destroyed with an error, so the call fails through 'error', like any network failure, and each caller's existing failure handling
-// applies. 'close' comes when a call is over either way: a complete answer has resolved the call by then, so the reject there only
-// fails a call whose answer broke off (the server closed the connection halfway), which Node reports on the request in no other way.
 function limited(start, hostname, reject, ownLimitMs = CALL_LIMIT_MS) {
   const ms = Math.min(ownLimitMs, hardStopAt - Date.now());
   if (ms <= 0) throw new Error(`no time left in this run to ask ${hostname}`);
@@ -84,7 +63,7 @@ function httpsGet(options, limitMs) {
   return new Promise((resolve, reject) => {
     limited(() => https.get(options, (res) => {
       if (res.statusCode === 301 || res.statusCode === 302) {
-        res.resume(); // nothing to read here: lets this request end
+        res.resume();
         const redirectUrl = new URL(res.headers.location);
         return resolve(httpsGet({
           hostname: redirectUrl.hostname,
@@ -102,8 +81,6 @@ function httpsGet(options, limitMs) {
 function sleep(ms) {
   return new Promise(r => setTimeout(r, ms));
 }
-
-// ─── Wikidata: current head of state + head of government ────────────────────
 
 const SPARQL_QUERY = (qid) => `
 SELECT ?role ?officeholder ?startTime WHERE {
@@ -134,8 +111,6 @@ async function sparql(query) {
   return JSON.parse(res.body).results.bindings;
 }
 
-// The officeholder's name. A name that cannot be read (no answer in time, any error, no English label or page title) throws, which
-// fails the country for this run: its stored record stays as it is, and the Wikidata id is never stored in place of a name.
 async function resolveEntityLabel(qid) {
   try {
     const res = await httpsGet({
@@ -174,12 +149,8 @@ async function fetchWikidataLeadership(qid) {
     result[role] = { name: label, since };
   }
 
-  return result; // { head_of_state: { name, since }, head_of_government: { name, since } }
+  return result;
 }
-
-// ─── ACLED: active conflicts for a country ────────────────────────────────────
-// OAuth token-based auth. Requires free account at acleddata.com — set
-// ACLED_USERNAME (email) + ACLED_PASSWORD env vars.
 
 function httpsPostForm(hostname, path, formData) {
   return new Promise((resolve, reject) => {
@@ -302,8 +273,6 @@ async function fetchAcledConflicts(countryName) {
   }
 }
 
-// ─── DynamoDB: read current + write updated ───────────────────────────────────
-
 async function readCurrentFacts(countryName) {
   try {
     const res = await ddb.send(new GetCommand({
@@ -327,13 +296,9 @@ async function writeFacts(countryName, facts) {
     ttl,
   };
   await ddb.send(new PutCommand({ TableName: SUMMARY_TABLE, Item: item }));
-  await writeFactsNote({ countryName, item, runId: RUN_ID }); // the record's copy (decision 0053); a no-op until NOTES_PREFIX is set
+  await writeFactsNote({ countryName, item, runId: RUN_ID });
 }
 
-// ─── Per-country update logic ─────────────────────────────────────────────────
-
-// Capital + population only (no leadership, no ACLED): the D2 countries. A Put replaces the whole
-// record, so this never carries leadership fields forward.
 async function updateCapPopOnly({ name, wikiQid }, capPop) {
   console.log(`Updating ${name} (capital + population only)...`);
   const existing = await readCurrentFacts(name);
@@ -353,7 +318,6 @@ async function updateCountry({ name, wikiQid, acled, leadership: withLeadership 
 
   const existing = await readCurrentFacts(name);
 
-  // Build leadership string for prompt injection
   const hosEntry = leadershipRes.head_of_state;
   const hogEntry = leadershipRes.head_of_government;
 
@@ -367,9 +331,7 @@ async function updateCountry({ name, wikiQid, acled, leadership: withLeadership 
     leadershipString = parts.join('. ');
   }
 
-  // Detect leadership change vs existing record
   const previousLeadership = existing?.leadershipString || '';
-  // A first record for a country (no previous string) is not a "change" (D2 adds ~28 new countries).
   const leadershipChanged = !!previousLeadership && leadershipString !== previousLeadership;
   if (leadershipChanged) {
     console.log(`  Leadership change detected for ${name}: "${previousLeadership}" → "${leadershipString}"`);
@@ -382,7 +344,6 @@ async function updateCountry({ name, wikiQid, acled, leadership: withLeadership 
     leadershipSource: 'wikidata',
     leadershipChangedAt: leadershipChanged ? new Date().toISOString() : (existing?.leadershipChangedAt || null),
     acledData: acledData || existing?.acledData || null,
-    // D2: capital + population, each with source + own as-of (a failed sub-query keeps the old value + its old date)
     ...wd.buildCapPop({ qid: wikiQid, capitals: capPop.capitals, populations: capPop.populations, existing, nowIso: new Date().toISOString() }),
   };
 
@@ -391,11 +352,6 @@ async function updateCountry({ name, wikiQid, acled, leadership: withLeadership 
   return { name, leadershipChanged, capital: !!capPop.capitals.get(wikiQid), population: !!capPop.populations.get(wikiQid) };
 }
 
-// ─── Handler ──────────────────────────────────────────────────────────────────
-
-// Resolve QIDs for the countries that only have an ISO3, then fetch capitals + populations for ALL
-// of them in two batched queries. A failed batch returns empty maps: every country then keeps the
-// capital / population it already had (buildCapPop) rather than losing it.
 async function loadCapPop(countries) {
   const need = countries.filter((c) => !c.wikiQid && c.iso3);
   if (need.length) {
@@ -443,7 +399,7 @@ exports.handler = async (event, context) => {
       if (leadershipChanged) results.leadershipChanges.push(name);
       if (!capital) results.noCapital.push(name);
       if (!population) results.noPopulation.push(name);
-      await sleep(600); // stay under Wikidata rate limit
+      await sleep(600);
     } catch (e) {
       console.error(`Failed to update ${country.name}:`, e.message);
       results.failed.push(country.name);

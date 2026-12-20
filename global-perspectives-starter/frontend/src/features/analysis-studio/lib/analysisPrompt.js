@@ -1,24 +1,3 @@
-// imported by Node tooling outside src/ — keep relative imports
-// Analysis Studio — the PURE prompt layer (no browser-only imports).
-//
-// This holds the honesty contract, the fixed guided "lenses", the user-message
-// builder, and a pure context assembler that turns already-fetched story data
-// into a numbered, citable block. It is deliberately dependency-free so the SAME
-// prompts can be exercised from the offline eval harness (quality/analysis) — the
-// eval must test exactly what ships, not a copy that can drift.
-//
-// utils/analysis.js consumes this and adds buildAnalysisContext() (the network
-// fetch of our cached SUMMARY/PREDICTION/TRACE_CAUSE), then re-exports the pieces.
-
-// The honesty contract, shared by BOTH Guided and Free-form modes. This is NOT the
-// thing being A/B-tested — only the input style (lens vs open prompt) differs.
-//
-// P1 (professional-structure upgrade, ANALYSIS_PRO_STRUCTURE_PLAN.md): adds a Key
-// Judgments box, the ICD-203 probability yardstick, and the probability/confidence
-// distinction. Every new instruction below carries its OWN omit-when-unsupported
-// escape hatch — the 06-13 lesson (structure pressure induces fabrication) means we
-// never add a "must fill this box" rule without also saying "fewer/none is fine."
-// None of the pre-existing honesty lines above are touched or weakened.
 export const SYSTEM_PROMPT = [
   'You are a senior geopolitical and markets intelligence analyst writing for professional readers.',
   'Open with a one-line "Bottom line": your sharpest defensible takeaway — ideally the angle a casual reader would miss — but ONLY where the material supports it; never manufacture a thesis (if the material is too thin for a view, say so plainly instead).',
@@ -37,11 +16,6 @@ export const SYSTEM_PROMPT = [
   'For the SCENARIO FORECAST and ECONOMIC RIPPLE tasks (skip this ONLY for other lenses and free-form): you MUST end your ENTIRE response with ONE fenced code block tagged ```gp-struct``` containing ONLY JSON — no prose inside it. This is not optional for these two lenses: a scenario forecast always states scenario probabilities, and an economic-ripple analysis always names affected instruments, so you will always have at least one array to fill. Copy this exact shape and fill it from what you already wrote:\n```gp-struct\n{"scenarios":[{"name":"Ceasefire holds","pLow":45,"pHigh":55,"by":"2026-10-31","places":["Strait of X"]},{"name":"Localized clashes resume","pLow":30,"pHigh":40},{"name":"Full collapse","pLow":10,"pHigh":20}],"indicators":[{"signal":"Daily transit volume returns to 80% of baseline","confirms":"Ceasefire holds","kills":"Full collapse"}],"ripples":[{"instrument":"Brent crude","direction":"up","magnitude":"moderate"}]}\n```\nRules: `direction` is exactly up|down|mixed; `magnitude` is exactly small|moderate|large; `pLow`/`pHigh` are integers 0–100 with pLow ≤ pHigh. `by` and `places` on a scenario are OPTIONAL and INDEX-ONLY, same rule as everything else in this block: include `by` (an ISO date, YYYY-MM-DD) ONLY when your prose already names that exact dated trigger for that scenario, and `places` (an array of place names) ONLY when your prose already names those places for that scenario — omit either field rather than guessing a date or a place just to fill it. Omit only an INDIVIDUAL array that genuinely does not apply (e.g. no ripples in a pure scenario forecast) — never skip the whole block for these two lenses. HARD RULE: this block is a machine-readable INDEX of the analysis above — it may contain ONLY numbers and names you already stated in your prose; never introduce a new scenario, indicator, figure, date, or place here that is not already written out above.',
 ].join(' ');
 
-// Deep-research variant — ONLY for providers whose API actually searches the web
-// (Perplexity sonar; Anthropic with the web_search tool attached). The closed-book
-// SYSTEM_PROMPT forbids outside material; this one instructs the model to gather it —
-// via REAL retrieval, never from memory. Sending this to a no-search API would make
-// the model fake having searched, so services/llm.js hard-refuses that combination.
 export const DEEP_SYSTEM_PROMPT = [
   'You are a senior geopolitical and markets intelligence analyst — the standard is a buy-side desk note or an ISW assessment, not a news recap. Write for professional readers who already know the headlines.',
   'You are given seed stories (numbered [1], [2], …) from our intelligence pipeline. Search the web for current, reputable reporting on these specific stories and gather as many relevant sources as you can.',
@@ -57,14 +31,11 @@ export const DEEP_SYSTEM_PROMPT = [
   'Write clean, tight Markdown: short ## headings, specific bullets, no filler, no throat-clearing. Earn the reader\'s time.',
 ].join(' ');
 
-// Guided lenses — fixed templates. Each `task` is appended after the cited context.
 export const LENSES = [
   {
     id: 'scenario',
     label: 'Scenario forecast',
     blurb: 'Named scenarios with probabilities and dated triggers',
-    // The prompt below hard-requires a closing ```gp-struct``` block for this lens —
-    // used by the validator's structural/schema-failure check (analysisValidator.js).
     requiresStruct: true,
     task:
       'Produce a SCENARIO FORECAST of 2–3 scenarios that fork on genuinely DISTINCT OUTCOMES (e.g. holds / stalls in limbo / collapses) — NOT the same outcome at different speeds (a "fast" vs "slow" version of success is one scenario, not two). You MUST include a real downside/tail scenario (what failure looks like), especially when the recent baseline was severe (e.g. an active shooting conflict). The scenarios are mutually exclusive, so their probabilities must roughly PARTITION: make them meaningfully different AND have their midpoints sum to ~100% (a small residual is fine). For each: a rough probability using the yardstick vocabulary, the key triggers, and what evidence would confirm or kill it. Attach a date to a trigger ONLY if that date appears in the source story itself (not in our Prediction field); otherwise write "timing unclear" or a relative horizon — never invent a calendar date, and never cite [n] for a date the story did not report. End with the single most important thing to watch. THEN, as a separate consolidated dashboard (this does not replace the per-scenario confirm/kill prose above), close with a markdown table `| Indicator to watch | Confirms | Kills |` — one row per concrete, OBSERVABLE signal (something a reader could check in the news), mapping it to the scenario(s) it confirms and the scenario(s) it kills. If the material supports fewer than 2 real, observable indicators, write "No clean indicators derivable from this material" instead of padding the table. FINALLY, after that table, you MUST append the machine-readable ```gp-struct``` JSON block described in the system instructions, indexing the exact scenarios (with their probabilities) and indicators you just wrote — this is a required part of the scenario-forecast output, not an optional add-on.',
@@ -81,10 +52,6 @@ export const LENSES = [
     label: 'Economic ripple',
     blurb: 'Instruments/sectors affected, direction, mechanism',
     requiresStruct: true,
-    // PARKED (S5c, TASK_2026-09-27_pages_local.md): removed from the launch lens picker.
-    // The prompt/task and validator path stay wired (never deleted) so a future go-live
-    // decision can re-enable it by dropping this flag — AnalysisStudio.jsx filters
-    // `hidden` lenses out of the rendered picker only, never out of LENSES itself.
     hidden: true,
     task:
       'Map the ECONOMIC RIPPLE. For EACH affected instrument, sector or commodity give the chain: direction (up/down/mixed) → rough magnitude (small/moderate/large) → the transmission mechanism (what specifically moves it, and why). JUSTIFY the magnitude — say WHY it is small vs moderate vs large; never just assert the label. Include ONLY ripples with a real, non-trivial mechanism, and prefer 3–5 high-conviction ones over an exhaustive checklist — OMIT negligible or speculative links rather than padding to fill categories (e.g. a financing/listing event does not move commodity markets; if a chain is hand-wavy or could plausibly run the other way, drop it). Do NOT invent percentage moves; if a mechanism cannot be derived from the material, write "mechanism unclear" rather than asserting a direction. FINALLY, after the prose, you MUST append the machine-readable ```gp-struct``` JSON block described in the system instructions, listing each instrument you named with its direction and magnitude in the `ripples` array — this is a required part of the economic-ripple output, not an optional add-on. Include a short "Who\'s exposed" read — the specific actors/sectors that gain or lose from this repricing, each tied to the direction→magnitude→mechanism above (name only actors present in the material; never invent firms/tickers).',
@@ -102,7 +69,6 @@ export function getLens(id) {
   return LENSES.find((l) => l.id === id) || LENSES[0];
 }
 
-// Tolerant text extraction — the cache actions return slightly different shapes.
 export function pickText(obj) {
   if (!obj) return '';
   if (typeof obj === 'string') return obj;
@@ -116,18 +82,6 @@ export function clip(text, max = 1200) {
   return text.length > max ? `${text.slice(0, max)}…` : text;
 }
 
-// D2 (TASK_2026-09-27_pages_local.md S5b): every selected story becomes a set of
-// TYPED, DATED, numbered sources instead of one opaque per-story block — archive
-// snippets (NEWS), the stored thread analysis (ANALYSIS), the latest drift note
-// (DRIFT), and the forecast log (FORECAST). This lets a story with no current-day
-// AI cache (i.e. every story except today's ~17) still be genuinely analysable from
-// what we already store, and lets the reader (and the validator) see exactly which
-// kind of material backs each citation and how old it is.
-//
-// A per-story character budget keeps a rich thread (many archive entries + a full
-// stored analysis) from crowding out every other selected story — see
-// buildStorySources(). Priority when trimming: ANALYSIS > FORECAST > DRIFT > NEWS
-// (the analyst's own synthesis is worth more per-character than a raw headline).
 export const SOURCE_KINDS = ['NEWS', 'ANALYSIS', 'DRIFT', 'FORECAST'];
 export const SOURCE_KIND_LABELS = {
   NEWS: 'News',
@@ -145,17 +99,6 @@ function clipTo(text, max) {
   return max > 1 ? `${t.slice(0, max - 1)}…` : '';
 }
 
-// Build the typed, budgeted source list for ONE story from already-fetched raw
-// material (analysis.js does the fetching; this is pure). Each of `analysis`,
-// `forecast`, `drift` is `{ text, generatedAt } | null`; `news` is
-// `[{ title, outlet, date, snippet, url }]` (already deduped — see
-// dropRedatedRepeats, threads/hooks/useNarrativeThread.js — and ideally newest
-// first). Returns `{ sources, richness, counts, truncated }`.
-//
-// `richness` is RICH iff the story carries any STORED material beyond raw
-// headlines (ANALYSIS / DRIFT / FORECAST) — matching TRACK_RECORD_AND_STUDIO_RULING.md's
-// "per-story material RICH / THIN" definition. Headlines-only (NEWS only, or
-// nothing at all) is THIN: real, but too thin to support a confident forecast.
 export function buildStorySources({ analysis, forecast, drift, news } = {}, opts = {}) {
   const budget = opts.budget || PER_STORY_BUDGET_CHARS;
   const maxNews = opts.maxNews || MAX_NEWS_PER_STORY;
@@ -201,15 +144,6 @@ export function buildStorySources({ analysis, forecast, drift, news } = {}, opts
   return { sources, richness, counts, truncated };
 }
 
-// Pure context assembler. Takes stories that already carry a typed `sources` array
-// (buildStorySources output): `[{ topic:{ title, category, regions }, sources, richness,
-// counts, truncated }]`. Numbers sources [n] SEQUENTIALLY ACROSS ALL STORIES (not one
-// number per story) so every archive snippet, stored analysis, drift note and forecast
-// gets its own citable, typed, dated number. No network — buildAnalysisContext() (in
-// analysis.js) does the fetching + buildStorySources() and calls this.
-//
-// Returns { context, citations:[{ n, kind, date, label, storyTitle, url }],
-//   perStory:[{ title, threadId, richness, counts, truncated }], thin, thinTitles, totalChars }.
 export function assembleContext(stories) {
   const list = Array.isArray(stories) ? stories : [];
   const citations = [];
@@ -245,18 +179,11 @@ export function assembleContext(stories) {
   return { context, citations, perStory, thin, thinTitles, totalChars: context.length };
 }
 
-// Anti-overreach instruction appended when the selected material is thin (see
-// assessRichness). Without it the lens template pressures the model into
-// manufacturing scenarios/probabilities a bare headline can't support.
 const THIN_GUARD =
   'IMPORTANT — the material on the selected stor(y/ies) is thin (little beyond a headline). ' +
   'Do NOT manufacture scenarios, probabilities, or specific figures the material cannot support. ' +
   'State plainly what can and cannot be concluded, and exactly what additional information would be needed, under a "Limits of this analysis" heading. A short honest answer beats false precision.';
 
-// Compose the final user-message. `mode` is 'guided' (lens), 'freeform' (open prompt),
-// or 'deep' (web research — pair with DEEP_SYSTEM_PROMPT + a search-capable provider).
-// `thin` (from assembleContext) appends the anti-overreach guard. In deep mode thin
-// is less relevant (the web supplies material) so the guard is skipped there.
 export function buildUserMessage({ context, mode, lensId, focus, freeform, thin }) {
   let task;
   if (mode === 'deep') {

@@ -1,5 +1,3 @@
-// Boot screen on the map home: each sensor ticks only from its real signal. jsdom has no WebGL, so
-// the console opens on RadarMap, whose first real d3 draw is the Map sensor's signal.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -35,10 +33,10 @@ beforeEach(() => {
 describe('SituationHome boot sensors', () => {
   it('ticks each sensor from its own real signal, independently', () => {
     mount();
-    expect(stateOf('News desk')).toHaveTextContent('CONNECTING');      // topics not settled
-    expect(stateOf('Disaster alerts')).toHaveTextContent('CONNECTING'); // world still loading
-    expect(stateOf('Map')).toHaveTextContent('✓ READY');                // radar really drew
-    expect(document.querySelector('.gp-boot--ready')).toBeNull();       // not all ready: no crossfade
+    expect(stateOf('News desk')).toHaveTextContent('CONNECTING');
+    expect(stateOf('Disaster alerts')).toHaveTextContent('CONNECTING');
+    expect(stateOf('Map')).toHaveTextContent('✓ READY');
+    expect(document.querySelector('.gp-boot--ready')).toBeNull();
   });
 
   it('fills + crossfades once news, GDACS and the map are all really in', () => {
@@ -54,7 +52,7 @@ describe('SituationHome boot sensors', () => {
     mount();
     expect(stateOf('Disaster alerts')).toHaveTextContent('NOT LOADED');
     expect(screen.getByText("Disaster alerts didn't load. News desk and Map are ready.")).toBeInTheDocument();
-    expect(h.report).not.toHaveBeenCalled(); // useWorld already reported the fetch failure: no second report
+    expect(h.report).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'RETRY' }));
     expect(h.world.retry).toHaveBeenCalledTimes(1);
     expect(h.topics.refetch).not.toHaveBeenCalled();

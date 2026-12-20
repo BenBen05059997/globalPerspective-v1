@@ -5,10 +5,6 @@ import SiteGuide from '@/shared/ui/SiteGuide.jsx';
 import HowWeRead from '@/shared/ui/HowWeRead.jsx';
 import '@/app/layout/HelpPanel.css';
 
-// HelpPanel — the "?" panel (SPEC round 5 R7): how the site works, over the current page, with no route change. Right side on
-// desktop, a full sheet on a phone. It starts at the kinds (the pages already show the sentence), then "How we read the world".
-// The Map's own About drawer (`/?about=1`, with the map's index and teasers) stays one link away. Esc, × or the scrim close it, and
-// focus goes back to "?"; following a link closes it too.
 export default function HelpPanel({ onClose, aboutTo, board = false }) {
   const ref = useRef(null);
   useEffect(() => {

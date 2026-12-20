@@ -2,6 +2,5 @@
 .tr-draw-line { margin: 0; font-size: var(--text-sm); color: var(--text-body); line-height: var(--leading-normal); overflow-wrap: anywhere; }
 .tr-draw-line code { font-family: var(--mono); font-size: var(--text-xs); }
 .tr-draw-result { margin: 0; font-size: var(--text-sm); line-height: var(--leading-normal); }
-/* status: the browser check passed / failed */
 .tr-draw-result.ok { color: var(--ok); }
 .tr-draw-result.bad { color: var(--error); }

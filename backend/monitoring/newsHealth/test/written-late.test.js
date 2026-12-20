@@ -1,6 +1,4 @@
 'use strict';
-// A day with stories written after their slot is shown as `late` on the agent row, never as plain ok (decision 0061); the coverage part of the
-// quality check follows the resolver's rule.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { buildHealth, agentRow } = require('../src/health');

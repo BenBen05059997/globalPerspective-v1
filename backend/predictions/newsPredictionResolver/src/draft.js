@@ -2,20 +2,12 @@
 
 const lib = require('./lib');
 
-// The drafter (JUDGE). It sees ONLY: the question, its deadline, the issue time, the named source and the evidence
-// bundle (the story's own entries since the draw and the articles of all feeds that match the question, see gather.js). It never
-// receives the question's probability or any scenario probability: buildPrompt picks its fields explicitly, so a stray `p` on the
-// input object cannot leak.
-// The bundle comes in pages (gather.js). A `no` stands only when the judge has read every page and each said `no`: an article it was
-// not shown can never be counted as silence.
-
 const marks = (e) => [
   e.picked && 'feed article',
   e.before && 'before issue',
   e.recovered && 'recovered headline, no text',
 ].filter(Boolean).map((m) => ` [${m}]`).join('');
 
-// part = { n, of }: which page of the bundle these items are; a bundle of one page has no part line.
 function buildPrompt(q, entries, today, part) {
   const ctx = entries.length
     ? entries.map((e) => `[${e.eventId}] ${e.title} (${e.date})${marks(e)}\n${e.summary}`.trimEnd()).join('\n\n')
@@ -48,14 +40,11 @@ function buildPrompt(q, entries, today, part) {
   ].join('\n');
 }
 
-const NOTHING_FOUND_MODEL = 'rule:no_entry_no_article'; // decidedBy of a `no` that needed no model: the bundle was empty
+const NOTHING_FOUND_MODEL = 'rule:no_entry_no_article';
 const NOTHING_FOUND = 'no entry of the story since the draw and no article of any feed that matches the question';
 
-// q.bundle = { entries, more, complete } from gather.buildBundle (replay items may pass the entries array alone).
 const bundleOf = (q) => (Array.isArray(q.bundle) ? { entries: q.bundle, complete: false } : q.bundle || { entries: [], complete: false });
 
-// One page before the judge -> the page's draft. An answer that rests on a quote gets a second independent pass: the same items in the
-// opposite order. A model that could not be asked is `needs_human` with an "llm error" note (not a judgment).
 async function judgePage(q, items, part, today, guard, deps) {
   let raw1;
   try { raw1 = await deps.llm(buildPrompt(q, items, today, part), q.qid); } catch (e) { return { verdict: 'needs_human', note: `llm error: ${String(e.message).slice(0, 120)}` }; }
@@ -67,12 +56,6 @@ async function judgePage(q, items, part, today, guard, deps) {
   return lib.combinePasses(d1, d2);
 }
 
-/**
- * Draft one verdict. deps: { llm(prompt, qid)->object, now()->ISO, outOfTime?()->boolean }. Never writes.
- * Returns the draft record fields (without keys): nEntries, nPicked and eventIds are what the judge was shown, nUnread the
- * candidates it was not shown (0 for every `no`). Returns null when the run is out of time before a further page is read: half a
- * reading is no draft, the question is read again the next night.
- */
 async function draftQuestion(q, deps) {
   const today = String(deps.now()).slice(0, 10);
   const { entries, more = [], complete, coverageGaps = [] } = bundleOf(q);
@@ -80,14 +63,10 @@ async function draftQuestion(q, deps) {
   const guard = { complete, coverageGaps };
   const count = (shown) => ({ nEntries: shown.length, nPicked: shown.filter((e) => e.picked).length, eventIds: shown.map((e) => e.eventId), nUnread: pages.reduce((n, p) => n + p.length, 0) - shown.length });
   if (!pages.length) {
-    // nothing to judge on any page: after due + GRACE_DAYS on a complete bundle that is a `no` decided by rule (no model call)
     const d = lib.validateDraft({ verdict: 'no', why: NOTHING_FOUND }, [], today, q.deadline, guard);
     if (d.reason === lib.COVERAGE_GAP) return { ...d, ...count([]) };
     return d.verdict === 'no' ? { ...d, model: NOTHING_FOUND_MODEL, ...count([]) } : { verdict: 'not_yet', why: NOTHING_FOUND, ...count([]) };
   }
-  // Only a `no` needs every page: a candidate the judge has not read can never count as silence. So the next page is read as long as
-  // the answer is `no` (also one that only our own record gap blocks), and any other answer ends the reading. Before due + GRACE_DAYS
-  // a `no` is not accepted (validateDraft), so the first page is then the only one read.
   const shown = [];
   let final;
   for (const [i, items] of pages.entries()) {
@@ -96,7 +75,6 @@ async function draftQuestion(q, deps) {
     shown.push(...items);
     if (!lib.saysNo(final)) break;
   }
-  // the cited item, kept as the verdict's evidence (looked up by eventId in what the judge was shown)
   const cited = final.verdict === 'yes' ? shown.find((e) => e.eventId === final.eventId) : null;
   const evidence = cited ? { eventId: cited.eventId, quote: final.quote, date: cited.date, ...(cited.picked ? { url: cited.url } : {}) } : undefined;
   return { ...final, ...(evidence ? { evidence } : {}), ...count(shown) };

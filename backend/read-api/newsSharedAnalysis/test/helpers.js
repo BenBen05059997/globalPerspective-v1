@@ -1,5 +1,3 @@
-// Test helpers: real RS256 Firebase-style tokens (signed with a throwaway key; the "cert" handed to the
-// verifier is that key's public PEM, which crypto.verify accepts like an x509 cert), and in-memory fakes.
 import { generateKeyPairSync, createSign } from 'node:crypto';
 import fs from 'node:fs';
 
@@ -19,10 +17,8 @@ export const otherKey = generateKeyPairSync('rsa', { modulusLength: 2048 }).priv
 
 export const golden = JSON.parse(fs.readFileSync(new URL('./fixtures/contextGolden.json', import.meta.url), 'utf8'));
 
-// fetchers that answer from the golden proxy map (same shapes restProxy returns)
 export function goldenFetchers(overrides = {}) {
   const p = golden.proxy;
-  // today's topics as the proxy serves them (id / title / regions / category / sources / threadId)
   const topics = golden.stories.map((s) => ({ id: s.topicId, threadId: s.threadId, title: s.title, regions: s.regions, category: s.category, sources: s.sources }));
   return {
     topics: async () => ({ data: { topics } }),
@@ -64,7 +60,6 @@ export const event = (method, { token, body, query, origin = 'https://globalpers
   body: body === undefined ? undefined : (typeof body === 'string' ? body : JSON.stringify(body)),
 });
 
-// a request body for the golden stories with prose that passes every check
 export function goodBody(over = {}) {
   return {
     stories: golden.stories.map((s) => ({ topicId: s.topicId, threadId: s.threadId })),

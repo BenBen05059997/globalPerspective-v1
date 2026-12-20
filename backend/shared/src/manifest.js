@@ -1,12 +1,8 @@
 'use strict';
 
-// A day manifest {schemaVersion:1, days:[sorted unique]}: record/facts/manifest.json (decision 0036 section 1) and each record/notes/<subtype>/manifest.json (0042). Rewritten under If-Match
-// through shared s3json (getJsonEtag, putJsonIf); on 412 the object is re-read and the union recomputed, so two writers
-// cannot lose a day.
 const RETRIES = 5;
 
 function makeManifest(s3json) {
-  /** Add `dates` to the manifest at key -> the stored days. Throws after RETRIES lost races; nothing half-written. */
   async function addDays(key, dates) {
     for (let attempt = 0; attempt <= RETRIES; attempt += 1) {
       const {obj, etag} = await s3json.getJsonEtag(key);

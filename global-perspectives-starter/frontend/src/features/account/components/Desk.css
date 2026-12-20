@@ -1,5 +1,3 @@
-/* Desk (A4, K1 board): since-your-last-visit (left) + following/saved (right). Each panel is a
-   shared <Card> with a <SectionHeader>; tokens only. Stacks to one column on phone. */
 .desk-grid {
   display: grid;
   grid-template-columns: 1.55fr 1fr;
@@ -19,7 +17,6 @@
 .desk-empty a,
 .desk-note a { color: var(--accent); }
 
-/* status: a country's history failed to load */
 .desk-error-line { font-size: var(--text-sm); color: var(--error); margin: var(--space-2) 0 0; }
 
 .desk-row {
@@ -48,7 +45,6 @@
 }
 @media (prefers-reduced-motion: reduce) { .desk-skeleton-row { animation: none; } }
 
-/* Following */
 .desk-following-map { display: block; width: 100%; height: auto; margin-top: var(--space-2); }
 .desk-following-land { fill: none; stroke: var(--hairline-strong); stroke-width: 1; }
 .desk-following-dot { fill: none; stroke: var(--accent); stroke-width: 2; }

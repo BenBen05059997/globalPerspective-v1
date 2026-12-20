@@ -150,7 +150,7 @@ describe('viewFrom', () => {
   it('rolls up by outlet country and type when present', () => {
     const entries = [
       { sources: [{ source: 'Reuters', outletCountry: 'US', outletType: 'wire' }, { source: 'Le Monde', outletCountry: 'FR', outletType: 'national' }] },
-      { sources: [{ source: 'Reuters', outletCountry: 'US', outletType: 'wire' }] }, // dedup by outlet
+      { sources: [{ source: 'Reuters', outletCountry: 'US', outletType: 'wire' }] },
     ];
     const out = viewFrom(entries);
     expect(out.total).toBe(2);

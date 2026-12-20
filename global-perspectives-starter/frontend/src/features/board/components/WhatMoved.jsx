@@ -1,5 +1,3 @@
-// WhatMoved: the board's "what moved" box (SPEC §3.6). A returning reader sees what changed since their last visit (the
-// date this browser last opened a board); a first visit sees this week. Native <details>: open on desktop, closed on phone.
 import { useState } from 'react';
 import { shortDay } from '@/shared/ui/StoryCard.jsx';
 import { movedSummary, movedGlyph } from '@/features/board/lib/linkedBoard.js';

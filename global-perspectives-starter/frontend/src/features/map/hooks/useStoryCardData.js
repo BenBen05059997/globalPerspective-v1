@@ -1,26 +1,10 @@
-// useStoryCardData — the console's story card (M5b) fetch: the topic's per-topic summary
-// (SUMMARY cache, keyed by topicId) and the thread's THREAD_ANALYSIS record (keyed by threadId),
-// fetched in parallel, reusing the same endpoints the story page already uses (no new backend
-// call). Distinguishes an honest "no data yet" (most older stories have no summary, and a brand
-// new story has no thread analysis — see DATA FACTS) from a genuine fetch failure:
-//   - a normal cache-miss / "not generated yet" rejection leaves that field null — the caller
-//     omits the section (CLAUDE.md: no placeholder UI), no error reported;
-//   - a real network/server failure (5xx, a thrown TypeError from a dead fetch) sets
-//     `fetchError: true` and is reported to the client-error sink; the caller then shows only
-//     the header + "Open full story" link, never a "something went wrong" box.
 import { useEffect, useState } from 'react';
 import { contentService } from '@/shared/data/contentService.js';
 import { fetchStoryAnalysis } from '@/shared/api/storyAnalysis.js';
 import { reportFetchError } from '@/shared/api/errorSink.js';
 
-// Matches an actual transport/server failure, not the everyday "nothing cached for this id yet"
-// rejection contentService throws (see getTopicSummary's own "Summary cache unavailable" reason).
 const REAL_FAILURE_RE = /Proxy HTTP 5\d\d|network ?error|failed to fetch|ECONNRESET|ETIMEDOUT|NetworkError/i;
 
-// F2.18 (review R2): the two fetches (summary, thread analysis) are independent — a real failure
-// on one used to blank the whole card. `summaryError` / `analysisError` are now tracked
-// separately so the caller can keep whichever section actually loaded; `fetchError` stays as the
-// OR of the two for callers that only need to know "was anything wrong".
 const EMPTY = { loading: false, summary: null, analysis: null, summaryError: false, analysisError: false, fetchError: false };
 
 export function useStoryCardData(topic) {
@@ -52,7 +36,6 @@ export function useStoryCardData(topic) {
             summaryError = true;
             reportFetchError('story-card-summary', err);
           }
-          // else: an honest cache-miss for a story with no summary yet — leave it null.
         }
       }
 
@@ -60,7 +43,6 @@ export function useStoryCardData(topic) {
         try {
           analysis = await fetchStoryAnalysis(threadId);
         } catch (err) {
-          // The whole lookup failed (not just a missing key) — that's a real failure.
           analysisError = true;
           reportFetchError('story-card-analysis', err);
         }

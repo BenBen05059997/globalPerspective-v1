@@ -1,10 +1,8 @@
-// M2: the console must never claim the news desk is "live"/"updated" when it has produced 0
-// news situations while analysis is paused — it must say so plainly, with a computed date.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 
-const OLD_GENERATED_AT = '2026-09-12T09:00:00.000Z'; // > 36h before any plausible "now" in CI
+const OLD_GENERATED_AT = '2026-09-12T09:00:00.000Z';
 
 const WORLD = {
   schema: 1,
@@ -34,7 +32,6 @@ vi.mock('@/shared/hooks/useDailyBrief.js', () => ({
 }));
 
 describe('map console — honesty (M2)', () => {
-  // R4a: fixture timestamps are fixed; pin "now" so the 30-day freshness rule never hides them.
   beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-09-26T06:00:00Z')); });
   afterEach(() => { vi.useRealTimers(); });
 
@@ -50,14 +47,12 @@ describe('map console — honesty (M2)', () => {
     expect(newsRow.textContent).not.toMatch(/^live/i);
     expect(newsRow.textContent).not.toMatch(/updated/i);
 
-    // GDACS is the one source allowed to say "live" (it is genuinely polled live).
     expect(screen.getByText(/^live · checked/i)).toBeInTheDocument();
   });
 
   it('shows a dimmed-but-present zero count for tiers with no open situations', async () => {
     const SituationHome = (await import('@/features/map/SituationHome.jsx')).default;
     render(<MemoryRouter><SituationHome /></MemoryRouter>);
-    // "high" has 0 open situations in this fixture but must still be rendered, not hidden.
     const zero = document.querySelector('.hud-brief-count-zero .hud-brief-count-n');
     expect(zero).toBeTruthy();
     expect(zero.textContent).toBe('0');

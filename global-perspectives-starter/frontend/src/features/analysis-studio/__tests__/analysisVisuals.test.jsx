@@ -1,8 +1,3 @@
-/**
- * Smoke render tests for the Analysis Studio ```gp-struct``` visual atoms
- * (components/AnalysisVisuals.jsx).
- */
-
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
 

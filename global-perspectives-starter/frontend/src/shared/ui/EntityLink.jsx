@@ -9,21 +9,6 @@ import { entityHref, storyHref } from '@/shared/lib/links.js';
 import { normKey, parentCountry } from '@/shared/lib/countries.js';
 import '@/shared/ui/blocks.css';
 
-// EntityLink — the one link for "a thing is named here": a router link
-// to the entity's canonical address (shared/lib/links.js) that opens the shared hover/focus preview after a
-// short delay, closes on leave / blur / Esc, and never opens a popover on touch (a tap navigates).
-//   kind      'story' | 'country' | 'situation' | 'forecast'
-//   id        threadId | country name, alias or ISO3 | situation id | qid
-//   to        explicit target (wins over the id; e.g. a story path the caller built with options)
-//   pathOpts  story only: storyHref options ({ tab, from, country })
-//   topic     story only: what the peek shows ({ title, category?, regions?, sources? }) via peekData
-//   peek      other kinds: { kicker?, title, meta?, note? } read off the record the page already has
-//   asOf      story only: real timestamp for "updated <date>"
-//   hint      what a click does (a default per kind)
-//   inline    in-text mention style (stories: underline in the crisis hue)
-// When the id cannot be addressed (no id, or a "country" that is not one: Strait of Hormuz, Europe, NATO)
-// it renders plain text, never a dead link. A sub-national place (West Bank) links to its country and its
-// peek names that country. Without preview data the link is a plain link (never a placeholder peek).
 const HINT = {
   story: 'Open the full story',
   country: 'Open the country page',

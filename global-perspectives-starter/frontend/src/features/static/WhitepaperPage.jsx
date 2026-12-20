@@ -45,7 +45,6 @@ export default function WhitepaperPage() {
   return (
     <div className="sp-wrap sp-wrap--paper sp-paper">
 
-      {/* Header */}
       <Card className="sp-hero">
         <p className="sp-kicker">White Paper · 2026</p>
         <h1 className="sp-hero__title">
@@ -57,7 +56,6 @@ export default function WhitepaperPage() {
         <p className="sp-note">globalperspective.net</p>
       </Card>
 
-      {/* Executive Summary */}
       <Card className="sp-paper-card sp-lead">
         <h2 className="sp-lead__title">Executive Summary</h2>
         <p>
@@ -82,7 +80,6 @@ export default function WhitepaperPage() {
         </div>
       </Card>
 
-      {/* Part I */}
       <Section title="Part I: The Problem — Why More News Makes It Harder to Understand the World">
         <SubSection title="The Paradox of Information Abundance">
           <p>
@@ -130,7 +127,6 @@ export default function WhitepaperPage() {
         </SubSection>
       </Section>
 
-      {/* Part II */}
       <Section title="Part II: The Solution — Narrative Arc Intelligence">
         <SubSection title="A Different Kind of AI Platform">
           <p>
@@ -217,7 +213,6 @@ export default function WhitepaperPage() {
         </SubSection>
       </Section>
 
-      {/* Part III */}
       <Section title="Part III: Who It Is For">
         {[
           {
@@ -256,7 +251,6 @@ export default function WhitepaperPage() {
         ))}
       </Section>
 
-      {/* Part IV */}
       <Section title="Part IV: The Platform">
         <SubSection title="Intelligence at Three Levels">
           <p>
@@ -318,7 +312,6 @@ export default function WhitepaperPage() {
         </SubSection>
       </Section>
 
-      {/* Part V */}
       <Section title="Part V: Design Principles">
         <SubSection title="Human Judgment at the Center">
           <p>
@@ -351,7 +344,6 @@ export default function WhitepaperPage() {
         </SubSection>
       </Section>
 
-      {/* Part VI */}
       <Section title="Part VI: Why Now">
         <p>
           Three conditions have converged to make this platform possible in 2026 in a way that was not possible five years ago:
@@ -378,7 +370,6 @@ export default function WhitepaperPage() {
         ))}
       </Section>
 
-      {/* Conclusion */}
       <Card className="sp-paper-card">
         <h2 className="sp-part__title">Conclusion</h2>
         <p>
@@ -395,7 +386,6 @@ export default function WhitepaperPage() {
         </p>
       </Card>
 
-      {/* CTA */}
       <Card className="sp-cta">
         <p className="sp-cta__title">Try Global Perspectives free</p>
         <p className="sp-cta__sub">
@@ -404,7 +394,6 @@ export default function WhitepaperPage() {
         <Button variant="primary" to="/">Explore the Platform</Button>
       </Card>
 
-      {/* Disclaimer */}
       <p className="sp-disclaimer">
         Global Perspectives is an independent platform. It is not affiliated with any government, political party, or media organization. AI analysis is generated from publicly available news sources and does not represent the editorial position of any source outlet.
       </p>

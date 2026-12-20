@@ -1,7 +1,3 @@
-// boot_tokens_guard — the boot loader may use ONLY the site's existing colour tokens. Its CSS
-// (and the inline copy in index.html, which cannot read tokens.css before the CSS has loaded)
-// hard-codes fallbacks; this fails if any fallback drifts from tokens.css, or if a literal colour
-// appears that is not a token fallback. Run by .githooks/pre-commit and by a vitest test.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -19,25 +15,22 @@ export function checkBootTokens(repoRoot) {
   let checked = 0;
   for (const m of css.matchAll(/var\((--[a-z0-9-]+)\s*,\s*((?:[^()]|\([^)]*\))+)\)/gi)) {
     const [, name, fallback] = m;
-    if (!(name in tok)) continue;                 // a boot-local var or a font stack: not a token colour
+    if (!(name in tok)) continue;
     if (/var\(/.test(tok[name]) || /var\(/.test(fallback)) continue;
-    if (!/^(#|rgba?\()/i.test(fallback.trim())) continue; // colours only (font stacks / lengths are not tokens here)
+    if (!/^(#|rgba?\()/i.test(fallback.trim())) continue;
     checked += 1;
     if (norm(tok[name]) !== norm(fallback)) errors.push(`${name}: BootLoader.css fallback "${fallback.trim()}" != tokens.css "${tok[name]}"`);
   }
   if (checked < 8) errors.push(`only ${checked} token fallbacks checked (expected the boot colours) — did the CSS change shape?`);
 
-  // No literal colour outside a token fallback (the sweep's accent-alpha wedge is the one allowed rgba).
   const stripped = css.replace(/var\((--[a-z0-9-]+)\s*,\s*(?:[^()]|\([^)]*\))+\)/gi, 'var($1)');
   for (const m of stripped.matchAll(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)/gi)) {
-    if (norm(m[0]) === 'rgba(95,212,255,0.28)') continue; // --c-accent at 28%, the fallback for color-mix()
+    if (norm(m[0]) === 'rgba(95,212,255,0.28)') continue;
     errors.push(`literal colour ${m[0]} in BootLoader.css — use a token`);
   }
-  // One dark tone everywhere (2026-10-01): no light variant may come back, and the pre-JS copy must not build one.
   if (/gp-boot--light/.test(css)) errors.push('BootLoader.css has a gp-boot--light variant — the boot screen is dark on every page');
   const html = fs.readFileSync(path.join(fe, 'index.html'), 'utf8');
   if (/gp-boot--light/.test(html)) errors.push('index.html builds a gp-boot--light boot node — the pre-JS boot is dark on every path');
-  // The fallbacks must name the role tokens (--bg, --accent, ...), not the retired --c-* console names.
   if (/var\(--c-/.test(css)) errors.push('BootLoader.css reads a --c-* alias — use the role token names (--bg, --accent, --text-head, ...)');
   if (/prefers-color-scheme/.test(css)) errors.push('BootLoader.css must not add prefers-color-scheme handling (the site has no dark/light switch)');
   return { errors, checked };

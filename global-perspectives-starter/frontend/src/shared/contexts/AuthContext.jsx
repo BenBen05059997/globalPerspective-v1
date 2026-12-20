@@ -12,8 +12,6 @@ import {
   signOut as firebaseSignOut,
 } from 'firebase/auth';
 
-// Firebase config is read from window.FIREBASE_CONFIG (set in docs/config.js)
-// so it can be updated without a rebuild. Falls back to VITE_ env vars for local dev.
 function getFirebaseConfig() {
   if (typeof window !== 'undefined' && window.FIREBASE_CONFIG) {
     return window.FIREBASE_CONFIG;
@@ -26,8 +24,6 @@ function getFirebaseConfig() {
   };
 }
 
-// Derive the /auth/callback URL for this deployment without hardcoding it.
-// Works for GitHub Pages sub-paths, custom domains, and localhost.
 function getCallbackUrl() {
   if (typeof window === 'undefined') return '';
   if (window.APP_CALLBACK_URL) return window.APP_CALLBACK_URL;
@@ -121,8 +117,6 @@ export function AuthProvider({ children }) {
     const firebase = initFirebase();
     if (!firebase) return;
     await firebaseSignOut(firebase.auth);
-    // Purge all per-user cached data so the next signed-in user doesn't see
-    // the previous user's saved items / archive / intel on a shared browser.
     try {
       const toRemove = [];
       for (let i = 0; i < localStorage.length; i++) {

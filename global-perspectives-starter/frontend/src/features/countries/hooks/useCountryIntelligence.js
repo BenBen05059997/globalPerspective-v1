@@ -8,17 +8,9 @@ import { reportAnalysisAt, newestOf } from '@/shared/lib/analysisFreshness';
 import { chunkNames, runPooled, MAX_NAMES_PER_CALL, MAX_CONCURRENT_BATCHES } from '@/shared/map/countryRiskLayer.js';
 import { loadCountriesIndex, briefingsFromIndex } from '@/shared/api/countryBriefingsIndex.js';
 
-// Only single-country loads are cached (the full briefing); the list's one index request is already shared for 30 minutes
-// by loadCountriesIndex, and its thinner items must never reach the country page. Each entry carries its own time.
 const CACHE_KEY = 'gp_country_intel_v2';
 const CACHE_TTL_MS = 30 * 60 * 1000;
 
-/**
- * One country's briefing, the record first (decision 0042): the country view's `intelligence`; a country without a
- * view or briefing falls back to the `country_intelligence` action, as does a failed view fetch (reported). Several
- * countries at once (the list page) read the record's countries index in one request (`index/countries.json`), and
- * only when it is missing or unreadable (reported) ask the action, 15 names per call.
- */
 export async function fetchCountryBriefing(name, { getViews = views, fetchAction = fetchCountryIntelligence } = {}) {
   const iso3 = resolveCountry(name)?.iso3;
   const view = await getViews.fetchCountryView(iso3).catch((e) => { reportFetchError('country-view-intelligence', e); return null; });
@@ -67,8 +59,6 @@ export function useCountryIntelligence(countryNames) {
         if (index) {
           Object.assign(data, briefingsFromIndex(index, countryNames));
         } else {
-          // Never more than MAX_NAMES_PER_CALL names per call (the backend silently slices anything bigger); a failed
-          // chunk is reported and the others still land.
           await runPooled(chunkNames(countryNames, MAX_NAMES_PER_CALL), MAX_CONCURRENT_BATCHES, async (chunk) => {
             try {
               const result = await fetchCountryIntelligence(chunk);
@@ -87,7 +77,6 @@ export function useCountryIntelligence(countryNames) {
 
   useEffect(() => { load(); }, [load]);
 
-  // The newest real briefing time among the countries loaded feeds the site-wide status line.
   useEffect(() => {
     const newest = newestOf(Object.values(intelligence).map((v) => v?.generatedAt));
     if (newest != null) reportAnalysisAt('country_intelligence', newest);

@@ -1,18 +1,3 @@
-// Build the entries inbox (decision 0051) from the NewsCache archive rows of the last N days, into LOCAL files, and prove that the facts built from the inbox
-// are byte-identical to the facts built from the archive. Nothing is written to AWS: DynamoDB is read (GetItem on `archive#DAY` and `today-archive`,
-// the same reads the nightly run makes), the inbox is written under --out in the bucket's layout (<out>/record/inbox/entries/DAY.jsonl), and the proof reads
-// it back through the same code newsStoryRecord uses (ENTRIES_SOURCE=inbox).
-//
-//   node build-entries-inbox.mjs [--days 30] [--to YYYY-MM-DD] [--out DIR]
-//   default: the 30 days up to today (UTC), out = ./entries-inbox-out. SDK: see sdk.mjs (RECORD_SDK_DIR).
-//
-// Each archive row becomes one batch per run (consecutive entries with the same generationId, batch = the newest archivedAt of the run), in the row's
-// order, so replaying the lines gives the row exactly. The same files, uploaded to s3://<bucket>/record/inbox/entries/, are the backfill that lets
-// newsStoryRecord read the 30-day window from the inbox before the agent has written 30 days of its own.
-//
-// The proof compares, for every day of the window: the normalised entries with their provenance (sourceKey, sourceRow, position), the `entry` fact entryFact
-// builds from each (whole JSON), the story births, the thread of each topic, and the provisional facts a refresh builds for the last day. The only
-// tolerated difference is named: entries the `today-archive` item adds to the last day (day-zero rule), which the inbox does not read.
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
@@ -30,7 +15,6 @@ const { readInboxDays, rangeOfDays, compareEntries } = require('../newsStoryReco
 const TOPICS_TABLE = 'NewsCache';
 const PREFIX = 'record/';
 
-/** Pure: archive rows [{date, entries}] -> Map(date -> inbox lines), one batch per run (consecutive entries of one generation). */
 export function inboxFromRows(rows) {
   const out = new Map();
   for (const { date, entries } of rows) {
@@ -52,7 +36,6 @@ export function inboxFromRows(rows) {
   return out;
 }
 
-/** The files of an inbox on disk, as the s3json reader readInboxDays wants it: getLines(key) over <dir>/<key>. */
 export function localLines(dir) {
   return {
     async getLines(key) {
@@ -71,10 +54,6 @@ export function writeInbox(dir, days) {
   }
 }
 
-/**
- * Pure proof: the archive's range (world.archiveRange) against the inbox's, both as newsStoryRecord reads them. Returns the numbers and every difference.
- * `lastDay` is the day whose day-zero extras (today-archive entries the day row lacks) are expected on the archive side only.
- */
 export function prove({ archive, fromInbox, lastDay, runId = 'proof' }) {
   const diff = compareEntries(archive, fromInbox);
   const factOf = (e) => JSON.stringify(entryFact(e, runId));
@@ -98,7 +77,6 @@ export function prove({ archive, fromInbox, lastDay, runId = 'proof' }) {
       bytes += Buffer.byteLength(a);
       if (a !== b) mismatched.push({ date: day.date, topicId: e.topicId, why: 'fact differs' });
     }
-    // entries only the inbox has are always a difference
     const mine = new Set(day.entries.map((e) => e.topicId));
     for (const e of inboxByDay.get(day.date) || []) if (!mine.has(e.topicId)) mismatched.push({ date: day.date, topicId: e.topicId, why: 'only in inbox' });
   }
@@ -125,9 +103,7 @@ async function main() {
   const client = world.makeClient({ async getItem(table, key) { return (await ddb.send(new GetCommand({ TableName: table, Key: key }))).Item || null; } }, {});
   const nowMs = Date.parse(`${to}T12:00:00Z`);
 
-  // the archive path: exactly what the nightly run reads
   const archive = await world.archiveRange(client, from, to, { env: {}, nowMs });
-  // the raw rows, to build the inbox from
   const rows = [];
   for (const d of world.eachDay(from, to)) {
     const item = await client.getItem(TOPICS_TABLE, { id: `archive#${d}` });
@@ -136,12 +112,10 @@ async function main() {
   const days = inboxFromRows(rows);
   writeInbox(out, days);
 
-  // the inbox path: read the files back through newsStoryRecord's own reader
   const shim = localLines(out);
   const fromInbox = rangeOfDays(await readInboxDays(shim, PREFIX, from, to), from, to);
   const proof = prove({ archive, fromInbox, lastDay: to });
 
-  // the provisional refresh (0050): today's entries, archive mode against inbox mode
   const archiveStore = makeStore(client, { env: {} });
   const inboxStore = makeStore(client, { env: { ENTRIES_SOURCE: 'inbox' }, s3json: shim });
   const a = (await archiveStore.loadDay(to, { prefix: PREFIX })).filter((e) => e.sourceRow.key.id !== 'today-archive');

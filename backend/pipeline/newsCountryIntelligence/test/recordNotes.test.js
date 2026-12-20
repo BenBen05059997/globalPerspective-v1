@@ -1,5 +1,4 @@
 'use strict';
-// Country notes (decision 0042): a stored COUNTRY_INTELLIGENCE item becomes one country note about the ISO3; the writer is injected.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { writeCountryNote } = require('../src/recordNotes');
@@ -31,5 +30,5 @@ test('a country with no ISO3 is skipped (logged); a failing writer never throws'
   assert.equal(await writeCountryNote({ countryName: 'Atlantis', item, runId: 'r', writer }), null);
   assert.equal(writer.calls.length, 0);
   assert.equal(await writeCountryNote({ countryName: 'Japan', item, runId: 'r', writer: { write: async () => { throw new Error('s3 down'); } } }), null);
-  assert.equal(await writeCountryNote({ countryName: 'Japan', item: { ...item, generatedAt: 'not a date' }, runId: 'r', writer }), null); // a bad item is logged, not thrown
+  assert.equal(await writeCountryNote({ countryName: 'Japan', item: { ...item, generatedAt: 'not a date' }, runId: 'r', writer }), null);
 }));

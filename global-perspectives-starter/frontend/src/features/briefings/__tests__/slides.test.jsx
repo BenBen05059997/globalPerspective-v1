@@ -1,5 +1,3 @@
-// Slide bodies: "TOP STORY n of N" counts the brief's own top stories; the weekly deck headline
-// uses the same date format as the weekly read mode.
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';

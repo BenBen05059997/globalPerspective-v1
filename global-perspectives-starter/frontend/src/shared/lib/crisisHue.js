@@ -1,10 +1,3 @@
-// crisisHue — pure mapping from a story's editorial `category` to the console's crisis-hue
-// vocabulary (M5a). Hue = crisis TYPE only, never severity or freshness (those are separate
-// tokens — see freshnessState in shared/lib/freshness.js).
-//
-// Values come from the tokens (shared/styles/tokens.js mirrors tokens.css), so every map renderer
-// and every CSS rule agree about what a given hue means. Anything that isn't clearly one of the
-// four crisis types gets the neutral grey — this is a deliberate "no claim" colour, not a fifth crisis type.
 import { TOKENS } from '@/shared/styles/tokens.js';
 
 const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -27,7 +20,6 @@ export const CRISIS_LABEL = {
   neutral: 'Other',
 };
 
-// category (as the topics feed spells it, lower-cased) -> crisis type.
 const CATEGORY_MAP = {
   conflict: 'conflict',
   military: 'conflict',
@@ -56,10 +48,6 @@ const CATEGORY_MAP = {
   climate: 'humanitarian',
 };
 
-/**
- * crisisTypeForCategory — pure, case-insensitive; unknown/missing categories (e.g. "technology",
- * "society") fall to 'neutral' rather than guessing a crisis claim that isn't in the data.
- */
 export function crisisTypeForCategory(category) {
   if (!category || typeof category !== 'string') return 'neutral';
   return CATEGORY_MAP[category.trim().toLowerCase()] || 'neutral';
@@ -69,10 +57,6 @@ export function crisisHueForCategory(category) {
   return CRISIS_HUE[crisisTypeForCategory(category)];
 }
 
-/**
- * crisisDotVar — the CSS colour for a topic's dot: `var(--hue-<crisis type>)` for the four crisis
- * types, `undefined` (no dot) for unmapped topics. Dot colour = crisis type only, never a topic palette.
- */
 export function crisisDotVar(category) {
   const t = crisisTypeForCategory(category);
   return t === 'neutral' ? undefined : `var(--hue-${t})`;

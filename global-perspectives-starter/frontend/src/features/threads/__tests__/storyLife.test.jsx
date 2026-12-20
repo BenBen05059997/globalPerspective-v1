@@ -21,7 +21,7 @@ describe('StoryLife (story page top, SPEC §4)', () => {
     expect(items[0]).toBe('Nov 1Began: Step 1');
     expect(items[1]).toBe('Show the 8 steps in between ▾');
     expect(items.at(-1)).toBe('Nov 14Moves a story Newest step: the headline above · 2 sources');
-    expect(items).toHaveLength(7); // first, fold, last 5
+    expect(items).toHaveLength(7);
     fireEvent.click(screen.getByRole('button', { name: 'Show the 8 steps in between ▾' }));
     expect(document.querySelectorAll('.sl-steps > li')).toHaveLength(14);
     const watch = document.querySelector('.gp-watch');
@@ -75,7 +75,7 @@ describe('StoryLife (story page top, SPEC §4)', () => {
 
   it('storyStamp keeps the stamped fields and nulls the missing ones', () => {
     expect(storyStamp({ born: '2026-11-01', sourceIds: ['a', 'b'] })).toEqual({ id: null, name: null, born: '2026-11-01', stepCount: null, stepDays: null, firstStep: null, newestStep: null, mergedFrom: [], outletCount: 2 });
-    expect(storyStamp({ threadId: 'S', merges: [{ from: 'A', into: 'S' }, { from: 'A', into: 'S' }, { from: 'Z', into: 'other' }] }).mergedFrom).toEqual(['A']); // the stories merged into this one
+    expect(storyStamp({ threadId: 'S', merges: [{ from: 'A', into: 'S' }, { from: 'A', into: 'S' }, { from: 'Z', into: 'other' }] }).mergedFrom).toEqual(['A']);
     expect(storyStamp(null)).toBeNull();
   });
 

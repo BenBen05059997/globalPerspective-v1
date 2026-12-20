@@ -1,6 +1,3 @@
-// countryText — the plain-text version of the country page ("Copy as text"). Pure. The FACT / INFERENCE / MODEL
-// JUDGMENT marks are kept, every link becomes a numbered footnote with an absolute address (links.js builders +
-// absoluteUrl), and the "What we don't know" block is always included. "Your view" is private and never copied.
 import { absoluteUrl, countryHref, storyHref, forecastHref } from '@/shared/lib/links.js';
 import { boardQid } from '@/shared/lib/questionChips.js';
 import { checkedDay } from '@/features/countries/lib/countryFacts.js';
@@ -8,10 +5,6 @@ import { deriveHeadline, tierLabel } from '@/shared/lib/riskTiers.js';
 
 const clean = (s) => String(s || '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
 
-/**
- * @param {{country:string, builtOn:string, intel?:object, entries?:object[], totalArticles?:number, dayCount?:number,
- *          change?:object|null, connections?:object[], triggers?:object[], facts?:object[], unknowns:string[]}} m
- */
 export function formatCountrySheet(m) {
   const refs = [];
   const ref = (path) => {

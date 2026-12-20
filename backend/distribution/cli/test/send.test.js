@@ -1,7 +1,4 @@
 'use strict';
-// Run: node --test "backend/distribution/cli/test/*.test.js"
-// breaking/send.js emails one stored alert draft through Resend and marks the row sent. Run as a child process against a fake `aws`
-// and a preloaded fake fetch (cliHarness.js): no AWS, no network, no real key.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { run } = require('./cliHarness');
@@ -46,9 +43,6 @@ test('afterwards the row is marked sent: update-item on the alerts table, keyed 
   assert.ok(Math.abs(Date.now() - Date.parse(u.values[':now'].S)) < 60000);
 });
 
-// A confirmed alert is the public one (newsRecommend list_alerts / get_alert show status 'confirmed' only, and newsEmailSender's breaking
-// mode selects status 'confirmed' with no emailedAt). send.js writes status 'sent' after sending, which makes the alert disappear from
-// both. See the "Bugs found" section of the PR.
 test('sending a confirmed alert leaves it public',
   { skip: 'BUG: send.js:92 sets status=sent on a confirmed alert, but readers publish status=confirmed only (newsRecommend index.js:253,293)' },
   async () => {
@@ -98,7 +92,7 @@ test('usage and key problems stop before any AWS or Resend call', async () => {
   assert.equal(r.code, 1);
   assert.match(r.stderr, /Usage:/);
 
-  r = await run('send.js', { args: ['k'], fetch: true, items: [alert('k')] }); // no RESEND_API_KEY
+  r = await run('send.js', { args: ['k'], fetch: true, items: [alert('k')] });
   assert.equal(r.code, 1);
   assert.match(r.stderr, /Set your key first/);
   assert.equal(r.awsCalls.length, 0);

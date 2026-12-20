@@ -1,6 +1,3 @@
-// buildLede's empty-state message (F4, review R2): the caller can supply a precise, computed
-// empty message (e.g. "no disaster alerts open · news situations paused since <date>") instead
-// of the generic "quiet" claim, which used to show even while news analysis was paused.
 import { describe, it, expect } from 'vitest';
 import { buildLede } from '@/shared/lib/situationLabels.js';
 

@@ -1,6 +1,4 @@
 'use strict';
-// The newsSystemsAnalysis handler, offline: fake DynamoDB (archive, thread analyses, stored webs), a scripted model, fake S3 (web history and record notes).
-// The SYSTEMS# rows, WEB#INDEX and THREAD#/WEB records are what the home page, country pages and story pages read as "how stories connect".
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -16,20 +14,17 @@ const hoursAgo = (h) => new Date(Date.now() - h * 3600000).toISOString();
 
 const e = (id, thread, regions = ['Japan'], extra = {}) => ({ topicId: id, threadId: thread, title: `Headline ${id}`, regions, category: 'Economy', sources: [{ url: `https://example.com/${id}`, title: 'x' }], ...extra });
 const threadEntries = (country, ids) => ids.flatMap((id, i) => [[1 + i % 2, e(`${id}-b`, id, [country])], [3 + i % 2, e(`${id}-a`, id, [country])]]);
-const rowsFor = (specs) => { // [[daysAgo, entry], ...] -> archive rows
+const rowsFor = (specs) => {
   const by = {};
   for (const [n, entry] of specs) (by[n] ||= []).push(entry);
   return archiveRows(by);
 };
-// Japan: four stories of two entries each (8 entries); thread analyses are not needed
-// (archive rows are one per day, so countries are combined as specs and turned into rows once)
 const JAPAN_SPECS = threadEntries('Japan', ['thr-j1', 'thr-j2', 'thr-j3', 'thr-j4']);
 const FRANCE_SPECS = threadEntries('France', ['thr-f1', 'thr-f2']);
 const JAPAN = () => rowsFor(JAPAN_SPECS);
 const FRANCE = () => rowsFor(FRANCE_SPECS);
 const BOTH_SPECS = [...JAPAN_SPECS, ...FRANCE_SPECS];
 
-// A model reply that cites entries by the code printed in the prompt ("E3 | 2026-10-29 | Headline j1-a"): edges give the entry ids they cite
 const codesOf = (prompt) => Object.fromEntries([...prompt.matchAll(/^\s+(E\d+) \| [\d-]+ \| (.*)$/gm)].map((m) => [m[2], m[1]]));
 const graph = (nodes, edges = []) => (o) => {
   const codes = codesOf(o.user);
@@ -95,7 +90,6 @@ test('a valid reply is stored as SYSTEMS#<country> (14 day TTL), with the story 
   assert.equal(ddb.store.get('THREAD#thr-j3|WEB').state, 'analysed_no_links');
   assert.equal(ddb.puts.filter((p) => p.item.SK === 'WEB').length, 4);
 
-  // dated immutable copy + latest pointer, same body, in the world bucket
   const day = new Date().toISOString().slice(0, 10).replace(/-/g, '/');
   const hist = s3.puts.filter((p) => p.Key.startsWith('web/'));
   assert.deepEqual(hist.map((p) => p.Key), [`web/${day}.json`, 'web/latest.json']);
@@ -119,9 +113,9 @@ test('the model graph is validated: unknown stories and uncited edges dropped, c
   assert.deepEqual(row.nodes.map((n) => n.threadId), ['thr-j1', 'thr-j2', 'thr-j3', 'thr-j4']);
   assert.deepEqual(row.nodes[0].actors, ['Japan', 'Bank of Japan', 'Yen']);
   assert.deepEqual(row.edges.map((x) => [x.from, x.to, x.confidence, x.lagDays]), [
-    ['thr-j1', 'thr-j2', 'strong', 90],   // 3 cited entries keep "strong"; 200 days clamps to 90
-    ['thr-j1', 'thr-j3', 'medium', 3],    // only 2 of 3 cites were shown to the model: strong -> medium
-    ['thr-j1', 'thr-j4', 'weak', 0],      // a non-numeric lag is 0
+    ['thr-j1', 'thr-j2', 'strong', 90],
+    ['thr-j1', 'thr-j3', 'medium', 3],
+    ['thr-j1', 'thr-j4', 'weak', 0],
   ]);
   const first = row.edges[0];
   assert.deepEqual(first.citedEntries, ['thr-j1-a', 'thr-j1-b', 'thr-j2-a']);
@@ -129,7 +123,6 @@ test('the model graph is validated: unknown stories and uncited edges dropped, c
   assert.ok(first.cited.every((c) => /^\d{4}-\d{2}-\d{2}$/.test(c.date)));
   assert.deepEqual(row.edges[1].citedEntries, ['thr-j1-a', 'thr-j3-a']);
 
-  // two stories link on a specific shared actor; the country itself is never a link
   assert.deepEqual(row.backbone.map((b) => [b.class, b.relation, b.sharedActors, b.weight]).sort(), [
     ['backbone', 'shared_actor', ['Bank of Japan'], 1],
     ['backbone', 'shared_actor', ['Nikkei'], 1],
@@ -153,7 +146,6 @@ test('a fenced reply is parsed; a malformed one fails that country (no SYSTEMS# 
 
 test('an answer cut off at the token limit fails that country with its own error and the fixed [llm] cut-off line; the stored web stays', async () => {
   const old = { PK: 'SYSTEMS#Japan', SK: 'SYSTEMS_ANALYSIS', countryName: 'Japan', nodes: [{ threadId: 'thr-j1', summary: 'the web of last week' }, { threadId: 'thr-j2', summary: 's' }], edges: [], backbone: [], generatedAt: hoursAgo(48) };
-  // half an answer, and a whole one that still ended at the limit: neither is stored
   for (const whole of [false, true]) {
     const ddb = mkDdb([...JAPAN(), old]);
     const s3 = fakeS3();
@@ -220,27 +212,25 @@ test('if the story index cannot be built the country webs are still written, and
   assert.equal(ddb.store.get('WEB#INDEX|LATEST'), undefined);
 });
 
-// ─── who is analysed ──────────────────────────────────────────────────────────────
-
 const EUROPE_SPECS = [[1, e('eu-1', 'thr-e1', ['Europe'])], [2, e('eu-2', 'thr-e1', ['Europe'])], [3, e('eu-3', 'thr-e2', ['Europe'])], [4, e('eu-4', 'thr-e2', ['Europe'])]];
 const BOTH = () => rowsFor([...BOTH_SPECS, ...EUROPE_SPECS]);
 
 test('the top SYSTEMS_TOP_N countries by coverage are analysed; regions, countries with under 4 entries or under 2 stories are not eligible', async () => {
-  const THIN_SPECS = [[1, e('b-1', 'thr-b1', ['Brazil'])], [2, e('b-2', 'thr-b1', ['Brazil'])], [3, e('b-3', 'thr-b1', ['Brazil'])], [4, e('b-4', 'thr-b1', ['Brazil'])]]; // 4 entries but one story
+  const THIN_SPECS = [[1, e('b-1', 'thr-b1', ['Brazil'])], [2, e('b-2', 'thr-b1', ['Brazil'])], [3, e('b-3', 'thr-b1', ['Brazil'])], [4, e('b-4', 'thr-b1', ['Brazil'])]];
   const withThin = () => rowsFor([...BOTH_SPECS, ...EUROPE_SPECS, ...THIN_SPECS]);
   const ddb = mkDdb(withThin());
   const llm = fakeLlm(graph([]));
   await run({ ddb, s3: fakeS3(), llm, env: { SYSTEMS_TOP_N: '1' } }, {}, (_, out) => {
     assert.match(out.body, /1 generated/);
     assert.equal(llm.calls.length, 1);
-    assert.match(llm.calls[0].user, /STORY THREADS IN JAPAN/); // 8 entries beats France's 4
+    assert.match(llm.calls[0].user, /STORY THREADS IN JAPAN/);
   });
   assert.ok(systems(ddb, 'Japan'));
   for (const c of ['France', 'Europe', 'Brazil']) assert.equal(systems(ddb, c), undefined, c);
 
   const all = mkDdb(withThin());
   await run({ ddb: all, s3: fakeS3(), llm: fakeLlm(graph([])) }, {}, ({ logs }, out) => {
-    assert.match(out.body, /2 generated/); // Japan, France: never Europe, never Brazil
+    assert.match(out.body, /2 generated/);
     assert.ok(logs.log.some((l) => /Excluded \(not real countries\): Europe/.test(l)), logs.log.join('\n'));
   });
 });
@@ -277,7 +267,7 @@ test('dry run: what would run, prompt sizes and story coverage; no model call an
     assert.deepEqual(out.prompts.map((p) => [p.country, p.threads, p.shownEntries]), [['Japan', 4, 8], ['France', 2, 4]]);
     assert.ok(out.prompts.every((p) => p.chars > 1000 && p.approxTokens === Math.round(p.chars / 4)));
     assert.match(out.webHistoryKey, /^web\/\d{4}\/\d{2}\/\d{2}\.json$/);
-    assert.equal(out.coverage.threadsInScope, 8); // every story in the last 14 days, whatever place it names
+    assert.equal(out.coverage.threadsInScope, 8);
     assert.equal(llm.calls.length, 0);
   });
   assert.equal(ddb.puts.length, 0);

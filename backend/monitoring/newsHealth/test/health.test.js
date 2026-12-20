@@ -5,11 +5,10 @@ const path = require('node:path');
 const { buildHealth } = require('../src/health');
 const { lastDays, isClosed, isoWeek } = require('../src/days');
 
-const NOW = Date.parse('2026-11-04T12:00:00Z'); // a Wednesday
+const NOW = Date.parse('2026-11-04T12:00:00Z');
 const lines = (n) => Array.from({ length: n }, (_, i) => JSON.stringify({ i })).join('\n') + '\n';
 const run = (day, extra = {}) => JSON.stringify({ date: day, status: 'ok', inputs: { rawDay: 'present' }, counts: { entry: 30, forecast_drawn: 12 }, failures: [], finishedAt: `${day}T23:46:00Z`, ...extra });
 
-/** A fake world: files is { key: text | Error }, anything else is "no such key". */
 function ports(files, extra = {}) {
   return {
     readText: async (key) => {
@@ -67,7 +66,7 @@ test('thresholds: 47 ok, 20 ok, 19 thin, 0 or missing file missing; an open day 
   assert.equal(cell(health, '2026-11-02', 'agent').status, 'thin');
   assert.equal(cell(health, '2026-11-01', 'agent').status, 'ok');
   assert.equal(cell(health, '2026-10-31', 'agent').status, 'missing');
-  assert.equal(cell(health, '2026-10-30', 'agent').status, 'missing'); // no file at all
+  assert.equal(cell(health, '2026-10-30', 'agent').status, 'missing');
   const today = cell(health, '2026-11-04', 'agent');
   assert.equal(today.status, 'nodata');
   assert.equal(today.note, 'day in progress');
@@ -151,7 +150,7 @@ test('resolver: the heartbeat day gets the tick and the live status; due work wi
 test('resolver and situations: a closed day keeps the row written for it; with none it says so', async () => {
   const first = (await buildHealth(ports(base()), Date.parse('2026-11-03T22:00:00Z'))).health;
   const tickToday = cell(first, '2026-11-03', 'resolver');
-  assert.equal(tickToday.status, 'nodata'); // heartbeat is 11-04 in this fake: no tick that day yet
+  assert.equal(tickToday.status, 'nodata');
   const prev = JSON.parse(JSON.stringify(first));
   cell(prev, '2026-11-03', 'resolver').status = 'ok';
   cell(prev, '2026-11-03', 'situations').status = 'thin';
@@ -174,7 +173,7 @@ test('resolver status failure is named, not guessed', async () => {
 test('briefs: the weekly brief is expected on Sundays only', async () => {
   const files = { ...base(), 'record/notes/daily_brief/2026-11-01.jsonl': lines(1), 'record/notes/daily_brief/2026-10-25.jsonl': lines(1), 'record/notes/weekly_brief/2026-10-25.jsonl': lines(1) };
   const { health } = await buildHealth(ports(files), NOW);
-  assert.equal(cell(health, '2026-11-01', 'briefs').status, 'missing'); // Sunday, no weekly
+  assert.equal(cell(health, '2026-11-01', 'briefs').status, 'missing');
   assert.deepEqual(cell(health, '2026-11-01', 'briefs').facts, { daily: true, weekly: false });
   assert.equal(cell(health, '2026-10-25', 'briefs').status, 'ok');
   assert.equal(cell(health, '2026-11-03', 'briefs').facts.weekly, null);

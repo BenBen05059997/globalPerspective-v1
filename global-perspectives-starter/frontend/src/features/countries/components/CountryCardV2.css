@@ -1,6 +1,3 @@
-/* CountryCardV2 — S4 country card. Role tokens only (tokens.css): the same card renders on the
-   /weekly/country page and in the map console. Risk = TierChip + neutral bars; direction =
-   DirectionArrow + word; buttons are the shared Button. */
 .ccv2 {
   display: flex;
   flex-direction: column;
@@ -32,7 +29,6 @@
 }
 
 .ccv2-state { font-family: var(--mono); font-size: var(--text-xs); color: var(--text-body); }
-/* "Older" = stale: the status --warn on its wash (a real status, not a tier). */
 .ccv2-state-older {
   display: inline-block;
   color: var(--warn);
@@ -92,7 +88,6 @@
 .ccv2-bar-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .ccv2-bar-k { font-size: var(--text-sm); color: var(--text-body); }
 .ccv2-bar-track { height: 6px; border-radius: var(--r-pill); background: var(--hairline); overflow: hidden; }
-/* length = the score; one neutral fill for every axis and tier (the number + TierChip carry the tier) */
 .ccv2-bar-fill { display: block; height: 100%; border-radius: var(--r-pill); min-width: 3px; background: var(--text-muted); }
 .ccv2-bar-n { font-size: var(--text-sm); font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; text-align: right; min-width: 22px; color: var(--text-head); }
 .ccv2-bar-why { margin: 0 0 var(--space-1); font-size: var(--text-xs); color: var(--text-body); line-height: 1.4; padding-left: 92px; }

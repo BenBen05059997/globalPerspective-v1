@@ -1,14 +1,5 @@
-/**
- * Tests for causal graph rendering logic — guards against the bugs we fixed:
- * 1. Raw threadId strings showing instead of human-readable summaries
- * 2. NaN% when e.confidence is a string ("medium") not a 0-1 float
- * 3. Dead fallback fields (.title, .threadTitle) that don't exist on nodes
- */
-
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-
-// ── Fixtures ────────────────────────────────────────────────────────
 
 const NODES = [
   { threadId: 'thread-trump-issues-expletive-filled--436f45', category: 'politics', peakDate: '2026-04-20', summary: "Trump's Hormuz threats and deadlines" },
@@ -37,8 +28,6 @@ const EDGES = [
 
 const SYSTEMS_DATA = { nodes: NODES, edges: EDGES };
 
-// ── Minimal CausalGraph component for isolated render testing ───────
-
 function CausalGraph({ systemsData }) {
   if (!systemsData?.nodes?.length) return null;
   const nodeMap = (systemsData.nodes || []).reduce((m, n) => { if (n?.threadId) m[n.threadId] = n; return m; }, {});
@@ -59,8 +48,6 @@ function CausalGraph({ systemsData }) {
   );
 }
 
-// ── titleFor logic tests (unit) ─────────────────────────────────────
-
 describe('Causal graph — titleFor logic', () => {
   const makeNodeMap = (nodes) =>
     nodes.reduce((m, n) => { m[n.threadId] = n; return m; }, {});
@@ -79,13 +66,11 @@ describe('Causal graph — titleFor logic', () => {
     const nodeWithTitle = { threadId: 'thread-test-abc123', title: 'WRONG FIELD' };
     const nodeMap = makeNodeMap([nodeWithTitle]);
     const result = titleFor(nodeMap, 'thread-test-abc123');
-    // no summary → slug-clean gives 'test'; must never return the .title value
     expect(result).not.toBe('WRONG FIELD');
     expect(result).toBe('test');
   });
 
   it('falls back to slug-cleaning when node has no summary', () => {
-    // 1a2b3c is 6-char hex → gets stripped by the hash suffix regex
     const node = { threadId: 'thread-iran-us-conflict-1a2b3c', category: 'conflict' };
     const nodeMap = makeNodeMap([node]);
     const result = titleFor(nodeMap, 'thread-iran-us-conflict-1a2b3c');
@@ -93,7 +78,6 @@ describe('Causal graph — titleFor logic', () => {
   });
 
   it('falls back to slug-cleaning when node is missing entirely', () => {
-    // ab1234 is 6-char hex → stripped; remaining hyphens → spaces
     const result = titleFor({}, 'thread-missing-node-ab1234');
     expect(result).toBe('missing node');
   });
@@ -105,8 +89,6 @@ describe('Causal graph — titleFor logic', () => {
   });
 });
 
-// ── Confidence display tests ────────────────────────────────────────
-
 describe('Causal graph — confidence field', () => {
   it('confidence is a string, not a float', () => {
     EDGES.forEach(e => {
@@ -116,7 +98,6 @@ describe('Causal graph — confidence field', () => {
   });
 
   it('Math.round(confidence * 100) produces NaN for string confidence', () => {
-    // This documents the bug we fixed — string * 100 = NaN
     expect(Math.round('medium' * 100)).toBeNaN();
     expect(Math.round('strong' * 100)).toBeNaN();
   });
@@ -132,8 +113,6 @@ describe('Causal graph — confidence field', () => {
     expect(confLabel(null)).toBe('');
   });
 });
-
-// ── CausalGraph component render tests ─────────────────────────────
 
 describe('CausalGraph component — renders readable content', () => {
   it('shows human-readable summaries, not raw threadIds', () => {

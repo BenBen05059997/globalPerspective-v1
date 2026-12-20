@@ -1,6 +1,4 @@
 'use strict';
-// placement.js: the one implementation of alias, assignment and placement rules (decisions 0036 section 3, 0037 section 3, 0040 rule 3)
-// that newsStoryRecord views, the prediction resolver and newsRecordReview select all use. Pure: facts in, maps out.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { byKey, ordered, resolveAliases, currentAssignments, placeEntries } = require('../src/placement');
@@ -49,24 +47,22 @@ test('resolveAliases: transitive (A to B to C gives A to C), whichever order the
   for (const facts of [[ab, bc], [bc, ab]]) {
     const r = resolveAliases(facts);
     assert.deepEqual([...r.aliases].sort(), [['A', 'C'], ['B', 'C']]);
-    assert.deepEqual(r.applied.map((f) => f.eventId), ['m1', 'm2']); // oldest first
+    assert.deepEqual(r.applied.map((f) => f.eventId), ['m1', 'm2']);
   }
-  // a later merge of the survivor into another story re-points the whole chain, not just the survivor
   const cd = merged('m3', '2026-10-03T00:00:00Z', 'C', 'D');
   assert.deepEqual([...resolveAliases([ab, bc, cd]).aliases].sort(), [['A', 'D'], ['B', 'D'], ['C', 'D']]);
 });
 
 test('resolveAliases: a merge that would close a cycle, or moves a story already merged, or names nothing useful is ignored', () => {
   const ab = merged('m1', '2026-10-01T00:00:00Z', 'A', 'B');
-  const ba = merged('m2', '2026-10-02T00:00:00Z', 'B', 'A'); // would make A and B each other's survivor
-  const ac = merged('m3', '2026-10-03T00:00:00Z', 'A', 'C'); // A is already merged into B
+  const ba = merged('m2', '2026-10-02T00:00:00Z', 'B', 'A');
+  const ac = merged('m3', '2026-10-03T00:00:00Z', 'A', 'C');
   const self = merged('m4', '2026-10-04T00:00:00Z', 'X', 'X');
   const noFrom = fact('story_merged', 'm5', '2026-10-05T00:00:00Z', 'Y', { into: 'Y' });
   const noInto = fact('story_merged', 'm6', '2026-10-06T00:00:00Z', 'Y', { from: 'Y' });
   const r = resolveAliases([ab, ba, ac, self, noFrom, noInto]);
   assert.deepEqual([...r.aliases], [['A', 'B']]);
   assert.deepEqual(r.applied.map((f) => f.eventId), ['m1']);
-  // a three-story cycle is caught through the chain
   const cyc = resolveAliases([merged('c1', '2026-10-01T00:00:00Z', 'A', 'B'), merged('c2', '2026-10-02T00:00:00Z', 'B', 'C'), merged('c3', '2026-10-03T00:00:00Z', 'C', 'A')]);
   assert.deepEqual(cyc.applied.map((f) => f.eventId), ['c1', 'c2']);
   assert.equal(cyc.aliases.get('A'), 'C');
@@ -75,12 +71,11 @@ test('resolveAliases: a merge that would close a cycle, or moves a story already
 test('resolveAliases: a story_split for the same (from, into) at or after the merge cancels it; an earlier or other split does not', () => {
   const m = merged('m1', '2026-10-10T00:00:00Z', 'A', 'B');
   const aliasesWith = (...extra) => [...resolveAliases([m, ...extra]).aliases];
-  assert.deepEqual(aliasesWith(split('s1', '2026-10-11T00:00:00Z', 'A', 'B')), []); // later split
-  assert.deepEqual(aliasesWith(split('s2', '2026-10-10T00:00:00Z', 'A', 'B')), []); // same instant
-  assert.deepEqual(aliasesWith(split('s3', '2026-10-09T00:00:00Z', 'A', 'B')), [['A', 'B']]); // split before the merge: the merge still stands
-  assert.deepEqual(aliasesWith(split('s4', '2026-10-11T00:00:00Z', 'A', 'Z')), [['A', 'B']]); // different survivor
-  assert.deepEqual(aliasesWith(split('s5', '2026-10-11T00:00:00Z', 'Q', 'B')), [['A', 'B']]); // different story
-  // after a cancelled merge, the story can be merged elsewhere
+  assert.deepEqual(aliasesWith(split('s1', '2026-10-11T00:00:00Z', 'A', 'B')), []);
+  assert.deepEqual(aliasesWith(split('s2', '2026-10-10T00:00:00Z', 'A', 'B')), []);
+  assert.deepEqual(aliasesWith(split('s3', '2026-10-09T00:00:00Z', 'A', 'B')), [['A', 'B']]);
+  assert.deepEqual(aliasesWith(split('s4', '2026-10-11T00:00:00Z', 'A', 'Z')), [['A', 'B']]);
+  assert.deepEqual(aliasesWith(split('s5', '2026-10-11T00:00:00Z', 'Q', 'B')), [['A', 'B']]);
   const again = resolveAliases([m, split('s6', '2026-10-11T00:00:00Z', 'A', 'B'), merged('m2', '2026-10-12T00:00:00Z', 'A', 'C')]);
   assert.deepEqual([...again.aliases], [['A', 'C']]);
 });
@@ -94,7 +89,7 @@ test('currentAssignments: the latest `at` wins; only assignment facts count', ()
   const facts = [assign('a1', '2026-10-01T00:00:00Z', 'e1', 'T1', 'ingest'), assign('a2', '2026-10-03T00:00:00Z', 'e1', 'T3', 'review'),
     assign('a3', '2026-10-02T00:00:00Z', 'e1', 'T2', 'operator'), entry('e1', '2026-10-01T00:00:00Z', 'T0'), assign('a4', '2026-10-01T00:00:00Z', 'e2', 'T9', 'ingest')];
   const cur = currentAssignments(facts);
-  assert.equal(cur.get('e1').eventId, 'a2'); // later beats a higher-ranked assigner
+  assert.equal(cur.get('e1').eventId, 'a2');
   assert.equal(cur.get('e2').eventId, 'a4');
   assert.deepEqual([...cur.keys()].sort(), ['e1', 'e2']);
   assert.equal(currentAssignments([]).size, 0);
@@ -103,11 +98,10 @@ test('currentAssignments: the latest `at` wins; only assignment facts count', ()
 test('currentAssignments: at a tie operator beats review beats ingest, an unknown assigner ranks last, then the larger eventId wins', () => {
   const at = '2026-10-05T00:00:00Z';
   const winner = (...facts) => currentAssignments(facts).get('e1').eventId;
-  // the order of the input must not matter
   assert.equal(winner(assign('a1', at, 'e1', 'T1', 'ingest'), assign('a2', at, 'e1', 'T2', 'review'), assign('a3', at, 'e1', 'T3', 'operator')), 'a3');
   assert.equal(winner(assign('a3', at, 'e1', 'T3', 'operator'), assign('a2', at, 'e1', 'T2', 'review'), assign('a1', at, 'e1', 'T1', 'ingest')), 'a3');
   assert.equal(winner(assign('a1', at, 'e1', 'T1', 'ingest'), assign('a2', at, 'e1', 'T2', 'review')), 'a2');
-  assert.equal(winner(assign('a1', at, 'e1', 'T1', 'ingest'), assign('a9', at, 'e1', 'T9', 'robot')), 'a1'); // unknown `by` ranks -1, below ingest
+  assert.equal(winner(assign('a1', at, 'e1', 'T1', 'ingest'), assign('a9', at, 'e1', 'T9', 'robot')), 'a1');
   assert.equal(winner(assign('a1', at, 'e1', 'T1', 'operator'), assign('a7', at, 'e1', 'T7', 'operator')), 'a7');
   assert.equal(winner(assign('a7', at, 'e1', 'T7', 'operator'), assign('a1', at, 'e1', 'T1', 'operator')), 'a7');
 });
@@ -132,13 +126,13 @@ test('placeEntries: an assignment that agrees with the archive thread moves noth
 test('placeEntries: the current assignment moves an entry and its corrections to the assigned story; the old archive thread is kept', () => {
   const e = entry('e1', '2026-10-01T00:00:00Z', 'archive-1');
   const corr = fact('correction', 'c1', '2026-10-02T00:00:00Z', 'archive-1', { corrects: 'e1' });
-  const other = entry('e2', '2026-10-01T00:00:00Z', 'archive-1'); // not reassigned
+  const other = entry('e2', '2026-10-01T00:00:00Z', 'archive-1');
   const r = placeEntries([e, corr, other, assign('a1', '2026-10-03T00:00:00Z', 'e1', 'T-new', 'review')]);
   const by = Object.fromEntries(r.placed.map((f) => [f.eventId, f.threadId]));
   assert.deepEqual(by, { e1: 'T-new', c1: 'T-new', e2: 'archive-1' });
   assert.deepEqual([...r.reassigned], [['e1', 'archive-1']]);
   assert.deepEqual([...r.keep], ['archive-1']);
-  assert.equal(e.threadId, 'archive-1'); // inputs are not mutated
+  assert.equal(e.threadId, 'archive-1');
   assert.equal(corr.threadId, 'archive-1');
 });
 
@@ -159,7 +153,7 @@ test('placeEntries: an assignment may place an article; an unassigned article ke
   const r = placeEntries([article, free, noThread, assign('a1', '2026-10-02T00:00:00Z', 'art1', 'T1', 'review'), assign('a2', '2026-10-02T00:00:00Z', 'e9', 'T2', 'ingest')]);
   const by = Object.fromEntries(r.placed.map((f) => [f.eventId, f.threadId]));
   assert.deepEqual(by, { art1: 'T1', art2: null, e9: 'T2' });
-  assert.equal(r.reassigned.size, 0); // neither had an archive thread to leave
+  assert.equal(r.reassigned.size, 0);
   assert.equal(r.keep.size, 0);
 });
 

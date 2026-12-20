@@ -149,7 +149,6 @@ export async function prepareSiteAssets({ dist, docs, out }) {
 
   const indexStat = await lstat(path.join(dist, 'index.html')).catch(() => null);
   if (!indexStat?.isFile()) throw new Error(`Missing build entrypoint: ${path.join(dist, 'index.html')}`);
-  // version.json is written by the Vite build (vite.config.js, the same git sha as __APP_VERSION__); a package without it is refused.
   const version = JSON.parse(await readFile(path.join(dist, 'version.json'), 'utf8').catch(() => '{}'));
   if (!version.commit || Number.isNaN(Date.parse(version.builtAt))) throw new Error(`Build output has no valid version.json: ${path.join(dist, 'version.json')}`);
   const configPath = path.join(docs, 'config.js');
@@ -176,7 +175,6 @@ export async function prepareSiteAssets({ dist, docs, out }) {
   await mkdir(out, { recursive: true });
   await copyTreeFiltered(dist, out);
 
-  // The config copied from Vite's public directory is intentionally skipped above.
   await writeFile(path.join(out, 'config.js'), configBytes);
   for (const file of [...REQUIRED_BLOG_FILES, 'WHITEPAPER.md']) {
     const destination = path.join(out, file);

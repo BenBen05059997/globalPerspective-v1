@@ -1,7 +1,3 @@
-/* Account page — shell (A3, K1): left rail + content. Panels are shared <Card>s with a
-   <SectionHeader>; actions are <Button>s. Tokens only. Desktop: fixed rail + content side by side.
-   Under 900px (matches useIsPhone) the rail becomes a single-row, horizontally scrollable strip
-   pinned above the content — no second tab bar, since the phone bottom tab bar already exists. */
 .acct-shell {
   display: flex;
   flex-direction: row;
@@ -32,14 +28,12 @@
 }
 .acct-rail-btn:hover { border-color: var(--hairline-strong); }
 .acct-rail-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-/* the one selected style: accent outline + accent text, no fill */
 .acct-rail-btn--active, .acct-rail-btn--active:hover { border-color: var(--accent); }
 
 .acct-rail-label { display: block; font-size: var(--text-ui); color: var(--text-head); }
 .acct-rail-btn--active .acct-rail-label { color: var(--accent); }
 .acct-rail-sub { display: block; font-size: var(--text-xs); color: var(--text-dim); margin-top: var(--space-1); }
 
-/* Saved-count on the Desk rail item */
 .acct-rail-count {
   display: inline-block;
   margin-left: var(--space-2);
@@ -76,7 +70,6 @@
   .acct-rail-sub { display: none; }
 }
 
-/* ── Signed-out desk ── */
 .acct-signedout { max-width: 560px; margin: 0 auto; padding: var(--space-2) var(--space-1); }
 .acct-signedout-list {
   margin: var(--space-4) 0 var(--space-5);
@@ -88,7 +81,6 @@
 .acct-signedout-note { font-size: var(--text-ui); color: var(--text-dim); margin: var(--space-3) 0 0; }
 .acct-signin-btn { margin-top: var(--space-1); }
 
-/* ── Panels (alerts / plan / profile) ── */
 .acct-col { max-width: 520px; margin: 0 auto; }
 .acct-card { margin-bottom: var(--space-4); }
 .acct-card .gp-sec { margin-bottom: var(--space-3); }
@@ -99,7 +91,6 @@
 .acct-fine--lead { margin: 0 0 var(--space-3); line-height: var(--leading-normal); }
 .acct-nowrap { white-space: nowrap; }
 
-/* Profile */
 .acct-identity { display: flex; align-items: center; gap: var(--space-4); }
 .acct-avatar {
   width: 52px; height: 52px; flex-shrink: 0; border-radius: 50%;
@@ -115,8 +106,6 @@
 .acct-stack { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
 .gp-btn.acct-btn-block { width: 100%; justify-content: flex-start; }
 
-/* Text buttons (Delete account / Unfollow / Unsubscribe from all / Cancel). Destructive ones read
-   in --error; everything else is dim. */
 .acct-textbtn {
   min-height: var(--tap-min);
   padding: 0;
@@ -146,11 +135,9 @@
 .acct-confirm__body { color: var(--text-body); margin-bottom: var(--space-2); line-height: var(--leading-normal); }
 .acct-confirm__body a { color: var(--accent); }
 
-/* Plan */
 .acct-plan-name { font-size: var(--text-lg); font-weight: var(--weight-bold); color: var(--text-head); }
 .acct-ok { color: var(--ok); }
 
-/* Alerts: toggle rows, the frequency select, confirmations */
 .acct-row {
   display: flex;
   align-items: flex-start;
@@ -204,6 +191,5 @@
 }
 .acct-switch[aria-checked='true'] .acct-switch__knob { left: 21px; }
 
-/* status: a save persisted / failed */
 .acct-notice { margin-top: var(--space-3); font-size: var(--text-ui); color: var(--ok); line-height: var(--leading-normal); }
 .acct-error { margin-top: var(--space-3); font-size: var(--text-ui); color: var(--error); }

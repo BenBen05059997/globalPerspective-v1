@@ -1,20 +1,4 @@
 'use strict';
-/**
- * newsSourceAudit — scheduled source-truth audit (dead-man's-switch for the summarizer).
- *
- * Faithfulness/quality checks verify the OUTPUT; this verifies the INPUT is trustworthy and
- * that OUR summary did not drift from the source — the gap that let the summarizer fabricate
- * a vote result. Self-contained port of quality/analysis/source_check.mjs.
- *
- * Per run, for the top N live topics:
- *   L1  (deterministic): source robustness from sources[] — single-source/low-tier ⇒ unverified.
- *   L1.5 (LLM): fetch the full article(s) and ask the auditor whether OUR cached summary drifts
- *        (hedge-stripping / invented result / added framing). Classifies DRIFT vs OK.
- * If confirmed-drift count ≥ DRIFT_ALERT_THRESHOLD, SNS-email an alert. Always logs to CloudWatch.
- *
- * Env: PROXY_ENDPOINT, XAI_API_KEY, GROK_API_URL (DeepSeek base), AUDIT_MODEL,
- *      SNS_TOPIC_ARN, AUDIT_N (default 6), DRIFT_ALERT_THRESHOLD (default 2).
- */
 const { SNSClient, PublishCommand } = require('@aws-sdk/client-sns');
 const { chat } = require('./_shared/llm');
 
@@ -27,8 +11,6 @@ const THRESHOLD = parseInt(process.env.DRIFT_ALERT_THRESHOLD || '2', 10);
 
 const sns = new SNSClient({ region: REGION });
 
-// Time limit of one read from our own read API, reply body included: far longer than that API takes for a healthy answer and far below the
-// function limit (300 s). Past the limit the read fails like any proxy failure: the topics read ends the run, a summary read is that topic's audit error.
 const PROXY_TIMEOUT_MS = 30000;
 
 async function proxy(action, payload = {}) {

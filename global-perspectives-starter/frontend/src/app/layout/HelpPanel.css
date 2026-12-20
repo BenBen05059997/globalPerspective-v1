@@ -1,4 +1,3 @@
-/* "?" panel (R7): over the page, right side on desktop, full sheet on a phone. Above the nav bar (z 100) and the tab bar. */
 .gp-helppanel-scrim { position: fixed; inset: 0; z-index: 120; background: var(--strip); }
 .gp-helppanel {
   position: fixed; top: 0; right: 0; bottom: 0; z-index: 121; box-sizing: border-box; width: min(440px, 100vw);

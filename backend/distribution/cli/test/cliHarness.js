@@ -1,7 +1,4 @@
 'use strict';
-// Drives the operator CLIs (backend/distribution/cli/breaking/*.js) as real child processes, offline: a fake `aws` is first on PATH and
-// (for send.js) a preloaded fake fetch replaces the network. The CLIs run main() at load time and shell out, so a black-box run is the
-// only way to test them without editing them. Not a test file (`node --test` runs *.test.js only).
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -12,7 +9,6 @@ const FAKE_AWS = path.join(__dirname, 'fakeAws.js');
 const FAKE_FETCH = path.join(__dirname, 'fakeFetch.js');
 const PROMPT = /(q=quit > |Enter to skip\):\n> )/g;
 
-/** Plain value -> DynamoDB JSON (independent of the CLI's own marshal, so a bug there shows up). */
 function marshal(v) {
   if (v === null || v === undefined) return { NULL: true };
   if (typeof v === 'string') return { S: v };
@@ -32,13 +28,6 @@ function unmarshal(av) {
 }
 const row = (plain) => marshal(plain).M;
 
-/**
- * Run `node <cli> ...args` with the fake aws on PATH.
- * @param {string} cli  file name under cli/breaking
- * @param {object} o    items: plain alert rows the fake table holds; answers: lines typed at the prompts (one per prompt, sent when the
- *                      prompt appears); pageSize; env; fail (aws op that errors); fetchStatus; fetch: true to preload the fake fetch
- * @returns {Promise<{code, stdout, stderr, awsCalls, fetchCalls, table: plain rows after the run, prompts}>}
- */
 async function run(cli, { args = [], items = [], answers = [], pageSize, env = {}, fail, fetch = false, fetchStatus } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gp-cli-test-'));
   const bin = path.join(dir, 'bin');
@@ -72,9 +61,8 @@ async function run(cli, { args = [], items = [], answers = [], pageSize, env = {
     const seen = (stdout.match(PROMPT) || []).length;
     while (prompts < seen) {
       prompts += 1;
-      // readline drops lines typed before a question is pending, so each answer goes out only once its prompt has been printed.
       if (answered < answers.length) child.stdin.write(`${answers[answered++]}\n`);
-      else child.stdin.end(); // the operator closed the terminal
+      else child.stdin.end();
     }
   });
 

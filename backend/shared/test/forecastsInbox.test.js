@@ -1,5 +1,4 @@
 'use strict';
-// The forecasts inbox line format and replay rule (decision 0052).
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const F = require('../src/forecastsInbox');
@@ -20,7 +19,7 @@ test('replay: the first drawn line is the row, a thread line moves it (last wins
   const a = row('T-1', '2026-10-20');
   const lines = [
     F.drawnLine(a), F.drawnLine(row('T-2', '2026-10-20', { threadId: undefined })),
-    F.drawnLine(row('T-1', '2026-10-20', { threadId: 'thread-OTHER' })), // a duplicate key: the first stands
+    F.drawnLine(row('T-1', '2026-10-20', { threadId: 'thread-OTHER' })),
     F.threadLine({ PK: a.PK, SK: a.SK, threadId: 'thread-b', was: 'thread-a', at: '2026-10-20T04:30:00.000Z' }),
     F.threadLine({ PK: a.PK, SK: a.SK, threadId: 'thread-c', was: 'thread-b', at: '2026-10-20T12:30:00.000Z' }),
     F.threadLine({ PK: 'PRED#T-2', SK: '2026-10-20', threadId: 'thread-z', was: undefined, at: '2026-10-20T04:30:00.000Z' }),

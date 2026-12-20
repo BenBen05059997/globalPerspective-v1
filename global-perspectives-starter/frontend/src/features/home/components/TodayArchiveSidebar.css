@@ -1,7 +1,3 @@
-/* Today's archive: the left rail (EditorialShell left slot) and its saved-analysis modal.
-   Rows = StoryRow, filters = Chip, headers = SectionHeader, modal tabs = Tabs (shared/ui). */
-
-/* ── Rail ── */
 .archive-rail {
   display: flex;
   flex-direction: column;
@@ -50,7 +46,6 @@
   letter-spacing: 0.06em;
 }
 
-/* ── Modal ── */
 .archive-modal-overlay {
   position: fixed;
   inset: 0;

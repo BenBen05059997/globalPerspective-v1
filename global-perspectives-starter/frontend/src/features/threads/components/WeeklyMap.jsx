@@ -25,17 +25,12 @@ import '@/features/threads/WeeklyPage.css';
 import '@/features/threads/components/WeeklyMap.css';
 import { plusMore } from '@/shared/lib/plusMore.js';
 
-// A story's marks take the crisis hue of its topic (hue = crisis TYPE only); a topic with no crisis
-// type, or an entry with no thread, is the neutral dim grey. Kept as a CSS colour (`var(--hue-*)`):
-// the SVG map uses it as is, the Google map resolves it with cssColor().
 const NEUTRAL = 'var(--text-dim)';
 function threadColor(category) {
   return crisisDotVar(category) || NEUTRAL;
 }
 
-// Dark base painted from the role tokens (read from :root when the map is created).
 const rootVar = (name) => getComputedStyle(document.documentElement).getPropertyValue('--' + name).trim();
-// A CSS custom-property reference -> its value on :root (Google Maps symbols need a concrete colour).
 const cssColor = (v) => {
   const m = /^var\(--([\w-]+)\)$/.exec(v || '');
   return (m ? rootVar(m[1]) : v) || rootVar('text-dim');
@@ -170,19 +165,16 @@ const WeeklyGoogleMap = forwardRef(function WeeklyGoogleMap({ markers, lines, hi
       const bounds = new window.google.maps.LatLngBounds();
       for (const c of coords) bounds.extend(c);
       map.fitBounds(bounds, 60);
-      // Clamp so fitBounds doesn't zoom out past minZoom
       window.google.maps.event.addListenerOnce(map, 'idle', () => {
         if (map.getZoom() < 2) map.setZoom(2);
       });
     },
-    // Country page: fit the country's bounds inside the VISIBLE band (insets = px under overlays).
     frameBounds(b, insets = {}) {
       const map = mapInstanceRef.current;
       if (!map || !b) return;
       const bounds = new window.google.maps.LatLngBounds({ lat: b.south, lng: b.west }, { lat: b.north, lng: b.east });
       const pad = { top: (insets.top || 0) + 14, right: (insets.right || 0) + 14, bottom: (insets.bottom || 0) + 14, left: (insets.left || 0) + 14 };
       map.fitBounds(bounds, pad);
-      // Small countries: fitBounds can zoom to street level; keep some surroundings. Also never below minZoom.
       window.google.maps.event.addListenerOnce(map, 'idle', () => {
         if (map.getZoom() > 6) map.setZoom(6);
         if (map.getZoom() < 2) map.setZoom(2);
@@ -252,7 +244,6 @@ const WeeklyGoogleMap = forwardRef(function WeeklyGoogleMap({ markers, lines, hi
       const ring = rootVar('text-head');
       const hasCurrent = country.hasCurrent || !currentDate;
 
-      // When a country is active: selected = bright + large, connected = same color but dimmed + smaller
       const effectiveScale = activeCountry ? (isSelected ? size + 4 : size) : (currentDate ? (hasCurrent ? size + 2 : size - 1) : size);
       const effectiveOpacity = activeCountry ? (isSelected ? 1.0 : 0.35) : (currentDate ? (hasCurrent ? 1.0 : 0.25) : (isHighlighted ? 0.9 : 0.3));
 
@@ -330,7 +321,6 @@ const WeeklyGoogleMap = forwardRef(function WeeklyGoogleMap({ markers, lines, hi
 function WeeklyFallbackMap({ markers, lines, storyPlay, countryPlay, countryThreadIds, frameBounds = null, frameInsets = null }) {
   const currentDate = storyPlay?.currentDate || countryPlay?.currentDate;
   const grouped = groupMarkersByCountry(markers, currentDate);
-  // Country page: zoom the world drawing so the country sits in the visible band (below the overlay).
   const boxRef = useRef(null);
   const [size, setSize] = useState(null);
   useLayoutEffect(() => {
@@ -344,7 +334,7 @@ function WeeklyFallbackMap({ markers, lines, storyPlay, countryPlay, countryThre
     return () => ro.disconnect();
   }, [frameBounds]);
   const vb = frameBounds && size && size.w > 0 && size.h > 0 ? frameViewBox(frameBounds, size, frameInsets || {}) : null;
-  const k = vb ? 1 / vb.scale : 1; // pixel-sized marks stay pixel-sized when zoomed
+  const k = vb ? 1 / vb.scale : 1;
 
   return (
     <div ref={boxRef} className="wmap-svg" data-frame={vb ? 'country' : 'world'}>
@@ -710,10 +700,6 @@ function MapLegend() {
   );
 }
 
-// frameInsets = { top, right, bottom, left } px of the map covered by an overlay (the country page's
-// header bar): with `defaultCountry` the map frames that country in the remaining visible band.
-// The map is always embedded in a page (/weekly, the country page); the root keeps the `embedded`
-// class that CountryPage.css selects.
 export default function WeeklyMap({ hidePanel: hidePanelProp = false, defaultCountry = null, onCountryClick = null, frameInsets = null }) {
   const isMobile = useIsMobile();
   const { dayMap, sortedDates, loading } = useWeeklyArchive();
@@ -839,13 +825,10 @@ export default function WeeklyMap({ hidePanel: hidePanelProp = false, defaultCou
     return () => clearTimeout(timer);
   }, [countryPlay, countryDates]);
 
-  // Sync defaultCountry prop → activeCountry state
   useEffect(() => {
     if (defaultCountry) setActiveCountry(defaultCountry);
   }, [defaultCountry]);
 
-  // Country page framing: the country's own bounds (not every linked story's markers), centred in the
-  // visible band. Google path uses fitBounds + padding; the SVG fallback draws the same frame.
   const frameBounds = useMemo(() => (defaultCountry ? countryFrameBounds(regionToCountryCode(defaultCountry)) : null), [defaultCountry]);
   const insetKey = frameInsets ? `${frameInsets.top || 0}|${frameInsets.right || 0}|${frameInsets.bottom || 0}|${frameInsets.left || 0}` : '';
   useEffect(() => {
@@ -860,7 +843,6 @@ export default function WeeklyMap({ hidePanel: hidePanelProp = false, defaultCou
     return () => clearTimeout(timer);
   }, [frameBounds, insetKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Auto-zoom when country is set and markers are ready (no country bounds known: fall back to the story markers)
   useEffect(() => {
     if (frameBounds) return;
     if (!defaultCountry || !countryThreadIds || !allMarkers.length) return;

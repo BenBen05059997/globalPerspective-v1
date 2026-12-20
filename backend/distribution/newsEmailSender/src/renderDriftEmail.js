@@ -1,10 +1,5 @@
 'use strict';
 
-// Renders a country's fresh drift notes (the self-correcting-analysis "what changed & why")
-// to { subject, text, html } for the member drift-alert email.
-// No new facts minted — this only formats fields newsDriftCorrector already wrote to the
-// DRIFT#<date> rows: the change (risk level / score) + the grounded, cited reason.
-
 const { escapeHtml: esc } = require('./_shared/escapeHtml');
 const { countryHref, absoluteUrl } = require('./_shared/links');
 
@@ -14,12 +9,9 @@ function fmtDay(s) {
   return m ? `${MONTHS[+m[2] - 1]} ${+m[3]}, ${m[1]}` : String(s || '');
 }
 
-// scoring-model-v2 axes — mirrors frontend/src/utils/riskTiers.js AXIS_LABELS (not imported —
-// the Lambda must not depend on the frontend bundle).
 const AXES = ['conflict', 'political', 'economic', 'humanitarian'];
 const AXIS_LABEL = { conflict: 'Conflict', political: 'Political', economic: 'Economic', humanitarian: 'Humanitarian' };
 
-// What moved — prefer the risk-level change, else the numeric score, else a neutral phrase.
 function changeLabel(n) {
   const cl = n.changeLevel;
   if (cl && cl.from && cl.to && cl.from !== cl.to) return `${cl.from} → ${cl.to}`;
@@ -28,8 +20,6 @@ function changeLabel(n) {
   return 'read revised';
 }
 
-// Level A — per-axis change pills, e.g. "Political 55→70 (+15) · Economic 40→55 (+15)".
-// Mirrors CountryWhatChanged.jsx lines ~61-69 (frontend "shifted" display), text-only version.
 function changePills(changeDimensions) {
   return AXES
     .filter((axis) => changeDimensions[axis])
@@ -40,8 +30,6 @@ function changePills(changeDimensions) {
     });
 }
 
-// Level B — current 4-axis standing (score only; axis `why` paragraphs stay on the
-// CountryPage — the email is glance + click-through, not the full reasoning).
 function axisScore(dims, axis) {
   const v = dims && dims[axis];
   if (v == null) return null;
@@ -56,8 +44,6 @@ function currentAxisRow(currentDimensions) {
   return { present, elevated, showBreadth: elevated >= 3 };
 }
 
-// Degradation ladder — richest available first. Returns the plain-text headline label
-// (Level B / Level A / scalar fallback) used as the entry's top line in both text + html.
 function entryLabel(n) {
   if (n.currentDimensions) {
     const level = String(n.currentRiskLevel || '').toUpperCase();
@@ -71,7 +57,6 @@ function entryLabel(n) {
   return changeLabel(n);
 }
 
-// Why it moved — the grounded reason, in the corrector's own precedence.
 function whyLine(n) {
   if (n.noSingleDriver) return 'No single driver — a gradual shift across the coverage, not one event.';
   if (n.triggerEvent && n.triggerEvent.title) {
@@ -82,9 +67,7 @@ function whyLine(n) {
 
 function renderDriftEmail(country, notes, { siteUrl, unsubUrl } = {}) {
   const list = Array.isArray(notes) ? notes.slice() : [];
-  // Newest first.
   list.sort((a, b) => String(b.asOf).localeCompare(String(a.asOf)));
-  // A name that is not a country has no page: the email then carries no link rather than a broken one.
   const countryUrl = absoluteUrl(countryHref(country), siteUrl);
   const n = list.length;
 
@@ -92,7 +75,6 @@ function renderDriftEmail(country, notes, { siteUrl, unsubUrl } = {}) {
     ? `${country}: our read changed — ${entryLabel(list[0])}`
     : `${country}: ${n} updates to our read`;
 
-  // ── plain text ──
   const tLines = [];
   tLines.push(`OUR READ ON ${String(country).toUpperCase()} CHANGED`);
   tLines.push(`${n} correction${n === 1 ? '' : 's'} since you last heard.`);
@@ -112,7 +94,6 @@ function renderDriftEmail(country, notes, { siteUrl, unsubUrl } = {}) {
   if (unsubUrl) tLines.push(`Stop following ${country} / unsubscribe: ${unsubUrl}`);
   const text = tLines.join('\n');
 
-  // ── html ──
   const rows = list.map((note) => {
     const why = whyLine(note);
     let axisRowHtml = '';

@@ -13,12 +13,12 @@ describe('weekSquare', () => {
   });
   it('red only when something was due, the week ended and nothing was confirmed', () => {
     expect(weekSquare(w('2026-10-12', 4, 0), NOW).kind).toBe('red');
-    expect(weekSquare(w('2026-11-09', 4, 0), NOW).kind).toBe('open'); // week not over: review still to come
+    expect(weekSquare(w('2026-11-09', 4, 0), NOW).kind).toBe('open');
   });
   it('amber when some, green when all', () => {
     expect(weekSquare(w('2026-10-12', 4, 2), NOW).kind).toBe('amber');
     expect(weekSquare(w('2026-10-12', 4, 4), NOW).kind).toBe('green');
-    expect(weekSquare(w('2026-10-12', 0, 3), NOW).kind).toBe('green'); // catch-up confirmations
+    expect(weekSquare(w('2026-10-12', 0, 3), NOW).kind).toBe('green');
   });
   it('labels carry real dates and counts', () => {
     expect(weekSquare(w('2026-10-12', 4, 0), NOW).label).toBe('Week of Oct 12 2026: 4 due, none settled');
@@ -32,7 +32,6 @@ describe('buildWeeklySquares / settlingSummary', () => {
     expect(settlingSummary(sq)).toMatchObject({ total: 3, red: 1, green: 1, grey: 1 });
   });
   it('the sentence says what is counted: weeks ahead with questions due are not "nothing due" (R2-4)', () => {
-    // the live data on 2026-11-04: W41/W42 nothing due, W43 1 and W44 4 ended unsettled, W45-W47 not over with 7/4/7 due
     const now = new Date('2026-11-04T12:00:00Z');
     const sq = buildWeeklySquares([w('2026-10-05', 0, 0), w('2026-10-12', 0, 0), w('2026-10-19', 1, 0), w('2026-10-26', 4, 0), w('2026-11-02', 7, 0), w('2026-11-09', 4, 0), w('2026-11-16', 7, 0)], now);
     expect(settlingSummary(sq)).toMatchObject({ total: 7, red: 2, grey: 2, open: 3, ahead: 3 });

@@ -10,14 +10,10 @@ import { reportFetchError } from '@/shared/api/errorSink';
 import { dayMonth } from '@/shared/lib/branchWording.js';
 import '@/features/board/panels.css';
 
-// The connection verdict (artboard 3): what the cheap test found between two pins. It shows only what the server
-// returns plus the story record's dated headlines: no mechanism sentence, direction, "what follows if" or "what
-// would break it" (those need a written reading). An element with no data is absent; "none" is stated, never softened.
 const STRENGTH = { none: 'No link found', weak: 'Weak link', medium: 'Medium link' };
 
 const groundOf = (grounds, kind) => (grounds || []).find((g) => g.kind === kind)?.detail;
 
-// `existing` is the string already on the pair ({ owner, cutAt }) or null: a string of ours is never replaced, the line goes on it.
 export default function VerdictCard({ labelA, labelB, state, existing, onKeep, onDismiss }) {
   const [line, setLine] = useState('');
   const [copied, setCopied] = useState(false);
@@ -31,7 +27,6 @@ export default function VerdictCard({ labelA, labelB, state, existing, onKeep, o
   const places = (groundOf(r.grounds, 'place') || []).map(countryName);
   const outlet = groundOf(r.grounds, 'outlet');
   const move = groundOf(r.grounds, 'comovement');
-  // one chip per name: an actor tag and a place often name the same country in different case ("iran", "Iran"); the place's spelling wins
   const sitInBoth = [...new Map([...actors, ...places].map((name) => [String(name).toLowerCase(), name])).values()];
   const evidence = evidenceRows(stories, outlet?.outlets);
   const strengthWord = STRENGTH[r.strength] || r.strength;

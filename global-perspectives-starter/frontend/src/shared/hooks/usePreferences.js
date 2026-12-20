@@ -2,9 +2,6 @@ import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { fetchPrefs, savePrefs, followCountry, unfollowCountry } from '@/shared/api/restProxy';
 
-// Per-user email-notification preferences (newsRecommend get_prefs/set_prefs).
-// Defaults are OFF (opt-in). Optimistic save with revert-on-error — never shows a
-// success state that didn't actually persist.
 const DEFAULTS = { breakingOptIn: false, digestOptIn: false, digestCadence: 'weekly', driftOptIn: false, followedCountries: [] };
 
 export function usePreferences() {
@@ -32,13 +29,13 @@ export function usePreferences() {
     setError(null);
     setSaving(true);
     let prev;
-    setPrefs((p) => { prev = p; return { ...p, ...patch }; }); // optimistic
+    setPrefs((p) => { prev = p; return { ...p, ...patch }; });
     try {
       const res = await savePrefs(patch);
       if (res?.prefs) setPrefs(res.prefs);
-      return true; // persisted — callers can show a confirmation
+      return true;
     } catch (e) {
-      setPrefs(prev); // revert — no fake success
+      setPrefs(prev);
       setError(e.message || 'Could not save');
       return false;
     } finally {
@@ -46,8 +43,6 @@ export function usePreferences() {
     }
   }, []);
 
-  // Follow / unfollow a country for drift-alert emails (member-only; the Lambda enforces
-  // tier and returns 403 members_only). Optimistic with revert-on-error, same as save().
   const follow = useCallback(async (country, shouldFollow) => {
     if (!country) return false;
     setError(null);
@@ -64,7 +59,7 @@ export function usePreferences() {
       if (res?.prefs) setPrefs(res.prefs);
       return true;
     } catch (e) {
-      setPrefs(prev); // revert — no fake success
+      setPrefs(prev);
       setError(e.message || 'Could not update follow');
       return false;
     } finally {

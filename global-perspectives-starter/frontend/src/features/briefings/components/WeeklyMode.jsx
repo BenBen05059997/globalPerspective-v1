@@ -19,8 +19,6 @@ import PlaceLinks from '@/features/briefings/components/PlaceLinks.jsx';
 import '@/features/briefings/components/WeeklyMode.css';
 
 function SignalChip({ kind, level }) {
-  // A TierChip only for genuine threats; a neutral "Development" chip for cooperative stories
-  // (a climate framework is not an elevated risk). An unknown level reads "Not scored".
   if (kind === 'development') return <span className="wb-chip">Development</span>;
   return <TierChip className="wb-sig-chip" tier={tierFromLevel(level)} />;
 }
@@ -35,8 +33,6 @@ function sourceOutlets(sources) {
   return out;
 }
 
-// "Related" is the lede of another signal of the week (newsWeeklyBrief linkRelated); it links to that
-// signal's story when one of this week's signals carries both that lede and a real thread id.
 function relatedThreadId(s, signals) {
   if (!s.related || !Array.isArray(s.relatedThreadIds)) return null;
   const o = signals.find((x) => x !== s && x.lede === s.related && s.relatedThreadIds.includes(x.threadId));
@@ -85,8 +81,6 @@ function SignalCard({ s, signals }) {
 
 const weekHref = (week) => briefingHref({ mode: 'weekly', week });
 
-// WeeklyMode — /briefings?mode=weekly: the weekly signals brief as a long-form read. `?week=`
-// asks for a past edition; the "Week ending" label names the edition actually shown.
 export default function WeeklyMode({ weekParam }) {
   const { brief, loading, error, refetch } = useWeeklyBrief(weekParam);
   const weeks = useWeeklyEditionKeys();
@@ -102,7 +96,6 @@ export default function WeeklyMode({ weekParam }) {
 
   const signals = Array.isArray(brief?.signals) ? brief.signals : [];
   if (!signals.length) {
-    // No edition, or an early prose-format edition without signals (not shown here).
     const before = weekParam && nearestWeek(weeks, weekParam, -1);
     let title = 'No brief published yet';
     let text = 'The weekly signals brief will appear here once it’s published.';
@@ -131,7 +124,6 @@ export default function WeeklyMode({ weekParam }) {
   }
 
   const watch = Array.isArray(brief.watch) ? brief.watch : [];
-  // Risk KPIs count THREAT signals only (a cooperative "development" isn't a risk).
   const threats = signals.filter((s) => s.kind !== 'development');
   const highRisk = threats.filter((s) => s.riskLevel === 'high').length;
   const highest = threats.length ? tierFromLevel(threats[0].riskLevel) : null;

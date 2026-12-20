@@ -1,8 +1,3 @@
-// storyLinkArcs — story-to-story lines on the maps.
-// Only STRONG and MEDIUM judged links are drawn (weak stay list-only), never a link older than 30
-// days. The line runs from the selected story's main country to the linked story's most-mentioned
-// country OTHER than the focal one; a linked story with no real country gets NO line (a broad
-// region is never a point). Both ends are "approx." places, said in the Key. Pure.
 import { resolveCountry } from '@/shared/lib/countries.js';
 
 const DRAWN = new Set(['strong', 'medium']);
@@ -16,13 +11,6 @@ const iso3OfPlaces = (places, exclude) => {
   return null;
 };
 
-/**
- * @param {{ threadId:string, links:Array<{targetThreadId?:string,sourceThreadId?:string,confidence:string,freshness:string}>,
- *           threads:Object, focalIso3?:string|null }} a
- *   links: the story's fedInto + fedFrom rows (webIndexLinks.deriveFromIndex)
- *   threads: index.threads (per-story title / places)
- * @returns {Array<{fromIso3:string,toIso3:string,confidence:'strong'|'medium',otherThreadId:string,title:string|null}>}
- */
 export function buildLinkArcs({ threadId, links = [], threads = {}, focalIso3 = null }) {
   const focal = focalIso3 || iso3OfPlaces(threads?.[threadId]?.places, null);
   if (!focal) return [];
@@ -41,14 +29,8 @@ export function buildLinkArcs({ threadId, links = [], threads = {}, focalIso3 = 
   return [...best.values()].sort((a, b) => RANK[b.confidence] - RANK[a.confidence]);
 }
 
-// Dash pattern per confidence (the Key says: long dashes = strong, short dashes = medium).
 export const DASH = { strong: { on: 6, off: 3, width: 2.2 }, medium: { on: 2, off: 3, width: 1.6 } };
 
-/**
- * Dashed great-circle-ish path between two [lon, lat] points as many short 3-D segments
- * (deck.gl's ArcLayer cannot dash without the extensions package, which we do not add).
- * Lifted by a sine bump so the line reads as an arc on the globe.
- */
 export function dashedArcPaths(from, to, confidence, { steps = 48, lift = 220000 } = {}) {
   const pattern = DASH[confidence] || DASH.medium;
   const dist = Math.hypot(to[0] - from[0], to[1] - from[1]);

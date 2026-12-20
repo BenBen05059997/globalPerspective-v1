@@ -1,6 +1,4 @@
 'use strict';
-// RECORD_READS (decision 0054): the topic pool that is ranked for readers comes from NewsCache `latest` (ddb, the default), the record's today view
-// (record) or DynamoDB with a logged comparison (compare). The ranking is identical in every mode.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');

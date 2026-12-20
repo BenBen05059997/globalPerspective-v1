@@ -1,14 +1,3 @@
-// Backfill the forecast_drawn facts the nightly facts run missed: a PredictionLog PRED# row whose topic was not among its day's archive
-// entries never became a fact (newsStoryRecord found PRED# rows only through the day's entry topics). Every PRED# row dated inside the
-// record (first manifest day .. today) with no forecast_drawn fact becomes one through the same forecastFact, so the eventId is the one the
-// facts run would give it and a re-run appends nothing. PredictionLog is read only (a Scan: the Lambda role has no Scan, this runs as the operator).
-//
-// threadId of a row: its own `threadId`, else the latest `entry` fact of the same topicId (the archive thread at ingest). A row with neither
-// is reported as unresolved and not written. Rows dated before the record's first day are out of scope and reported as `beforeRecord`.
-//
-//   node backfill-forecasts.mjs [--write] [--prefix record/] [--bucket B] [--table T]
-//   default is a dry run (reads only); --write appends to <prefix>facts/DAY.jsonl and adds the days to the manifest. SDK: see sdk.mjs (RECORD_SDK_DIR).
-//   The views pick the new facts up on the next facts run (or a rebuild).
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -22,20 +11,10 @@ const { forecastFact } = require('../newsStoryRecord/src/facts.js');
 
 const isQuestion = (b) => b.question === true && Boolean(b.qid);
 
-const TITLE_DAYS = 3; // a title match counts only for an entry within this many days of the forecast
+const TITLE_DAYS = 3;
 const normTitle = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const dayMs = (d) => Date.parse(`${d}T00:00:00Z`);
 
-/**
- * Pure: world snapshots (world.scenarios) + every fact line already stored -> {facts, byDay, counts, unresolved}.
- * `firstDay` = the first day to cover; snapshots dated before it are only counted (the record's first day for the nightly gap,
- * the history's first day for the pre-record range, 0047).
- *
- * threadId of a row, first rule that answers: its own `threadId`; the entry fact of the same topicId nearest in time (the archive
- * thread at ingest); an entry fact whose title equals the forecast's title (case and punctuation folded) within TITLE_DAYS days,
- * nearest first (marked `payload.threadFrom: 'title'`: the forecaster also draws topics under a title-rank id the archive never kept).
- * A row none of these places is `unresolved`: it has no story, so it is no fact (a fact needs a thread).
- */
 export function planForecastGaps({ snapshots, facts, firstDay, runId }) {
   const have = new Set(facts.filter((f) => f.kind === 'forecast_drawn').map((f) => f.sourceKey));
   const byTopic = new Map();
@@ -102,7 +81,7 @@ async function main() {
   for (const d of days) facts.push(...(await s3json.getLines(`${prefix}facts/${d}.jsonl`)).lines);
   const to = new Date().toISOString().slice(0, 10);
   const client = world.makeDynamoClient({ client: ddb, ScanCommand });
-  const firstDay = values.from || days[0]; // --from reaches back before the record's first day (0047: the history's first day)
+  const firstDay = values.from || days[0];
   const snapshots = await world.scenarios(client, { from: firstDay, to }, { tables: { predictions: table } });
   const plan = planForecastGaps({ snapshots, facts, firstDay, runId: `forecasts-backfill-${to}` });
 

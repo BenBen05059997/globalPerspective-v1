@@ -1,11 +1,5 @@
 #!/usr/bin/env node
 'use strict';
-// A stand-in for the `aws` executable, put first on PATH by cliHarness.js. Not a test file.
-// It answers the few DynamoDB calls the operator CLIs make, from a JSON state file, and logs every call (argv, and for put-item the
-// item read from the file:// argument at call time) to a JSON-lines file. It never touches the network.
-//   FAKE_AWS_STATE  path to { items: [<DynamoDB-JSON item>], pageSize?: number }
-//   FAKE_AWS_LOG    path of the call log (JSON lines)
-//   FAKE_AWS_FAIL   a sub-command name (e.g. put-item): that call prints an error and exits 1
 const fs = require('node:fs');
 
 const argv = process.argv.slice(2);
@@ -26,7 +20,6 @@ if (process.env.FAKE_AWS_FAIL === op) {
 if (service !== 'dynamodb') { log({ unexpected: true }); console.error(`fake aws: unexpected service ${service}`); process.exit(2); }
 
 if (op === 'scan') {
-  // Apply the filter the caller asked for: status IN every :value in --expression-attribute-values.
   const wanted = Object.values(JSON.parse(flags['expression-attribute-values'] || '{}')).map((v) => v.S);
   const all = state.items.filter((it) => wanted.includes(it.status && it.status.S));
   const pageSize = state.pageSize || all.length || 1;

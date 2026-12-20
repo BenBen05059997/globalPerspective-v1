@@ -1,7 +1,4 @@
 'use strict';
-// The brief views (briefViews.js, decision 0048): briefs/daily/DATE.json, briefs/weekly/WEEKOF.json and index/briefs.json, built
-// from daily_brief / weekly_brief notes made (by the shared builders) from live-shaped rows (cli/fixtures/brief-rows.json:
-// DAILY_BRIEF# and WEEKLY_BRIEF# rows read 2026-10-31). The view's `brief` must equal what the read API's actions answer for the row.
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {readFileSync, writeFileSync} = require('node:fs');
@@ -21,7 +18,6 @@ const JSONIFY = (x) => JSON.parse(JSON.stringify(x));
 const dailyNotes = () => rows.daily.map((item) => N.dailyBriefNote({item, producer}));
 const weeklyNotes = () => rows.weekly.map((item) => N.weeklyBriefNote({item, producer}));
 const build = (notes = [...dailyNotes(), ...weeklyNotes()]) => V.buildViews(X.golden(), {...opts, notes});
-// what the actions answer for a stored row: the row without keys and ttl, countries filled in
 const asAction = (row, fill) => { const {PK, SK, ttl, ...rest} = row; return fill(rest); };
 
 test('a daily view carries the brief exactly as the daily_brief action answers it, old rows (no iso3 stored) and new', () => {
@@ -51,7 +47,6 @@ test('the latest note of a day wins (a regenerated brief replaces the first), wh
     assert.equal(v.briefs.daily.get('2026-10-30').brief.headline, 'Regenerated');
     assert.equal(v.briefs.daily.get('2026-10-30').brief.generatedAt, '2026-10-30T15:30:00.000Z');
   }
-  // a published brief the operator later held back (the row is overwritten with a draft) is gone
   const held = N.weeklyBriefNote({item: {...rows.weekly[0], status: 'draft', generatedAt: '2026-10-25T07:00:00.000Z'}, producer});
   assert.equal(build([...weeklyNotes(), held]).briefs.weekly.has('2026-10-25'), false);
 });
@@ -105,7 +100,6 @@ test('a later draft note holds a published week back: gone from the index, its f
   const ajv = new Ajv({allErrors: true, strict: false});
   const validate = ajv.compile(JSON.parse(readFileSync(resolve(__dirname, '../schema/views/brief-weekly.schema.json'), 'utf8')));
   assert.equal(validate(JSONIFY(file)), true, JSON.stringify(validate.errors));
-  // newest wins whatever the file order, and a later published note restores the brief
   const back = build([at('2026-10-27T09:00:00.000Z', 'published'), ...weeklyNotes(), at('2026-10-26T09:00:00.000Z', 'draft')]);
   assert.equal(back.briefs.weekly.has('2026-10-25'), true);
   assert.equal(back.briefs.held.has('2026-10-25'), false);

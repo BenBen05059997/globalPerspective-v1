@@ -1,8 +1,5 @@
-// Alert settings (artboard 9). The board schema has no field for alert choices and sending is not built, so these
-// rows are never stored: they are the settings screen's state for this visit, derived from the board, dev harness only.
 export const DELIVERY = [['instant', 'Instant'], ['daily', 'Daily digest'], ['weekly', 'Weekly only']];
 
-/** The starting rows from the board. A row with no pin or string to name is not made. */
 export function defaultAlertRows(board, labelOf) {
   const pin = board.pins.find((p) => p.kind === 'thread');
   const ours = board.strings.find((s) => s.owner === 'ours' && !s.cutAt);

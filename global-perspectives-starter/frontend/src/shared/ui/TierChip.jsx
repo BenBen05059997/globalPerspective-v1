@@ -1,10 +1,5 @@
 import '@/shared/ui/TierChip.css';
 
-// TierChip — risk shown as tier WORD + ring weight (+ the number when the data has one), never a
-// traffic-light fill. Weight climbs LOW (hairline) -> MODERATE ->
-// ELEVATED (double-weight ring) -> HIGH (heaviest ring + outer ring, the legend's HIGH-only double
-// ring). No tier = a dashed, dim "not scored" chip: it never claims a tier it doesn't have.
-// The ring and word read the neutral --tier-* tokens only: a crisis hue never tints a tier (DS1).
 const WORD = { low: 'Low', moderate: 'Moderate', elevated: 'Elevated', high: 'High' };
 
 export default function TierChip({ tier, score = null, className = '' }) {

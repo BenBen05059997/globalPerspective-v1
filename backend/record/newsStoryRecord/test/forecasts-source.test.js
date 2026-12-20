@@ -1,5 +1,4 @@
 'use strict';
-// Forecasts from the inbox (decision 0052): FORECASTS_SOURCE=log|inbox|compare in the store and the nightly run.
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {fakeS3} = require('./fake-s3');
@@ -18,11 +17,10 @@ const pred = (topicId, day, extra = {}) => ({
 });
 const entry = (n) => ({topicId: `T ${n}-${n}`, threadId: 'thread-x', title: `Title ${n}`, sources: [{source: 'bbc.com', url: `https://bbc.com/${n}`}], archivedAt: `${DAY}T03:00:00.000Z`, generationId: 'g'});
 
-// What the agent leaves: a row first drawn under thread-a and moved to the archive thread by the reconcile. The log holds the final row, the inbox the two lines.
 const rows = [
-  pred('T 1-1', DAY, {threadId: 'thread-x', drawnThreadId: 'thread-a'}), // moved by the reconcile
-  pred('Elsewhere-1', DAY, {threadId: 'thread-own'}), // a topic the archive never kept: still a fact
-  pred('T 2-2', PREV, {threadId: undefined}), // an older row with no thread: the topic's archive entry gives it
+  pred('T 1-1', DAY, {threadId: 'thread-x', drawnThreadId: 'thread-a'}),
+  pred('Elsewhere-1', DAY, {threadId: 'thread-own'}),
+  pred('T 2-2', PREV, {threadId: undefined}),
 ];
 function linesFor(day) {
   const out = [];
@@ -60,7 +58,7 @@ test('inbox mode: the forecast_drawn facts of a nightly run are byte-identical t
 test('compare mode serves the log and says nothing when the two agree; days before the first inbox day are skipped, not different', async () => {
   const c = seed();
   const f = fakeS3();
-  putLines(f, DAY, linesFor(DAY)); // the inbox starts today: PREV has no file
+  putLines(f, DAY, linesFor(DAY));
   const log = noWarn();
   const input = await makeStore(c, {env: {FORECASTS_SOURCE: 'compare'}, s3json: f.s3json, log}).load(DAY, {prefix: P});
   assert.equal(input.snapshots.length, 3, 'the log is used (it holds the older row too)');

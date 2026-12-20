@@ -1,8 +1,5 @@
 import { boardWeek } from '@/features/board/lib/recordProjection.js';
 
-// The map's collapsed rail ("This week on your board"): the week's counts and the first gap, with an arrow that opens
-// the full rail. Counts come from the record views, so a board with none shows the title and the arrow only; no gap ->
-// no gap line.
 export default function MapRail({ board, stories, links, missing, onOpen }) {
   const week = board.recordAvailable ? boardWeek(board, stories, links) : null;
   const counts = week ? [

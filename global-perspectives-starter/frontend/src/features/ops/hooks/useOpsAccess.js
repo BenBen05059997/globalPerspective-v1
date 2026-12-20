@@ -3,11 +3,8 @@ import { useAuth } from '@/shared/contexts/AuthContext';
 import { fetchOps } from '@/shared/api/restProxy';
 import { devOps } from '@/features/ops/lib/opsApi.js';
 
-// Whether this account is the operator, for the account-area "Ops" link. Learned only from the server: the `ops` action
-// answering 200 once. Kept in memory for the session (never in storage), per uid; a 403 or a failed call shows no link.
-const answered = new Map(); // uid -> true (200) | false (403); a failed call is not remembered, the next mount asks again
+const answered = new Map();
 
-/** Remember that the `ops` action answered for this uid (the page calls it with its own answer, so the shell does not probe again). */
 export function rememberOps(uid, ok) { if (uid) answered.set(uid, ok); }
 
 export function useOpsAccess() {
@@ -22,9 +19,8 @@ export function useOpsAccess() {
     return () => { live = false; };
   }, [uid]);
 
-  if (devOps()) return devOps() === 'operator'; // dev fixtures (?devOps=1): no sign-in needed
+  if (devOps()) return devOps() === 'operator';
   return Boolean(uid && answered.get(uid));
 }
 
-/** Test helper: forget what the session knows. */
 export function resetOpsAccess() { answered.clear(); }

@@ -3,10 +3,6 @@
 const fs = require('fs');
 const path = require('path');
 
-// Text widths for the bundled Inter TTFs, read straight from the font (cmap format 4 + hmtx). The story card wraps and clips
-// text with these so a line that fits here fits in librsvg. Kerning is ignored (a fraction of a percent), callers keep a margin.
-
-// The headline serif: Fraunces 72pt SemiBold (static instance, family name "Fraunces 72pt", weight 600). Pass family 'serif'.
 const FILES = { 400: 'Inter-Regular.ttf', 600: 'Inter-SemiBold.ttf', 700: 'Inter-Bold.ttf' };
 const SERIF = 'Fraunces72pt-SemiBold.ttf';
 const cache = new Map();
@@ -61,7 +57,6 @@ function load(weight, family = 'sans') {
   return font;
 }
 
-/** Width in px of `text` set in Inter `weight` (or the Fraunces serif when family is 'serif') at `size` px, with `spacing` px letter-spacing after every character. */
 function textWidth(text, size, weight = 400, spacing = 0, family = 'sans') {
   const f = load(weight, family);
   let w = 0;
@@ -70,10 +65,6 @@ function textWidth(text, size, weight = 400, spacing = 0, family = 'sans') {
   return n ? w : 0;
 }
 
-/**
- * Greedy wrap into at most `maxLines` lines no wider than `maxWidth`. Text that does not fit ends its last line with an ellipsis.
- * Returns { lines, clipped }. A single word wider than a line is broken by characters.
- */
 function wrapText(text, { size, weight = 400, maxWidth, maxLines, spacing = 0, family = 'sans' }) {
   const words = String(text || '').trim().split(/\s+/).filter(Boolean);
   const w = (s) => textWidth(s, size, weight, spacing, family);
@@ -88,7 +79,6 @@ function wrapText(text, { size, weight = 400, maxWidth, maxLines, spacing = 0, f
       lines.push(cur); cur = '';
       i--; continue;
     }
-    // one word wider than a line: break it by characters
     let part = '';
     for (const ch of words[i]) { if (w(part + ch) > maxWidth) break; part += ch; }
     if (!part) part = words[i][0];

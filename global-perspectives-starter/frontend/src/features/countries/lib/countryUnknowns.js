@@ -1,15 +1,7 @@
-// countryUnknowns — "What we don't know" (INFERENCE): limits of this page, computed ONLY from the data the page
-// holds. A line appears only when it is true for what was read; nothing is assumed when a source did not load.
-//   archiveDates  the archive days we hold (YYYY-MM-DD), any order
-//   entries       this country's archive entries ({ sources: [{ source, url }] })
-//   intel         the stored country analysis, or null
-//   webIndex      the story-web index (useWebIndex), or null while unread / unbuilt
-//   country       the display name
 const DAY = 86400000;
 const dayMs = (d) => Date.parse(`${d}T00:00:00Z`);
 const plural = (n, one, many) => (n === 1 ? one : many);
 
-/** Days with no archive inside the 30-day window that ends on the newest archive day. */
 export function missingArchiveDays(archiveDates, windowDays = 30) {
   const have = new Set((archiveDates || []).filter((d) => Number.isFinite(dayMs(d))));
   if (!have.size) return null;
@@ -26,7 +18,6 @@ function outletOf(s) {
   try { return new URL(s.url).hostname.replace(/^www\./, ''); } catch { return null; }
 }
 
-/** Entries backed by one outlet, among those that list any source. */
 export function singleOutletCount(entries) {
   let total = 0;
   let single = 0;
@@ -39,8 +30,6 @@ export function singleOutletCount(entries) {
   return { single, total };
 }
 
-/** The countries with a story web in the index (`websUsed`, every fresh per-country web), falling back to the
- *  run's `targets`; null when the index says neither. `targets` alone is only the last run's list. */
 export function webCountries(webIndex) {
   const used = webIndex?.websUsed;
   const list = Array.isArray(used) && used.length ? used.map((w) => w?.country) : webIndex?.targets?.countries;
@@ -49,7 +38,6 @@ export function webCountries(webIndex) {
   return names.length ? names : null;
 }
 
-/** @returns {string[]} one plain sentence per limit; "Not graded" is always present. */
 export function whatWeDontKnow({ archiveDates, entries, intel, webIndex, country }) {
   const lines = [];
   const gap = missingArchiveDays(archiveDates);

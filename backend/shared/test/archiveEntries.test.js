@@ -9,7 +9,6 @@ const at = (iso) => ({ archivedAt: iso });
 
 function fixedClock(t, ms = NOW) { t.mock.timers.enable({ apis: ['Date'], now: ms }); }
 
-// The loop the four Lambdas carried before (newsCountryIntelligence's text), the reference for the equivalence test below.
 async function oldRead(days, send) {
   const entries = [];
   const now = new Date();
@@ -78,7 +77,6 @@ test('a failing read or projection is logged as "Failed to read <key>:" and the 
   assert.deepStrictEqual(rows, ['today-archive', 'archive#2026-02-27']);
   assert.deepStrictEqual(warn.mock.calls.map((c) => c.arguments), [['Failed to read archive#2026-02-28:', 'boom']]);
 
-  // a projection that throws on a bad entry: the entries of that day collected before it stay, the rest of that day is dropped
   warn.mock.resetCalls();
   const partial = await readArchiveEntries({
     days: 1,

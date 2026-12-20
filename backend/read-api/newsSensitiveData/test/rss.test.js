@@ -1,15 +1,13 @@
 'use strict';
-// The rss action (decision 0054): RECORD_READS=ddb|record|compare. The feed built from the record's today view is the same XML as the feed
-// built from NewsCache `today-archive` / `latest`; record mode with no view answers from DynamoDB; compare returns DynamoDB's feed.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
 
 process.env.TOPICS_DDB_TABLE = 'topics';
 process.env.SUMMARIZE_PREDICT_TABLE = 'summary';
-const items = {};   // NewsCache id -> item
-const files = {};   // S3 key -> object
-const reads = [];   // what was read
+const items = {};
+const files = {};
+const reads = [];
 const original = Module._load;
 Module._load = function load(name, ...args) {
   if (name === '@aws-sdk/lib-dynamodb') {
@@ -25,7 +23,7 @@ Module._load = function load(name, ...args) {
   return original.call(this, name, ...args);
 };
 const { handler } = require('../src/index.js');
-test.after(() => { Module._load = original; }); // recordReads loads the S3 client on first use, so the mock stays until the end
+test.after(() => { Module._load = original; });
 
 const hoursAgo = (h) => new Date(Date.now() - h * 3600000).toISOString();
 const entry = (n, h) => ({
@@ -33,7 +31,7 @@ const entry = (n, h) => ({
   sources: [1, 2, 3].map((k) => ({ source: `outlet${k}.com`, title: `Src ${k}`, url: `https://outlet${k}.com/${n}` })),
   archivedAt: hoursAgo(h), generationId: 'g', ai: { summary: `## Heading\n**Bold** summary ${n} <b>` },
 });
-const entries = [entry(1, 3), entry(2, 2), entry(3, 30)]; // the third is outside 24 h
+const entries = [entry(1, 3), entry(2, 2), entry(3, 30)];
 const event = { headers: {}, httpMethod: 'GET', queryStringParameters: { action: 'rss' }, requestContext: { domainName: 'x.example', stage: 'default' } };
 const run = async (mode) => {
   process.env.RECORD_READS = mode;
@@ -97,7 +95,7 @@ test('record with the latest-run fallback: no today-archive entries -> topics of
   files['record/views/index/today.json'] = {
     schemaVersion: 1, updatedAt: upd,
     latest: { updatedAt: upd, topicIds: ['Topic 1-1', 'Topic 2-2'], model: 'm', limit: 13, generationId: 'g', generatedDate: 'd', generatedYear: 2026 },
-    entries: [1, 2].map((n) => ({ ...topic(n), eventId: `e${n}`, archivedAt: hoursAgo(40), generationId: 'g', ai: null })), // older than 24 h: not in the today list
+    entries: [1, 2].map((n) => ({ ...topic(n), eventId: `e${n}`, archivedAt: hoursAgo(40), generationId: 'g', ai: null })),
   };
   const fromDdb = await run('ddb');
   const fromRecord = await run('record');
@@ -109,14 +107,14 @@ test('story items link to their page, others keep the publisher link; guid is th
   setup();
   const at = (i) => ({ ...entry(i, 1), sources: [{ url: `https://pub${i}.com/a` }] });
   const list = [
-    { ...at(1), threadId: 'thread-a' },                              // story
-    { ...at(2), threadId: null },                                    // no story
-    { ...at(3), threadId: '   ' },                                   // whitespace
-    { ...at(4), threadId: 42 },                                      // not a string
-    { ...at(5), threadId: null, sources: [] },                       // neither story nor source
-    { ...at(6), threadId: ' thread-b ' },                            // two topics of one story, trimmed
+    { ...at(1), threadId: 'thread-a' },
+    { ...at(2), threadId: null },
+    { ...at(3), threadId: '   ' },
+    { ...at(4), threadId: 42 },
+    { ...at(5), threadId: null, sources: [] },
+    { ...at(6), threadId: ' thread-b ' },
     { ...at(7), threadId: 'thread-b' },
-    { ...at(8), threadId: null, topicId: undefined, title: 'No id' }, // no topic id: the title
+    { ...at(8), threadId: null, topicId: undefined, title: 'No id' },
   ];
   items['today-archive'] = { id: 'today-archive', entries: list, updatedAt: hoursAgo(2) };
   const xml = await run('ddb');
@@ -135,7 +133,6 @@ test('story items link to their page, others keep the publisher link; guid is th
   assert.equal(guidOf(0), 'Topic 1-1');
   assert.equal(guidOf(7), 'No id');
   assert.match(xml, /<atom:link href="https:\/\/globalperspective\.net\/rss" rel="self"/);
-  // the guid does not move with the order
   items['today-archive'].entries.reverse();
   assert.ok((await run('ddb')).includes('<guid isPermaLink="false">Topic 1-1</guid>'));
 });

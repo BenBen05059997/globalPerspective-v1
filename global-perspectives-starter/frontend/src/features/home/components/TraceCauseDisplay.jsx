@@ -3,9 +3,6 @@ import AiResultCard from '@/features/home/components/AiResultCard';
 import Tabs, { tabPanelProps } from '@/shared/ui/Tabs.jsx';
 import { tryParseJson } from '@/features/home/lib/topics.js';
 
-// ── JSON renderer ─────────────────────────────────────────────────────────────
-
-// An impact score out of 10: the number is the reading, the bar a neutral length (never a tier colour).
 function ImpactBar({ label, score }) {
   const pct = Math.round((score / 10) * 100);
   return (
@@ -19,8 +16,6 @@ function ImpactBar({ label, score }) {
   );
 }
 
-// One link in the cause chain. `depth` sets the node's weight on the text ladder (proximate is the
-// strongest mark, structural the faintest): position in the chain, not a severity colour.
 function CauseChainNode({ label, depth, children }) {
   return (
     <div className={`ai-chain ai-chain--${depth}`}>
@@ -46,7 +41,6 @@ function JsonTraceCauseView({ data }) {
 
   return (
     <div>
-      {/* Signal / noise verdict: the word is the reading; no colour per verdict */}
       {verdict && (
         <div className="ai-verdict">
           <span className="ai-verdict-word">{verdict}</span>
@@ -114,7 +108,6 @@ function JsonTraceCauseView({ data }) {
   );
 }
 
-/** TraceCauseDisplay — a story's cause chain, impact and counter reading (AiResultCard frame). */
 const TraceCauseDisplay = ({ traceCause, isLoading, error, onRetry, onClear, isCollapsed = false, onToggleCollapse, lastActive }) => {
   const jsonData = useMemo(() => tryParseJson(traceCause?.content), [traceCause]);
   return (

@@ -1,10 +1,3 @@
-// StoryList — today's stories on the home page (first screen SPEC §3, §6): one ordered list, the lead story drawn as its card on
-// top. The builder stamps the order, the lead and every line (index/today.json, decision 0058); this file only draws them.
-//   variant 'column'  desktop column: header, the lead's card, then a row per other story, then `children` (Other alerts fold)
-//   variant 'list'    phone LIST: header, every story as a row (the lead is row 1), then `children`
-//   variant 'lead'    phone MAP: only the card (or the line that stands in its place)
-// A row is the shared StoryRow (chip = the story's level as a word; "Not scored" with no level) with its pins folded under it.
-// States: loading, failed, edition older than 7 days (rows dimmed, "paused"), older than 30 days (hidden, counted), no lead.
 import { useEffect, useId, useRef, useState } from 'react';
 import StoryRow from '@/shared/ui/StoryRow.jsx';
 import SectionHeader from '@/shared/ui/SectionHeader.jsx';
@@ -26,7 +19,6 @@ const hiddenText = (n) => `${n} older stor${n === 1 ? 'y' : 'ies'} past 30 days,
 
 const rowTitle = (row) => storyName(row.story?.name, row.story?.title || row.topic?.title) || row.story?.title || row.topic?.title || '';
 
-/** One story row: the stamp's level, newest country, name (or headline) and last-change line; the edition item when no stamp. */
 function Row({ row, active, dim, pins, focusId, onSelectStory, onSelectPin, peek, asOf, liRef = null }) {
   const { id, story, topic } = row;
   const title = story?.title || topic?.title || '';
@@ -57,23 +49,11 @@ function Row({ row, active, dim, pins, focusId, onSelectStory, onSelectPin, peek
   );
 }
 
-/**
- * rows          [{ id, story, topic }] in the stamped order (lib/firstScreen.js storyRows)
- * lead          { id, story } of the card, or null (no card)
- * noLead        true when the builder named no lead though high and elevated stories exist (the line stands in the card's place)
- * status        'loading' | 'failed' | 'ready'
- * freshness     the edition's age: 'older' (7-30 days) | 'hidden' (30+) | anything else
- * editionDay    'YYYY-MM-DD' of today.json `updatedAt` (header date, the card's strip)
- * pinsByStory   Map storyId -> pins; focusId = the selected pin; activeId = the selected story
- * short         a short desktop column: the card's compact form (LeadCard `short`)
- */
 export default function StoryList({
   variant = 'column', rows = [], lead = null, noLead = false, status = 'ready', freshness = null, editionDay = '',
   pinsByStory = null, focusId = null, activeId = null, onSelectStory, onSelectPin, peek = null, asOf = null, short = false, children = null,
 }) {
   const headId = useId();
-  // The "Next:" bar (SPEC §11.1): while the card fills the column and no row is in view, a bar at the foot of the scroll area
-  // names the next story and scrolls to it. Watched with an IntersectionObserver on the first row, inside the column's scroll area.
   const firstRowRef = useRef(null);
   const [firstInView, setFirstInView] = useState(true);
   const watchFirst = variant === 'column' && lead && status === 'ready' && freshness !== 'hidden';
@@ -81,7 +61,6 @@ export default function StoryList({
   useEffect(() => {
     const el = firstRowRef.current;
     if (!firstId || !el || typeof IntersectionObserver !== 'function') { setFirstInView(true); return undefined; }
-    // In view = at least half of the first row shows (a sliver at the column's foot is not a row the reader can see).
     const io = new IntersectionObserver(([e]) => setFirstInView(e.isIntersecting && e.intersectionRatio >= 0.5), { root: el.closest('.sh-rail'), threshold: [0, 0.5, 1] });
     io.observe(el);
     return () => io.disconnect();
@@ -96,7 +75,6 @@ export default function StoryList({
   ) : null;
   const noLeadLine = !card && noLead && !hidden ? <p className="sh-muted sh-nolead">{NO_LEAD_TEXT}</p> : null;
 
-  // Loading or failed: one line in the list's place; the other alerts (`children`) still come from the map file.
   const line = status === 'loading'
     ? <BootLoader variant="inline" className="gp-boot--tight" label="Loading today’s stories" text="Loading today’s stories" />
     : status === 'failed' ? <p className="sh-muted sh-list-failed">{FAILED_TEXT}</p> : null;
@@ -106,7 +84,7 @@ export default function StoryList({
   const shown = hidden ? [] : rows.filter((r) => variant === 'list' || !card || r.id !== lead.id);
   const date = shortDay(editionDay);
   const nextBar = variant === 'column' && card && shown.length ? shown[0] : null;
-  const nextMore = rows.length > 2 ? ` · ${rows.length - 2} more` : ''; // the title alone is cut with "…", never the count
+  const nextMore = rows.length > 2 ? ` · ${rows.length - 2} more` : '';
   const toFirstRow = () => {
     const btn = firstRowRef.current?.querySelector('[data-story-id]');
     btn?.scrollIntoView?.({ block: 'nearest' });

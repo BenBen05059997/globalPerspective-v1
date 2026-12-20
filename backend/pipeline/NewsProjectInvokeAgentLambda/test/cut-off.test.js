@@ -1,7 +1,4 @@
 'use strict';
-// The story agent never stores an answer that was cut off at the token limit, nor a cause chain that is not JSON: the topic fails for the run through
-// the handler's own per-topic catch (counted as failed, later steps of the topic not run, nothing written). Handler-level, with the fake clock of
-// run-guard.test.js; DynamoDB answers the reads and records every other command, so a stored half answer would show as a write.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -14,13 +11,11 @@ const staging = {
   topics: [{ id: 'one', title: 'Test event', regions: [], sources: [{ url: 'https://example.com/news', source: 'example.com', snippet: 'Something happened.' }] }],
 };
 
-/** `answer(opts)` -> what the fake chat returns for a call ({ content, finishReason?, usage? }). */
 function harness(t, answer) {
   const calls = [];
   const logs = [];
   const steps = [];
   const warned = [];
-  // llm.js and story-text.js are the real modules (only `chat` is replaced), so the cut-off line goes to the real console.
   t.mock.method(console, 'warn', (...a) => warned.push(a.join(' ')));
   const saved = process.env.AWS_LAMBDA_FUNCTION_NAME;
   process.env.AWS_LAMBDA_FUNCTION_NAME = 'newsAgent';
@@ -54,7 +49,6 @@ function harness(t, answer) {
   return { handler: sandbox.exports.handler, calls, logs, steps, warned };
 }
 
-/** The run ended as "nothing generated, one topic failed" and DynamoDB saw reads only. */
 function assertNothingStored(h, r) {
   const body = JSON.parse(r.body);
   assert.equal(r.statusCode, 503);

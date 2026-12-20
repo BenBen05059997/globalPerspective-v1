@@ -1,12 +1,3 @@
-// M1 (console tokens): asserts the /map page root carries the `gp-console` scoped-theme
-// class, so it renders under the new DS1 tokens (tokens.css `.gp-console`) rather than the
-// site-wide light tokens. Data hooks are mocked — this is a theming test, not a data test.
-//
-// F2.20 (map-console review R1): this test used to (a) dynamic-`import()` SituationHome inside
-// the `it()` body instead of a static top-level import, and (b) not mock useDailyBrief /
-// useGeminiTopics — both of which real-network-fetch from inside the component under test, making
-// the test flaky (slow/failing under the default 5s timeout depending on network conditions).
-// Every other SituationHome test in this folder already mocks both; this one now matches them.
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';

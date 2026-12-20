@@ -24,13 +24,10 @@ import { parentCountry } from '@/shared/lib/countries.js';
 import { countryHref } from '@/shared/lib/links.js';
 import '@/features/countries/CountryListPage.css';
 
-
 function Trajectory({ value }) {
   const t = trajectoryOf(value);
   return t ? <DirectionArrow dir={t.dir} /> : null;
 }
-
-// ─── Country Card ─────────────────────────────────────────────────────────────
 
 function CountryCard({ country, intel }) {
   return (
@@ -61,17 +58,12 @@ function CountryCard({ country, intel }) {
   );
 }
 
-// Risk bands for the briefings grid — the country analog of /weekly's time bands,
-// but risk is the meaningful axis (countries are persistent). High = full cards,
-// calmer tiers = condensed rows (density decay).
 const RISK_BANDS = [
   { tier: 'high', label: 'High risk', word: 'High', cards: true },
   { tier: 'elevated', label: 'Elevated', word: 'Elevated', cards: false },
   { tier: 'moderate', label: 'Moderate', word: 'Moderate', cards: false },
   { tier: 'low', label: 'Low', word: 'Low', cards: false },
 ];
-
-// ─── Condensed country row (calmer tiers) ─────────────────────────────────────
 
 function CountryRow({ country, intel }) {
   return (
@@ -90,8 +82,6 @@ function CountryRow({ country, intel }) {
     />
   );
 }
-
-// ─── Risk band (one tier) ─────────────────────────────────────────────────────
 
 function RiskBand({ band, items, intelligence }) {
   if (!items.length) return null;
@@ -116,8 +106,6 @@ function RiskBand({ band, items, intelligence }) {
     </section>
   );
 }
-
-// ─── Left Rail ────────────────────────────────────────────────────────────────
 
 function LeftRail({ idPrefix, sortBy, onSort, searchQuery, onSearch, activeRegion, onRegion, regionCounts }) {
   return (
@@ -160,8 +148,6 @@ function LeftRail({ idPrefix, sortBy, onSort, searchQuery, onSearch, activeRegio
   );
 }
 
-// ─── Right Rail: Top-risk + most-covered leaderboards ─────────────────────────
-
 function Leaderboard({ label, items, intelligence, meta }) {
   return (
     <section className="clp-rail-section">
@@ -187,7 +173,6 @@ function Leaderboard({ label, items, intelligence, meta }) {
 }
 
 function RightRail({ featured, intelligence }) {
-  // `featured` is already ranked riskiest first; Most Covered re-ranks the same briefed set by articles.
   const mostCovered = useMemo(() => [...featured].sort((a, b) => b.articles - a.articles).slice(0, 5), [featured]);
   return (
     <div className="clp-rail-right">
@@ -207,8 +192,6 @@ function RightRail({ featured, intelligence }) {
   );
 }
 
-// ─── Main ─────────────────────────────────────────────────────────────────────
-
 export default function CountryListPage() {
   const navigate = useNavigate();
   const { dayMap, sortedDates, loading, error: archiveError, refetch: retryArchive } = useWeeklyArchive();
@@ -223,8 +206,6 @@ export default function CountryListPage() {
     const map = {};
     for (const date of sortedDates) {
       for (const entry of (dayMap[date]?.entries || [])) {
-        // One row per country under its canonical name (USA / United States / US are one; West Bank counts
-        // for Palestine); regions, blocs and seas (Europe, NATO, Strait of Hormuz) are not countries.
         const names = new Set((entry.regions || []).map((r) => parentCountry(r)?.name).filter(Boolean));
         for (const region of names) {
           if (!map[region]) map[region] = { name: region, articles: 0, threads: {}, categories: {} };
@@ -250,11 +231,8 @@ export default function CountryListPage() {
       .sort((a, b) => b.articles - a.articles);
   }, [dayMap, sortedDates, loading]);
 
-  // Request briefings for every country in the news: the countries index answers for all of them in one request, and
-  // a country with no briefing there (or one past the age limit) lands in "Other countries".
   const countryNames = useMemo(() => countries.map(c => c.name), [countries]);
   const { intelligence: loaded } = useCountryIntelligence(countryNames);
-  // A briefing past the card's/map's age limit is not shown as a briefing here either.
   const intelligence = useMemo(() => {
     const out = {};
     for (const [name, intel] of Object.entries(loaded || {})) if (briefingAge(intel) !== 'hidden') out[name] = intel;
@@ -265,7 +243,6 @@ export default function CountryListPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState('risk');
 
-  // Briefed countries, riskiest first: by riskScore (the number every chip shows), coverage breaks ties.
   const featured = useMemo(() => countries
     .filter(c => intelligence?.[c.name])
     .sort((a, b) => compareByRisk(intelligence[a.name], intelligence[b.name]) || b.articles - a.articles),
@@ -294,7 +271,6 @@ export default function CountryListPage() {
   useEffect(() => { document.title = 'Country Intelligence — Global Perspectives'; }, []);
 
   if (loading) return <BootLoader variant="inline" label="Loading countries" text="Loading countries" />;
-  // The archive failed (useWeeklyArchive reports it): say so, never an empty list that reads as "no countries in the news".
   if (archiveError && countries.length === 0) {
     return (
       <div className="clp-empty" role="alert">
@@ -342,10 +318,8 @@ export default function CountryListPage() {
 
   return (
     <EditorialShell strip={strip} left={left} right={right} className="clp-shell">
-      {/* The left rail is hidden at phone width: the same controls open the main column there. */}
       <div className="clp-controls-inline">{controls('clp-inline')}</div>
 
-      {/* Map: marker size = coverage, ring weight = risk tier (never a colour scale) */}
       <div className="clp-map-wrap">
         <CountryOverviewMap
           countries={countries.map(c => ({
@@ -363,8 +337,6 @@ export default function CountryListPage() {
         </div>
       </div>
 
-      {/* AI Briefings — grouped into risk-tier bands (default risk sort); an
-          explicit non-risk sort keeps the flat grid so the sort intent is honored. */}
       {filteredFeatured.length > 0 && (
         sortBy === 'risk' ? (
           (() => {
@@ -401,7 +373,6 @@ export default function CountryListPage() {
         </p>
       )}
 
-      {/* Others */}
       {filteredOthers.length > 0 && (
         <section className="clp-others">
           <SectionHeader

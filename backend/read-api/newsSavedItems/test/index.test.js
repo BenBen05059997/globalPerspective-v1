@@ -1,7 +1,4 @@
 'use strict';
-// newsSavedItems: per-user save / unsave / list behind a Firebase token. Offline: the AWS SDK is replaced by a fake DynamoDB client that records
-// every command, Google's certs by a fake fetch serving a throwaway key (shared/test/firebaseToken.js). The Function-URL CORS config owns CORS,
-// so no response may carry an Access-Control-* header.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -12,7 +9,6 @@ const INDEX = path.resolve(__dirname, '../src/index.js');
 const ENV = { SAVED_ITEMS_TABLE: 'SavedT', FIREBASE_PROJECT_ID: fb.PROJECT };
 
 let aws; let sent; let respond;
-// Load the handler fresh. `respond(commandName, input)` answers each DynamoDB command; every command is logged in `sent` as { name, input }.
 function load(env = ENV) {
   if (aws) aws.restore();
   sent = [];
@@ -38,10 +34,10 @@ test('without a token, or with a token that does not verify: 401 and DynamoDB is
   const bad = [
     {},
     { authorization: 'Bearer not.a.jwt' },
-    { authorization: fb.bearer({}, { key: fb.otherKey }) },        // signed by a key Google does not serve
-    { authorization: fb.bearer({ exp: fb.nowS() - 10 }) },          // expired
-    { authorization: fb.bearer({ aud: 'another-project' }) },       // minted for a different Firebase project
-    { authorization: fb.token({ sub: 'user-1' }) },                 // no "Bearer " prefix
+    { authorization: fb.bearer({}, { key: fb.otherKey }) },
+    { authorization: fb.bearer({ exp: fb.nowS() - 10 }) },
+    { authorization: fb.bearer({ aud: 'another-project' }) },
+    { authorization: fb.token({ sub: 'user-1' }) },
   ];
   for (const headers of bad) {
     for (const action of ['save_item', 'unsave_item', 'get_saved_items']) {
@@ -79,7 +75,7 @@ test('save_item writes one Put keyed by the token\'s uid and "<type>#<id>", and 
   const { name, input } = sent[0];
   assert.equal(name, 'PutCommand');
   assert.equal(input.TableName, 'SavedT');
-  assert.deepEqual(Object.keys(input).sort(), ['Item', 'TableName']); // no ConditionExpression: saving twice just overwrites
+  assert.deepEqual(Object.keys(input).sort(), ['Item', 'TableName']);
   const { savedAt, ...rest } = input.Item;
   assert.deepEqual(rest, { uid: 'user-1', savedKey: 'thread#thread-a-1', itemType: 'thread', itemId: 'thread-a-1', metadata: meta });
   assert.equal(new Date(savedAt).toISOString(), savedAt);
@@ -140,7 +136,7 @@ test('metadata is stored when it is a plain object within 4096 characters, else 
   const atCap = { x: 'a'.repeat(room) };
   assert.equal(JSON.stringify(atCap).length, 4096);
   assert.deepEqual(await stored(atCap), atCap);
-  assert.deepEqual(await stored({ x: 'a'.repeat(room + 1) }), {}); // one over
+  assert.deepEqual(await stored({ x: 'a'.repeat(room + 1) }), {});
   assert.deepEqual(await stored(['a', 'b']), {});
   assert.deepEqual(await stored('a string'), {});
   assert.deepEqual(await stored(null), {});
@@ -161,7 +157,7 @@ test('get_saved_items with no type queries the user\'s partition and excludes bo
   respond = () => ({ Items: [
     { uid: 'user-1', savedKey: 'thread#old', itemType: 'thread', itemId: 'old', metadata: {}, savedAt: '2026-10-01T00:00:00.000Z' },
     { uid: 'user-1', savedKey: 'country#Japan', itemType: 'country', itemId: 'Japan', metadata: { n: 1 }, savedAt: '2026-10-03T00:00:00.000Z' },
-    { uid: 'user-1', savedKey: 'daily#d', itemType: 'daily', itemId: 'd', metadata: {} }, // no savedAt sorts last
+    { uid: 'user-1', savedKey: 'daily#d', itemType: 'daily', itemId: 'd', metadata: {} },
     { uid: 'user-1', savedKey: 'thread#new', itemType: 'thread', itemId: 'new', metadata: {}, savedAt: '2026-10-02T00:00:00.000Z' },
     { uid: 'user-1', savedKey: 'board#b1', title: 'My board', savedAt: '2026-10-09T00:00:00.000Z' },
   ] });

@@ -1,12 +1,4 @@
 'use strict';
-// Golden-week run (decision 0039 testing): loads the frozen fixture into an in-memory S3, builds the views with newsStoryRecord's
-// publisher, then runs this Lambda's handler for 2026-W42 (shadow prefix, nothing leaves the process). Not a test file.
-//
-//   node golden-week.js capture      bundles/<threadId>.txt and system.txt: exactly what the model is sent (no model call)
-//   node golden-week.js real         the model through shared llm.js (env REVIEW_MODEL; ANTHROPIC_API_KEY for an anthropic: model, GROK_API_URL and XAI_API_KEY for DeepSeek)
-//   node golden-week.js replay DIR   DIR/<threadId>.json answers (e.g. a drafted answer key) through the same check
-//
-// Output: fixtures/golden-week/runs/<promptVersion>-<mode>/ (readings.jsonl, run.json, and bundles/ for capture).
 const fs = require('node:fs');
 const path = require('node:path');
 const {fakeS3} = require('../../newsStoryRecord/test/fake-s3');
@@ -44,7 +36,6 @@ function chatFor() {
 
   const store = makeStore({s3json: f.s3json, client: f.client, PutObjectCommand: Put, bucket: 'golden'});
   const handler = makeHandler({store, chat: chatFor(), model: process.env.REVIEW_MODEL || mode, now: () => '2026-10-20T01:00:00.000Z'});
-  // A partial Run throws after the readings and the Run are written; keep both.
   const summary = await handler({week: WEEK, shadow: true}).catch((e) => ({error: e.message}));
   fs.mkdirSync(out, {recursive: true});
   const readings = f.objs.get(`${P}readings/${WEEK}.jsonl`);

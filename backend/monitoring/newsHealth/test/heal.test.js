@@ -1,6 +1,4 @@
 'use strict';
-// Self-healing (src/heal.js), offline: S3, the Lambda invokes and the staging read are in-memory fakes that can simulate what the
-// invoked Lambda would have written. Day D = 2026-11-04 (Wednesday); the hourly tick is at :34 (rule TriggerHealth, created 11:34 UTC).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -24,7 +22,7 @@ function makeWorld({ staging = FRESH } = {}) {
       w.reads += 1;
       if (w.failRead && w.failRead(k)) throw new Error('AccessDenied');
       const f = w.files.get(k);
-      if (!f && /^record\/inbox\/entries\/\d{4}-\d{2}-\d{2}\.jsonl$/.test(k) && k !== ENTRIES && !w.emptyDays.has(k)) return { text: lines(30), at: iso(w.now) };   // every other day is healthy
+      if (!f && /^record\/inbox\/entries\/\d{4}-\d{2}-\d{2}\.jsonl$/.test(k) && k !== ENTRIES && !w.emptyDays.has(k)) return { text: lines(30), at: iso(w.now) };
       return f ? { text: f.text, at: f.at } : null;
     },
     putJson: async (k, o) => { if (w.failPut && w.failPut(k)) throw new Error('put denied'); w.files.set(k, { text: JSON.stringify(o), at: iso(w.now) }); w.puts.push(k); },
@@ -40,7 +38,6 @@ function makeWorld({ staging = FRESH } = {}) {
 const agentWrites = (n = 30) => (_, w) => w.set(ENTRIES, lines(n));
 const recoverGives = (status, inboxLines, extra = {}) => ({ day }, w) => w.set(`monitoring/heal/recover/${day}.json`, JSON.stringify({ day, status, error: null, startedAt: iso(w.now + 5000), finishedAt: iso(w.now + 90000), gkg: { status: status === 'failed' ? 'failed' : 'ok' }, counts: { appended: inboxLines, inboxLines }, failureCount: 0, ...extra }));
 const recordGives = (status = 'ok', failures = []) => ({ date }, w) => w.set(`record/runs/${date}.json`, JSON.stringify({ runId: `${date}-2`, date, status, notes: 'recovery', inputs: { archiveDay: 'missing', recovered: true }, failures, finishedAt: iso(w.now + 60000) }));
-/** Ticks at :34 of every hour from `from` (inclusive) to `to` (inclusive). */
 async function ticks(w, from, to) { for (let t = Date.parse(from); t <= Date.parse(to); t += 3600000) await w.tick(iso(t)); }
 
 test('windows: never inside a scheduled run; the agent re-run only from 21:00 to 23:00 UTC of the day itself', () => {
@@ -52,7 +49,7 @@ test('windows: never inside a scheduled run; the agent re-run only from 21:00 to
   assert.equal(inAgentWindow(D, at('22:59')), true);
   assert.equal(inAgentWindow(D, at('23:00')), false);
   assert.equal(inAgentWindow(D, at('20:59')), false);
-  assert.equal(inAgentWindow(D, at('21:34', '2026-11-05')), false);   // the next day's 21:34 is not day D's window
+  assert.equal(inAgentWindow(D, at('21:34', '2026-11-05')), false);
 });
 
 test('staging counts as fresh only when it was generated on the day and not yet processed', () => {
@@ -60,15 +57,15 @@ test('staging counts as fresh only when it was generated on the day and not yet 
   assert.match(stagingState(STALE, D).why, /already processed/);
   assert.match(stagingState({ ...FRESH, generationId: `gen-${Date.parse('2026-11-03T20:15:00Z')}` }, D).why, /not on 2026-11-04/);
   assert.match(stagingState(null, D).why, /no staging item/);
-  assert.equal(stagingState({ updatedAt: `${D}T20:15:00Z` }, D).fresh, true);   // no gen- id: updatedAt
+  assert.equal(stagingState({ updatedAt: `${D}T20:15:00Z` }, D).fresh, true);
 });
 
 test('a forced-missing day heals without a hand: one agent re-run at 21:34, confirmed at 22:34, nothing after', async () => {
   const w = makeWorld();
   w.onInvoke.newsAgent = agentWrites(31);
-  await ticks(w, `${D}T13:34:00Z`, `${D}T20:34:00Z`);           // the day is still open, and 20:34 is inside the 20:25 run's window
+  await ticks(w, `${D}T13:34:00Z`, `${D}T20:34:00Z`);
   assert.deepEqual(w.calls, []);
-  assert.deepEqual(w.puts, []);                                   // nothing to say, no ledger yet
+  assert.deepEqual(w.puts, []);
   const r = await w.tick(`${D}T21:34:00Z`);
   assert.deepEqual(w.calls, [{ fn: 'newsAgent', payload: {}, at: `${D}T21:34:00.000Z` }]);
   assert.deepEqual(r.actions.map((a) => [a.day, a.step, a.fn, a.dry]), [[D, 'agent', 'newsAgent', false]]);
@@ -78,7 +75,7 @@ test('a forced-missing day heals without a hand: one agent re-run at 21:34, conf
   assert.equal(L.outcome, 'healed');
   assert.match(L.why, /agent re-run at 21:34 UTC wrote 31 entries/);
   await ticks(w, `${D}T23:34:00Z`, '2026-11-06T06:34:00Z');
-  assert.deepEqual(w.fns(), ['newsAgent']);                       // still one call, two days later
+  assert.deepEqual(w.fns(), ['newsAgent']);
 });
 
 test('staging that is not today\'s: the ingest runs first (21:34), the agent follows on the next tick (22:34), confirmed at 23:34', async () => {
@@ -115,10 +112,10 @@ test('the agent re-run changes nothing: after midnight the day is recovered from
   w.onInvoke.newsStoryRecord = recordGives();
   await ticks(w, `${D}T21:34:00Z`, `${D}T23:34:00Z`);
   assert.deepEqual(w.fns(), ['newsAgent']);
-  assert.equal(w.ledger().agent.outcome, 'no_archive');          // set at 22:34, 60 min after the re-run; no second run
-  await w.tick('2026-11-05T00:10:00Z');                           // inside the nightly record window
+  assert.equal(w.ledger().agent.outcome, 'no_archive');
+  await w.tick('2026-11-05T00:10:00Z');
   assert.deepEqual(w.fns(), ['newsAgent']);
-  await w.tick('2026-11-05T00:20:00Z');                           // D+1 00:20: GDELT's last quarter-hour file may not be out yet
+  await w.tick('2026-11-05T00:20:00Z');
   assert.deepEqual(w.fns(), ['newsAgent']);
   await w.tick('2026-11-05T00:34:00Z');
   assert.deepEqual(w.calls[1], { fn: 'newsRecover', payload: { day: D }, at: '2026-11-05T00:34:00.000Z' });
@@ -141,11 +138,10 @@ test('a day that cannot heal stays missing and does not loop: 1 agent run, 3 rec
   assert.equal(L.outcome, 'unhealed');
   assert.match(L.why, /recovery failed after 3 attempt\(s\)/);
   assert.equal(L.recovery.attempts.length, 3);
-  assert.equal(w.files.has(`record/runs/${D}.json`), false);      // nothing was built from nothing
+  assert.equal(w.files.has(`record/runs/${D}.json`), false);
   const puts = w.puts.length;
   await ticks(w, '2026-11-08T01:34:00Z', '2026-11-09T01:34:00Z');
-  assert.equal(w.puts.length, puts);                              // settled: not even rewritten
-  // and the health row stays missing, with the reason
+  assert.equal(w.puts.length, puts);
   const row = agentRow(D, true, { lines: 0, at: null }, { json: L });
   assert.equal(row.status, 'missing');
   assert.match(row.note, /unhealed, recovery failed after 3 attempt/);
@@ -206,7 +202,7 @@ test('at most once per step: two ticks in the same minute, a failed ledger write
   const b = makeWorld();
   b.failPut = (k) => k === LEDGER;
   const r = await b.tick(`${D}T21:34:00Z`);
-  assert.deepEqual(b.calls, []);                                  // no record of the attempt, no invoke
+  assert.deepEqual(b.calls, []);
   assert.match(r.errors[0].error, /put denied/);
   b.failPut = null;
   await b.tick(`${D}T22:34:00Z`);
@@ -217,7 +213,7 @@ test('at most once per step: two ticks in the same minute, a failed ledger write
   await c.tick(`${D}T21:34:00Z`);
   assert.match(c.ledger().agent.error, /invoke refused/);
   await c.tick(`${D}T22:34:00Z`);
-  assert.deepEqual(c.fns(), ['newsAgent']);                       // the refused invoke used the day's attempt
+  assert.deepEqual(c.fns(), ['newsAgent']);
 });
 
 test('nothing starts inside a scheduled window: recovery waits from 04:34 to 05:34', async () => {
@@ -233,7 +229,7 @@ test('nothing starts inside a scheduled window: recovery waits from 04:34 to 05:
 test('days that are fine are left alone: a thin day, a day older than two days, and a day that is open before 21:00', async () => {
   const w = makeWorld();
   w.set(ENTRIES, lines(10));
-  w.emptyDays.add('record/inbox/entries/2026-11-01.jsonl');       // D-3, empty
+  w.emptyDays.add('record/inbox/entries/2026-11-01.jsonl');
   await ticks(w, `${D}T12:34:00Z`, '2026-11-05T09:34:00Z');
   assert.deepEqual(w.calls, []);
   assert.deepEqual(w.puts, []);
@@ -288,11 +284,9 @@ test('the health row: recovered is its own status with the numbers and the reaso
   assert.match(open.note, /day in progress\. Self-healing: in progress/);
   assert.equal(healFacts(null), null);
   assert.match(agentRow(D, true, { missing: true }, { error: 'AccessDenied' }).note, /ledger unreadable: AccessDenied/);
-  // no ledger: the row is what it was before phase 4
   assert.equal(agentRow(D, true, { missing: true }, { missing: true }).note, null);
 });
 
-// ---- the whole run: heal first, then health.json shows it ----
 const NOW0 = Date.parse('2026-11-05T02:34:00Z');
 function fakeAws(w) {
   return {

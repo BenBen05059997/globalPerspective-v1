@@ -1,5 +1,3 @@
-// /weekly history: a view change pushes an entry (Back/Forward step between views, the page follows the URL);
-// filters, sort and search replace the entry (no history per click or keystroke).
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';

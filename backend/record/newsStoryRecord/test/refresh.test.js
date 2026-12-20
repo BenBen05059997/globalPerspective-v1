@@ -1,5 +1,4 @@
 'use strict';
-// The refresh of decision 0050: {refresh:true} puts today's archive entries into the views as provisional entries and writes nothing else.
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {fakeS3} = require('./fake-s3');
@@ -19,7 +18,6 @@ const entry = (n, extra = {}) => ({
 });
 const store = (entries) => ({async loadDay(d) { assert.equal(d, TODAY); return entries; }, async loadDayForecasts() { return []; }, async load() { throw new Error('a refresh reads no window'); }});
 const make = (entries, f = fakeS3()) => ({f, handler: makeHandler({store: store(entries), s3json: f.s3json, manifest: f.manifest, now: () => at})});
-// real facts as lines of their day files, with the manifest
 function withFacts(f, facts) {
   const days = {};
   for (const x of facts) (days[x.date] ||= []).push(x);
@@ -56,12 +54,10 @@ test('the nightly build replaces the provisional entries: no marker, factsThroug
   const plain = buildViews(real, opts);
   assert.equal(plain.manifest.provisionalThrough, undefined);
   assert.equal(JSON.stringify(plain.stories.get('thread-a')), JSON.stringify(buildViews(real, {...opts, provisional: []}).stories.get('thread-a')));
-  // the nightly facts of the same entries: the views carry them as plain entries, whatever the refresh showed
   const nightly = buildViews([...real, ...[entry(1), entry(2)].map((e) => entryFact(e, 'night'))], opts);
   assert.equal(nightly.manifest.provisionalThrough, undefined);
   assert.equal(nightly.manifest.factsThrough, TODAY);
   assert.ok(nightly.stories.get('thread-1').entries.every((e) => !e.provisional));
-  // a refresh after the nightly run (same entries) adds nothing: the real fact wins by eventId
   const again = buildViews([...real, ...[entry(1), entry(2)].map((e) => entryFact(e, 'night'))], {...opts, provisional: prov});
   assert.equal(JSON.stringify(again.stories), JSON.stringify(nightly.stories));
   assert.equal(again.manifest.provisionalThrough, undefined);

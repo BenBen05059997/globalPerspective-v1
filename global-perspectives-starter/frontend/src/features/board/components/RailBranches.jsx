@@ -6,7 +6,6 @@ import { branchLine, branchScenario, branchPercent } from '@/features/board/lib/
 
 const MAX_STORIES = 2;
 
-/** The open branches of the open fork (newest with any) of each pinned story: [{ threadId, forkId, title, branches }]. */
 function railForks(stories, labelOf) {
   const out = [];
   for (const { key, story } of uniqueStories(stories)) {
@@ -16,8 +15,6 @@ function railForks(stories, labelOf) {
   return out.slice(0, MAX_STORIES);
 }
 
-// The branches of your pinned stories in the right rail: label, our percentage and the trigger line. A reading by
-// the model, so it carries the model-judgment tag. No open branch -> absent.
 export default function RailBranches({ stories, labelOf, today }) {
   const forks = railForks(stories, labelOf);
   if (!forks.length) return null;

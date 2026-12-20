@@ -62,8 +62,7 @@ test('draft pass: only sampled questions past their deadline, no verdict yet; DR
   assert.equal([...store.rows.values()].filter((r) => r.SK.startsWith('DRAFT#')).length, 0);
   const out = await run({ action: 'draft' }, deps);
   assert.deepEqual(out.drafted, [{ qid: 'due', verdict: 'not_yet' }]);
-  assert.equal([...store.rows.values()].filter((r) => r.SK.startsWith('VERDICT')).length, 1); // only the pre-existing one
-  // not redrafted the next day
+  assert.equal([...store.rows.values()].filter((r) => r.SK.startsWith('VERDICT')).length, 1);
   const again = await run({ action: 'draft', dryRun: true }, { ...deps, now: () => '2026-11-21T10:30:00.000Z' });
   assert.equal(again.wouldCheck.length, 0);
 });
@@ -76,7 +75,6 @@ test('replay writes nothing and returns usage', async () => {
   assert.deepEqual(out.usage, { llmCalls: 1 });
 });
 
-// ---- auto verdicts (decision 0034) ----
 const YES = { verdict: 'yes', quote: 'Lawmakers voted 200-10 on Tuesday.', event_id: 'e1', why: 'w' };
 const verdictRows = (store, qid) => [...store.rows.values()].filter((r) => r.PK === `Q#${qid}` && r.SK.startsWith('VERDICT')).sort((a, b) => a.SK.localeCompare(b.SK));
 async function sampledStore(deadline = '2026-11-10') {
@@ -97,7 +95,6 @@ test('draft pass writes the verdict at once: confirmedBy resolver, draftSk, evid
   assert.equal(v.draftSk, draft.SK);
   assert.deepEqual(v.evidence, { eventId: 'e1', quote: 'Lawmakers voted 200-10 on Tuesday.', date: '2026-11-05' });
   assert.equal(v.p, undefined);
-  // settled questions are not drafted again
   assert.equal((await run({ action: 'draft', dryRun: true }, { store, now: () => '2026-11-30T10:30:00.000Z' })).wouldCheck.length, 0);
 });
 
@@ -117,11 +114,10 @@ test('unclear drafts stay open, are re-drafted after 5 days, and the third makes
   const at = (iso) => ({ store, now: () => iso, facts: FACTS, llm: unclear, draftModel: 'm' });
   await run({ action: 'draft' }, at('2026-11-20T10:30:00.000Z'));
   assert.equal(verdictRows(store, 'due').length, 0);
-  // not re-drafted before the threshold, drafted again on day 5
   assert.equal((await run({ action: 'draft', dryRun: true }, at('2026-11-24T10:30:00.000Z'))).wouldCheck.length, 0);
   assert.equal((await run({ action: 'draft', dryRun: true }, at('2026-11-25T10:30:00.000Z'))).wouldCheck.length, 1);
   await run({ action: 'draft' }, at('2026-11-25T10:30:00.000Z'));
-  assert.equal(verdictRows(store, 'due').length, 0); // two unclear drafts: still open
+  assert.equal(verdictRows(store, 'due').length, 0);
   const out = await run({ action: 'draft' }, at('2026-11-30T10:30:00.000Z'));
   assert.deepEqual(out.settled, [{ qid: 'due', verdict: 'void' }]);
   const [v] = verdictRows(store, 'due');
@@ -159,7 +155,6 @@ test('a verdict that already exists is never overwritten by the settle pass (put
   const store = await sampledStore();
   await store.putOnce({ PK: 'Q#due', SK: 'DRAFT#2026-11-16T10:30:00.000Z', qid: 'due', verdict: 'no' });
   const realGroups = store.listQuestionRows;
-  // the verdict lands between the scan and the write
   store.listQuestionRows = async () => { const rows = await realGroups(); await store.putOnce({ PK: 'Q#due', SK: 'VERDICT', verdict: 'yes', confirmedBy: 'operator' }); return rows; };
   const out = await run({ action: 'tick' }, { store, now: () => '2026-11-21T10:30:00.000Z' });
   assert.deepEqual(out.settled, []);
@@ -179,7 +174,7 @@ test('correct appends VERDICT#2 after the auto verdict, then VERDICT#3, with rea
   assert.deepEqual(rows.map((r) => r.SK), ['VERDICT', 'VERDICT#2', 'VERDICT#3']);
   assert.equal(rows[1].confirmedBy, 'operator'); assert.equal(rows[1].reason, 'quote was about another treaty'); assert.equal(rows[1].decidedAt, NOW);
   assert.equal(rows[2].voidReason, 'criterion ambiguous'); assert.equal(rows[2].evidence, null);
-  assert.equal(rows[0].verdict, 'yes'); // the original is untouched
+  assert.equal(rows[0].verdict, 'yes');
 });
 
 test('correct on a question with no verdict writes VERDICT#1; bad input and unknown qid write nothing', async () => {
@@ -205,11 +200,10 @@ test('correct handles a put-once rejection (a racing writer took the number)', a
   assert.equal(verdictRows(store, 'due')[0].verdict, 'no');
 });
 
-// ---- own-entry judge rules (operator decision 2026-10-22) ----
 test('a quote under 12 characters is rejected even when it is in the entry', () => {
-  const short = lib.validateDraft({ verdict: 'yes', quote: 'voted 200-10', event_id: 'e1' }, ENTRIES, NOW, Q.deadline); // 12 chars
+  const short = lib.validateDraft({ verdict: 'yes', quote: 'voted 200-10', event_id: 'e1' }, ENTRIES, NOW, Q.deadline);
   assert.equal(short.verdict, 'yes');
-  assert.equal(lib.validateDraft({ verdict: 'yes', quote: 'voted 200-1', event_id: 'e1' }, ENTRIES, NOW, Q.deadline).verdict, 'needs_human'); // 11 chars
+  assert.equal(lib.validateDraft({ verdict: 'yes', quote: 'voted 200-1', event_id: 'e1' }, ENTRIES, NOW, Q.deadline).verdict, 'needs_human');
 });
 
 test('no is allowed only after due + 3 days and only on a complete bundle; it carries not_reported_by_due', () => {
@@ -228,7 +222,7 @@ test('an empty bundle (no entry since the draw, no matching article): not_yet be
   const late = await draftQuestion(empty, { now: () => '2026-11-13T10:30:00.000Z', llm: boom });
   assert.deepEqual([late.verdict, late.reason, late.model], ['no', 'not_reported_by_due', 'rule:no_entry_no_article']);
   const unsure = await draftQuestion({ ...Q, bundle: { entries: [], complete: false } }, { now: () => '2026-11-13T10:30:00.000Z', llm: boom });
-  assert.equal(unsure.verdict, 'not_yet'); // a story we cannot identify is never a no
+  assert.equal(unsure.verdict, 'not_yet');
 });
 
 test('a no verdict row records reason not_reported_by_due and decidedBy the model that said it', async () => {
@@ -240,7 +234,6 @@ test('a no verdict row records reason not_reported_by_due and decidedBy the mode
 
 test('after grace with no entry since the draw and no matching article the pass writes a no (reason not_reported_by_due) without a model', async () => {
   const store = await sampledStore();
-  // the story's only entry was published an hour before the draw (05:00 UTC); an article of another subject shares no words with the question
   const files = { '2026-10-01': [entryFact('tQ', '2026-10-01', { at: '2026-10-01T04:00:00.000Z' })], '2026-10-20': [articleFact('other', '2026-10-20T09:00:00.000Z', 'Markets close mixed in quiet trading')] };
   const out = await run({ action: 'draft' }, { store, now: () => NOW, facts: fakeFacts(files), llm: async () => { throw new Error('no llm'); }, draftModel: 'm' });
   assert.deepEqual(out.settled, [{ qid: 'due', verdict: 'no' }]);
@@ -250,7 +243,6 @@ test('after grace with no entry since the draw and no matching article the pass 
   assert.deepEqual([draft.nEntries, draft.nPicked], [0, 0]);
 });
 
-// ---- decision 0069: the draw day by time, the articles of all feeds, "already true at the draw" ----
 const TREATY = (id, at) => articleFact(id, at, 'Country A ratifies the trade treaty after late-night vote', 'Parliament of Country A approved the trade treaty by 200 votes to 10.');
 const judged = async (files, llm, today = NOW) => {
   const store = await sampledStore();
@@ -268,7 +260,7 @@ test('an entry of the story published on the draw day after the draw time is jud
 
 test('no entry of the story, but an article of another feed reports the event: the judge is called and its yes is the verdict, with the article\'s address', async () => {
   const r = await judged({ '2026-11-04': [TREATY('feed1', '2026-11-04T07:30:00.000Z')] }, async () => ({ verdict: 'yes', quote: 'approved the trade treaty by 200 votes to 10', event_id: 'feed1' }));
-  assert.equal(r.prompts.length, 2); // a yes still needs two agreeing passes
+  assert.equal(r.prompts.length, 2);
   assert.match(r.prompts[0], /\[feed1\] Country A ratifies the trade treaty after late-night vote \(2026-11-04\) \[feed article\]\nParliament of Country A approved/);
   assert.deepEqual(r.v.evidence, { eventId: 'feed1', quote: 'approved the trade treaty by 200 votes to 10', date: '2026-11-04', url: 'https://feed.example/feed1' });
   assert.deepEqual([r.v.verdict, r.v.decidedBy, r.draft.nEntries, r.draft.nPicked], ['yes', 'judge-model', 1, 1]);
@@ -287,7 +279,7 @@ test('an article from before the draw is shown as "before issue": it cannot carr
   assert.match(r.prompts[0], /\(2026-09-30\) \[feed article\] \[before issue\]/);
   assert.equal(r.v, undefined);
   assert.deepEqual([r.draft.verdict, r.draft.note], ['needs_human', 'yes cites an item written before the draw']);
-  assert.equal(r.prompts.length, 1); // not a yes: no second pass
+  assert.equal(r.prompts.length, 1);
 });
 
 test('already true at the draw: void criterion_met_at_issue needs a quote found in a cited item and a second pass that agrees', async () => {
@@ -296,7 +288,7 @@ test('already true at the draw: void criterion_met_at_issue needs a quote found 
   const ok = await judged(files, async () => met);
   assert.equal(ok.prompts.length, 2);
   assert.deepEqual([ok.v.verdict, ok.v.voidReason, ok.v.evidence, ok.v.decidedBy], ['void', 'criterion_met_at_issue', null, 'judge-model']);
-  assert.deepEqual([ok.draft.quote, ok.draft.eventId], [met.quote, 'old']); // the quote stays on the draft row
+  assert.deepEqual([ok.draft.quote, ok.draft.eventId], [met.quote, 'old']);
 
   let n = 0;
   const split = await judged(files, async () => (n++ === 0 ? met : { verdict: 'no' }));
@@ -318,7 +310,7 @@ test('validateDraft: the other void reasons need no quote; a yes and a void neve
   assert.equal(lib.combinePasses(met, { ...met, voidReason: 'event_moot' }).verdict, 'needs_human');
   assert.equal(lib.combinePasses(met, null).verdict, 'needs_human');
   assert.deepEqual(lib.combinePasses(met, met).pass2, { eventId: 'e1', quote: 'q' });
-  assert.equal(lib.combinePasses({ verdict: 'void', voidReason: 'event_moot' }, null).verdict, 'void'); // no quote to confirm: one pass
+  assert.equal(lib.combinePasses({ verdict: 'void', voidReason: 'event_moot' }, null).verdict, 'void');
 });
 
 test('prompt: the issue time, the marks of an item, the date rule', () => {
@@ -338,16 +330,14 @@ test('prompt: the issue time, the marks of an item, the date rule', () => {
 });
 
 test('before grace the same question stays open', async () => {
-  const store = await sampledStore('2026-11-19'); // due 11-19, grace ends 11-22; NOW is 11-20
+  const store = await sampledStore('2026-11-19');
   const out = await run({ action: 'draft' }, { store, now: () => NOW, facts: fakeFacts({}), llm: async () => { throw new Error('no llm'); }, draftModel: 'm' });
   assert.equal(out.settled.length, 0);
-  assert.equal(out.drafted.length, 0); // not a candidate: its story has not moved and it is not past due + 3
+  assert.equal(out.drafted.length, 0);
 });
 
-// ---- a `no` needs every page of the bundle (review of 2026-12-15) ----
-// A busy story: 13 feed articles since the draw match the question better than the one that reports the event, so that one is the 14th.
 const TALKS = (i) => articleFact(`talk${String(i).padStart(2, '0')}`, `2026-10-${String(10 + i).padStart(2, '0')}T09:00:00.000Z`, `Country A trade treaty talks: round ${i}`, 'Negotiators met again; no vote was held.');
-const CONFIRM = articleFact('confirm', '2026-11-05T09:00:00.000Z', 'Parliament approves the trade treaty', 'Lawmakers voted 200-10 on Tuesday.'); // other words than the question's: a weaker match
+const CONFIRM = articleFact('confirm', '2026-11-05T09:00:00.000Z', 'Parliament approves the trade treaty', 'Lawmakers voted 200-10 on Tuesday.');
 const QUIET = Array.from({ length: 40 }, (_, i) => articleFact(`quiet${i}`, '2026-10-05T09:00:00.000Z', `Markets close mixed in quiet session number${i}`));
 const BUSY = { '2026-10-05': QUIET, '2026-10-10': Array.from({ length: 13 }, (_, i) => TALKS(i)), '2026-11-05': [CONFIRM] };
 const CONFIRM_YES = { verdict: 'yes', quote: 'Lawmakers voted 200-10 on Tuesday.', event_id: 'confirm', why: 'ratified' };
@@ -355,8 +345,8 @@ const reads = (prompt) => (prompt.includes('[confirm]') ? CONFIRM_YES : { verdic
 
 test('the report of the event is not among the first 12 articles: the judge\'s no to the first page does not stand, the next page is read and its yes is the verdict', async () => {
   const r = await judged(BUSY, async (p) => reads(p));
-  assert.equal(r.prompts.length, 3); // the first page (no), the second page (yes), the second page in the opposite order (yes)
-  assert.ok(!r.prompts[0].includes('[confirm]')); // 12 articles shown, 14 candidates: the cut of the first version ended here with a `no`
+  assert.equal(r.prompts.length, 3);
+  assert.ok(!r.prompts[0].includes('[confirm]'));
   assert.match(r.prompts[0], /The items below are part 1 of 2 of what our record holds on the question\. The other parts are judged separately: answer for these items only\./);
   assert.match(r.prompts[1], /The items below are part 2 of 2 /);
   assert.deepEqual([r.v.verdict, r.v.evidence.eventId, r.v.evidence.url, r.v.decidedBy], ['yes', 'confirm', 'https://feed.example/confirm', 'judge-model']);
@@ -379,7 +369,7 @@ test('a no to the first page and no clear answer to a later one is no verdict; n
   n = 0;
   const failed = await judged(BUSY, async () => { if (n++ === 0) return { verdict: 'no' }; throw new Error('provider down'); });
   assert.equal(failed.v, undefined);
-  assert.deepEqual([failed.draft.verdict, failed.draft.note], ['needs_human', 'llm error: provider down']); // not a judgment: never counted as unclear
+  assert.deepEqual([failed.draft.verdict, failed.draft.note], ['needs_human', 'llm error: provider down']);
 });
 
 const PAGED = { ...Q, bundle: { complete: true,
@@ -395,21 +385,20 @@ test('further pages are read only while the answer is no: any other answer to a 
   const unclear = await drafted(PAGED, [{ verdict: 'not_yet', why: 'w' }]);
   assert.deepEqual([unclear.prompts.length, unclear.d.verdict, unclear.d.nEntries, unclear.d.nUnread], [1, 'not_yet', 1, 2]);
   const yes = await drafted(PAGED, [{ verdict: 'no' }, { verdict: 'yes', quote: 'voted 200-10 on Tuesday', event_id: 'p2' }]);
-  assert.deepEqual([yes.prompts.length, yes.d.verdict, yes.d.evidence.eventId, yes.d.nUnread], [3, 'yes', 'p2', 1]); // a yes needs no further page
+  assert.deepEqual([yes.prompts.length, yes.d.verdict, yes.d.evidence.eventId, yes.d.nUnread], [3, 'yes', 'p2', 1]);
   const no = await drafted(PAGED, [{ verdict: 'no', why: 'w' }]);
   assert.deepEqual([no.prompts.length, no.d.verdict, no.d.nUnread, no.d.eventIds], [3, 'no', 0, ['p1', 'p2', 'p3']]);
 });
 
 test('the rule no needs that NO page holds a candidate: an empty first page with a candidate on a later page goes to the judge, never to the rule', async () => {
-  const later = { ...Q, bundle: { complete: true, entries: [], more: PAGED.bundle.more.slice(0, 1) } }; // buildBundle never makes this shape; a later caller could
+  const later = { ...Q, bundle: { complete: true, entries: [], more: PAGED.bundle.more.slice(0, 1) } };
   const judgedNo = await drafted(later, [{ verdict: 'no', why: 'w' }]);
   assert.deepEqual([judgedNo.prompts.length, judgedNo.d.verdict, judgedNo.d.model, judgedNo.d.nUnread, judgedNo.d.eventIds], [1, 'no', undefined, 0, ['p2']]);
-  assert.ok(judgedNo.prompts[0].includes('[p2] Parliament ratifies the treaty') && !/part \d+ of/.test(judgedNo.prompts[0])); // the one page that holds items
+  assert.ok(judgedNo.prompts[0].includes('[p2] Parliament ratifies the treaty') && !/part \d+ of/.test(judgedNo.prompts[0]));
   const yes = await drafted(later, [{ verdict: 'yes', quote: 'voted 200-10 on Tuesday', event_id: 'p2' }]);
-  assert.deepEqual([yes.d.verdict, yes.d.evidence.eventId], ['yes', 'p2']); // the old rule wrote `no` here with nUnread 1 and no model call
+  assert.deepEqual([yes.d.verdict, yes.d.evidence.eventId], ['yes', 'p2']);
   const down = await draftQuestion(later, { now: () => NOW, llm: async () => { throw new Error('provider down'); } });
   assert.deepEqual([down.verdict, down.note], ['needs_human', 'llm error: provider down']);
-  // no candidate on any page: the rule, no model call
   for (const more of [undefined, [], [[]]]) {
     const empty = await drafted({ ...Q, bundle: { complete: true, entries: [], ...(more ? { more } : {}) } }, [{ verdict: 'yes' }]);
     assert.deepEqual([empty.prompts.length, empty.d.verdict, empty.d.model, empty.d.nEntries, empty.d.nUnread], [0, 'no', 'rule:no_entry_no_article', 0, 0]);
@@ -417,7 +406,7 @@ test('the rule no needs that NO page holds a candidate: an empty first page with
 });
 
 test('before due + 3 days a no cannot be accepted, so only the first page is read', async () => {
-  const r = await drafted(PAGED, [{ verdict: 'no', why: 'w' }], '2026-11-12T10:30:00.000Z'); // due 11-10
+  const r = await drafted(PAGED, [{ verdict: 'no', why: 'w' }], '2026-11-12T10:30:00.000Z');
   assert.deepEqual([r.prompts.length, r.d.verdict, r.d.note, r.d.nUnread], [1, 'not_yet', 'NO not allowed before deadline + 3 days', 2]);
 });
 
@@ -426,8 +415,7 @@ test('a no that only a gap in our own record blocks also needs every page: the r
   const all = await drafted(gap, [{ verdict: 'no', why: 'w' }]);
   assert.deepEqual([all.prompts.length, all.d.verdict, all.d.reason, all.d.bundleComplete, all.d.nUnread], [3, 'not_yet', 'coverage_gap', true, 0]);
   const found = await drafted(gap, [{ verdict: 'no' }, { verdict: 'yes', quote: 'voted 200-10 on Tuesday', event_id: 'p2' }]);
-  assert.equal(found.d.verdict, 'yes'); // the gap never blocks a yes
-  // an incomplete bundle can end neither as `no` nor as the record-gap void: nothing is gained by further pages
+  assert.equal(found.d.verdict, 'yes');
   const open = await drafted({ ...gap, bundle: { ...gap.bundle, complete: false } }, [{ verdict: 'no', why: 'w' }]);
   assert.deepEqual([open.prompts.length, open.d.reason, open.d.bundleComplete, open.d.nUnread], [1, 'coverage_gap', false, 2]);
 });
@@ -435,7 +423,6 @@ test('a no that only a gap in our own record blocks also needs every page: the r
 test('the run is out of time before a further page: no draft at all, the question is read again the next night', async () => {
   const r = await drafted(PAGED, [{ verdict: 'no', why: 'w' }], NOW, { outOfTime: () => true });
   assert.deepEqual([r.d, r.prompts.length], [null, 1]);
-  // the nightly pass: the model answers after the time is spent
   const store = await sampledStore();
   const slow = async () => { await new Promise((ok) => setTimeout(ok, 30)); return { verdict: 'no', why: 'w' }; };
   const out = await run({ action: 'draft' }, { store, now: () => NOW, facts: fakeFacts(BUSY), llm: slow, draftModel: 'judge-model', budgetMs: 5 });
@@ -455,12 +442,11 @@ test('already true at the draw may rest on an item published AFTER the draw (a l
   const files = { '2026-10-03': [articleFact('lookback', '2026-10-03T09:00:00.000Z', 'Country A trade treaty: how the ratification unfolded', 'Parliament of Country A ratified the trade treaty on 28 September, days before the forecast.')] };
   const met = { verdict: 'void', void_reason: 'criterion_met_at_issue', quote: 'ratified the trade treaty on 28 September', event_id: 'lookback', why: 'ratified before the forecast was issued' };
   const r = await judged(files, async () => met);
-  assert.ok(!/\[lookback\][^\n]*before issue/.test(r.prompts[0])); // published after the draw: not marked before issue
+  assert.ok(!/\[lookback\][^\n]*before issue/.test(r.prompts[0]));
   assert.equal(r.prompts.length, 2);
   assert.deepEqual([r.v.verdict, r.v.voidReason, r.draft.eventId], ['void', 'criterion_met_at_issue', 'lookback']);
 });
 
-// ---- the deployed model call (defaultDeps().llm): the shared client's chat is replaced, nothing leaves the machine ----
 test('a verdict answer cut off at the token limit is an llm error on that question, with the fixed [llm] cut-off line: never a verdict, never counted as unclear', async (t) => {
   const { stubAws } = require('../../../shared/test/stubAws');
   const realLlm = require('../../../shared/src/llm');
@@ -473,14 +459,12 @@ test('a verdict answer cut off at the token limit is an llm error on that questi
   const { handler } = aws.load(INDEX, { XAI_API_KEY: 'k', AWS_LAMBDA_FUNCTION_NAME: 'newsPredictionResolver' });
   const draft = async (r) => { reply = r; return (await handler({ action: 'replay', items: [QB] })).results[0]; };
 
-  // half a verdict; a whole yes that still ended at the limit; an empty answer (which parses as "no verdict")
   for (const content of ['{"verdict":"yes","quote":"Lawmakers vo', JSON.stringify(YES), '']) {
     const d = await draft({ content, finishReason: 'length', usage: { completion_tokens: 500 } });
     assert.deepEqual(d, { verdict: 'needs_human', note: 'llm error: answer cut off at the token limit (500 tokens)', nEntries: 1, nPicked: 0, eventIds: ['e1'], nUnread: 0 });
   }
   const line = '[llm] cut-off job=newsPredictionResolver item=x';
   assert.deepEqual(warns.filter((l) => l.startsWith('[llm]')), [line, line, line]);
-  // a complete answer is judged as before
   assert.equal((await draft({ content: JSON.stringify({ verdict: 'not_yet', why: 'w' }), finishReason: 'stop' })).verdict, 'not_yet');
   assert.equal(warns.filter((l) => l.startsWith('[llm]')).length, 3);
 });

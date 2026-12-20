@@ -5,13 +5,6 @@ import Button from '@/shared/ui/Button.jsx';
 import Card from '@/shared/ui/Card.jsx';
 import '@/shared/ui/SubscribeCard.css';
 
-// Email subscribe entry point. Surfaces the same opt-ins that live in Account →
-// Notifications (newsRecommend set_prefs → GlobalPerspectiveUserPrefs), so it needs no
-// new backend. Signed-in users opt in one click; anonymous users sign in (Google), after
-// which we set the opt-in immediately so the intent isn't lost.
-//
-//   kind="digest"   → Weekly Signals Brief (digestOptIn)   [/today, /briefings weekly mode and weekly deck]
-//   kind="breaking" → Breaking alerts (breakingOptIn)       [no caller passes it now]
 const COPY = {
   digest: {
     field: 'digestOptIn',
@@ -35,9 +28,8 @@ export default function SubscribeCard({ kind = 'digest', variant = 'home' }) {
   const { signInWithGoogle } = useAuth();
   const { prefs, loading, saving, error, save, endpointMissing, signedIn } = usePreferences();
   const [busy, setBusy] = useState(false);
-  const [justSubscribed, setJustSubscribed] = useState(false); // transient thank-you
+  const [justSubscribed, setJustSubscribed] = useState(false);
 
-  // Don't render a dead button if the prefs endpoint isn't configured.
   if (endpointMissing) return null;
 
   const c = COPY[kind] || COPY.digest;
@@ -45,20 +37,19 @@ export default function SubscribeCard({ kind = 'digest', variant = 'home' }) {
 
   async function subscribe() {
     const ok = await save({ [c.field]: true });
-    if (ok) setJustSubscribed(true); // only celebrate a real persist
+    if (ok) setJustSubscribed(true);
   }
 
   async function handleSignInAndSubscribe() {
     setBusy(true);
     try {
       await signInWithGoogle();
-      await subscribe(); // carry the subscribe intent through sign-in
+      await subscribe();
     } catch { /* AuthContext / usePreferences surface the error */ } finally {
       setBusy(false);
     }
   }
 
-  // Thank-you takes priority (just clicked), then persistent subscribed, then the CTA.
   const state = justSubscribed ? 'thanks' : subscribed ? 'subscribed' : 'cta';
 
   return (

@@ -112,7 +112,6 @@ test('merge rule: each failing condition leaves a proposal that is not auto-merg
     assert.equal(r.accepted[0].autoMerge, null, why);
     assert.ok(r.accepted[0].autoBlocked.includes(why), `${why}: ${r.accepted[0].autoBlocked}`);
   }
-  // citing only one story is not even a proposal
   assert.deepEqual(reasons(await run(proposal({cites: ['a1']}))), ['merge_proposal:cites_not_from_both']);
 });
 
@@ -151,7 +150,6 @@ test('a missing or malformed answer part is rejected, not thrown; a repeated ite
   assert.equal((await run({})).accepted.length, 0);
 });
 
-// Y3: assignment proposals (0040 rule 3, answer 6)
 const assign = (over = {}) => ({assignments: [{entryId: 'a2', threadId: 'thread-b', why: 'about the other event', cites: ['a2', 'b1e'], confidence: 'medium', ...over}]});
 
 test('Y3: an entry of the story being read can be proposed to an active story, or to new', async () => {

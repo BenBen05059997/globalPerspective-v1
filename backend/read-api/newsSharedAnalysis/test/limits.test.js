@@ -10,7 +10,7 @@ test('the 32 KB cap is in BYTES, not characters', () => {
   const ascii = 'a'.repeat(MAX_PROSE_BYTES);
   assert.equal(checkPayload(goodBody({ sections: [sec(ascii)] })).ok, true);
   assert.equal(checkPayload(goodBody({ sections: [sec(ascii + 'a')] })).status, 413);
-  const jp = '日'.repeat(Math.floor(MAX_PROSE_BYTES / 3) + 1); // 3 bytes each: fewer characters, over the cap
+  const jp = '日'.repeat(Math.floor(MAX_PROSE_BYTES / 3) + 1);
   assert.ok(jp.length < MAX_PROSE_BYTES);
   assert.equal(checkPayload(goodBody({ sections: [sec(jp)] })).status, 413);
 });

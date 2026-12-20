@@ -1,9 +1,5 @@
 'use strict';
 
-// The story agent's text rules, apart from the handler: the topic and archive-entry shapes, the summary and cause-chain prompts, the call options
-// and the stored item. No AWS client and no env of its own, so the handler (index.js) and the one-off recovery script
-// (backend/record/cli/recover-late-slots.mjs, decision 0061) run the same code.
-
 const crypto = require('crypto');
 const lib = require('./lib');
 const threading = require('./threading');
@@ -28,13 +24,7 @@ function buildTopic(t, idx) {
     primary_location: t.primary_location,
     location_context: t.location_context,
     sources: t.sources || [],
-    // Carried through so archive entries retain the fields next-day narrative
-    // threading reads (Jaccard keyword overlap + continues_topic inheritance).
-    // Without these, past archive entries had empty search_keywords and the
-    // Jaccard threading fallback was effectively blind.
     search_keywords: Array.isArray(t.search_keywords) ? t.search_keywords : [],
-    // Phase 1b — carry the event fingerprint through so active + archive retain it
-    // (the map↔editorial linking tier reads these; without carry-through they'd be dropped here).
     iso3: Array.isArray(t.iso3) ? t.iso3 : [],
     actors: Array.isArray(t.actors) ? t.actors : [],
     event_type: typeof t.event_type === 'string' ? t.event_type : 'other',
@@ -43,9 +33,6 @@ function buildTopic(t, idx) {
 }
 
 function buildSummaryPrompt(topic, generatedDate) {
-  // Ground the summary in the ACTUAL article snippets — not just the headline. Summarizing
-  // from title alone made the model confabulate (e.g. asserting a vote "rejected" before it
-  // happened, stapling the run-date into the text). The snippets are the only material.
   const snippets = topic.sources && topic.sources.length
     ? topic.sources.map((s) => `- (${s.source || 'source'}) ${s.snippet || ''}`).filter((l) => l.trim().length > 6).join('\n')
     : '';
@@ -99,10 +86,8 @@ function buildTraceCausePrompt(topic, generatedDate) {
   ].join('\n');
 }
 
-/** The JSON text of a cause chain or forecast answer, fences stripped. An answer that is not JSON throws: the item fails for this run, and raw model text is never stored in a JSON field. */
 function normalizeJsonResponse(raw, kind) {
   let text = (raw || '').trim();
-  // Strip markdown code fences if model wrapped the JSON
   text = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
   try {
     JSON.parse(text);
@@ -170,37 +155,24 @@ function buildStableTopicId(topic, idx = 0) {
   return `${slugBase}-${hash}`;
 }
 
-
-
-// ============================================================
-// THE TEXT STEPS of one story (summary, cause chain), as functions of their inputs: the handler (index.js) and the one-off recovery
-// script (backend/record/cli/recover-late-slots.mjs, decision 0061) both build their prompts, call options and stored items here.
-// The forecast is not here: it has its own path in index.js and the script has no way to reach it.
-// ============================================================
-
 const TEXT_KINDS = ['summary', 'trace_cause'];
 
-/** The cause-chain prompt's version, stamped on its stored item (and so on the entry note). 2 = the rule against talking about the source text and against invented weekdays (decision 0061). The forecast's own lib.PROMPT_VERSION is a different number and is not touched. */
 const TRACE_CAUSE_PROMPT_VERSION = 2;
 
-/** The caps and sampling of the agent's text calls from its env (MAX_TOKENS, TEMPERATURE, TOP_P; the live MAX_TOKENS is 1500, decision 0060). */
 function storyDefaults(env) {
   return { maxTokens: parseInt(env.MAX_TOKENS || '600', 10), temperature: Number(env.TEMPERATURE || '0.2'), topP: Number(env.TOP_P || '0.9') };
 }
 
-/** The prompt of a summary or cause-chain call. Throws for any other kind. */
 function textPrompt(kind, topic, generatedDate) {
   if (kind === 'summary') return buildSummaryPrompt(topic, generatedDate);
   if (kind === 'trace_cause') return buildTraceCausePrompt(topic, generatedDate);
   throw new Error(`story-text: no text prompt for kind ${kind}`);
 }
 
-/** The options of a model call of the agent: the shared llm.js `chat` (thinking off). The Lambda timeout is 900 s, so one call is capped at 2 tries x 180 s. */
 function storyChatOptions({ prompt, maxTokens, model, step, json, temperature, topP }) {
   return { step, model, user: prompt, maxTokens, temperature, topP, json, timeoutMs: 180000, retries: 1 };
 }
 
-/** `chat`'s answer -> the agent's response ({modelId, content, latencyMs, usage}). An answer cut off at the token limit throws (half a summary or half a JSON is never stored; `item` is the topic id for the log line), and so does an empty one. */
 function storyAnswer(r, item) {
   failIfCutOff(r, item);
   const content = stripCodeFence(r.content);
@@ -208,14 +180,12 @@ function storyAnswer(r, item) {
   return { modelId: r.model, content, latencyMs: r.latencyMs, usage: r.usage };
 }
 
-/** A cause chain and a forecast are stored as JSON text (fences stripped; not JSON throws); a summary as it came. */
 function finishText(kind, response) {
   return kind === 'prediction' || kind === 'trace_cause' ? { ...response, content: normalizeJsonResponse(response.content, kind) } : response;
 }
 
-/** The SUMMARIZE_PREDICT item of one generated text (the row writeCache puts). `nowMs` is the write time. */
 function buildCacheItem({ pk, sk, topic, kind, response, ttlSeconds, generationId, fingerprint, threadId, nowMs }) {
-  const isJson = kind === 'prediction' || kind === 'trace_cause'; // finishText let only valid JSON through for these kinds
+  const isJson = kind === 'prediction' || kind === 'trace_cause';
   return {
     PK: pk,
     SK: sk,

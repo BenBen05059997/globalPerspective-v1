@@ -1,9 +1,4 @@
 'use strict';
-// Claude comparison of the golden week (decision 0056 point 1, 0059). Same fixture, same handler, same prompt as golden-week.js
-// (in-memory S3, nothing leaves the process except the model call through shared llm.js), plus a per-call log.
-//   node golden-week-claude.js haiku|sonnet [concurrency=2] [limit]
-// Output: .board/reviews/model-quality-claude-2026-11-16/record/review/<model>/ (readings.jsonl, run.json, calls.jsonl, answers/, gates.json)
-// The Anthropic key is read from ~/.gp-anthropic-key.txt into process.env here and is never logged.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');

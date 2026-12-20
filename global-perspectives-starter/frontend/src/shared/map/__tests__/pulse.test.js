@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { pulseSet, changedAt, MOTION_BUDGET, HAPPENING_NOW_MS } from '@/shared/map/pulse.js';
 
 const NOW = new Date('2026-09-26T12:00:00Z').getTime();
-const h = (n) => new Date(NOW - n * 60 * 60 * 1000).toISOString(); // n hours before NOW
+const h = (n) => new Date(NOW - n * 60 * 60 * 1000).toISOString();
 
 describe('happening now — pulseSet', () => {
   it('uses a 12h window and a cap of 5', () => {
@@ -28,7 +28,6 @@ describe('happening now — pulseSet', () => {
     expect(changedAt({ last_change_at: h(2), opened_at: h(3) })).toBe(h(2));
     expect(changedAt({ opened_at: h(3) })).toBe(h(3));
     expect(changedAt({})).toBe(null);
-    // tier_changed_at wins even when it is old and last_change_at is recent
     expect(pulseSet([{ id: 'a', tier: 'high', tier_changed_at: h(20), last_change_at: h(1) }], NOW)).toEqual(new Set());
   });
 

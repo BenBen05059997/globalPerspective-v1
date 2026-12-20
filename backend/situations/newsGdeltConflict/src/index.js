@@ -1,23 +1,11 @@
 'use strict';
 
-// newsGdeltConflict — ingest of GDELT 2.0 MATERIAL-CONFLICT events (open, no account, free).
-// Pulls the latest GDELT events export (15-min file), keeps QuadClass==4 (material conflict =
-// actual violence) events with enough mentions, aggregates by COUNTRY, and stores a country-level
-// conflict-intensity snapshot to s3://<world>/corpus/gdelt/<day>.json. This is the OPEN replacement for
-// ACLED (dropped — not openly accessible): the conflict analogue of the GDACS disaster feed.
-//
-// Column layout VERIFIED 2026-06-24 against a live export (GDELT 2.0, 61 cols, tab-delimited):
-//   26 EventCode · 28 EventRootCode · 29 QuadClass · 30 GoldsteinScale · 31 NumMentions ·
-//   34 AvgTone · 52 ActionGeo_FullName · 53 ActionGeo_CountryCode · 60 SOURCEURL
-
 const AdmZip = require('adm-zip');
 
 const REGION = process.env.AWS_REGION || 'ap-northeast-1';
 const LASTUPDATE = process.env.GDELT_LASTUPDATE || 'http://data.gdeltproject.org/gdeltv2/lastupdate.txt';
 const MIN_MENTIONS = Number(process.env.GDELT_MIN_MENTIONS) || 10;
 const TOP_N = Number(process.env.GDELT_TOP_N) || 30;
-// Time limit of each of the two GDELT fetches (the small lastupdate file, then the export zip, body included): far longer than a healthy
-// fetch takes, and both at their limit still end below the function limit (120 s). A fetch past it fails in the handler's own catch (ok:false).
 const FETCH_TIMEOUT_MS = 30000;
 
 const WORLD_BUCKET = process.env.WORLD_BUCKET || 'globalperspective-world-280362093938';
@@ -58,13 +46,12 @@ exports.handler = async () => {
     rows = zip.readAsText(zip.getEntries()[0]).split('\n');
   } catch (e) { console.error('[gdelt] unzip failed:', e.message); return { ok: false, error: e.message }; }
 
-  // Aggregate material-conflict events by country.
   const byCountry = new Map();
   for (const line of rows) {
     if (!line) continue;
     const c = line.split('\t');
     if (c.length < 61) continue;
-    if (c[29] !== '4') continue;                         // QuadClass == material conflict
+    if (c[29] !== '4') continue;
     const mentions = parseInt(c[31], 10) || 0;
     if (mentions < MIN_MENTIONS) continue;
     const goldstein = parseFloat(c[30]);
@@ -104,11 +91,7 @@ exports.handler = async () => {
     ingestedAt: nowIso,
   }));
   const stored = items.length;
-  // S8·T2 (2026-09-09): the GlobalPerspectiveGdeltConflict DDB mirror was DROPPED — its only reader
-  // (newsImpactAudit, removed 2026-11-01) read the per-day S3 corpus below. Events live only in `corpus/gdelt/<day>.json`.
 
-  // One file per day, overwritten each run (last-run-wins, same as the old DDB `day#country` upserts).
-  // Nothing reads it since newsImpactAudit was removed 2026-11-01. Best-effort — never fatal.
   let corpus = null;
   try {
     const key = `${CORPUS_PREFIX}/${day}.json`;

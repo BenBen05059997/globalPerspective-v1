@@ -1,6 +1,4 @@
 'use strict';
-// The note schema of decision 0042 (backend/record/schema/note.schema.json): the example validates, and the rules that keep
-// notes consistent (record IDs as subjects, the noteId form, an entry note's parts and citation) reject what breaks them.
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
@@ -22,20 +20,19 @@ test('the entry note example validates and its noteId is the shared noteId of it
 
 test('a note breaking the consistency rules is rejected', () => {
   const bad = [
-    {...example, subject: {kind: 'story', id: example.subject.id}}, // an entry note is about an entry
-    {...example, part: 'analysis'}, // entry parts are summary, prediction, cause
-    {...example, cites: []}, // an entry note cites its entry
+    {...example, subject: {kind: 'story', id: example.subject.id}},
+    {...example, part: 'analysis'},
+    {...example, cites: []},
     {...example, noteId: 'not-a-sha1'},
-    {...example, iso3: ['Ukraine']}, // countries are ISO3 codes, never names
-    {...example, payload: {format: 'markdown', content: 'x'}}, // the topicId is kept for tracing
-    {...example, payload: {...example.payload, format: 'json'}}, // json content is an object, not text
-    {...example, extra: 1}, // no fields outside the envelope
-    {...example, subtype: 'daily_brief', subject: {kind: 'brief', id: 'last week'}}, // brief subjects are daily:DATE or weekly:DATE
+    {...example, iso3: ['Ukraine']},
+    {...example, payload: {format: 'markdown', content: 'x'}},
+    {...example, payload: {...example.payload, format: 'json'}},
+    {...example, extra: 1},
+    {...example, subtype: 'daily_brief', subject: {kind: 'brief', id: 'last week'}},
   ];
   for (const n of bad) assert.equal(valid(n), false, JSON.stringify(n).slice(0, 120));
 });
 
-// The shared builder (backend/shared/src/notes.js) is what every writer uses: what it builds must pass the schema.
 const N = require('../src/_shared/notes');
 const {fakeS3} = require('./fake-s3');
 const producer = {lambda: 'capture-entry-notes', runId: 'test-1'};
@@ -52,7 +49,7 @@ test('entryNote: each TOPIC# part becomes a schema-valid note about the entry fa
   assert.deepEqual(notes.map((n) => [n.part, n.payload.format, typeof n.payload.content, n.subject.id, n.cites[0]]), [
     ['summary', 'markdown', 'string', eventId, eventId], ['prediction', 'json', 'object', eventId, eventId], ['cause', 'json', 'object', eventId, eventId]]);
   assert.deepEqual([notes[1].promptVersion, notes[0].promptVersion, notes[0].iso3], ['3', null, ['CAN', 'USA']]);
-  assert.equal(N.entryNote({item: item('SUMMARY', ''), topic, archiveDate: '2026-10-30', producer}), null); // no content: no note
+  assert.equal(N.entryNote({item: item('SUMMARY', ''), topic, archiveDate: '2026-10-30', producer}), null);
   assert.equal(N.entryNote({item: item('OTHER', 'x'), topic, archiveDate: '2026-10-30', producer}), null);
 });
 
@@ -79,7 +76,6 @@ test('the note writer registers the day, appends once per noteId, and keeps subt
   await assert.rejects(() => w.write('drift', [n]), /entry note in a drift write/);
 });
 
-// story_analysis and drift (decision 0042 step 2): the examples were built by the real builders from the stored item shapes.
 const storyEx = load('examples/note-story_analysis.json');
 const driftEx = load('examples/note-drift.json');
 
@@ -98,12 +94,12 @@ test('story_analysis and drift notes breaking their rules are rejected', () => {
   const {storyArc, ...noArc} = sp;
   const {whyChanged, ...noWhy} = dp;
   const bad = [
-    {...storyEx, subject: {kind: 'country', id: storyEx.subject.id}}, // a story analysis is about a story
-    {...storyEx, part: 'analysis'}, // one text, part ''
+    {...storyEx, subject: {kind: 'country', id: storyEx.subject.id}},
+    {...storyEx, part: 'analysis'},
     {...storyEx, payload: noArc},
     {...storyEx, payload: {...sp, extra: 1}},
     {...storyEx, payload: {...sp, entryCount: '2'}},
-    {...driftEx, subject: {kind: 'country', id: 'Iran'}}, // countries are ISO3, never names
+    {...driftEx, subject: {kind: 'country', id: 'Iran'}},
     {...driftEx, iso3: []},
     {...driftEx, payload: noWhy},
     {...driftEx, payload: {...dp, extra: 1}},
@@ -115,8 +111,8 @@ test('story_analysis and drift notes breaking their rules are rejected', () => {
 test('storyAnalysisNote and driftNote: payload as stored, ids from the shared helpers, cites = the entries the analysis was built from', () => {
   const entries = [
     {topicId: 'a-1', date: '2026-10-29', title: 'A', sources: [{url: 'https://www.reuters.com/a'}]},
-    {topicId: 'b-1', date: '2026-10-30', title: 'B', sources: []}, // no usable url: title basis, still deterministic
-    {topicId: 'old-1', date: '2026-09-01', title: 'Old', sources: [{url: 'https://www.bbc.com/old'}]}, // not in entryTopicIds (beyond the stored 50)
+    {topicId: 'b-1', date: '2026-10-30', title: 'B', sources: []},
+    {topicId: 'old-1', date: '2026-09-01', title: 'Old', sources: [{url: 'https://www.bbc.com/old'}]},
   ];
   const item = {PK: 'THREAD#t1', SK: 'THREAD_ANALYSIS', threadId: 't1', ttl: 1, iso3: ['UKR'], generatedAt: '2026-10-30T04:41:12.318Z', model: 'deepseek-flash',
     threadTitle: 'T', storyArc: 'S', entryShortTitles: [], trajectory: null, rootCauseChain: null, watchQuestions: [], inflectionTopicId: null,
@@ -131,7 +127,7 @@ test('storyAnalysisNote and driftNote: payload as stored, ids from the shared he
   const d = N.driftNote({iso3: 'UKR', model: 'm', producer, item: {countryName: 'Ukraine', asOf: '2026-10-30', since: '2026-10-29', changeScore: {from: 1, to: 2, delta: 1},
     currentRiskScore: 2, whyChanged: 'x', noSingleDriver: true, triggerEvent: undefined, generatedAt: '2026-10-30T05:30:00.000Z'}});
   assert.equal(valid(d), true, JSON.stringify(valid.errors));
-  assert.equal(d.threadId, null); // no trigger story stored
+  assert.equal(d.threadId, null);
   assert.equal('triggerEvent' in d.payload, false);
 });
 
@@ -144,7 +140,6 @@ test('archive copies (backfill): one note per stored ai text, format text, model
     ['summary', 'text', 'archive', null, '2026-10-10T12:26:00.000Z'], ['prediction', 'text', 'archive', null, '2026-10-10T12:26:00.000Z']]);
   assert.equal(notes[0].subject.id, R.entryIdentity({sources: topic.sources, date: '2026-10-10', title: topic.title}).eventId);
   assert.deepEqual(N.archiveEntryNotes({entry: {...entry, ai: null}, archiveDate: '2026-10-10', producer}), []);
-  // model null is allowed only on an archive copy; a text note must say it is one
   assert.throws(() => N.buildNote({subtype: 'entry', subjectId: 'e', part: 'summary', at: entry.archivedAt, payload: {format: 'markdown', content: 'x', topicId: 't'}, cites: ['e'], model: null, producer}), /model is required/);
   assert.equal(valid({...notes[0], payload: {format: 'text', content: 'x', topicId: 't'}}), false);
 });
@@ -159,7 +154,6 @@ test('drift archive copies (backfill from DRIFTLOG#): payload.from archive with 
   assert.equal(valid({...n, payload: {...n.payload, from: 'elsewhere'}}), false);
 });
 
-// country and link (decision 0042 steps 3-4): the examples were built by the real builders from live items.
 const countryEx = load('examples/note-country.json');
 const linkEx = load('examples/note-link.json');
 
@@ -178,22 +172,22 @@ test('country and link notes breaking their rules are rejected', () => {
   const {bluf, ...noBluf} = cp;
   const {mechanism, ...noMechanism} = lp;
   const bad = [
-    {...countryEx, subject: {kind: 'country', id: 'Japan'}}, // countries are ISO3, never names
+    {...countryEx, subject: {kind: 'country', id: 'Japan'}},
     {...countryEx, subject: {kind: 'story', id: 'JPN'}},
-    {...countryEx, part: 'systems'}, // one text per country; the web nodes are not a country part
+    {...countryEx, part: 'systems'},
     {...countryEx, iso3: []},
-    {...countryEx, model: null}, // null only on a history copy
-    {...countryEx, payload: noBluf}, // a full briefing has its bluf
+    {...countryEx, model: null},
+    {...countryEx, payload: noBluf},
     {...countryEx, payload: {...cp, extra: 1}},
     {...countryEx, payload: {...cp, riskScore: '72'}},
     {...countryEx, payload: {countryName: 'Japan', riskLevel: 'high', riskScore: 70, trajectory: 'stable', from: 'archive'}},
-    {...linkEx, subject: {kind: 'story', id: linkEx.subject.id}}, // a link is about a pair
-    {...linkEx, subject: {kind: 'pair', id: 'one-thread'}}, // pairKey(a, b)
-    {...linkEx, part: ''}, // the part is the web's country
+    {...linkEx, subject: {kind: 'story', id: linkEx.subject.id}},
+    {...linkEx, subject: {kind: 'pair', id: 'one-thread'}},
+    {...linkEx, part: ''},
     {...linkEx, part: 'Japan'},
-    {...linkEx, threadId: linkEx.payload.from}, // a pair has no single story
+    {...linkEx, threadId: linkEx.payload.from},
     {...linkEx, iso3: []},
-    {...linkEx, model: null}, // null only on a web-history copy
+    {...linkEx, model: null},
     {...linkEx, payload: noMechanism},
     {...linkEx, payload: {...lp, confidence: 'certain'}},
     {...linkEx, payload: {...lp, lagDays: 1.5}},
@@ -212,7 +206,7 @@ test('countryNote and countryHistoryNote: the briefing as stored (minus keys, tt
   assert.equal(valid(n), true, JSON.stringify(valid.errors));
   assert.deepEqual([n.at, n.date, n.model, n.threadId, n.cites], ['2026-10-26T05:15:44.865Z', '2026-10-26', 'deepseek-v4-pro', null, []]);
   for (const k of ['PK', 'SK', 'ttl', 'generatedAt', 'model']) assert.equal(k in n.payload, false, k);
-  assert.equal(n.payload.situationSummary, null); // a stored null stays null
+  assert.equal(n.payload.situationSummary, null);
   assert.equal(N.countryNote({item: null, iso3: 'JPN', producer}), null);
   assert.throws(() => N.countryNote({item, iso3: undefined, producer}), /needs a subject id/);
 
@@ -221,8 +215,8 @@ test('countryNote and countryHistoryNote: the briefing as stored (minus keys, tt
   const h = N.countryHistoryNote({item: row, iso3: 'JPN', producer});
   assert.equal(valid(h), true, JSON.stringify(valid.errors));
   assert.deepEqual([h.model, h.payload.from, h.part, 'dateKey' in h.payload], [null, 'history', '', false]);
-  assert.equal(valid({...h, model: 'm'}), false); // a copy has no model
-  const {dimensions, lead, ...old} = row; // rows older than the risk dimensions
+  assert.equal(valid({...h, model: 'm'}), false);
+  const {dimensions, lead, ...old} = row;
   assert.equal(valid(N.countryHistoryNote({item: old, iso3: 'JPN', producer})), true);
 });
 
@@ -239,24 +233,21 @@ test('linkNote: one note per edge, subject pairKey whichever way it points, part
   const n = N.linkNote({edge, countryName: 'Japan', iso3: 'JPN', at, model: 'deepseek-v4-pro', eventIds, producer});
   assert.equal(valid(n), true, JSON.stringify(valid.errors));
   assert.deepEqual([n.subject, n.part, n.iso3, n.threadId, n.at], [{kind: 'pair', id: 'thread-a__thread-b'}, 'JPN', ['JPN'], null, at]);
-  assert.deepEqual(n.cites, entries.map((e) => R.entryIdentity({sources: e.sources, date: e.date, title: e.title}).eventId)); // the unknown cite is left out
+  assert.deepEqual(n.cites, entries.map((e) => R.entryIdentity({sources: e.sources, date: e.date, title: e.title}).eventId));
   assert.deepEqual(Object.keys(n.payload).sort(), ['cited', 'confidence', 'country', 'from', 'lagDays', 'mechanism', 'to']);
-  assert.deepEqual([n.payload.from, n.payload.to, n.payload.lagDays], ['thread-b', 'thread-a', -1]); // direction kept in the payload
-  // an old edge with only citedEntries; the reverse direction is the same pair
+  assert.deepEqual([n.payload.from, n.payload.to, n.payload.lagDays], ['thread-b', 'thread-a', -1]);
   const old = N.linkNote({edge: {from: 'thread-a', to: 'thread-b', mechanism: 'm', lagDays: 2, confidence: 'strong', citedEntries: ['A-1']}, countryName: 'Japan', iso3: 'JPN', at, model: 'm', producer});
   assert.equal(valid(old), true, JSON.stringify(valid.errors));
   assert.deepEqual([old.subject.id, old.payload.cited, old.cites], ['thread-a__thread-b', [{topicId: 'A-1'}], []]);
-  // a copy rebuilt from the dated web history has no model, and says so
   const copy = N.linkNote({edge, countryName: 'Japan', iso3: 'JPN', at, model: null, producer});
   assert.equal(valid(copy), true, JSON.stringify(valid.errors));
   assert.deepEqual([copy.model, copy.payload.source], [null, 'web-history']);
   const {source, ...noSource} = copy.payload;
   assert.equal(valid({...copy, payload: noSource}), false);
-  assert.equal(N.linkNote({edge: {...edge, to: 'thread-b'}, countryName: 'Japan', iso3: 'JPN', at, model: 'm', producer}), null); // a self-loop is no pair
+  assert.equal(N.linkNote({edge: {...edge, to: 'thread-b'}, countryName: 'Japan', iso3: 'JPN', at, model: 'm', producer}), null);
   assert.throws(() => N.linkNote({edge, countryName: 'Japan', iso3: 'Japan', at, model: 'm', producer}), /ISO3/);
 });
 
-// story-level drift (the story page's "what changed" line): the same drift subtype and file, subject kind story.
 const storyDriftEx = load('examples/note-drift-story.json');
 
 test('storyDriftNote: the example validates; subject and thread are the story; the stored fields are the payload; an archive copy has model null', () => {
@@ -272,14 +263,13 @@ test('storyDriftNote: the example validates; subject and thread are the story; t
   assert.equal(valid(copy), true, JSON.stringify(valid.errors));
   assert.equal(N.storyDriftNote({item, threadId: 'thread-x', model: 'm', iso3: ['IND'], producer}).iso3[0], 'IND');
   assert.throws(() => N.storyDriftNote({item, threadId: 'thread-x', model: null, producer}), /model/);
-  assert.equal(valid({...storyDriftEx, threadId: null}), false); // the story is the thread
+  assert.equal(valid({...storyDriftEx, threadId: null}), false);
   assert.equal(valid({...storyDriftEx, subject: {kind: 'pair', id: storyDriftEx.subject.id}}), false);
-  assert.equal(valid({...storyDriftEx, payload: {...storyDriftEx.payload, countryName: 'India'}}), false); // a story payload has no country fields
-  assert.equal(valid({...driftEx, subject: {kind: 'story', id: 'thread-x'}}), false); // a country payload is not a story's
+  assert.equal(valid({...storyDriftEx, payload: {...storyDriftEx.payload, countryName: 'India'}}), false);
+  assert.equal(valid({...driftEx, subject: {kind: 'story', id: 'thread-x'}}), false);
   assert.equal(valid({...countryEx, subject: {kind: 'story', id: 'thread-x'}}), false);
 });
 
-// web notes: one per SYSTEMS# country web, so a web with no edge (no link note) and its shared-actor backbone are in the record
 const webEx = load('examples/note-web.json');
 
 test('webNote: the example validates; nodes with or without an edge, the backbone as stored; a history copy has model null; a bad one is refused', () => {
@@ -290,7 +280,7 @@ test('webNote: the example validates; nodes with or without an edge, the backbon
     backbone: [{from: 't1', to: 't2', sharedActors: ['G7', 'diesel']}, {from: 't1'}], edges: []};
   const n = N.webNote({row, iso3: 'JPN', at: row.generatedAt, model: 'deepseek-v4-pro', producer});
   assert.equal(valid(n), true, JSON.stringify(valid.errors));
-  assert.deepEqual(n.payload, {country: 'Japan', nodes: [{threadId: 't1', summary: 'one'}, {threadId: 't2'}], backbone: [{from: 't1', to: 't2', sharedActors: ['G7', 'diesel'], weight: 2}]}); // weight defaults to the actor count
+  assert.deepEqual(n.payload, {country: 'Japan', nodes: [{threadId: 't1', summary: 'one'}, {threadId: 't2'}], backbone: [{from: 't1', to: 't2', sharedActors: ['G7', 'diesel'], weight: 2}]});
   const copy = N.webNote({row, iso3: 'JPN', at: row.generatedAt, model: null, producer});
   assert.equal(valid(copy), true, JSON.stringify(valid.errors));
   assert.deepEqual([copy.model, copy.payload.source], [null, 'web-history']);
@@ -315,7 +305,6 @@ test('linkNote: the other direction of a pair rides in payload.reverse, its cite
   assert.equal(valid({...n, payload: {...n.payload, reverse: {...n.payload.reverse, extra: 1}}}), false);
 });
 
-// daily_brief and weekly_brief (decision 0048): the examples were built by the real builders from live rows (fixtures/brief-rows.json is the same data).
 const dailyEx = load('examples/note-daily_brief.json');
 const weeklyEx = load('examples/note-weekly_brief.json');
 const briefRows = JSON.parse(readFileSync(resolve(__dirname, '../../cli/fixtures/brief-rows.json'), 'utf8'));
@@ -334,13 +323,13 @@ test('dailyBriefNote and weeklyBriefNote: every live-shaped row (old and new, dr
   for (const n of notes) assert.equal(valid(n), true, JSON.stringify(valid.errors) + n.subject.id);
   for (const k of ['PK', 'SK', 'ttl', 'generatedAt', 'model']) assert.equal(notes.some((n) => k in n.payload), false, k);
   const old = notes.find((n) => n.subject.id === 'daily:2026-06-10');
-  assert.equal(old.payload.topStories.some((s) => 'iso3' in s), false); // stored as written: the iso3 is derived on read, not stored
+  assert.equal(old.payload.topStories.some((s) => 'iso3' in s), false);
   assert.ok(old.iso3.length > 0 && old.iso3.every((c) => /^[A-Z]{3}$/.test(c)));
   assert.equal(notes.find((n) => n.subject.id === 'weekly:2026-06-21').payload.status, 'draft');
   assert.equal(notes.find((n) => n.subject.id === 'weekly:2026-06-10').payload.confirmedBy, 'human');
   assert.equal(N.dailyBriefNote({item: null, producer}), null);
-  assert.equal(N.dailyBriefNote({item: {dateKey: '2026-10-30'}, producer}), null); // no headline
-  assert.equal(N.weeklyBriefNote({item: {weekOf: '2026-10-25'}, producer}), null); // no signals
+  assert.equal(N.dailyBriefNote({item: {dateKey: '2026-10-30'}, producer}), null);
+  assert.equal(N.weeklyBriefNote({item: {weekOf: '2026-10-25'}, producer}), null);
 });
 
 test('brief notes breaking their rules are rejected', () => {
@@ -350,12 +339,12 @@ test('brief notes breaking their rules are rejected', () => {
   const {signals, ...noSignals} = wp;
   const bad = [
     {...dailyEx, subject: {kind: 'story', id: dailyEx.subject.id}},
-    {...dailyEx, subject: {kind: 'brief', id: 'weekly:2026-10-25'}}, // a daily note is about a day
+    {...dailyEx, subject: {kind: 'brief', id: 'weekly:2026-10-25'}},
     {...dailyEx, part: 'summary'},
     {...dailyEx, payload: noHeadline},
     {...dailyEx, payload: {...dp, extra: 1}},
     {...dailyEx, model: null},
-    {...weeklyEx, subject: {kind: 'brief', id: 'weekly:2026-W43'}}, // the weekOf date, not an ISO week
+    {...weeklyEx, subject: {kind: 'brief', id: 'weekly:2026-W43'}},
     {...weeklyEx, subject: {kind: 'brief', id: 'daily:2026-10-25'}},
     {...weeklyEx, payload: noSignals},
     {...weeklyEx, payload: {...wp, status: 'maybe'}},
@@ -364,7 +353,6 @@ test('brief notes breaking their rules are rejected', () => {
   for (const n of bad) assert.equal(valid(n), false, JSON.stringify(n).slice(0, 120));
 });
 
-// country_facts and story_history (decision 0053): the facts a weekly run stored (no model) and the backfill copies of THREAD_HISTORY# rows.
 const factsEx = load('examples/note-country_facts.json');
 const historyEx = load('examples/note-story_history.json');
 
@@ -378,22 +366,22 @@ test('country_facts and story_history: the builders make schema-valid notes with
   assert.deepEqual(hist, {...historyEx, producer: hist.producer});
   for (const n of [facts, hist]) assert.equal(n.noteId, R.noteId(n.subtype, n.subject.id, n.part, n.at));
   assert.deepEqual([facts.model, facts.subject, facts.at, hist.model, hist.subject, hist.threadId], [null, {kind: 'country', id: 'JPN'}, '2026-10-26T20:00:01.500Z', null, {kind: 'story', id: 'thread-x'}, 'thread-x']);
-  assert.equal(N.countryFactsNote({item: {countryName: 'Japan'}, iso3: 'JPN', producer}), null); // no lastUpdatedAt: no note
+  assert.equal(N.countryFactsNote({item: {countryName: 'Japan'}, iso3: 'JPN', producer}), null);
   assert.equal(N.storyHistoryNote({item: {threadId: 'thread-x'}, producer}), null);
   assert.throws(() => N.buildNote({subtype: 'story_history', subjectId: 'thread-x', at: '2026-10-11T04:41:00Z', payload: {dateKey: '2026-10-11'}, model: null, producer}), /history copy/);
-  assert.throws(() => N.buildNote({subtype: 'country', subjectId: 'JPN', iso3: ['JPN'], at: '2026-10-11T04:41:00Z', payload: {}, model: null, producer}), /model is required/); // only country_facts is model-less
+  assert.throws(() => N.buildNote({subtype: 'country', subjectId: 'JPN', iso3: ['JPN'], at: '2026-10-11T04:41:00Z', payload: {}, model: null, producer}), /model is required/);
 });
 
 test('country_facts and story_history notes breaking their rules are rejected', () => {
   const bad = [
-    {...factsEx, model: 'deepseek'}, // no model wrote the facts
+    {...factsEx, model: 'deepseek'},
     {...factsEx, subject: {kind: 'story', id: 'JPN'}},
-    {...factsEx, subject: {kind: 'country', id: 'Japan'}}, // an ISO3, never a name
+    {...factsEx, subject: {kind: 'country', id: 'Japan'}},
     {...factsEx, iso3: []},
     {...factsEx, cites: ['e']},
-    {...factsEx, payload: {capital: {}}}, // the country name stays
+    {...factsEx, payload: {capital: {}}},
     {...historyEx, model: 'deepseek'},
-    {...historyEx, payload: {...historyEx.payload, from: 'archive'}}, // a history copy
+    {...historyEx, payload: {...historyEx.payload, from: 'archive'}},
     {...historyEx, payload: {...historyEx.payload, extra: 1}},
     {...historyEx, subject: {kind: 'country', id: 'JPN'}},
     {...historyEx, part: 'summary'},

@@ -1,10 +1,5 @@
 'use strict';
 
-// The readers: one function per raw row type. Each takes the injected client first (client.js), returns plain
-// normalised objects and never throws on a missing row (a missing item is null / absent / listed in missingDays).
-// A read error from the client is never turned into "no data": it propagates.
-// Row shapes were checked against live rows 2026-10-20; the README table lists every field.
-
 const { keepDayZero, utcDay } = require('../dayZero');
 const { tierFromScore } = require('./tier');
 const { day, isDay, eachDay } = require('./dates');
@@ -12,7 +7,6 @@ const { need } = require('./client');
 
 const DEFAULT_TABLES = { cache: 'NewsCache', world: 'SummarizeAndPredict', predictions: 'GlobalPerspectivePredictionLog' };
 
-/** Table names: live defaults, then opts.env (TOPICS_DDB_TABLE, SUMMARIZE_PREDICT_TABLE, PREDICTION_LOG_TABLE), then opts.tables. */
 function resolveTables(opts = {}) {
   const env = opts.env || {};
   return {
@@ -24,23 +18,18 @@ function resolveTables(opts = {}) {
   };
 }
 
-// ---- small normalisers -------------------------------------------------------------------------------------------
 const num = (x) => (x === null || x === undefined || x === '' || !Number.isFinite(Number(x)) ? null : Number(x));
 const arr = (x) => (Array.isArray(x) ? x : []);
 const str = (x) => (typeof x === 'string' && x.trim() ? x.trim() : null);
 const strs = (x) => arr(x).filter((v) => typeof v === 'string' && v.trim());
-const { lateMarker } = require('../entriesInbox'); // the one validator of the written-late marker (decision 0061)
+const { lateMarker } = require('../entriesInbox');
 const inRange = (d, from, to) => !!d && (!from || d >= from) && (!to || d <= to);
 
-// ---- provenance --------------------------------------------------------------------------------------------------
-// Every object a reader returns names the raw row it came from (ARCHITECTURE_TIMELINE §2): sourceRow = { store, key:
-// {exact DynamoDB key or S3 key}, index? } and sourceKey, a stable string (README "Provenance" lists each format).
 const S = { cache: 'NewsCache', world: 'SummarizeAndPredict', predictions: 'GlobalPerspectivePredictionLog', s3: 'S3' };
 const ddbKey = (r) => ({ PK: String(r.PK), SK: String(r.SK) });
 const prov = (store, key, sourceKey, index) => ({ sourceRow: { store, key, ...(index === undefined ? {} : { index }) }, sourceKey });
 const rowProv = (store, r, index) => prov(store, ddbKey(r), `${r.PK}|${r.SK}`, index);
 
-/** Run fn over items, at most n at a time, keeping order. */
 async function pool(items, n, fn) {
   const out = new Array(items.length);
   let next = 0;
@@ -50,21 +39,14 @@ async function pool(items, n, fn) {
   return out;
 }
 
-// ---- archive#<date> ----------------------------------------------------------------------------------------------
-// NewsCache { id:'archive#YYYY-MM-DD', entries:[{topicId, threadId, title, category, regions[], iso3[], actors[],
-//   event_type, sources:[{source,title,url,tier,outletCountry,outletType,snippet,age,publishedAt?,outlet?}], archivedAt, generationId,
-//   continues_topic?, ai:{...}}], updatedAt, ttl }. Writer: NewsProjectInvokeAgentLambda (buildArchiveEntry).
-
 const source = (s) => ({
   source: str(s && s.source) || '', title: str(s && s.title), url: str(s && s.url), tier: str(s && s.tier),
   outletCountry: str(s && s.outletCountry), outletType: str(s && s.outletType), snippet: str(s && s.snippet),
-  // Written by newsInvokeGemini since f03ab32b (2026-10-20): the feed's publication time (raw string, not validated here) and the outlet display name.
   publishedAt: str(s && s.publishedAt), outlet: str(s && s.outlet),
 });
 
 function entry(e, date, withAi, rowId, index) {
   const topicId = str(e.topicId) || str(e.id);
-  // topicId is `title-<rank>` (unstable), so the key adds the generation (archivedAt when the entry has none).
   const gen = str(e.generationId) || str(e.archivedAt) || '';
   return {
     ...prov(S.cache, { id: rowId }, `${rowId}|${gen}|${topicId}`, index),
@@ -79,18 +61,11 @@ function entry(e, date, withAi, rowId, index) {
   };
 }
 
-// index = position in the raw item's `entries` array BEFORE any filtering. `kept` (today-archive) is the subset
-// keepDayZero left of `raw`; its objects are the raw ones, so the raw position is found by identity.
 function entriesOf(raw, kept, date, withAi, rowId) {
   const all = arr(raw);
   return arr(kept || raw).map((e) => [e, all.indexOf(e)]).filter(([e]) => e && typeof e === 'object').map(([e, i]) => entry(e, date, withAi, rowId, i));
 }
 
-/**
- * One archive day -> { date, updatedAt, source:'archive'|'today-archive', entries } or null when the day has no row.
- * opts.nowMs (only for the current UTC day): add the `today-archive` entries archived today (dayZero rule) that the
- * day row does not hold yet, and serve them alone when the day row is missing. opts.withAi keeps entry.ai.
- */
 async function archiveDay(client, date, opts = {}) {
   if (!isDay(date)) throw new Error('archiveDay needs a YYYY-MM-DD date');
   const t = resolveTables(opts);
@@ -108,27 +83,16 @@ async function archiveDay(client, date, opts = {}) {
   return { date, updatedAt: str(row && row.updatedAt), source: src, entries };
 }
 
-/**
- * An archive day from raw entries instead of the DynamoDB row (the entries inbox, decision 0051): the same shape archiveDay answers for a
- * day row, with the same provenance (`archive#DATE`, position in the list), so a fact built from it is byte-identical to the one built
- * from the row. `updatedAt` is when the list was last written. No day-zero extras (those come from the `today-archive` item).
- */
 function archiveDayOfEntries(date, rawEntries, { updatedAt = null, withAi = false } = {}) {
   if (!isDay(date)) throw new Error('archiveDayOfEntries needs a YYYY-MM-DD date');
   return { date, updatedAt: str(updatedAt), source: 'archive', entries: entriesOf(rawEntries, null, date, withAi, `archive#${date}`) };
 }
 
-/** Archive days from..to inclusive -> { from, to, days:[{date, entries, ...}] (days that exist, ascending), missingDays:[date] }. */
 async function archiveRange(client, from, to, opts = {}) {
   const dates = eachDay(from, to);
   const rows = await pool(dates, 4, (d) => archiveDay(client, d, opts));
   return { from, to, days: rows.filter(Boolean), missingDays: dates.filter((_, i) => !rows[i]) };
 }
-
-// ---- THREAD#<id> / THREAD_ANALYSIS -------------------------------------------------------------------------------
-// SummarizeAndPredict { PK, SK:'THREAD_ANALYSIS', threadId, threadTitle, riskScore, lead, trajectory, dimensions{axis:
-//   {score,why}}, keyActors:[{name,role,mentionCount}], iso3[] (absent on older rows), entryCount, entryTopicIds[],
-//   generatedAt, ttl }. Writer: newsThreadAnalysis. No `type` field exists.
 
 function analysis(r) {
   const score = num(r.riskScore);
@@ -143,7 +107,6 @@ function analysis(r) {
   };
 }
 
-/** Analyses of the given threads -> { [threadId]: analysis }; threads without a row are absent. opts.nowMs drops rows whose TTL has passed (TTL deletion lags). */
 async function threadAnalysis(client, threadIds, opts = {}) {
   const ids = [...new Set(arr(threadIds).filter((id) => typeof id === 'string' && id))];
   if (!ids.length) return {};
@@ -151,7 +114,6 @@ async function threadAnalysis(client, threadIds, opts = {}) {
   return threadAnalysisOfRows(rows, opts);
 }
 
-/** The same normalisation for rows already read (THREAD_ANALYSIS-shaped, e.g. built from the record's story views, recordReads.js) -> { [threadId]: analysis }. */
 function threadAnalysisOfRows(rows, opts = {}) {
   const out = {};
   for (const r of arr(rows)) {
@@ -164,11 +126,6 @@ function threadAnalysisOfRows(rows, opts = {}) {
   return out;
 }
 
-// ---- THREAD_HISTORY# and COUNTRY# HISTORY# -----------------------------------------------------------------------
-// THREAD#<id>/THREAD_HISTORY#<date>  { dateKey, riskScore, trajectory, threadTitle, lead, dimensions, entryCount, generatedAt, ttl }
-// COUNTRY#<name>/HISTORY#<date>      { dateKey, riskScore, riskLevel, trajectory, headline, generatedAt, ttl }
-// A history point is a score: rows without a finite riskScore or a date are dropped.
-
 function points(rows, prefix, from, to, shape) {
   return rows
     .map((r) => ({ date: str(r.dateKey) || String(r.SK || '').slice(prefix.length), score: num(r.riskScore), r }))
@@ -177,36 +134,25 @@ function points(rows, prefix, from, to, shape) {
     .map((p) => ({ ...rowProv(S.world, p.r), date: p.date, score: p.score, tier: tierFromScore(p.score), trajectory: str(p.r.trajectory), generatedAt: str(p.r.generatedAt), ...shape(p.r) }));
 }
 
-// A row rebuilt from the record's notes (noteReads.js threadHistory / countryHistory) has no key: it gets the key of the row it replaces.
 const keyed = (r, pk, sk) => (r && r.PK !== undefined ? r : { PK: pk, SK: sk, ...r });
 
-/** THREAD_HISTORY#-shaped rows already read (DynamoDB's, or noteReads.threadHistory's) -> the points threadHistory returns. */
 function threadHistoryOfRows(rows, from, to) {
   const withKeys = arr(rows).filter(Boolean).map((r) => keyed(r, `THREAD#${r.threadId}`, `THREAD_HISTORY#${r.dateKey}`));
   return points(withKeys, 'THREAD_HISTORY#', from, to, (r) => ({ title: str(r.threadTitle), lead: str(r.lead), dimensions: r.dimensions || null }));
 }
 
-/** HISTORY#-shaped rows already read (DynamoDB's, or noteReads.countryHistory's) -> the points countryHistory returns. */
 function countryHistoryOfRows(rows, from, to) {
   const withKeys = arr(rows).filter(Boolean).map((r) => keyed(r, `COUNTRY#${r.countryName}`, `HISTORY#${r.dateKey}`));
   return points(withKeys, 'HISTORY#', from, to, (r) => ({ level: str(r.riskLevel), headline: str(r.headline) }));
 }
 
-/** Daily scores of a thread, ascending, optionally from..to (inclusive) -> [{date, score, tier, trajectory, title, lead, dimensions, generatedAt}]. */
 async function threadHistory(client, threadId, from, to, opts = {}) {
   return threadHistoryOfRows(await need(client, 'query')(resolveTables(opts).world, `THREAD#${threadId}`, 'THREAD_HISTORY#'), from, to);
 }
 
-/** Daily scores of a country (name as stored, e.g. 'Iran') -> [{date, score, tier, level, trajectory, headline, generatedAt}]. `level` is the stored riskLevel word; `tier` is always from the score. */
 async function countryHistory(client, country, from, to, opts = {}) {
   return countryHistoryOfRows(await need(client, 'query')(resolveTables(opts).world, `COUNTRY#${country}`, 'HISTORY#'), from, to);
 }
-
-// ---- DRIFT# and DRIFTLOG# ----------------------------------------------------------------------------------------
-// THREAD#<id> or COUNTRY#<name> / DRIFT#<date> (60 d TTL) and DRIFTLOG#<date> (same body, no TTL). Writer:
-// newsDriftCorrector (putDriftNote writes both). Body: asOf, since, changeScore{from,to,delta}, changeLevel{from,to}?,
-// changeDimensions{axis:{from,to,delta}}?, priorTitle/currentTitle (thread) or priorHeadline/currentHeadline (country),
-// triggerEvent{date,topicId,title}?, whyChanged, noSingleDriver, directionFlag?, generatedAt, emailedAt? (country).
 
 function drift(r, kind) {
   const sk = String(r.SK || '');
@@ -215,8 +161,6 @@ function drift(r, kind) {
   const te = r.triggerEvent && typeof r.triggerEvent === 'object' ? { date: str(r.triggerEvent.date), topicId: str(r.triggerEvent.topicId), title: str(r.triggerEvent.title) } : null;
   const date = sk.slice(sk.indexOf('#') + 1);
   return {
-    // sourceKey names the note, not the row: DRIFT# and DRIFTLOG# of one date are one note, so it stays the same
-    // whichever of them is read. sourceRow is the row the note was taken from; sourceRows lists every row merged.
     ...prov(S.world, ddbKey(r), `${r.PK}|DRIFT#${date}`),
     sourceRows: [ddbKey(r)],
     subject: kind === 'thread' ? { kind, id: String(r.PK).slice('THREAD#'.length) } : { kind, id: String(r.PK).slice('COUNTRY#'.length) },
@@ -229,11 +173,6 @@ function drift(r, kind) {
   };
 }
 
-/**
- * Drift notes of one thread ({threadId}) or country ({country}), ascending by date, optionally from..to.
- * DRIFT# and DRIFTLOG# carry the same note: one result per date, DRIFTLOG# (permanent) preferred, DRIFT# when the
- * log row is absent. `date` is the date in the sort key.
- */
 async function driftNotes(client, subject, from, to, opts = {}) {
   const isThread = !!(subject && subject.threadId);
   if (!isThread && !(subject && subject.country)) throw new Error('driftNotes needs {threadId} or {country}');
@@ -252,13 +191,6 @@ async function driftNotes(client, subject, from, to, opts = {}) {
   }
   return [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
 }
-
-// ---- PRED# scenarios ---------------------------------------------------------------------------------------------
-// GlobalPerspectivePredictionLog { PK:'PRED#<topicId>', SK:'<YYYY-MM-DD>', topicId, title, threadId?, generatedAt,
-//   model, questionSchema?, scenarios:[{label, probability (0..1), probabilityRange:'55-65%', horizon, rationale,
-//   scoreable, triggers:[{id:'<si>-<ti>', text, deadline, status, question?, qid?, p? (PERCENT 0..100), resolutionSource?,
-//   resolver?}]}] }. Writer: NewsProjectInvokeAgentLambda (first snapshot of a topic per day wins). Older rows have no
-// questionSchema/threadId and triggers without p/qid/resolutionSource.
 
 const trigger = (t, i, si) => ({
   id: str(t && t.id) || `${si}-${i}`, trigger: str(t && t.text) || '', due: str(t && t.deadline), p: num(t && t.p),
@@ -281,14 +213,6 @@ function snapshot(r) {
   };
 }
 
-/**
- * Forecast snapshots (one per PRED# row) -> [snapshot], ascending by date then pk.
- *   {topicIds}          the PRED#<topicId> partitions of those topics
- *   {threadId}          the thread's topics from THREAD#<id>/TOPICS (+ any {topicIds} given, e.g. its archive topics);
- *                       a row that names another thread is dropped
- *   {from, to}          every PRED# row dated in the range (the one bounded scan; needs client.scan)
- * {from, to} also narrows the first two. snapshot.scenarios[].probability and triggers[].p are PERCENT (0..100).
- */
 async function scenarios(client, by = {}, opts = {}) {
   const t = resolveTables(opts);
   const { threadId, from, to } = by;
@@ -309,10 +233,6 @@ async function scenarios(client, by = {}, opts = {}) {
   return snapshotsOfRows(rows, { threadId, from, to });
 }
 
-/**
- * PRED# rows (from the table or replayed from the forecasts inbox, decision 0052) -> [snapshot], the filter and order of scenarios():
- * rows that are not a day's PRED# row or lie outside {from, to} are dropped, a row naming another thread than `threadId` too.
- */
 function snapshotsOfRows(rows, { threadId, from, to } = {}) {
   return rows
     .filter((r) => r && String(r.PK).startsWith('PRED#') && isDay(String(r.SK)) && inRange(String(r.SK), from, to))
@@ -320,12 +240,6 @@ function snapshotsOfRows(rows, { threadId, from, to } = {}) {
     .map(snapshot)
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.pk < b.pk ? -1 : a.pk > b.pk ? 1 : 0));
 }
-
-// ---- Q#<qid> / VERDICT, VERDICT#<n> ------------------------------------------------------------------------------
-// GlobalPerspectivePredictionLog { PK:'Q#<qid>', SK:'VERDICT'|'VERDICT#<n>', qid, verdict:'yes'|'no'|'void', decidedAt,
-//   decidedBy, confirmedBy, evidence{url,quote}?, voidReason?, reason? (operator corrections), draftSk? }. Writer:
-//   newsPredictionResolver. VERDICT is number 1; each correction appends VERDICT#2, #3...; the HIGHEST number wins
-//   (same rule as questionBoard.js). No verdict rows existed live on 2026-10-20; the shape is from the resolver.
 
 const verdictOrder = (sk) => { const m = /^VERDICT#(\d+)$/.exec(String(sk)); return sk === 'VERDICT' ? 1 : m ? Number(m[1]) : 0; };
 
@@ -335,10 +249,6 @@ const verdictRow = (r) => ({
   decidedBy: str(r.decidedBy), reason: str(r.reason), voidReason: str(r.voidReason), evidence: r.evidence || null,
 });
 
-/**
- * Latest verdict per question -> { [qid]: { ...latest, all:[every verdict row, ascending n] } }; questions without a
- * verdict are absent. opts.asOf (a day) ignores verdicts decided after that day.
- */
 async function verdicts(client, qids, opts = {}) {
   const t = resolveTables(opts);
   const ids = [...new Set(arr(qids).filter((q) => typeof q === 'string' && q))];
@@ -350,13 +260,6 @@ async function verdicts(client, qids, opts = {}) {
   });
   return out;
 }
-
-// ---- Q#<qid> / SAMPLED -------------------------------------------------------------------------------------------
-// GlobalPerspectivePredictionLog { PK:'Q#<qid>', SK:'SAMPLED', qid, question, triggerId:'<si>-<ti>', clusterKey (a
-//   thread id 'thread-...' or another cluster key), deadline:'YYYY-MM-DD', issuedAt, drawnAt, weekId, hash, storyTitle,
-//   resolutionSource, pk:'PRED#<topicId>-<n>' and sk:'<date>' (the forecast row it was drawn from, lower-case names) }.
-//   Writer: newsPredictionResolver (sampler). Immutable. The questions are deliberately blind: there is no
-//   probability on the row and none is returned.
 
 const THREAD_ID = /^thread-/;
 
@@ -373,14 +276,6 @@ function sampled(r) {
   };
 }
 
-/**
- * Sampled forecast questions -> [question], ascending by deadline then qid. Never returns a probability.
- *   {qids}      BatchGet of Q#<qid>/SAMPLED (qids that were never sampled are absent)
- *   (no qids)   the one more bounded scan: begins_with(PK,'Q#') AND SK = 'SAMPLED' (no index exists); needs client.scan
- * Then filters: {from, to} the deadline window inclusive (YYYY-MM-DD; rows without a deadline are dropped by a window),
- * {threadId} questions whose clusterKey is that thread. The row's own key is in sourceRow; `pred` is the PRED# row it
- * was drawn from.
- */
 async function sampledQuestions(client, by = {}, opts = {}) {
   const t = resolveTables(opts);
   const { from, to, threadId } = by;
@@ -399,15 +294,6 @@ async function sampledQuestions(client, by = {}, opts = {}) {
     .sort((a, b) => ((a.deadline || '') < (b.deadline || '') ? -1 : (a.deadline || '') > (b.deadline || '') ? 1 : a.qid < b.qid ? -1 : a.qid > b.qid ? 1 : 0));
 }
 
-// ---- WEB#INDEX and web/latest.json -------------------------------------------------------------------------------
-// The same bundle twice. DynamoDB SummarizeAndPredict WEB#INDEX/LATEST is the index itself; S3 web/latest.json is
-// { runId, generatedAt, index:{...the same...} }. Writer: newsSystemsAnalysis.
-//   links:   [{from, to, confidence 'weak'|'medium'|'strong', lagDays, mechanism, cited:[{date,topicId,title}], country, generatedAt}]
-//            (a link that already carries a/b instead of from/to is accepted; confirmed/confirmedBy/strength/since/evidence pass through)
-//   shared:  [{a, b, actors[], weight, country, generatedAt}]
-//   threads: { <threadId>: { state, title, entries, places:[{name,n}], analysedIn:[{country,generatedAt}] } }
-
-// where = { store, key } of the raw bundle; link/shared index = position in the raw array BEFORE filtering.
 function bundle(b, where) {
   const x = b && typeof b === 'object' ? b : {};
   const links = arr(x.links).map((l, i) => {
@@ -430,7 +316,6 @@ function bundle(b, where) {
   return { generatedAt: str(x.generatedAt) || str(x.coverage && x.coverage.asOf), links, shared, threads };
 }
 
-/** The story web from DynamoDB (WEB#INDEX/LATEST) -> { generatedAt, links, shared, threads }; empty arrays/object when there is no row. */
 async function webIndex(client, opts = {}) {
   const key = { PK: 'WEB#INDEX', SK: 'LATEST' };
   return bundle(await need(client, 'getItem')(resolveTables(opts).world, key), { store: S.world, key });
@@ -438,15 +323,11 @@ async function webIndex(client, opts = {}) {
 
 const WEB_VIEW = 'record/views/index/web.json';
 
-/** The record's story web (record/views/index/web.json, built by newsStoryRecord indexViews.js: the WEB#INDEX bundle's fields plus
- *  schemaVersion, builtFrom, maxAgeDays, websUsed and an iso3 list per link, pair and thread) -> what webIndex returns, or null when the view is unusable. */
 function webIndexOfView(view) {
   if (!view || typeof view !== 'object' || view.schemaVersion !== 1) return null;
   return bundle(view, { store: S.s3, key: WEB_VIEW });
 }
 
-// One S3 web object -> { runId, generatedAt, index:{ generatedAt, links, shared, threads } } or null; `key` is stamped
-// into every link's sourceRow, so provenance names the object actually read.
 function webObject(raw, key) {
   if (!raw || typeof raw !== 'object') return null;
   const b = bundle(raw.index || raw, { store: S.s3, key });
@@ -455,17 +336,10 @@ function webObject(raw, key) {
 
 const WEB_LATEST = 'web/latest.json';
 
-/** The story web from S3 (web/latest.json) -> { runId, generatedAt, index:{ generatedAt, links, shared, threads } } or null when the object does not exist. */
 async function webLatest(client) {
   return webObject(await need(client, 'getS3Json')(WEB_LATEST), WEB_LATEST);
 }
 
-/**
- * The story web of one day from S3 (web/YYYY/MM/DD.json), normalised exactly like webLatest, plus `key` (the S3 key read)
- * and `fellBackTo` (null, or 'web/latest.json'). Missing day: null with {fallback:'none'} (default); with
- * {fallback:'latest'} web/latest.json is read instead and the result is marked fellBackTo. Provenance is always the key
- * really read (sourceRow.key), never the key asked for.
- */
 async function webAt(client, date, { fallback = 'none' } = {}) {
   if (!isDay(date)) throw new Error('webAt needs a YYYY-MM-DD date');
   if (fallback !== 'none' && fallback !== 'latest') throw new Error("webAt fallback must be 'none' or 'latest'");
@@ -478,16 +352,10 @@ async function webAt(client, date, { fallback = 'none' } = {}) {
   return latest && { ...latest, key: WEB_LATEST, fellBackTo: WEB_LATEST };
 }
 
-// ---- NewsCache `latest` ------------------------------------------------------------------------------------------
-// NewsCache { id:'latest', topics:[{id, topicId, threadId, title, actors[], iso3[], regions[], category, significance,
-//   sources:[{source,...}]}], model, limit }. Writer: NewsProjectInvokeAgentLambda (ACTIVE_ITEM_ID). The current topic pool; no history.
-
-/** The topic pool of the latest run -> [{topicId, threadId, title, category, actors, iso3, regions, sources}] ([] when there is no row). */
 async function latestTopics(client, opts = {}) {
   return latestTopicsOfItem(await need(client, 'getItem')(resolveTables(opts).cache, { id: 'latest' }));
 }
 
-/** The same normalisation for a `latest` item already read (e.g. built from the record's today view, recordReads.js). */
 function latestTopicsOfItem(row) {
   return arr(row && row.topics).map((t, i) => [t, i]).filter(([t]) => t && typeof t === 'object').map(([t, i]) => ({
     ...prov(S.cache, { id: 'latest' }, `latest|${str(t.topicId) || str(t.id)}`, i),

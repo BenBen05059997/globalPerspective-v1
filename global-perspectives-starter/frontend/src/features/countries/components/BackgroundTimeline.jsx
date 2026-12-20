@@ -5,8 +5,6 @@ import '@/features/countries/CountryCoverage.css';
 import { formatDateLabel } from '@/shared/lib/dateUtils';
 import { crisisDotVar } from '@/shared/lib/crisisHue';
 
-// Dot = the event category's crisis type (the same mapping CategoryTag uses); a topic with no
-// crisis type keeps the dim default in CSS. Never a status colour.
 const dotStyle = (category) => ({ '--cat-dot': crisisDotVar(category) });
 
 function matchScore(eventText, articleTitle) {
@@ -20,7 +18,6 @@ function matchScore(eventText, articleTitle) {
 export default function BackgroundTimeline({ events, entries, onEventClick }) {
   const [expandedDates, setExpandedDates] = useState(new Set());
 
-  // Number events per category
   const catCounts = {};
   const numbered = (events || []).map(e => {
     const cat = e.category || 'other';
@@ -28,7 +25,6 @@ export default function BackgroundTimeline({ events, entries, onEventClick }) {
     return { ...e, catIndex: catCounts[cat] };
   });
 
-  // Group by date
   const dayGroups = useMemo(() => {
     const groups = {};
     for (const e of numbered) {
@@ -38,7 +34,6 @@ export default function BackgroundTimeline({ events, entries, onEventClick }) {
     return Object.entries(groups).sort((a, b) => a[0].localeCompare(b[0]));
   }, [numbered]);
 
-  // Index coverage entries by date for linking
   const entriesByDate = useMemo(() => {
     if (!entries) return {};
     const map = {};
@@ -51,12 +46,10 @@ export default function BackgroundTimeline({ events, entries, onEventClick }) {
 
   if (!events || events.length === 0) return null;
 
-  // Find best matching article for a timeline event
   function findLinkedArticles(event, date) {
     const dayArticles = entriesByDate[date] || [];
     if (!dayArticles.length) return [];
 
-    // If topicId matches exactly, put it first
     if (event.topicId) {
       const exact = dayArticles.find(a => a.topicId === event.topicId);
       if (exact) {
@@ -65,7 +58,6 @@ export default function BackgroundTimeline({ events, entries, onEventClick }) {
       }
     }
 
-    // Fuzzy match by keyword overlap
     return dayArticles
       .map(a => ({ ...a, score: matchScore(event.event, a.title) }))
       .filter(a => a.score >= 2)
@@ -102,7 +94,6 @@ export default function BackgroundTimeline({ events, entries, onEventClick }) {
               <div className="bgt-day-body">
                 <div className="bgt-day-line" />
 
-                {/* Primary event */}
                 <div
                   className={`bgt-event ${primary.topicId ? 'clickable' : ''}`}
                   onClick={() => primary.topicId && onEventClick?.(primary.topicId, date)}
@@ -117,7 +108,6 @@ export default function BackgroundTimeline({ events, entries, onEventClick }) {
                   </div>
                 </div>
 
-                {/* Linked articles (shown when expanded) */}
                 {isExpanded && linkedArticles.length > 0 && (
                   <div className="bgt-linked">
                     <div className="bgt-linked-label">Related articles</div>
@@ -136,14 +126,12 @@ export default function BackgroundTimeline({ events, entries, onEventClick }) {
                   </div>
                 )}
 
-                {/* Expand toggle */}
                 {(rest.length > 0 || (entriesByDate[date]?.length > 0 && !isExpanded)) && !isExpanded && (
                   <Button compact className="bgt-expand" onClick={() => toggleDate(date)}>
                     {rest.length > 0 ? `+${rest.length} more step${rest.length !== 1 ? 's' : ''}` : 'Show related articles'}
                   </Button>
                 )}
 
-                {/* Expanded events */}
                 {isExpanded && rest.map((e, i) => {
                   return (
                     <div
@@ -174,7 +162,6 @@ export default function BackgroundTimeline({ events, entries, onEventClick }) {
         })}
       </div>
 
-      {/* Category legend */}
       <div className="bgt-legend">
         {Object.entries(catCounts)
           .sort((a, b) => b[1] - a[1])

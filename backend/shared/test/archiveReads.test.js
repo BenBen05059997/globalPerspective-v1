@@ -10,11 +10,9 @@ const quiet = () => { const l = { logs: [], warns: [], log: (m) => l.logs.push(m
 const src = (n) => Array.from({ length: n }, (_, i) => ({ source: `s${i}.com`, url: `https://s${i}.com/x` }));
 const entry = (id, at, extra = {}) => ({ topicId: id, threadId: `th-${id}`, title: id, regions: ['France'], category: 'society', sources: src(10), archivedAt: at, generationId: 'g', ai: { summary: `sum ${id}` }, ...extra });
 
-// A day file written by the shared writer: one batch per item.
 const lines = (batches) => batches.flatMap(({ batch, entries }) => I.inboxLines(entries, { batch }));
 const DAY = '2026-11-03';
 const dayLines = lines([{ batch: `${DAY}T05:00:00.000Z`, entries: [entry('A', `${DAY}T05:00:00.000Z`), entry('B', `${DAY}T05:00:00.001Z`)] }]);
-// the DynamoDB row the same writes leave
 const ddbRowOf = (ls) => A.archiveOfLines(ls);
 const todayLines = lines([{ batch: '2026-11-04T06:00:00.000Z', entries: [entry('C', '2026-11-04T06:00:00.000Z'), entry('D', '2026-11-04T06:00:00.001Z')] }]);
 
@@ -116,7 +114,6 @@ test('compare mode, today-archive: the inbox side is cut to 3 sources and to tod
   const r = reader('compare', { ddb: { 'today-archive': item }, files: { '2026-11-04': todayLines } });
   assert.deepEqual(await r.getRow('today-archive'), { Item: item });
   assert.deepEqual(r.log.logs, ['[archive-compare] today-archive: equal']);
-  // sources beyond 3 on the DynamoDB side would be a real difference
   const bad = structuredClone(item);
   bad.entries[1].sources = src(5);
   const r2 = reader('compare', { ddb: { 'today-archive': bad }, files: { '2026-11-04': todayLines } });
@@ -147,7 +144,7 @@ test('inboxDayLines reads <prefix>inbox/<kind>/DAY.jsonl', async () => {
 test('readArchiveEntries over the inbox reader gives what it gives over the DynamoDB rows', async () => {
   const files = {};
   const ddb = {};
-  const d = new Date(); // readArchiveEntries uses the real clock: build the fixture on real days
+  const d = new Date();
   for (let i = 1; i <= 3; i++) {
     const day = new Date(d.getTime() - i * 86400000).toISOString().slice(0, 10);
     files[day] = lines([{ batch: `${day}T05:00:00.000Z`, entries: [entry(`E${i}`, `${day}T05:00:00.000Z`)] }]);

@@ -1,6 +1,3 @@
-// BackgroundTimeline: the country page's "Detailed background". Events group by day (oldest first), are
-// numbered per category, link to the covering article only when the day has a real match, and the legend
-// counts what is actually listed. No events -> nothing is drawn.
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import BackgroundTimeline from '@/features/countries/components/BackgroundTimeline.jsx';
@@ -28,7 +25,6 @@ describe('BackgroundTimeline', () => {
     const days = [...container.querySelectorAll('.bgt-day')];
     expect(days.map((d) => d.querySelector('.bgt-day-date').textContent)).toEqual(['Tue, Oct 27', 'Thu, Oct 29', 'Fri, Oct 30']);
     expect(days.map((d) => d.querySelector('.bgt-day-count').textContent)).toEqual(['1 step', '2 steps', '1 step']);
-    // only the day's primary event is visible until expanded
     expect(screen.queryByText('Army counterattack on the crossing')).toBeNull();
   });
 

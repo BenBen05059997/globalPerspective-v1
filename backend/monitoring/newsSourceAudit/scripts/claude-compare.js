@@ -1,11 +1,4 @@
 'use strict';
-// Claude comparison of the source-audit step (2026-11-16). Runs the Lambda's own handler (src/index.js) unchanged, once per model, with:
-//   - SNS stubbed (nothing is sent; SNS_TOPIC_ARN unset as live),
-//   - the Lambda's PROXY_ENDPOINT set to the public read proxy the site uses (read-only 'topics' and 'summary' actions; answers cached so both
-//     models see the same inputs),
-//   - the Lambda's article fetches passed through (public GET of each source URL, cached for the second model),
-//   - the model call (shared llm.js chat) wrapped to log the exact system/user text, the answer and the usage. Model comes from AUDIT_MODEL.
-// Nothing is written to AWS. AUDIT_N=5.
 const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
@@ -13,7 +6,7 @@ const L = require('../../../shared/scripts/claude-compare-lib');
 
 const dir = path.join(L.OUT, 'audit');
 fs.mkdirSync(path.join(dir, 'inputs'), {recursive: true});
-const PROXY = 'https://ba4q3fnwq6.execute-api.ap-northeast-1.amazonaws.com/default/proxy'; // public, from the site's served config.js
+const PROXY = 'https://ba4q3fnwq6.execute-api.ap-northeast-1.amazonaws.com/default/proxy';
 const realFetch = global.fetch;
 const cache = new Map();
 global.fetch = async (url, init = {}) => {
@@ -30,7 +23,6 @@ global.fetch = async (url, init = {}) => {
   return new Response(rec.text, {status: rec.status});
 };
 
-// stub the SNS client: the Lambda requires it at load; it is never called (no SNS_TOPIC_ARN)
 const origResolve = Module._resolveFilename;
 Module._resolveFilename = function (request, ...rest) { return request === '@aws-sdk/client-sns' ? request : origResolve.call(this, request, ...rest); };
 require.cache['@aws-sdk/client-sns'] = {id: '@aws-sdk/client-sns', filename: '@aws-sdk/client-sns', loaded: true, exports: {SNSClient: class { async send() { throw new Error('SNS must not be called'); } }, PublishCommand: class {}}};

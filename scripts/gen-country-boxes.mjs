@@ -1,22 +1,4 @@
 #!/usr/bin/env node
-/**
- * Regenerates backend/situations/newsSituationIngest/src/countryBoxes.json:
- *   ISO3 -> { c: [lat, lon], b: [[south, west, north, east], ...] }
- *
- * Source: the frontend's shared/map/countries-110m.json (topojson, decoded by hand: delta-encoded arcs + transform).
- * Feature names resolve to ISO3 through backend/shared/src/countries.js, same as scripts/gen-country-geo.mjs.
- *
- *  - b = one BOUNDING BOX PER POLYGON (rounded to 0.1 deg), not one box per country. The topojson already splits
- *    polygons at the antimeridian, so USA (Alaska/Aleutians, Hawaii), Russia (Chukotka) and Fiji get separate small
- *    boxes instead of one box spanning the world. A box is coarser than the border: a point near a border can fall
- *    in a neighbour's box; that is accepted (the news pin only needs "roughly in the country").
- *  - c = planar area-weighted centroid of the country's largest polygon. If that falls outside (concave shapes) the
- *    midpoint of the longest interior stretch of the latitude line through it is used; the generator checks the
- *    result lies inside the polygon and exits 1 if not.
- *
- *   node scripts/gen-country-boxes.mjs           # write the file
- *   node scripts/gen-country-boxes.mjs --check   # exit 1 if out of date
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -58,8 +40,6 @@ function inRing(x, y, pts) {
   return inside;
 }
 
-// A ring that crosses the antimeridian jumps ~360 deg in longitude between neighbours (Russia/Chukotka, Fiji).
-// Unwrap it to continuous longitudes (may exceed 180) so its centroid and bbox are sane; boxes are split back at 180.
 function unwrap(pts) {
   let off = 0; let prev = pts[0][0];
   return pts.map(([x, y], i) => {
@@ -69,8 +49,6 @@ function unwrap(pts) {
 }
 const wrap = (x) => (x > 180 ? x - 360 : x < -180 ? x + 360 : x);
 
-// Concave countries (Norway, Chile-like shapes) can put the plain centroid outside: use the midpoint of the longest
-// interior stretch of the horizontal line through the centroid instead.
 function innerPoint(pts, y) {
   const xs = [];
   for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
@@ -104,7 +82,7 @@ export function build(topo) {
     let [cx, cy] = centroid(outers[big]);
     if (!inRing(cx, cy, outers[big])) [cx, cy] = innerPoint(outers[big], cy);
     if (!inRing(cx, cy, outers[big])) { bad.push(`${iso3} centroid outside its largest polygon`); continue; }
-    if (out[iso3]) out[iso3].b.push(...boxes); // two features for one ISO3: keep the first centre
+    if (out[iso3]) out[iso3].b.push(...boxes);
     else out[iso3] = { c: [r2(cy), r2(wrap(cx))], b: boxes };
   }
   return { out, bad };

@@ -5,8 +5,6 @@ import SectionHeader from '@/shared/ui/SectionHeader.jsx';
 import { DELIVERY, defaultAlertRows } from '@/features/board/lib/alerts.js';
 import '@/features/board/alerts.css';
 
-// "Alerts, per pin and per string" (artboard 9): settings only. Nothing here is stored (the board has no field for
-// it) and nothing is sent; the choices last for this visit. A switched-off row shows "no alert" in place of delivery.
 export default function AlertsPanel({ board, labelOf }) {
   const [rows, setRows] = useState(() => defaultAlertRows(board, labelOf));
   const [quiet, setQuiet] = useState(false);

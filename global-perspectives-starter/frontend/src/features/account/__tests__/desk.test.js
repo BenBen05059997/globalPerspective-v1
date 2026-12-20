@@ -15,7 +15,6 @@ describe('axisMoves', () => {
     const prev = { dimensions: { conflict: 40, political: { score: 30 }, economic: 50, humanitarian: 20 } };
     const curr = { dimensions: { conflict: 45, political: { score: 42 }, economic: 50, humanitarian: 5 } };
     const moves = axisMoves(prev, curr);
-    // humanitarian moves -15 (|15|), political moves +12 (|12|) — worst-first by |delta|
     expect(moves.map((m) => m.axis)).toEqual(['humanitarian', 'political']);
     expect(moves[0].delta).toBe(-15);
   });
@@ -124,9 +123,6 @@ describe('buildDeskRows', () => {
   });
 
   it('F1.3: a note dated the same calendar day as the last visit is shown, not hidden', () => {
-    // The last visit was at 08:00 on 2026-08-19; a note dated 2026-08-19 (asOf is a date key, no
-    // time-of-day) could have been written any time that day, including after the visit — it must
-    // not be hidden just because 00:00 < 08:00.
     const { rows } = buildDeskRows(countryResults, '2026-08-19T08:00:00.000Z');
     expect(rows.map((r) => r.asOf)).toEqual(['2026-08-19']);
   });

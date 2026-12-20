@@ -5,13 +5,6 @@ import { callBoard } from '@/features/board/lib/boardApi.js';
 const SAVE_DELAY_MS = 600;
 export const STALE_NOTICE = 'This board changed in another tab; reloaded.';
 
-// One board, loaded by id, with every change saved through update_board (debounced). `edit(fn)` applies
-// fn(board) locally at once. Saves are serialised: one is in flight at a time, edits made meanwhile queue behind it
-// and the latest state is sent next. Each save carries the `updatedAt` the client last received (`expectedUpdatedAt`);
-// the server answers 409 stale_board when the board has moved on (another tab or device), and the client then reloads
-// it and says so once. Any other rejection (budget, schema) puts the server's copy back and says why, but never over
-// an edit made after the rejected save was sent. The page flushes a pending change when it is hidden or closed.
-// `visitedAt` is the board's last-visit stamp as it was when this session loaded it (the server moves it on afterwards).
 export function useBoard(boardId, enabled, onSaved) {
   const [board, setBoard] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -22,7 +15,7 @@ export function useBoard(boardId, enabled, onSaved) {
   const latest = useRef(null);
   const version = useRef(0);
   const saved = useRef(0);
-  const base = useRef(null); // the updatedAt last received from the server
+  const base = useRef(null);
   const flight = useRef(null);
   const timer = useRef(null);
   const idRef = useRef(boardId);
@@ -63,13 +56,12 @@ export function useBoard(boardId, enabled, onSaved) {
             return;
           }
           reportFetchError('board-save', err);
-          if (version.current === v) { // nothing newer to protect: show the server's copy and say why
+          if (version.current === v) {
             setSaveError(err.message || 'The change could not be saved.');
             saved.current = v;
             await reload(id);
             return;
           }
-          // a newer edit was made while this save was in flight: it is kept and sent next; this rejection is not shown over it
           saved.current = v;
         }
       }
@@ -112,11 +104,10 @@ export function useBoard(boardId, enabled, onSaved) {
       .finally(() => { if (live) setLoading(false); });
     return () => {
       live = false;
-      if (version.current !== saved.current) save(); // leave nothing unsaved when the board changes
+      if (version.current !== saved.current) save();
     };
   }, [boardId, enabled, save]);
 
-  // closing or hiding the tab: send what is pending now (a keepalive request survives the page going away)
   useEffect(() => {
     const flush = () => { if (version.current !== saved.current) save({ keepalive: true }); };
     window.addEventListener('pagehide', flush);

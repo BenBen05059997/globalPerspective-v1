@@ -1,12 +1,5 @@
 'use strict';
 
-// Raw capture (foundation review rule 1, draft decision 0040): before any model call, every item the run fetched is
-// appended to the inbox, so a model outage never loses the day. The selector is the only writer of
-// record/inbox/articles/ (decision 0038 amendment, the "inbox" pattern); the facts writer later turns the lines into facts.
-//   record/inbox/articles/YYYY-MM-DD.jsonl         (shadow: record/shadow/inbox/articles/YYYY-MM-DD.jsonl)
-// Day = UTC day of publishedAt, else of fetchedAt. One line per rawId = sha1(canonical url); a later run that sees the
-// same url skips it (appendLines keeps the stored line). Fenced: a failure is logged and never blocks the run.
-
 const { canonicalUrl, sha1 } = require('./_shared/record');
 const { getOutletMeta } = require('./_shared/outlets');
 
@@ -14,7 +7,6 @@ const INBOX_PREFIX = 'record/inbox/articles';
 const SHADOW_PREFIX = 'record/shadow/inbox/articles';
 const WRITE_TIMEOUT_MS = 30000;
 
-/** The inbox line of one fetched article (null when it has no url). */
 function rawLine(article, fetchedAt) {
   const url = String(article && article.url || '').trim();
   if (!url) return null;
@@ -35,7 +27,6 @@ function rawLine(article, fetchedAt) {
   };
 }
 
-/** Group lines by their day: UTC date of publishedAt, else of fetchedAt. -> Map day -> lines. */
 function groupByDay(lines) {
   const days = new Map();
   for (const l of lines) {
@@ -46,10 +37,6 @@ function groupByDay(lines) {
   return days;
 }
 
-/**
- * Append the run's articles to the inbox day files. `s3json` is makeS3Json(...) (injected: tests pass a fake client).
- * Never throws. -> { ok, lines, days, appended, error? }.
- */
 async function captureRawArticles({ articles, s3json, now = new Date(), shadow = false, log = console }) {
   try {
     const fetchedAt = now.toISOString();
@@ -67,7 +54,7 @@ async function captureRawArticles({ articles, s3json, now = new Date(), shadow =
       }
       return appended;
     })();
-    write.catch(() => {}); // a late failure after the timeout must not become an unhandled rejection
+    write.catch(() => {});
     let appended;
     try { appended = await Promise.race([write, timeout]); } finally { clearTimeout(timer); }
     log.log(`[raw-capture] ${lines.length} items, ${appended} new, ${days.size} day file(s) under ${prefix}/`);

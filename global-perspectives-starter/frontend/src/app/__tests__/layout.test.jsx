@@ -1,6 +1,3 @@
-// Layout smoke tests (A1 · site shell): the N1 four-item menu renders with the right hrefs, the
-// site-wide "paused since" status line renders only when the newest daily brief is stale (and
-// never on the map home (/), which has its own), and the footer has no white paper link.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,14 +21,10 @@ vi.mock('firebase/auth', () => ({
   signOut: vi.fn(),
 }));
 
-// fetchDailyBrief backs useDailyBrief, which both /map and this Layout test reuse for the
-// "paused since" computation — mocked per test to control freshness.
 const fetchDailyBrief = vi.fn();
-// The breaking-alert bell is switched off (2026-11-06); this spy proves the shell never polls the alert feed.
 const fetchAlerts = vi.fn();
 vi.mock('@/shared/api/restProxy', () => ({
   fetchDailyBrief: (...args) => fetchDailyBrief(...args),
-  // Batch 3 / B: useDailyBrief() (no date) now calls fetchLatestDailyBrief; same mock controls both.
   fetchLatestDailyBrief: (...args) => fetchDailyBrief(...args),
   fetchAlerts: (...args) => fetchAlerts(...args),
   billingConfigured: () => false,
@@ -39,9 +32,7 @@ vi.mock('@/shared/api/restProxy', () => ({
   fetchMembership: vi.fn(),
 }));
 
-// useIsPhone (shared/hooks, moved from features/map in A2) drives the P1 phone tab bar — mocked
-// directly per the M7 convention (jsdom's window can't be resized) rather than mocking innerWidth.
-let boardOn = () => true; // a board backend exists (window.BOARD_ENDPOINT on production)
+let boardOn = () => true;
 const isPhoneMock = vi.fn(() => false);
 vi.mock('@/shared/hooks/useIsPhone.js', () => ({
   useIsPhone: (...args) => isPhoneMock(...args),
@@ -155,13 +146,11 @@ describe('Layout — P1 phone tab bar (A2)', () => {
 
 describe('Layout — site-wide status line', () => {
   it('shows the paused wording when the newest brief is stale', async () => {
-    const old = new Date(Date.now() - 40 * 60 * 60 * 1000).toISOString(); // 40h old
+    const old = new Date(Date.now() - 40 * 60 * 60 * 1000).toISOString();
     fetchDailyBrief.mockResolvedValue({ data: { generatedAt: old } });
     renderLayout('/weekly');
     const text = await screen.findByText(/New stories and analysis paused since/);
     expect(text).toBeTruthy();
-    // GDACS state is unknown here (no world file in the test): the line must not claim disaster
-    // alerts are live (F2.19).
     expect(text.textContent).not.toMatch(/disaster alerts/i);
   });
 
@@ -175,10 +164,9 @@ describe('Layout — site-wide status line', () => {
   });
 
   it('shows nothing when the newest brief is fresh', async () => {
-    const fresh = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(); // 2h old
+    const fresh = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
     fetchDailyBrief.mockResolvedValue({ data: { generatedAt: fresh } });
     renderLayout('/weekly');
-    // give the hook's effect a tick to resolve
     await new Promise((r) => setTimeout(r, 0));
     expect(document.querySelector('.gp-strip')).toBeNull();
   });
@@ -217,10 +205,8 @@ describe('Layout — R4a desktop / (map home) console shell', () => {
     unmount();
     const today = renderLayout('/today');
     expect(document.querySelector('.gp-footer')).toBeTruthy();
-    // P6 (decision 14): the footer is exactly About, Membership, Privacy, Disclosures, Contact.
     const footerLinks = [...document.querySelectorAll('.gp-footer-links a')].map((a) => [a.textContent, a.getAttribute('href')]);
     expect(footerLinks).toEqual([['About', '/about'], ['Membership', '/membership'], ['Privacy', '/privacy'], ['Disclosures', '/disclosures'], ['Contact', '/contact']]);
-    // Today is a tab since decision 0064, so /today marks it active.
     expect(document.querySelector('.gp-nav-link.active')?.textContent).toBe('Today');
     today.unmount();
     isPhoneMock.mockReturnValue(true);

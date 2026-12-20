@@ -5,10 +5,8 @@ import LastChange, { ReadSince, lastChangeText } from '@/shared/ui/LastChange.js
 import { READ_NOTE, SCORE_NOTE } from '@/shared/ui/JudgmentTip.jsx';
 import FIX from './fixtures/firstScreenStories.json';
 
-// The card's kicker: "Last change of our read · " then the move, kept on one line in its own span.
 const kicker = (move) => (_, el) => el?.classList?.contains('gp-lc__k') && el.textContent === `Last change of our read · ${move}`;
 
-// Every state of first screen SPEC §2c (card) and §3c (row), with real stamps from the builder's 6 Dec output.
 const { hormuz, houthi, ukraine, eisenkot, straitConf, congo, usIran } = FIX.stories;
 const withMove = (s, patch) => ({ ...s, move: { ...s.move, ...patch } });
 const without = (s, key) => { const c = { ...s }; delete c[key]; return c; };
@@ -19,7 +17,7 @@ describe('LastChange, a recent move', () => {
   it('a note that names no single cause: kicker, the plain sentence, and a "Read the note" disclosure (Hormuz)', () => {
     const { container } = card(hormuz);
     expect(screen.getByText(kicker('84 → 80 on Dec 6'))).toBeInTheDocument();
-    expect(document.querySelector('.gp-lc__k .gp-lc__span').textContent).toBe('84 → 80 on Dec 6'); // one unbreakable span
+    expect(document.querySelector('.gp-lc__k .gp-lc__span').textContent).toBe('84 → 80 on Dec 6');
     expect(screen.getByText(/^Our note names no single cause\./)).toBeInTheDocument();
     const btn = screen.getByRole('button', { name: 'Read the note' });
     expect(btn).toHaveAttribute('aria-expanded', 'false');
@@ -50,7 +48,7 @@ describe('LastChange, a recent move', () => {
     card(houthi);
     expect(screen.getByText(kicker('88 → 82 on Dec 6'))).toBeInTheDocument();
     expect(screen.getByText('No change note was written for this move.')).toBeInTheDocument();
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['88 → 82']); // only the score's popover, no note toggle
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['88 → 82']);
     expect(row(houthi)).toBe('Our read: 88 → 82 on Dec 6 · no change note');
     expect(row(ukraine)).toBe('Our read: 88 → 84 on Dec 6 · no change note');
   });
@@ -66,17 +64,15 @@ describe('LastChange, a recent move', () => {
     expect(container.querySelector('.gp-lc__event')).toHaveTextContent(
       "Named cause, Dec 5: Israel's December 6 Government Deadline Looms as Eisenkot Prepares to Tell President He Has a Government",
     );
-    // The clamp cuts nothing in jsdom (no layout): no "Whole note" button.
     expect(screen.queryByRole('button', { name: 'Whole note' })).toBeNull();
     expect(row(eisenkot)).toBe('Our read: 62 → 68 on Dec 5');
   });
 
   it('a note whose cause explains an axis that moved against the score (otherWay): the plain sentence and "Read the note", no named cause', () => {
-    // Live 30 Nov: DR Congo Ebola fell 92 → 88 while the political axis rose on a rising death toll; the builder stamps event null.
     const ow = withMove(eisenkot, { from: 82, to: 70, tierFrom: 'high', tierTo: 'elevated', note: { ...eisenkot.move.note, otherWay: true } });
     const { container } = card(ow);
     expect(screen.getByText(/^Fell from High to Elevated\. Our note does not explain this move\./)).toBeInTheDocument();
-    expect(container.querySelector('.gp-lc__event')).toBeNull(); // even with an event left in the stamp
+    expect(container.querySelector('.gp-lc__event')).toBeNull();
     expect(container.textContent).not.toMatch(/Named cause/);
     const btn = screen.getByRole('button', { name: 'Read the note' });
     const note = container.querySelector(`#${CSS.escape(btn.getAttribute('aria-controls'))}`);
@@ -86,7 +82,6 @@ describe('LastChange, a recent move', () => {
     expect(note).toHaveTextContent(eisenkot.move.note.why);
     expect(row(ow)).toBe('Our read: High to Elevated, 82 → 70 on Dec 5 · move not explained');
     expect(row(withMove(eisenkot, { note: { ...eisenkot.move.note, otherWay: true, event: null } }))).toBe('Our read: 62 → 68 on Dec 5 · move not explained');
-    // A stamp without the key (an older file) reads as false: the cause state.
     const old = withMove(eisenkot, { note: without(eisenkot.move.note, 'otherWay') });
     expect(lastChangeText(old).move.cause).toBe('why');
     expect(row(old)).toBe('Our read: 62 → 68 on Dec 5');
@@ -187,7 +182,6 @@ describe('LastChange, no recent move: the newest step', () => {
 describe('LastChange, the row variant (SPEC §3c)', () => {
   it('a read that is behind comes first: "Our read: <date> · N steps since" (Strait of Hormuz confrontation)', () => {
     expect(row(straitConf)).toBe('Our read: Nov 21 · 3 steps since');
-    // Behind wins over a recent move too.
     expect(row({ ...houthi, read: { ...houthi.read, behind: true, stepsSince: 10 } })).toBe('Our read: Dec 6 · 10 steps since');
   });
 

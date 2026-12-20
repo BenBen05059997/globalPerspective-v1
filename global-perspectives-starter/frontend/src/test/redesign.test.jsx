@@ -1,7 +1,3 @@
-// Deep render tests for the v2 redesigned pages (WeeklyPage, CountryListPage)
-// Mocks data hooks to return real fixtures fetched from production backend.
-// Refresh fixtures with: tests/fetch-fixtures.sh
-
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -11,11 +7,6 @@ import threadAnalysesFixture from '@fixtures/thread_analyses.json';
 import countryIntelFixture from '@fixtures/country_intelligence.json';
 import StatusStrip from '@/shared/ui/StatusStrip';
 
-// ── Mock all data hooks ────────────────────────────────────────────
-// Remap the fixture's (frozen April) date keys onto the most recent N days so
-// the newest fixture day is "today". The WeeklyPage river now buckets stories by
-// recency (This week / Earlier this month / Older) and only the fresh band shows
-// full StoryCards — prod always has threads updated today, so the test must too.
 const rawDayMap = archiveFixture.data;
 const rawDates = Object.keys(rawDayMap).sort((a, b) => a.localeCompare(b));
 const dayMap = {};
@@ -24,7 +15,6 @@ const dayMap = {};
   rawDates.forEach((d, i) => {
     const shifted = new Date(today);
     shifted.setDate(today.getDate() - (rawDates.length - 1 - i));
-    // updatedAt moves with the day key (the page reads real day timestamps for story age).
     const stamp = new Date(shifted); stamp.setHours(shifted.getHours() - 1);
     dayMap[shifted.toISOString().slice(0, 10)] = { ...rawDayMap[d], updatedAt: stamp.toISOString() };
   });
@@ -40,17 +30,14 @@ vi.mock('@/features/threads/hooks/useThreadAnalyses', () => ({
 }));
 
 vi.mock('@/features/countries/hooks/useCountryIntelligence', () => ({
-  // briefings stamped now: the list hides briefings past the card's 30-day age limit
   useCountryIntelligence: () => ({ intelligence: Object.fromEntries(Object.entries(countryIntelFixture.data).map(([k, v]) => [k, { ...v, generatedAt: new Date().toISOString() }])), loading: false, error: null }),
 }));
 
-// Auth context — bypass with a minimal stub
 vi.mock('@/shared/contexts/AuthContext', () => ({
   AuthProvider: ({ children }) => children,
   useAuth: () => ({ user: null, loading: false }),
 }));
 
-// Heavy/optional components stubbed to keep tests fast & deterministic
 vi.mock('@/shared/ui/boot/BootLoader.jsx', () => ({
   default: () => <div data-testid="loader" />,
 }));
@@ -61,12 +48,9 @@ vi.mock('@/features/threads/components/WeeklyMap', () => ({
   default: () => <div data-testid="weekly-map" />,
 }));
 
-// Router wrapper
 function renderWithRouter(ui) {
   return render(<MemoryRouter>{ui}</MemoryRouter>);
 }
-
-// ── Tests ──────────────────────────────────────────────────────────
 
 describe('Redesign v2 — WeeklyPage', () => {
   let WeeklyPage;
@@ -183,15 +167,12 @@ describe('Redesign v2 — CountryListPage', () => {
     const right = document.querySelector('.es-right');
     expect(within(right).getByText(/Highest Risk/i)).toBeInTheDocument();
     expect(within(right).getByText(/Most Covered/i)).toBeInTheDocument();
-    // At least 1 row in each leaderboard
     const rows = right.querySelectorAll('.clp-lb-row');
     expect(rows.length).toBeGreaterThan(0);
   });
 
   it('renders at least one country entry (card or condensed row) with a real name', () => {
     renderWithRouter(<CountryListPage />);
-    // The briefings grid is risk-banded: high-risk = full cards, calmer tiers =
-    // condensed rows. Either form is a valid country entry.
     const entries = document.querySelectorAll('.clp-card, .clp-row');
     expect(entries.length).toBeGreaterThan(0);
     const realCountries = Object.keys(countryIntelFixture.data);
@@ -203,7 +184,6 @@ describe('Redesign v2 — CountryListPage', () => {
     renderWithRouter(<CountryListPage />);
     const headlines = document.querySelectorAll('.clp-card-headline, .clp-row .gp-row__sum');
     expect(headlines.length).toBeGreaterThan(0);
-    // At least one headline should be non-empty text
     const hasReal = Array.from(headlines).some(h => h.textContent.trim().length > 10);
     expect(hasReal).toBe(true);
   });

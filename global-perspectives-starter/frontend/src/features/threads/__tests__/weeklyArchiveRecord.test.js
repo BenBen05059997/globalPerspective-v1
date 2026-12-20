@@ -1,6 +1,3 @@
-// What the pages built on the 30-day archive see when it comes from the record's weekly index instead of the action.
-// Fixtures: live captures of 2026-10-31 (days 2026-10-26 to 2026-10-31), see shared/api/__tests__/archiveRange.test.js. The 30-day
-// measurements (all pages) are in decision 0046.
 import { describe, it, expect } from 'vitest';
 import action from '@/shared/api/__tests__/fixtures/archiveRangeAction.json';
 import weekly from '@/shared/api/__tests__/fixtures/weeklyIndex.json';
@@ -23,10 +20,10 @@ describe('what the Stories page and the countries list see (fixture window, now 
   it('the Stories page: one story fewer (two folded into others, one re-seated), the same ages otherwise', () => {
     const a = summarize(action.data), r = summarize(rec);
     expect([a.threads.length, r.threads.length]).toEqual([107, 106]);
-    expect([a.groups, r.groups]).toEqual([{ moving: 28, week: 79, older: 0, archive: 0 }, { moving: 27, week: 79, older: 0, archive: 0 }]); // the merged story was one of the moving ones; two stories are no longer "moving" once their re-dated repeats are dropped (S8: same rule as the story page)
+    expect([a.groups, r.groups]).toEqual([{ moving: 28, week: 79, older: 0, archive: 0 }, { moving: 27, week: 79, older: 0, archive: 0 }]);
     const ids = new Set(a.threads.map((t) => t.threadId)), rids = new Set(r.threads.map((t) => t.threadId));
-    expect(r.threads.filter((t) => !ids.has(t.threadId)).map((t) => t.articleCount)).toEqual([2]); // one story under an id the archive did not have (entries re-seated)
-    expect(a.threads.filter((t) => !rids.has(t.threadId)).length).toBe(2); // and two archive stories folded into stories the record keeps
+    expect(r.threads.filter((t) => !ids.has(t.threadId)).map((t) => t.articleCount)).toEqual([2]);
+    expect(a.threads.filter((t) => !rids.has(t.threadId)).length).toBe(2);
   });
 
   it('the countries list: 15 of 63 countries change count, almost all up, because the record\'s iso3 names countries the archive\'s regions do not (United States 39 to 48)', () => {

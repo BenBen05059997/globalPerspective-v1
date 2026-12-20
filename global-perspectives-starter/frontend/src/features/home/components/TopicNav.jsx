@@ -7,8 +7,6 @@ import { crisisDotVar } from '@/shared/lib/crisisHue';
 import { getTopicId, sortRegions } from '@/features/home/lib/topics.js';
 import '@/features/home/components/TopicNav.css';
 
-// TopicNav — the /today right rail (inside EditorialShell): every topic grouped by region, the one
-// in view marked as the selected row; a click scrolls to it.
 function TopicNav({ topics, categorizedTopics, kindOf = (t) => t.role }) {
   const [activeTopicId, setActiveTopicId] = useState(null);
   const observerRef = useRef(null);

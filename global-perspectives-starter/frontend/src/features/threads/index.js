@@ -1,6 +1,3 @@
-// Public API of the threads feature: only what other features (and app/) import. Route pages are
-// not exported here — app/App.jsx lazy-loads them by path so each page stays its own chunk.
-// Other features import `@/features/threads`, never a file inside it (eslint no-restricted-imports).
 export { useWeeklyArchive } from '@/features/threads/hooks/useWeeklyArchive';
 export { useThreadAnalyses } from '@/features/threads/hooks/useThreadAnalyses';
 export { useWebIndex } from '@/features/threads/hooks/useWebIndex.js';

@@ -1,5 +1,3 @@
-// /weekly states: no sign-in wait (S5), header and strip follow the filters (S10), ?category= handling and the
-// empty state's way back (S13), honest failure states (S16).
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -15,7 +13,6 @@ vi.mock('@/features/threads/hooks/useWeeklyArchive', () => ({ useWeeklyArchive: 
 vi.mock('@/features/threads/hooks/useThreadAnalyses', () => ({ useThreadAnalyses: () => ({ analyses: {}, loading: false, failed: state.analysesFailed }) }));
 vi.mock('@/shared/ui/boot/BootLoader.jsx', () => ({ default: () => <div data-testid="loader" /> }));
 vi.mock('@/features/threads/components/WeeklyMap', () => ({ default: () => <div data-testid="weekly-map" /> }));
-// the page must not need an AuthProvider at all
 vi.mock('@/shared/contexts/AuthContext', () => ({ useAuth: () => { throw new Error('WeeklyPage must not read the sign-in state'); } }));
 
 import WeeklyPage from '@/features/threads/WeeklyPage';
@@ -28,7 +25,6 @@ function archive(over = {}) {
   return { dayMap, sortedDates: Object.keys(dayMap).sort().reverse(), loading: false, error: null, dataUpdatedAt: NOW, refetch: state.refetch, ...over };
 }
 const renderAt = (path = '/weekly') => render(<MemoryRouter initialEntries={[path]}><WeeklyPage /></MemoryRouter>);
-// the list only (the "gaining coverage" rail ignores filters)
 const feedText = () => document.querySelector('.sf-feed')?.textContent || '';
 const headerText = () => screen.getByLabelText('Open stories by tier').textContent;
 

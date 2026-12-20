@@ -7,30 +7,6 @@ import TierChip from '@/shared/ui/TierChip.jsx';
 import { ageDaysFrom, ageShortFrom } from '@/shared/lib/age.js';
 import '@/shared/ui/blocks.css';
 
-// StoryRow — the one list row for a story / situation: crisis-hue bar · tier chip · status glyph ·
-// title · place · last-change age. The WHOLE row is one control: a real <a> (`to` router link or
-// `href`) or a <button> (`onClick`). Age text is dim, and says "older" once the last change is more than 7
-// days back (amber is kept for "moved lately", never for age) — it is read from `changedAt`, a real ISO
-// timestamp, and shown only when there is one.
-//
-// Props
-//   title, place            text
-//   crisis                  'conflict' | 'political' | 'economic' | 'humanitarian' -> bar colour token
-//   hue                     explicit CSS colour for the bar (wins over `crisis`; the map passes its axis hue)
-//   tier, score             TierChip inputs (no tier = "not scored"; the chip is always neutral)
-//   chip                    a node that REPLACES the TierChip (e.g. a category chip on unscored stories)
-//   status | situation      StatusGlyph input (key, or a tracker record)
-//   changedAt, now         ISO timestamp of the last change; `now` is for tests
-//   meta                    extra inline nodes in the meta line (e.g. a GDACS badge)
-//   newest                  one line under the title: the newest step, when the title is the story's name (SPEC §6b)
-//   summary                 one dim line under the title (only drawn when given)
-//   watching                the forecast question the story is watching ("Watching: ...", only when given)
-//   to | href | onClick     the one action (Link / <a> / <button>)
-//   active                  highlights the row (selected)
-//   dim                     de-emphasise (older stories)
-//   id, peek, peekData      StoryPeek on hover/focus: `peek` is the usePeek() result, `peekData` the peekData() record
-//   as                      wrapper element, default 'li'
-//   controlProps            extra attributes for the one control (e.g. `data-story-id`, so a page can return focus to the row)
 export default function StoryRow({
   title, place = null, crisis = null, hue = null, tier = null, score = null, chip = null,
   status = null, situation = null, changedAt = null, now = Date.now(), meta = null, summary = null, watching = null, newest = null,
@@ -88,8 +64,6 @@ export default function StoryRow({
       style: { '--row-hue': barColor },
     },
     control,
-    // Portalled to <body>: the peek is position:fixed, and a feed panel with backdrop-filter becomes
-    // its containing block (the peek landed thousands of px off-screen inside the map's feed).
     peekOpen && typeof document !== 'undefined'
       ? createPortal(<StoryPeek id={`peek-${id}`} data={peekData} style={peek.style} />, document.body)
       : null,

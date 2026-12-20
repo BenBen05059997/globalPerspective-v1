@@ -1,6 +1,3 @@
-// usePreferences: the reader's opt-in email toggles and followed countries. Defaults are all OFF.
-// save() and follow() are optimistic and must revert on failure (never a success state that did not
-// persist). Signed out, anonymous, or with no endpoint configured: no request is made.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 
@@ -36,16 +33,12 @@ beforeEach(() => {
 });
 afterEach(() => { delete window.USER_PREFS_ENDPOINT; });
 
-// A request that fails only after React has rendered the optimistic state, as a real network error
-// does. (An already-rejected promise would reach the hook's catch before the render that captures
-// the previous prefs, which is a timing the browser never produces.)
 function deferred() {
   let resolve; let reject;
   const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
   return { promise, resolve, reject };
 }
 
-// Start `call()` inside act (so the optimistic render happens), then fail the request.
 async function failAfterRender(mock, call, err) {
   const d = deferred();
   mock.mockReturnValue(d.promise);
@@ -132,8 +125,8 @@ describe('usePreferences — save (optimistic)', () => {
     const { result } = await loaded();
     let pending;
     act(() => { pending = result.current.save({ breakingOptIn: true }); });
-    expect(result.current.prefs.breakingOptIn).toBe(true); // optimistic, server not answered yet
-    expect(result.current.prefs.digestCadence).toBe('daily'); // the rest is untouched
+    expect(result.current.prefs.breakingOptIn).toBe(true);
+    expect(result.current.prefs.digestCadence).toBe('daily');
     expect(result.current.saving).toBe(true);
     expect(savePrefs).toHaveBeenCalledWith({ breakingOptIn: true });
     let ok;

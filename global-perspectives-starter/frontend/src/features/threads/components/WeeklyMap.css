@@ -1,19 +1,13 @@
-/* ===== WEEKLY MAP (/weekly?view=map and the country page's embedded map) =====
-   Role and scale tokens only (tokens.css). Buttons and chips are the shared Button / Chip; marks
-   take the crisis hue of the story's topic (type only), the selected state is the accent outline. */
-
 .wmap-page { display: flex; flex-direction: column; height: calc(100vh - 160px); overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--r-lg); }
 
 .wmap-loading-full { flex: 1; display: flex; align-items: center; justify-content: center; }
 
-/* ===== MAP CONTAINER ===== */
 .wmap-container { flex: 1; display: flex; overflow: hidden; }
 .wmap-map-area { position: relative; flex: 1; min-width: 0; min-height: 0; }
 .wmap-loading { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
 .wmap-gmap { width: 100%; height: 100%; }
 .wmap-svg { position: relative; width: 100%; height: 100%; background: var(--bg); }
 
-/* Google InfoWindow on the dark frame (its own white card otherwise) */
 .wmap-map-area .gm-style .gm-style-iw-c,
 .wmap-map-area .gm-style .gm-style-iw-d { background: var(--panel-2); color: var(--text-body); }
 .wmap-map-area .gm-style .gm-style-iw-tc::after { background: var(--panel-2); }
@@ -25,7 +19,6 @@
 .wmap-info-topic--link .wmap-info-title { color: var(--accent); }
 .wmap-info-meta { margin-top: 2px; font-size: var(--text-2xs); color: var(--text-dim); }
 
-/* ===== THREAD PANEL (sidebar) ===== */
 .wmap-thread-panel {
   flex-shrink: 0;
   display: flex;
@@ -74,7 +67,6 @@
 .wmap-thread-empty { padding: var(--space-6) var(--space-4); font-size: var(--text-ui); text-align: center; color: var(--text-muted); }
 
 .wmap-category-group { border-bottom: 1px solid var(--hairline); }
-/* the crisis hue of the group's topic is the left stripe (type only) */
 .wmap-category-group-header {
   display: flex;
   align-items: center;
@@ -130,7 +122,6 @@
   color: var(--text-muted);
 }
 
-/* ===== THREAD DETAIL VIEW ===== */
 .wmap-thread-detail { flex: 1; overflow-y: auto; padding: 0 0 var(--space-6); }
 .wmap-thread-detail .thread-intelligence,
 .wmap-thread-detail .compact-timeline,
@@ -154,7 +145,6 @@
 .wmap-detail-meta { padding: 0 var(--space-5) var(--space-3); font-size: var(--text-sm); color: var(--text-muted); }
 .wmap-detail-meta .wmap-detail-cat { margin-right: var(--space-2); }
 .wmap-detail-links { display: flex; flex-wrap: wrap; gap: var(--space-3); padding: 0 var(--space-5) var(--space-2); font-size: var(--text-sm); }
-/* Play Evolution: the panel's one primary Button; while playing it is the selected (accent outline) quiet Button */
 .wmap-detail-play { width: calc(100% - 2 * var(--space-5)); margin: 0 var(--space-5) var(--space-4); }
 .wmap-detail-day { margin-bottom: var(--space-4); padding: 0; }
 .wmap-detail-date {
@@ -167,11 +157,9 @@
   text-transform: uppercase;
   color: var(--text-muted);
 }
-/* entry cards inside a day read as rows, not cards */
 .wmap-detail-day .story-entry-card { padding: var(--space-2) 0 var(--space-3); border: none; border-bottom: 1px solid var(--hairline); border-radius: 0; background: none; }
 .wmap-detail-day .story-entry-card:last-child { border-bottom: none; }
 
-/* ===== MAP LEGEND ===== */
 .wmap-legend { position: absolute; bottom: var(--space-4); left: var(--space-4); z-index: 15; }
 .wmap-legend-toggle { background: var(--panel-2); box-shadow: var(--shadow-md); }
 .wmap-legend-body {
@@ -191,7 +179,6 @@
 .wmap-legend-num { fill: var(--text-head); font-size: var(--text-2xs); font-weight: var(--weight-bold); }
 .wmap-legend-line { stroke: var(--text-dim); stroke-width: 2; stroke-opacity: 0.5; }
 
-/* ===== MOBILE ===== */
 .wmap-backdrop { display: none; }
 @media (max-width: 600px) {
   .wmap-backdrop { position: absolute; inset: 0; z-index: 20; display: block; background: var(--strip); }
@@ -200,7 +187,6 @@
   .wmap-legend { bottom: var(--space-2); left: var(--space-2); }
 }
 
-/* ===== COUNTRY REPLAY ===== */
 .wmap-country-replay { padding: var(--space-2) var(--space-4) var(--space-3); border-bottom: 1px solid var(--hairline); background: var(--panel-2); }
 .wmap-country-replay-start { width: 100%; }
 .wmap-country-replay-header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-1); }

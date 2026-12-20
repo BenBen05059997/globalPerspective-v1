@@ -1,18 +1,5 @@
 import '@/shared/ui/primitives.css';
 
-// Tabs — the one tab / segmented switch. Three looks, one behaviour (roving tabindex; ArrowLeft /
-// ArrowRight wrap, Home / End jump; a click or key selects):
-//   variant 'line'      section tabs: a row of tabs with an accent underline on the selected one
-//           'phone'     the phone pattern's one switch per page: equal-width 44px mono tabs
-//           'segmented' a compact switch between views of the same data (accent outline = selected);
-//                       a radiogroup, because it switches a view in place rather than showing a panel
-// 'line' and 'phone' are a real tablist: the caller renders the panel with `tabPanelProps(idBase, key)`
-// and mounts only what the active tab needs.
-//   tabs     [{ key, label, count? }]   `count` prints a dim number after the label
-//   active   the selected key
-//   onChange (key) => void
-//   label    accessible name of the group
-//   idBase   unique id prefix (one per switch on a page)
 export function tabIds(idBase, key) {
   return { tab: `${idBase}-tab-${key}`, panel: `${idBase}-panel-${key}` };
 }

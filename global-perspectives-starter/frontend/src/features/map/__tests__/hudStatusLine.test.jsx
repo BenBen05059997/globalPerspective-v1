@@ -1,6 +1,3 @@
-// HudStatusLine: one consistent honesty line, site-wide and on the map — "New stories and analysis
-// paused since <date> · disaster alerts live". The GDACS clause is computed (live / last checked /
-// nothing when unknown); the line never renders when not paused.
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import HudStatusLine, { statusLineText } from '@/features/map/components/HudStatusLine.jsx';

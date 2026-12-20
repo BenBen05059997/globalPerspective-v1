@@ -1,11 +1,3 @@
-// settlingLog — one square per real week, from `questions.weeks[]` (the server builds them from
-// the weekly draw / verdict / review records). Colours mean:
-//   grey   nothing was due that week (a fact, not a miss)
-//   open   the week has not ended yet
-//   green  everything that fell due was settled
-//   amber  some of what fell due was settled
-//   red    something fell due, the week is over, and nothing was settled
-// "Due" = a sampled question whose deadline + 3 days falls in the week.
 import { fmtDay } from '@/shared/lib/trFormatDate.js';
 
 export function weekSquare(w, now = new Date()) {
@@ -29,15 +21,12 @@ export function buildWeeklySquares(weeks = [], now = new Date()) {
   return (weeks || []).map((w) => ({ weekId: w.weekId, weekStart: w.weekStart, due: w.due || 0, ...weekSquare(w, now) }));
 }
 
-// Weeks not over yet that already have questions falling due are "ahead" (review still to come), not
-// "nothing due": the server counts due questions in the running and coming weeks too.
 export function settlingSummary(squares = []) {
   const count = (k) => squares.filter((s) => s.kind === k).length;
   const ahead = squares.filter((s) => s.kind === 'open' && s.due > 0).length;
   return { total: squares.length, red: count('red'), green: count('green'), amber: count('amber'), grey: count('grey'), open: count('open'), ahead };
 }
 
-/** The log's one-line summary, shared by the page and the text version. */
 export function settlingSentence(squares, firstWeekStart) {
   const s = settlingSummary(squares);
   return `${s.total} week${s.total === 1 ? '' : 's'} since ${fmtDay(firstWeekStart)}: ${s.green + s.amber} with settled questions, `

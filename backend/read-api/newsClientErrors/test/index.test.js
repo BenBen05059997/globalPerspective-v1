@@ -1,8 +1,4 @@
 'use strict';
-// newsClientErrors: the public, unauthenticated sink for uncaught frontend errors. The size cap, the field clamps and the fingerprint (identical
-// errors collapse into one counter row) are the only abuse protection, so they are what these tests pin. Offline: the AWS SDK is replaced by a
-// fake DynamoDB client that records every command. The Function-URL CORS config owns CORS (see test/client-errors-cors.test.mjs),
-// so no response may carry an Access-Control-* header.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -12,7 +8,6 @@ const INDEX = path.resolve(__dirname, '../src/index.js');
 const ENV = { CLIENT_ERRORS_TABLE: 'ErrT', ERROR_TTL_DAYS: undefined };
 
 let aws; let sent; let respond;
-// Load the handler fresh. Every DynamoDB command is logged in `sent` as { name, input }; `respond` answers it (throw to fail the write).
 function load(env = ENV) {
   if (aws) aws.restore();
   sent = [];
@@ -47,7 +42,6 @@ test('a valid report is stored with one UpdateItem and answered 202 {ok:true}', 
   assert.deepEqual([v[':msg'], v[':stack'], v[':url'], v[':ua'], v[':kind'], v[':one']],
     ['Cannot read properties of undefined', stackOf(10, 5), 'https://globalperspective.net/today', 'UA/1', 'unhandledrejection', 1]);
   assert.equal(new Date(v[':now']).toISOString(), v[':now']);
-  // A repeat is a counter bump, the first sighting keeps its stack/url/ua/firstSeen, the newest message/lastSeen win.
   const expr = input.UpdateExpression;
   assert.match(expr, /ADD #count :one$/);
   for (const field of ['firstSeen', 'sampleStack', 'sampleUrl', 'sampleUa']) assert.match(expr, new RegExp(`${field} = if_not_exists\\(${field}, :`));
@@ -92,7 +86,7 @@ test('any method but POST is refused with 405 and nothing is written (OPTIONS is
   }
   const legacy = await h({ httpMethod: 'GET' });
   assert.equal(legacy.statusCode, 405);
-  assert.equal((await h({})).statusCode, 405); // no method at all
+  assert.equal((await h({})).statusCode, 405);
   assert.deepEqual(sent, []);
 });
 
@@ -124,7 +118,7 @@ test('a body over 16 KB is refused with 413 before it is parsed; exactly 16 KB i
   assert.equal(res.statusCode, 413);
   assert.deepEqual(json(res), { ok: false, error: 'Payload too large' });
   noCors(res);
-  assert.equal((await post(h, 'x'.repeat(17 * 1024))).statusCode, 413); // not even JSON: the size check comes first
+  assert.equal((await post(h, 'x'.repeat(17 * 1024))).statusCode, 413);
   assert.deepEqual(sent, []);
   const exact = wrap(16 * 1024);
   assert.equal(Buffer.byteLength(exact), 16 * 1024);
@@ -134,7 +128,7 @@ test('a body over 16 KB is refused with 413 before it is parsed; exactly 16 KB i
 
 test('the 16 KB cap counts bytes, not characters (multi-byte text cannot slip past it)', async () => {
   const h = load();
-  const body = JSON.stringify({ message: 'm', stack: '漢'.repeat(6000) }); // 6000 characters, 18000 bytes
+  const body = JSON.stringify({ message: 'm', stack: '漢'.repeat(6000) });
   assert.ok(body.length < 16 * 1024 && Buffer.byteLength(body) > 16 * 1024);
   assert.equal((await post(h, body)).statusCode, 413);
   assert.deepEqual(sent, []);
@@ -150,7 +144,7 @@ test('invalid JSON, and a body without a usable message, are 400s and nothing is
     assert.equal(res.statusCode, 400, body);
     assert.deepEqual(json(res), { ok: false, error: 'message is required' });
   }
-  res = await h({ requestContext: { http: { method: 'POST' } } }); // no body at all
+  res = await h({ requestContext: { http: { method: 'POST' } } });
   assert.equal(res.statusCode, 400);
   assert.deepEqual(sent, []);
 });
@@ -164,7 +158,6 @@ test('an event body already parsed to an object is accepted', async () => {
 
 test('each field is clamped to its limit: message 2000, stack 8000, url 1000, userAgent 500, kind 40', async () => {
   const h = load();
-  // 16 KB is the body cap, so the biggest fields are exercised one at a time.
   const stored = async (fields) => { sent.length = 0; const res = await post(h, { message: 'm', ...fields }); assert.equal(res.statusCode, 202); return sent[0].input.ExpressionAttributeValues; };
   let v = await stored({ message: 'a'.repeat(5000) });
   assert.equal(v[':msg'].length, 2000);
@@ -176,7 +169,6 @@ test('each field is clamped to its limit: message 2000, stack 8000, url 1000, us
   assert.equal(v[':ua'].length, 500);
   v = await stored({ kind: 'k'.repeat(300) });
   assert.equal(v[':kind'].length, 40);
-  // at the limit nothing is cut
   v = await stored({ message: 'a'.repeat(2000), url: 'u'.repeat(1000), userAgent: 'g'.repeat(500), kind: 'k'.repeat(40) });
   assert.deepEqual([v[':msg'].length, v[':url'].length, v[':ua'].length, v[':kind'].length], [2000, 1000, 500, 40]);
 });
@@ -196,7 +188,6 @@ test('the same bug from different sessions shares one row: line:col, other numbe
   assert.equal(await keyOf('Cannot read property x of undefined (id 98765)', stackOf(4821, 77)), a, 'numbers and line:col');
   assert.equal(await keyOf('  CANNOT   read property X of undefined (id 1) ', stackOf(1, 1)), a, 'case and whitespace');
   assert.equal(await keyOf('Cannot read property x of undefined (id 1)', stackOf(10, 5)), a, 'same input twice');
-  // Different bugs do not merge
   assert.notEqual(await keyOf('Cannot read property y of undefined (id 123)', stackOf(10, 5)), a, 'different message');
   assert.notEqual(await keyOf('Cannot read property x of undefined (id 123)', 'Error: boom\n    at otherFunction (https://globalperspective.net/assets/index-abc123.js:10:5)'), a, 'different first frame');
 });
@@ -207,7 +198,6 @@ test('the fingerprint uses only the first stack frame, so deeper frames do not s
   const top = '    at a (x.js:1:1)';
   assert.equal(await keyOf(`Error: m\n${top}\n    at b (y.js:2:2)`), await keyOf(`Error: m\n${top}\n    at c (z.js:9:9)\n    at d (w.js:3:3)`));
   assert.equal(await keyOf(undefined), await keyOf('no frames here'), 'a stack with no "at" or "@" line adds nothing');
-  // Firefox/Safari frames ("fn@url:line:col") count as a first frame too.
   assert.notEqual(await keyOf('fnA@https://x/y.js:1:1'), await keyOf('fnB@https://x/y.js:1:1'));
 });
 

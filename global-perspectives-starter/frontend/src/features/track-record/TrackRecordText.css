@@ -1,5 +1,3 @@
-/* TrackRecordText — E1: plain, printable, accessible. Reuses the app's tokens, no map/console
-   chrome. Modelled on features/briefings/components/ReadAsText's plain-article pattern. */
 .tr-text {
   max-width: 68ch;
   margin: 0 auto;
@@ -26,7 +24,6 @@
 }
 
 @media print {
-  /* print on paper: system colours, not the dark site tokens (light text would vanish) */
   .tr-text, .tr-text p, .tr-text ul, .tr-text ol, .tr-text a, .tr-text h1, .tr-text h2, .tr-text h3, .tr-text-kicker { color: CanvasText; }
   .tr-text { max-width: 100%; padding: 0; background: Canvas; }
   .tr-text a::after { content: " (" attr(href) ")"; font-size: 0.85em; color: var(--text-dim); }

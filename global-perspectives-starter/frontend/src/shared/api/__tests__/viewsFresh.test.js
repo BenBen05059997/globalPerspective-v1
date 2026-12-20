@@ -1,4 +1,3 @@
-// viewsFresh: the rule that lets the pages stop asking the DynamoDB-backed actions for the newest days (decision 0050).
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const sink = vi.hoisted(() => ({ reportFetchError: vi.fn() }));
@@ -50,6 +49,6 @@ describe('loadViewsFresh', () => {
     const views = { fetchManifest: vi.fn().mockRejectedValueOnce(new Error('record view 502 for manifest.json')).mockResolvedValue(at(0)) };
     expect((await loadViewsFresh(views, () => NOW)).fresh).toBe(false);
     expect(sink.reportFetchError).toHaveBeenCalledWith('record-manifest', expect.any(Error));
-    expect((await loadViewsFresh(views, () => NOW)).fresh).toBe(true); // the next caller asks again
+    expect((await loadViewsFresh(views, () => NOW)).fresh).toBe(true);
   });
 });

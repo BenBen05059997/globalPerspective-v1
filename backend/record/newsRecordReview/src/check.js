@@ -1,7 +1,5 @@
 'use strict';
 
-// S3 CHECK (no model): the model's answer for one story -> accepted items and rejected items with a reason. Nothing the model
-// says is kept unless it cites facts of the bundle and agrees with what the record already holds (verdicts, operator aliases).
 const {isSpecific, shareIndex, NEAR_DAYS} = require('./select');
 const {daysBetween} = require('./week');
 
@@ -13,12 +11,10 @@ const NEW_STORY = 'new';
 const QNUM = /^Q[1-9]\d*$/;
 
 const str = (v, max) => typeof v === 'string' && v.trim().length > 0 && (max === undefined || v.length <= max);
-// a name that is one of the story's headlines adds nothing (the page shows the headline until a name exists) and pins one step as the name
 const plain = (v) => String(v).toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const words = (v) => v.trim().split(/\s+/).length;
 const strs = (v) => Array.isArray(v) && v.every((x) => typeof x === 'string');
 
-/** Merge rule of the spec (decision 0039 / 0037 5% rule). rowA/rowB = active index rows; entry dates = last entry date of each. */
 function mergeRule({rowA, rowB, lastEntryA, lastEntryB, share, confidence, citesBoth}) {
   const failed = [];
   const actors = (rowA.actorIds || []).filter((v) => (rowB.actorIds || []).includes(v) && isSpecific(share, 'actorIds', v));
@@ -30,7 +26,6 @@ function mergeRule({rowA, rowB, lastEntryA, lastEntryB, share, confidence, cites
   return {ok: failed.length === 0, failed};
 }
 
-/** operator aliases -> Map(actorId -> canonical) */
 function operatorMap(aliases) {
   const m = new Map();
   for (const a of aliases || []) {
@@ -41,10 +36,6 @@ function operatorMap(aliases) {
   return m;
 }
 
-/**
- * answer: the parsed model output. ctx: {row, mine (assemble result), world, assembleOther(threadId) -> assemble result | null}.
- * -> {accepted: [{subtype, payload, cites, confidence, autoMerge}], rejected: [{subtype, reason, detail}]}
- */
 function checkAnswer(answer, ctx) {
   const {row, mine, world} = ctx;
   const accepted = [];
@@ -85,14 +76,12 @@ function checkAnswer(answer, ctx) {
     return undefined;
   };
 
-  // line
   if (answer.line !== undefined && answer.line !== null) {
     const it = answer.line;
     if (typeof it !== 'object' || !str(it.text, LIMITS.line)) reject('line', 'bad_shape', 'text missing or over 200 chars');
     else take('line', '', it, ({cites}) => (ownCites('line', cites) ? {payload: {text: it.text.trim()}} : null));
   }
 
-  // name (decision 0065): at most 8 words and 80 characters, cites this story, and is not a copy of a headline the model was shown
   if (answer.name !== undefined && answer.name !== null) {
     const it = answer.name;
     if (typeof it !== 'object' || !str(it.text, LIMITS.name) || words(it.text) > LIMITS.nameWords) reject('name', 'bad_shape', 'text missing, over 80 chars or over 8 words');
@@ -103,7 +92,6 @@ function checkAnswer(answer, ctx) {
     }
   }
 
-  // chapters: the model gives title, summary and cites; the span is the dates of the cited facts (so it is the chapter key too)
   each('chapters', 'chapter', (it) => {
     if (!str(it.title, 120) || !str(it.summary, LIMITS.chapter) || !Array.isArray(it.cites) || !strs(it.cites)) return reject('chapter', 'bad_shape', it.title);
     if (!it.cites.length) return reject('chapter', 'no_citation');
@@ -115,7 +103,6 @@ function checkAnswer(answer, ctx) {
     return take('chapter', from, it, () => ({payload: {title: it.title.trim(), from, to, summary: it.summary.trim()}}));
   });
 
-  // links and merge proposals share the two-story citation rule
   const twoStory = (subtype, it, cites) => {
     const other = otherOf(it.otherThreadId);
     if (!other) { reject(subtype, 'unknown_story', it.otherThreadId); return null; }
@@ -129,7 +116,6 @@ function checkAnswer(answer, ctx) {
   each('links', 'link', (it) => {
     if (!validOther(it) || !str(it.mechanism, LIMITS.mechanism) || !DIRECTIONS.includes(it.direction)) return reject('link', 'bad_shape', it.otherThreadId);
     return take('link', it.otherThreadId, it, ({cites, confidence}) => {
-      // a link the model itself rates low is a guess (canary 2026-10-31: "both are Trump's foreign policy"); the views would show it as a connection
       if (confidence === 'low') { reject('link', 'low_confidence', it.otherThreadId); return null; }
       return twoStory('link', it, cites) ? {payload: {otherThreadId: it.otherThreadId, mechanism: it.mechanism.trim(), direction: it.direction}} : null;
     });
@@ -151,8 +137,6 @@ function checkAnswer(answer, ctx) {
     });
   });
 
-  // assignment proposals (0040 rule 3, answer 6): written as readings, never applied. The entry is one of this story's shown entries, or
-  // a neighbour's entry the model cites; every cite is an eventId the model was shown (this story's, or a neighbour's entry).
   each('assignments', 'assignment', (it) => {
     if (!str(it.entryId) || !str(it.threadId) || !str(it.why, 300)) return reject('assignment', 'bad_shape', it.entryId);
     return take('assignment', it.entryId, it, ({cites}) => {
@@ -166,7 +150,6 @@ function checkAnswer(answer, ctx) {
     });
   });
 
-  // aliases
   each('aliases', 'alias', (it) => {
     if (!Array.isArray(it.variants) || !it.variants.length || !it.variants.every((v) => str(v) && v.startsWith('name:')) || !str(it.canonical) || !it.canonical.startsWith('name:') || it.variants.includes(it.canonical)) {
       return reject('alias', 'bad_shape', it.canonical);

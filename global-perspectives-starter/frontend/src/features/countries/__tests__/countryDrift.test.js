@@ -15,7 +15,7 @@ describe('computeCountryDrift', () => {
       snap('2026-06-01', 'high', 82, 'escalating', 'Iran faces naval blockade and stalled talks'),
       snap('2026-06-02', 'high', 82, 'escalating', 'Iran escalates Hormuz control amid fragile ceasefire'),
     ]);
-    expect(d).toBeNull(); // gate is on the conclusion, not the headline
+    expect(d).toBeNull();
   });
 
   it('detects a risk-level flip and reports from → to', () => {
@@ -52,35 +52,33 @@ describe('computeCountryDrift', () => {
 
   it('walks back past cosmetic days to the last MATERIALLY-different read', () => {
     const d = computeCountryDrift([
-      snap('2026-06-01', 'elevated', 60, 'calm', 'A'),        // the real prior conclusion
-      snap('2026-06-02', 'high', 85, 'tense', 'B'),           // moved here
-      snap('2026-06-03', 'high', 85, 'tense', 'B reworded'),  // cosmetic
-      snap('2026-06-04', 'high', 84, 'tense', 'B again'),     // cosmetic (Δ1)
+      snap('2026-06-01', 'elevated', 60, 'calm', 'A'),
+      snap('2026-06-02', 'high', 85, 'tense', 'B'),
+      snap('2026-06-03', 'high', 85, 'tense', 'B reworded'),
+      snap('2026-06-04', 'high', 84, 'tense', 'B again'),
     ]);
     expect(d).not.toBeNull();
-    expect(d.since).toBe('2026-06-01'); // not 06-03/06-04
+    expect(d.since).toBe('2026-06-01');
     expect(d.dims.find((x) => x.k === 'Risk level')).toMatchObject({ from: 'elevated', to: 'high' });
   });
 
-  // scoring-model-v2: per-axis drift from the dimensions vector.
   const dsnap = (dateKey, riskLevel, riskScore, dimensions) =>
     ({ dateKey, riskLevel, riskScore, trajectory: '', headline: '', dimensions });
 
   it('detects an axis move the blended scalar hides, and names the dimension', () => {
-    // conflict stays 80 (the max → scalar flat at 80), but economic surges 30→72.
     const d = computeCountryDrift([
       dsnap('2026-06-01', 'high', 80, { conflict: 80, economic: 30 }),
       dsnap('2026-06-02', 'high', 80, { conflict: 80, economic: 72 }),
     ]);
-    expect(d).not.toBeNull();                                    // pre-v2 (scalar-only) this was null
-    expect(d.dims.some((x) => x.k === 'Risk score')).toBe(false); // scalar didn't move ≥8
+    expect(d).not.toBeNull();
+    expect(d.dims.some((x) => x.k === 'Risk score')).toBe(false);
     expect(d.dims.find((x) => x.k === 'Economic')).toMatchObject({ from: 30, to: 72, delta: 42, axis: true });
   });
 
   it('is sparsity-safe: no axis move when either side lacks that axis', () => {
     const d = computeCountryDrift([
-      dsnap('2026-06-01', 'high', 80, { conflict: 80 }),                 // no economic signal
-      dsnap('2026-06-02', 'high', 80, { conflict: 80, economic: 72 }),   // null→72 is not comparable
+      dsnap('2026-06-01', 'high', 80, { conflict: 80 }),
+      dsnap('2026-06-02', 'high', 80, { conflict: 80, economic: 72 }),
     ]);
     expect(d).toBeNull();
   });
@@ -99,6 +97,6 @@ describe('computeCountryDrift', () => {
       dsnap('2026-06-02', 'high', 80, { conflict: { score: 80 }, economic: { score: 72 }, political: { score: 55 } }),
     ]);
     expect(d).not.toBeNull();
-    expect(d.axisMoves.map((m) => m.axis)).toEqual(['economic', 'political']); // +42 before +15; conflict flat
+    expect(d.axisMoves.map((m) => m.axis)).toEqual(['economic', 'political']);
   });
 });

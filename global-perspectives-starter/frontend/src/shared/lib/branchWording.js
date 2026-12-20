@@ -1,7 +1,3 @@
-// branchWording: the one place that words a forecast branch's status (decisions 0037 §6, 0038 "Wording").
-// A "no" is a claim about our own coverage, never about the world: "not reported by <due>".
-// Dates are read from the ISO string, never through the local timezone.
-
 export const VOID_REASON_WORDS = {
   ambiguous_criterion: 'the question was ambiguous',
   source_unavailable: 'the source was unavailable',
@@ -14,7 +10,6 @@ export const VOID_REASON_WORDS = {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** '2026-10-20' or '2026-10-20T09:00:00Z' -> '20 Oct'; anything else -> ''. */
 export function dayMonth(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(typeof iso === 'string' ? iso : '');
   const month = m ? MONTHS[Number(m[2]) - 1] : null;
@@ -23,10 +18,6 @@ export function dayMonth(iso) {
 
 const join = (head, day, sep = ' ') => (day ? `${head}${sep}${day}` : head);
 
-/**
- * Status of one branch of the story view: { kind, text, quote }.
- * kind: open | happened | not_reported | void | legacy. quote is only set for a "yes" that carries one.
- */
 export function branchStatus(branch) {
   const v = branch?.verdict;
   if (!v) {

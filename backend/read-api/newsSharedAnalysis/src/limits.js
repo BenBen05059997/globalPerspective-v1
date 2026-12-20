@@ -1,8 +1,6 @@
-// Size / count / shape limits for a share request, and the cleaning of everything a reader supplies.
-// Nothing here trusts the client: every string is clipped, every URL goes through safeHttpUrl, every count is capped.
 import { safeHttpUrl } from './urls.js';
 
-export const MAX_PROSE_BYTES = 32 * 1024;   // total prose across all sections, in BYTES
+export const MAX_PROSE_BYTES = 32 * 1024;
 export const MAX_BODY_BYTES = 200 * 1024;
 export const MAX_SECTIONS = 4;
 export const MAX_STORIES = 8;
@@ -17,7 +15,6 @@ const UNSAFE = /<\s*script|javascript\s*:|data\s*:\s*text\/html/i;
 export const proseBytes = (sections) => sections.reduce((n, s) => n + Buffer.byteLength(s.prose, 'utf8'), 0);
 export const utcDayStart = (nowMs) => new Date(Math.floor(nowMs / 86400000) * 86400000).toISOString();
 
-/** @returns {{ok:true, value:object}|{ok:false, status:number, code:string, message:string}} */
 export function checkPayload(body) {
   const bad = (code, message, status = 400) => ({ ok: false, status, code, message });
   if (!body || typeof body !== 'object') return bad('bad_request', 'The request body must be a JSON object.');
@@ -49,7 +46,7 @@ export function checkPayload(body) {
     const webSources = (Array.isArray(sec.webSources) ? sec.webSources : []).slice(0, MAX_WEB_SOURCES).map((w, i) => ({
       n: Number.isFinite(w && w.n) ? w.n : i + 1,
       title: clip(w && w.title, 200) || null,
-      url: safeHttpUrl(w && w.url), // reader-supplied: http(s) only, else no link (the entry keeps its place so [Wn] numbering holds)
+      url: safeHttpUrl(w && w.url),
     }));
     cleanSections.push({
       lensId, mode, prose,

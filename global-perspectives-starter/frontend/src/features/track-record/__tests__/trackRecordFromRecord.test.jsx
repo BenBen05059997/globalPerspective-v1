@@ -1,5 +1,3 @@
-// The track record page reads the record view only (decisions 0044, 0052). Fixture: trackRecordView.json is the view built from a
-// read-only copy of the live record on 2026-10-31 (newsStoryRecord trackRecord.js).
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, render, screen, fireEvent } from '@testing-library/react';
 

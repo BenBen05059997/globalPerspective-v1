@@ -31,7 +31,6 @@ function ProfilePanel({ user, memberSince, handleSignOut }) {
 
   return (
     <div className="acct-col">
-      {/* Avatar + identity */}
       <Card className="acct-card acct-identity">
         <div className="acct-avatar" aria-hidden="true">{getInitials(user.email)}</div>
         <div className="acct-identity__text">
@@ -40,7 +39,6 @@ function ProfilePanel({ user, memberSince, handleSignOut }) {
         </div>
       </Card>
 
-      {/* Account actions */}
       <Card className="acct-card">
         <SectionHeader label="Account" />
         <div className="acct-stack">
@@ -71,7 +69,6 @@ function ProfilePanel({ user, memberSince, handleSignOut }) {
   );
 }
 
-// Membership at a glance — current plan, with a link into the /membership page.
 function MembershipPanel() {
   const { membership, isMember, available, loading } = useMembership();
 
@@ -92,7 +89,6 @@ function MembershipPanel() {
 
   return (
     <div className="acct-col">
-      {/* Plan */}
       <Card className="acct-card">
         <SectionHeader label="Plan" />
         {loading ? (
@@ -151,12 +147,6 @@ function ToggleRow({ label, desc, checked, disabled, onChange }) {
   );
 }
 
-// Real per-channel state, computed rather than typed (CLAUDE.md: never invent dates). The
-// breaking-news and country change-alert crons are DISABLED site-wide today (project state,
-// verified 2026-09-27) — that's an operational fact, not a per-user preference, so both channels
-// show "paused — not sending" and their toggles are disabled regardless of the stored opt-in,
-// rather than implying a subscribe click would do anything. Flip these back to opt-in-driven
-// once either cron is turned back on.
 const BREAKING_CRON_LIVE = false;
 const DRIFT_CRON_LIVE = false;
 
@@ -169,12 +159,8 @@ function fmtShortDate(iso) {
 
 function NotificationsPanel() {
   const { prefs, loading, saving, error, save, follow, endpointMissing } = usePreferences();
-  const [notice, setNotice] = useState(null); // transient subscribe/unsubscribe confirmation
+  const [notice, setNotice] = useState(null);
 
-  // F1.4 (review R2): the weekly-brief note ("no edition since <date> while analysis is paused")
-  // is computed from the two real sources — the latest published edition (useWeeklyBrief) and
-  // whether analysis is currently paused (useDailyBrief + pausedSince, the same helper the map
-  // console and site-wide status line use).
   const { brief: weeklyBrief } = useWeeklyBrief();
   const { brief: latestDailyBrief, loading: dailyLoading, error: dailyError } = useDailyBrief();
   const analysisPaused = pausedSince({
@@ -184,7 +170,6 @@ function NotificationsPanel() {
   });
   const lastWeeklyEditionLabel = weeklyBrief?.weekOf ? fmtShortDate(weeklyBrief.weekOf + 'T00:00:00Z') : null;
 
-  // Save a change, then show a confirmation only if it actually persisted.
   async function change(patch, msg) {
     setNotice(null);
     const ok = await save(patch);
@@ -264,7 +249,6 @@ function NotificationsPanel() {
         )}
       </Card>
 
-      {/* Country change-alerts — the member "follow a country's read" list (drift alerts, P5). */}
       {!endpointMissing && !loading && (
         <Card className="acct-card">
           <SectionHeader label="Country change-alerts — paused, not sending" />
@@ -307,8 +291,6 @@ function NotificationsPanel() {
   );
 }
 
-// K1 (design approved 2026-09-26): four left-rail sections replacing the old 5-tab strip.
-// Order and copy (label + one-line subtitle) follow that design.
 const SECTIONS = [
   { id: 'desk',    label: 'Desk',              subtitle: 'what changed · following · saved', kicker: 'DESK',
     title: 'Your desk', sub: 'What changed since your last visit, what you follow, and what you saved.' },
@@ -320,16 +302,11 @@ const SECTIONS = [
     title: 'Profile', sub: 'The rare things.' },
 ];
 
-// URL compatibility (A3): the old 5-tab `?tab=` values keep working — they just resolve to the
-// new section ids. Existing in-app links (Layout.jsx "Manage membership" → ?tab=membership,
-// SubscribeCard "Manage" → ?tab=notifications) still land on the right section. Any unknown or
-// absent value falls back to `desk`, never a blank page.
 const TAB_TO_SECTION = {
   saved: 'desk',
   notifications: 'alerts',
   membership: 'plan',
   profile: 'profile',
-  // new values also accepted as-is
   desk: 'desk',
   alerts: 'alerts',
   plan: 'plan',
@@ -339,9 +316,6 @@ function resolveSection(tabParam) {
   return TAB_TO_SECTION[tabParam] || 'desk';
 }
 
-// Signed-out console screen (A6 will replace this with the full calm sign-in board; for now A3
-// gives /account a non-blank, honest state instead of redirecting immediately). Lists only
-// things that are true today — no membership-only claims, no invented features.
 function SignedOutDesk() {
   return (
     <div className="acct-shell acct-shell--signedout">
@@ -382,9 +356,6 @@ export default function Account() {
     return <BootLoader variant="inline" label="Loading account" text="Loading account" />;
   }
 
-  // Public data (saved/follow) never gates on sign-in elsewhere in the app; the account
-  // desk itself is inherently sign-in-scoped (it's "your" saved list / plan / profile), so an
-  // honest signed-out screen replaces the old silent redirect to /signin.
   if (!user || user.isAnonymous) {
     return <SignedOutDesk />;
   }

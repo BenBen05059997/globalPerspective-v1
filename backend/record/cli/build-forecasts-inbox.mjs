@@ -1,17 +1,3 @@
-// Build the forecasts inbox (decision 0052) from the PredictionLog `PRED#` rows of the last N days, into LOCAL files, and prove that the forecast_drawn facts
-// built from the inbox are byte-identical to the facts built from the log. Nothing is written to AWS: DynamoDB is read (one Scan of the window's PRED# rows, the
-// same read the nightly run makes, and GetItem on the archive rows for the day's entries), the inbox is written under --out in the bucket's layout
-// (<out>/record/inbox/forecasts/DAY.jsonl), and the proof reads it back through the same code newsStoryRecord uses (FORECASTS_SOURCE=inbox).
-//
-//   node build-forecasts-inbox.mjs [--days 30] [--to YYYY-MM-DD] [--out DIR]
-//   default: the 30 days up to today (UTC), out = ./forecasts-inbox-out. SDK: see sdk.mjs (RECORD_SDK_DIR).
-//
-// A row the reconcile moved (it has `drawnThreadId`) becomes two lines, as the agent writes them: the drawn line with the thread the forecaster assigned, then a thread
-// line with the final one, so the replay (last wins) is exercised. Every other row is one drawn line. The files, uploaded once to s3://<bucket>/record/shadow/inbox/forecasts/,
-// then record/inbox/forecasts/, are the 30-day start, so `inbox` mode has a full window before the agent has written 30 days of its own.
-//
-// The proof compares, for the window: the snapshots (whole JSON, provenance included), the `forecast_drawn` facts forecastFactsFor builds from them for every day of the
-// window (that day's archive entries as context, as the nightly run has them), and the facts of the real nightly path for the last day (store.load in both modes).
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
@@ -29,7 +15,6 @@ const { readForecastDays, snapshotsOfDays, compareSnapshots } = require('../news
 const PREFIX = 'record/';
 const PREDICTIONS = 'GlobalPerspectivePredictionLog';
 
-/** Pure: PRED# rows -> Map(day -> lines), in the order the agent writes them (a day's drawn lines by generatedAt, then its thread lines). */
 export function inboxFromRows(rows) {
   const out = new Map();
   const byDay = new Map();
@@ -50,7 +35,6 @@ export function inboxFromRows(rows) {
   return out;
 }
 
-/** The files of an inbox on disk, as the s3json reader readForecastDays wants it: getLines(key) over <dir>/<key>. */
 export function localLines(dir) {
   return {
     async getLines(key) {
@@ -69,10 +53,6 @@ export function writeInbox(dir, days) {
   }
 }
 
-/**
- * Pure proof: the log's snapshots against the inbox's, and the facts built from each for every day of the window. `entriesByDay` = Map(day -> that day's archive
- * entries) and `threadOfTopic` = the window's topic -> thread map (both as store.load builds them). Returns the numbers and every difference.
- */
 export function prove({ log, fromInbox, days, entriesByDay, threadOfTopic, runId = 'proof' }) {
   const diff = compareSnapshots(log, fromInbox);
   let facts = 0;
@@ -105,24 +85,20 @@ async function main() {
   const client = world.makeDynamoClient({ client: ddb, GetCommand, ScanCommand });
   const nowMs = Date.parse(`${to}T12:00:00Z`);
 
-  // the log path: exactly what the nightly run reads (the raw rows are scanned once more, to build the inbox from)
   const rawRows = await client.scan(PREDICTIONS, { expression: 'begins_with(PK, :p) AND SK BETWEEN :f AND :t', values: { ':p': 'PRED#', ':f': from, ':t': to } });
   const log = world.snapshotsOfRows(rawRows, { from, to });
   const days = inboxFromRows(rawRows);
   writeInbox(out, days);
 
-  // the inbox path: read the files back through newsStoryRecord's own reader
   const shim = localLines(out);
   const read = snapshotsOfDays(await readForecastDays(shim, PREFIX, from, to), { from, to });
 
-  // the archive entries of each day (the context forecastFact takes) and the window's thread of each topic
   const archive = await world.archiveRange(client, from, to, { env: {}, nowMs });
   const entriesByDay = new Map(archive.days.map((d) => [d.date, d.entries]));
   const threadOfTopic = new Map();
   for (const d of archive.days) for (const e of d.entries) if (e.topicId && e.threadId) threadOfTopic.set(e.topicId, e.threadId);
   const proof = prove({ log, fromInbox: read.snapshots, days: world.eachDay(from, to), entriesByDay, threadOfTopic });
 
-  // the real nightly path for the last day: store.load in both modes (the log mode scans PredictionLog itself)
   const viaLog = await makeStore(client, { env: {} }).load(to, { prefix: PREFIX });
   const viaInbox = await makeStore(client, { env: { FORECASTS_SOURCE: 'inbox' }, s3json: shim }).load(to, { prefix: PREFIX });
   const factsOf = (input) => JSON.stringify(forecastFactsFor(input, 'proof'));

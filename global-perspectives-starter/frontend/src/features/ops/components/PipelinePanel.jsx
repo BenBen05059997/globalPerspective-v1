@@ -21,7 +21,7 @@ function Detail({ stage, cell }) {
 }
 
 export default function PipelinePanel({ health }) {
-  const [sel, setSel] = useState(null); // { id, date }
+  const [sel, setSel] = useState(null);
   if (!health) {
     return (
       <Card as="section" aria-label="Pipeline">

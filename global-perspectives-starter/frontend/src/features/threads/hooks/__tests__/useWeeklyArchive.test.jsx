@@ -1,4 +1,3 @@
-// useWeeklyArchive: public data, no sign-in state (S5); a failed load is reported and surfaced, not cached (S16/B5).
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 
@@ -27,7 +26,7 @@ describe('useWeeklyArchive', () => {
     expect(result.current.error).toBeNull();
     expect(result.current.titles).toEqual({ a: 'Record title' });
     const second = renderHook(() => useWeeklyArchive());
-    expect(second.result.current.loading).toBe(false); // from the cache: no second request
+    expect(second.result.current.loading).toBe(false);
     expect(api.loadArchive).toHaveBeenCalledTimes(1);
   });
 

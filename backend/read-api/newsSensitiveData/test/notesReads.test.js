@@ -1,7 +1,4 @@
 'use strict';
-// NOTES_READS (decision 0053): the country and story actions answer from DynamoDB (ddb), from the record's notes (notes) or from
-// DynamoDB while logging differences (compare), with the same response shape and the same member gating. The SDK is stubbed:
-// DynamoDB serves the rows a note below was built from, S3 serves the notes.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
@@ -14,7 +11,6 @@ const producer = { lambda: 't', runId: 'r' };
 const strip = ({ PK, SK, ttl, ...rest }) => rest;
 const intel = { PK: 'COUNTRY#Japan', SK: 'COUNTRY_INTELLIGENCE', ttl: 1, countryName: 'Japan', headline: 'H', bluf: 'B', keyDevelopments: ['k'], riskLevel: 'elevated', trajectory: 'stable', totalArticles: 9, dayCount: 3, riskScore: 60,
   dimensions: { political: 60 }, lead: 'political', generatedAt: '2026-10-26T05:15:44.865Z', model: 'm', latencyMs: 1 };
-// the HISTORY# row of the day the briefing ran is a subset of the briefing (same generatedAt); the other days are history copies
 const hist = (d) => (d === '2026-10-26'
   ? { PK: 'COUNTRY#Japan', SK: `HISTORY#${d}`, countryName: 'Japan', dateKey: d, riskLevel: intel.riskLevel, riskScore: intel.riskScore, dimensions: intel.dimensions, lead: intel.lead, trajectory: intel.trajectory, headline: intel.headline, generatedAt: intel.generatedAt, ttl: 1 }
   : { PK: 'COUNTRY#Japan', SK: `HISTORY#${d}`, countryName: 'Japan', dateKey: d, riskLevel: 'high', riskScore: 70, dimensions: { political: 70 }, lead: 'political', trajectory: 'stable', headline: `h${d}`, generatedAt: `${d}T05:15:00.000Z`, ttl: 1 });
@@ -84,7 +80,6 @@ function load(mode, { skewNotes } = {}) {
     console.info = (...a) => logs.info.push(a.join(' ')); console.warn = (...a) => logs.warn.push(a.join(' '));
     try { return JSON.parse((await handler({ headers: {}, httpMethod: 'POST', body: JSON.stringify({ action, payload }) })).body); } finally { console.info = info; console.warn = warn; Module._load = original; }
   };
-  // the stub stays in place until the first call has run (the S3 client is built lazily, on the first notes read)
   return { call, logs };
 }
 
@@ -109,7 +104,7 @@ test('notes mode answers every action with the DynamoDB mode response (signed ou
   assert.deepEqual([h.snapshots.length, h.driftNotes.length, h.driftNotesTotal, h.driftNotesGated], [3, 1, 3, true]);
   assert.equal(h.driftNotes[0].asOf, '2026-10-26');
   const f = await load('notes').call('corrections_feed', {});
-  assert.deepEqual([f.total, f.notes.length, f.gated], [4, 4, false]); // 5 shown free; 4 exist
+  assert.deepEqual([f.total, f.notes.length, f.gated], [4, 4, false]);
   const t = await load('notes').call('thread_analysis', { threadIds: ['t1', 'nope'] });
   assert.deepEqual([Object.keys(t.data), t.data.t1.driftNote.asOf], [['t1'], '2026-10-12']);
 });
@@ -121,7 +116,7 @@ test('compare mode answers from DynamoDB and logs "same" or the first difference
   assert.ok(same.logs.info.some((l) => l.includes('[notes-compare] countryHistory') && l.endsWith(': same')), same.logs.info.join('\n'));
   const skew = load('compare', { skewNotes: true });
   const again = await skew.call('country_history', { countryName: 'Japan' });
-  assert.equal(again.driftNotes[0].whyChanged, 'w2026-10-26'); // the DynamoDB answer
+  assert.equal(again.driftNotes[0].whyChanged, 'w2026-10-26');
   assert.ok(skew.logs.warn.some((l) => l.includes('[notes-compare] countryHistory') && l.includes('whyChanged')), skew.logs.warn.join('\n'));
 });
 

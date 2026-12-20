@@ -6,7 +6,7 @@ const NO_LINK = 'No link found. Shared: nothing but the week.';
 let user;
 let boardStore;
 let connectReply;
-let serverVisit; // the lastVisitedAt the fake server stamps on a saved board, as the real one keeps its own
+let serverVisit;
 const calls = [];
 
 vi.mock('@/shared/contexts/AuthContext', () => ({ useAuth: () => ({ user, loading: false }) }));
@@ -18,7 +18,7 @@ vi.mock('@/shared/data/useGeminiTopics', () => ({
 vi.mock('@/shared/api/restProxy', () => ({ fetchThreadAnalyses: vi.fn(() => Promise.resolve({ data: { 'thread-a': { threadTitle: 'Hormuz shipping', riskScore: 62 } } })), boardConfigured: () => true }));
 let themesIndex = { themes: [] };
 let presetsFail = false;
-vi.mock('@/features/board/lib/recordViews.js', async (orig) => ({ ...(await orig()), fetchStoryView: vi.fn(async () => null), fetchLinksView: vi.fn(async () => null), fetchCounts: vi.fn(async () => null), fetchThemesIndex: vi.fn(async () => themesIndex) })); // a rejected promise as themesIndex is a failed read
+vi.mock('@/features/board/lib/recordViews.js', async (orig) => ({ ...(await orig()), fetchStoryView: vi.fn(async () => null), fetchLinksView: vi.fn(async () => null), fetchCounts: vi.fn(async () => null), fetchThemesIndex: vi.fn(async () => themesIndex) }));
 vi.mock('@/shared/api/errorSink', () => ({ reportFetchError: vi.fn() }));
 vi.mock('@/shared/hooks/useIsPhone.js', () => ({ useIsPhone: () => false }));
 vi.mock('@/features/board/lib/boardApi.js', () => ({
@@ -136,7 +136,7 @@ describe('theme boards (board look)', () => {
     expect(document.getElementById('bl-t-a')).not.toHaveTextContent('E12');
     const note = document.getElementById('bl-t-c').querySelector('.bl-note');
     expect(note).toHaveTextContent('Also named in both with Story A: Russia, Ukraine. Not a judged link.');
-    expect(document.querySelectorAll('.bl-arcs path').length).toBeGreaterThanOrEqual(0); // jsdom has no layout; arcs carry no meaning
+    expect(document.querySelectorAll('.bl-arcs path').length).toBeGreaterThanOrEqual(0);
   });
 
   it('a first visit shows this week; the visit is kept per board, so another board and a reload the same day keep their own news', async () => {
@@ -151,12 +151,12 @@ describe('theme boards (board look)', () => {
     };
     await open('theme-1', /^This week: 1 story took a new step$/);
     expect(visits()).toEqual({ 'theme:theme-1': { seen: '2026-11-20', prev: null } });
-    await open('theme-1', /^This week: 1 story took a new step$/); // same day, no earlier visit: still the first-visit state
+    await open('theme-1', /^This week: 1 story took a new step$/);
 
     localStorage.setItem('gp-board-visits', JSON.stringify({ 'theme:theme-1': { seen: '2026-11-05', prev: null }, 'theme:theme-2': { seen: '2026-11-05', prev: null } }));
     await open('theme-1', /^Since your last visit \(Nov 5\): 2 stories took a new step$/);
-    await open('theme-2', /^Since your last visit \(Nov 5\): 2 stories took a new step$/); // board 2 opened first does not wipe board 3
-    renderPage('/board?theme=theme-1'); // a reload the same day keeps the box
+    await open('theme-2', /^Since your last visit \(Nov 5\): 2 stories took a new step$/);
+    renderPage('/board?theme=theme-1');
     expect(await screen.findByText(/^Since your last visit \(Nov 5\): 2 stories took a new step$/)).toBeInTheDocument();
     expect(document.getElementById('bl-t-c')).toHaveTextContent('● New step since your visit');
     expect(document.querySelector('.bl-moved__sum .bl-moved__glyph')).toHaveTextContent('●');
@@ -198,8 +198,6 @@ describe('theme boards (board look)', () => {
 
 describe('record views', () => {
   it('shows pin readings as absent and the unsettled counts of the pinned story', async () => {
-    // Pin the clock (Date only): the page reads counts back at most 31 days from today (useWeekCounts MAX_SINCE_DAYS), so the
-    // fixed 20 Oct visit below only counts as a visit date while today is within that window.
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-10-25T12:00:00Z'));
     const views = await import('@/features/board/lib/recordViews.js');
@@ -240,7 +238,7 @@ describe('signed out', () => {
     renderPage('/board');
     expect(screen.getByText(/With a free account/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Sign in to build your own board' }).getAttribute('href')).toMatch(/^\/signin\?returnTo=/);
-    await screen.findByText(/Stories touching MENA/); // presets are public and may render
+    await screen.findByText(/Stories touching MENA/);
     expect(screen.getByText(/Open preview/)).toBeInTheDocument();
     expect(calls.map(([a]) => a).every((a) => a === 'list_presets')).toBe(true);
   });
@@ -254,7 +252,6 @@ describe('connect and the verdict card', () => {
     const card = await screen.findByText('Medium link');
     expect(card).toBeInTheDocument();
     const both = screen.getByRole('region', { name: 'Who sits in both' });
-    // the actor tag "iran" and the place Iran are one chip, spelled as the place
     expect([...both.querySelectorAll('li, .pn-chip, span')].map((x) => x.textContent).filter((t) => /^iran$/i.test(t))).toEqual(['Iran']);
     expect(both.textContent).toContain('oman');
     expect(screen.getByText(/Shared outlets:/).parentElement.textContent).toMatch(/Reuters.*coverage artefact possible/);
@@ -268,8 +265,8 @@ describe('connect and the verdict card', () => {
     renderPage();
     await selectBoth();
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
-    expect((await screen.findAllByText('No link found')).length).toBe(2); // the verdict card's word, and the same word on the graph
-    expect(screen.getAllByText(NO_LINK)).toHaveLength(2); // the verdict card, and the string on the graph
+    expect((await screen.findAllByText('No link found')).length).toBe(2);
+    expect(screen.getAllByText(NO_LINK)).toHaveLength(2);
     expect(screen.queryByText('Combination failed')).toBeNull();
   });
 
@@ -398,8 +395,6 @@ describe('keeping a string on a pair that holds one of ours', () => {
 
 describe('the visit date', () => {
   it('"new entries since" keeps the date the session started with, printed as day and month, after an edit', async () => {
-    // Pin the clock (Date only): the page counts back at most 31 days from today (useWeekCounts MAX_SINCE_DAYS), so the fixed
-    // 20 Oct visit below only shows as "since 20 Oct" while today is inside that window.
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-10-25T12:00:00Z'));
     const views = await import('@/features/board/lib/recordViews.js');
@@ -408,12 +403,12 @@ describe('the visit date', () => {
     boardStore = { ...baseBoard(), recordAvailable: true, lastVisitedAt: '2026-10-20T08:00:00Z', pins: baseBoard().pins.map((p) => ({ ...p, recordAvailable: true })) };
     renderPage();
     await screen.findByText(/new entries since 20 Oct/);
-    serverVisit = `${today}T09:00:00Z`; // the arrivals read has since moved the stamp on
+    serverVisit = `${today}T09:00:00Z`;
     fireEvent.click(screen.getByRole('button', { name: /Board name/ }));
     fireEvent.change(screen.getByLabelText('Board name'), { target: { value: 'Renamed' } });
     fireEvent.keyDown(screen.getByLabelText('Board name'), { key: 'Enter' });
     await waitFor(() => expect(lastUpdate()?.name).toBe('Renamed'), { timeout: 3000 });
-    await waitFor(() => expect(boardStore.lastVisitedAt).toBe(serverVisit)); // the save echoed the moved-on stamp
+    await waitFor(() => expect(boardStore.lastVisitedAt).toBe(serverVisit));
     expect(screen.getByText(/new entries since 20 Oct/)).toBeInTheDocument();
     views.fetchCounts.mockImplementation(async () => null);
     vi.useRealTimers();

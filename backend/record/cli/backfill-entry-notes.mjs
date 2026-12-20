@@ -1,11 +1,3 @@
-// Backfill entry notes from the NewsCache archive (decision 0042): for every day the record has facts for, each archived
-// entry's stored ai texts (summary, forecast, cause; cut at 1,500 characters by the agent) become archive-copy entry notes
-// (format 'text', model null, payload.from 'archive') through shared notes.js. A note whose subject is not an entry fact is
-// reported and not written; a re-run appends nothing (same noteId). Views prefer an exact note over a copy.
-//
-//   node backfill-entry-notes.mjs [--live] [--dry] [--prefix record/<name>/] [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--bucket B]
-//   default writes under record/shadow/ and reads the facts of record/; --live writes record/; --prefix reads the facts of that prefix and writes
-//   its notes there (a rehearsal of the history copy, 0047). The days are the facts manifest's, so the pre-record days are covered once their facts exist. SDK: see sdk.mjs (RECORD_SDK_DIR).
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -17,7 +9,6 @@ const N = require('../../shared/src/notes.js');
 
 const TOPICS_TABLE = 'NewsCache';
 
-/** Pure: archive rows {date, entries} -> {notes, unmatched, entries}. `knownEventIds` = entry facts. */
 export function planArchiveNotes({ rows, knownEventIds, producer }) {
   const notes = [];
   const unmatched = [];

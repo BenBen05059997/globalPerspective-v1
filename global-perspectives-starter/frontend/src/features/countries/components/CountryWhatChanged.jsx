@@ -1,10 +1,3 @@
-// "What changed" band on CountryPage — the living-analysis wedge.
-// 1a: deterministic risk/trajectory drift from the daily snapshots (no LLM).
-// 1b: when the newsDriftCorrector wrote a GROUNDED note for this move, show the "because
-// <real cited event>: <why>" line (model judgment, grounded in a real event).
-// Correction chain: the full day-by-day history of grounded moves (expandable) — proves the
-// read auto-corrects continuously, not just once.
-// Renders nothing when the read hasn't materially changed (honest-empty).
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { computeCountryDrift } from '@/features/countries/lib/countryDrift';
@@ -15,8 +8,6 @@ import { ROUTE } from '@/shared/lib/links.js';
 import '@/features/countries/components/CountryWhatChanged.css';
 import { safeWhy, safeTriggerEvent } from '@/shared/lib/driftNote.js';
 
-// The corrector sometimes references the event by its prompt number ("event [6] shows…").
-// Strip that artifact for display — the triggerEvent already names the event.
 function cleanWhy(s) {
   return String(s || '').replace(/\bevent\s*\[\d+\]/gi, 'the cited event').replace(/\s*\[\d+\]/g, '').trim();
 }
@@ -27,7 +18,6 @@ function fmtDay(s) {
   return m ? `${MONTHS[+m[2] - 1]} ${+m[3]}` : s;
 }
 
-// Compact from→to label for a history row (level if it changed, else score).
 function deltaLabel(n) {
   if (n.changeLevel && n.changeLevel.from !== n.changeLevel.to) return `${n.changeLevel.from} → ${n.changeLevel.to}`;
   const cs = n.changeScore;
@@ -41,11 +31,9 @@ export default function CountryWhatChanged({ snapshots, driftNotes = [], driftNo
   if (!drift) return null;
 
   const notes = Array.isArray(driftNotes) ? driftNotes : [];
-  // A grounded note applies only if the corrector explained THIS move (same as-of date).
   const note = notes.find((n) => n.asOf === drift.asOf);
   const grounded = note && safeWhy(note);
 
-  // The earlier corrections (everything except the one shown in the band), newest first.
   const chain = notes
     .filter((n) => n.asOf !== drift.asOf && (safeWhy(n) || safeTriggerEvent(n)?.title || n.noSingleDriver))
     .sort((a, b) => String(b.asOf).localeCompare(String(a.asOf)));
@@ -126,8 +114,6 @@ export default function CountryWhatChanged({ snapshots, driftNotes = [], driftNo
         </div>
       )}
 
-      {/* Depth gate: the server capped the history for non-members. Honest count + join CTA
-          (never a fake/blurred teaser — feedback_no_misinformation_fallback). */}
       {driftNotesGated && driftNotesTotal > notes.length && (
         <div className="cwc-locked">
           🔒 {driftNotesTotal - notes.length} earlier correction{driftNotesTotal - notes.length > 1 ? 's' : ''} —{' '}

@@ -1,7 +1,4 @@
 'use strict';
-// The newsCountryIntelligence handler, offline: fake DynamoDB (archive rows, thread analyses, previous briefings, drift notes, facts),
-// a fake world file (global fetch), a scripted model and fake S3. What a reader would notice: which countries get a briefing, the
-// COUNTRY# row the country page and the map read, what the model is told (corrections, facts), and that one failure never stops the rest.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -45,7 +42,6 @@ const world = (situations = []) => worldOk({ situations });
 
 const run = (opts, event, body) => withFetch(opts.fetch || world(), (fetchCalls) => withLambda(INDEX, { env: { ...ENV, ...(opts.env || {}) }, ddb: opts.ddb, s3: opts.s3, llm: opts.llm }, async (ctx) => body({ ...ctx, fetchCalls }, await ctx.mod.handler(event))));
 const row = (ddb, country) => ddb.store.get(`COUNTRY#${country}|COUNTRY_INTELLIGENCE`);
-// pick the scripted reply by the country named in the prompt
 const byCountry = (map) => (o) => { const m = /Country: (.+)\n/.exec(o.user); const r = map[m && m[1]]; if (r === undefined) throw new Error(`no reply for ${m && m[1]}`); return r; };
 
 test('a briefing is stored as COUNTRY#<name> plus a HISTORY# snapshot; regions and one-article places get none', async () => {
@@ -70,12 +66,10 @@ test('a briefing is stored as COUNTRY#<name> plus a HISTORY# snapshot; regions a
   assert.equal(r.dayCount, 2);
   assert.equal(r.model, 'fake-model');
   assert.ok(Math.abs(r.ttl - (Date.now() / 1000 + 90 * 86400)) < 60);
-  // the model reply is trimmed to what the page can show
   assert.equal(r.keyDevelopments.length, 7);
   assert.equal(r.backgroundTimeline.length, 15);
   assert.equal(r.riskSignals.length, 4);
   assert.equal(r.keyActors.length, 8);
-  // risk comes from the worst axis, not from anything the model says about the overall score
   assert.equal(r.riskScore, 61);
   assert.equal(r.riskLevel, 'elevated');
   assert.equal(r.lead, 'economic');
@@ -90,7 +84,7 @@ test('a briefing is stored as COUNTRY#<name> plus a HISTORY# snapshot; regions a
   assert.equal(h.headline, GOOD.headline);
   assert.deepEqual(h.dimensions, r.dimensions);
   assert.equal(h.ttl, r.ttl);
-  assert.equal(ddb.puts.filter((p) => p.table === 'summary').length, 4); // 2 countries x (briefing + history)
+  assert.equal(ddb.puts.filter((p) => p.table === 'summary').length, 4);
 });
 
 test('the model sees the thread analysis, the single articles and the archive window of the country', async () => {
@@ -119,8 +113,6 @@ test('"USA" and "United States" are one record under the canonical name', async 
   assert.equal(row(ddb, 'United States').totalArticles, 2);
 });
 
-// ─── reply handling ──────────────────────────────────────────────────────────────
-
 test('a fenced reply is parsed', async () => {
   const ddb = fakeDdb(archiveRows({ 1: [entry('j-2', ['Japan'])], 2: [entry('j-1', ['Japan'])] }));
   await run({ ddb, s3: fakeS3(), llm: fakeLlm('```json\n' + reply(GOOD) + '\n```') }, {}, (_, out) => assert.match(out.body, /1 generated/));
@@ -141,7 +133,6 @@ test('a malformed reply, or one without bluf or keyDevelopments, fails that coun
 
 test('an answer cut off at the token limit fails that country with its own error and the fixed [llm] cut-off line; the stored briefing stays', async () => {
   const old = { PK: 'COUNTRY#Japan', SK: 'COUNTRY_INTELLIGENCE', countryName: 'Japan', headline: 'The briefing of last week', generatedAt: hoursAgo(200), articleCount: 1 };
-  // half an answer, and a whole one that still ended at the limit: neither is stored
   for (const content of [reply(GOOD).slice(0, 300), reply(GOOD)]) {
     const ddb = fakeDdb([...archiveRows({ 1: [entry('j-2', ['Japan'])], 2: [entry('j-1', ['Japan'])] }), old]);
     const cut = { content, finishReason: 'length', usage: { completion_tokens: 6000 } };
@@ -186,8 +177,6 @@ test('optional fields default: trajectory "stable", lists empty, text fields nul
   assert.deepEqual([r.headline, r.whyItMatters, r.crossThreadInsight, r.trajectoryDetail], [null, null, null, null]);
 });
 
-// ─── the record note ─────────────────────────────────────────────────────────────
-
 test('each stored briefing is also written as a country note under NOTES_PREFIX with its ISO3; a failed write never fails the run', async () => {
   const ddb = fakeDdb(archiveRows({ 1: [entry('j-2', ['Japan'])], 2: [entry('j-1', ['Japan'])] }));
   await run({ ddb, s3: fakeS3(), llm: fakeLlm(reply(GOOD)) }, {}, ({ s3 }) => {
@@ -208,14 +197,12 @@ test('each stored briefing is also written as a country note under NOTES_PREFIX 
   assert.ok(row(ddb2, 'Japan'));
 });
 
-// ─── who is briefed ──────────────────────────────────────────────────────────────
-
 test('a country briefed today, or whose article count is unchanged, is skipped without a model call; an older changed one is not', async () => {
   const existing = (country, over) => ({ PK: `COUNTRY#${country}`, SK: 'COUNTRY_INTELLIGENCE', countryName: country, ...over });
   const ddb = fakeDdb([
     ...ARCHIVE(), THREAD_J,
-    existing('Japan', { generatedAt: new Date().toISOString(), totalArticles: 1 }),   // already today
-    existing('France', { generatedAt: hoursAgo(30), totalArticles: 2 }),               // same count
+    existing('Japan', { generatedAt: new Date().toISOString(), totalArticles: 1 }),
+    existing('France', { generatedAt: hoursAgo(30), totalArticles: 2 }),
   ]);
   await run({ ddb, s3: fakeS3(), llm: fakeLlm(reply(GOOD)) }, {}, ({ llm }, out) => {
     assert.equal(llm.calls.length, 0);
@@ -223,7 +210,7 @@ test('a country briefed today, or whose article count is unchanged, is skipped w
   });
   assert.equal(ddb.puts.length, 0);
 
-  const ddb2 = fakeDdb([...ARCHIVE(), THREAD_J, existing('Japan', { generatedAt: hoursAgo(24 * 8), totalArticles: 1 })]); // a week old, grew
+  const ddb2 = fakeDdb([...ARCHIVE(), THREAD_J, existing('Japan', { generatedAt: hoursAgo(24 * 8), totalArticles: 1 })]);
   await run({ ddb: ddb2, s3: fakeS3(), llm: fakeLlm(reply(GOOD)) }, {}, (_, out) => {
     assert.match(out.body, /2 generated \(.*\), 0 skipped, 0 failed/);
     assert.match(out.body, /weekly-baseline 1/);
@@ -293,8 +280,6 @@ test('missing table config or API key answers 500 and reads nothing', async () =
   }
 });
 
-// ─── mapWithConcurrency, seen through the handler ────────────────────────────────
-
 const FOUR = () => archiveRows({
   1: ['Japan', 'France', 'Germany', 'Italy'].map((c) => entry(`${c}-2`, [c])),
   2: ['Japan', 'France', 'Germany', 'Italy'].map((c) => entry(`${c}-1`, [c])),
@@ -331,8 +316,6 @@ test('a failure in one worker does not stop the others (3 generated, 1 failed)',
   assert.equal(row(ddb, 'France'), undefined);
   assert.ok(row(ddb, 'Italy'));
 });
-
-// ─── buildDriftBlock and loadAndMergeDDBFacts (the model's context) ──────────────
 
 const drift = (asOf, why, extra = {}) => ({ PK: 'COUNTRY#Japan', SK: `DRIFT#${asOf}`, countryName: 'Japan', asOf, whyChanged: why, ...extra });
 
@@ -443,7 +426,6 @@ test('ARCHIVE_READS=inbox reads the window from the entries inbox: no archive ro
 
 test('prompt: lists are "up to" the rule counts, dates come from the data, and risk signals carry no invented dates', async () => {
   const prompts = [];
-  // the prompt text is built in generateCountryIntelligence; read it from the source so no model call is needed
   const src = require('node:fs').readFileSync(require.resolve('../src/index.js'), 'utf8');
   prompts.push(src);
   assert.match(prompts[0], /"keyDevelopments": Array of up to 7 objects \(5-7 when the data above has that many events, fewer when it does not\)/);

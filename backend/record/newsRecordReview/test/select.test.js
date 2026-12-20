@@ -37,7 +37,6 @@ test('skip rule: no new entry or verdict since the last reading skips the story;
   const reading = (threadId, to) => ({schemaVersion: 1, readingId: `r-${threadId}`, week: '2026-W41', threadId, subtype: 'line', payload: {text: 'x'}, cites: ['a1'], covers: {from: '2026-10-05', to}, supersedes: null, run: 'r', model: 'm', promptVersion: 'p', confidence: 'high'});
   f.putLines(`${P}readings/2026-W41.jsonl`, [reading('thread-a', '2026-10-14'), reading('thread-b', '2026-10-14'), reading('thread-c', '2026-10-18')]);
   const {selected, skipped} = selectStories(await load(f), {threadIds: ['thread-a', 'thread-b', 'thread-c']});
-  // a: entry + verdicts on 10-15 are newer than 10-14 -> read; b: entry on 10-14 not newer -> skipped; c: nothing newer than 10-18 -> skipped
   assert.deepEqual(selected.map((r) => r.threadId), ['thread-a']);
   assert.deepEqual(skipped.map((s) => [s.threadId, s.reason]), [['thread-b', 'no_new_fact'], ['thread-c', 'no_new_fact']]);
 });
@@ -106,11 +105,10 @@ test('assemble carries the previous readings, the operator aliases that touch th
   const a = assemble(w, w.rows.find((r) => r.threadId === 'thread-a'));
   assert.deepEqual(a.bundle.previousReadings.map((r) => r.payload.text), ['old']);
   assert.deepEqual(a.bundle.operatorAliases.map((x) => x.canonical), ['name:donald tusk']);
-  assert.deepEqual(a.bundle.neighbours.map((n) => n.threadId), ['thread-b']); // shares name:tusk (2 of 48 stories); thread-c shares nothing
+  assert.deepEqual(a.bundle.neighbours.map((n) => n.threadId), ['thread-b']);
   assert.deepEqual(a.bundle.neighbours[0].entries.map((e) => e.eventId), ['b1e']);
 });
 
-// --- placement: assignments, recovered articles and merges (same rules as the views and the resolver) ---
 const {fact} = require('./fixture');
 const article = (threadId, date, eventId, title, extra = {}) => fact('article', threadId, date, eventId, {title, url: `https://x/${eventId}`, outlet: 'Reuters', snippet: 'hidden', recoveredFrom: 'gap-2026-10', ...extra});
 const assignment = (date, eventId, entryId, threadId, by = 'review') => fact('assignment', null, date, eventId, {entryId, threadId, by, reason: 'r'});
@@ -159,5 +157,5 @@ test('placement: a merged-away story is read as part of its survivor (entries an
 test('placement: a story with no assignments, articles or merges gives byte-identical bundles to before', async () => {
   const w = await load(mkWorld());
   const out = selectStories(w).selected.map((r) => JSON.stringify(assemble(w, r).bundle));
-  assert.equal(require('node:crypto').createHash('sha256').update(out.join('\n')).digest('hex'), '2c747ebcde53f00bdbe0b92a8ee00f58a0950d4843c04dd54cd44e9877c414d0'); // re-pinned 2026-11-19: the bundle gained `name` (review-7, 0065); nothing else changed
+  assert.equal(require('node:crypto').createHash('sha256').update(out.join('\n')).digest('hex'), '2c747ebcde53f00bdbe0b92a8ee00f58a0950d4843c04dd54cd44e9877c414d0');
 });

@@ -1,5 +1,4 @@
 'use strict';
-// Story analysis notes (decision 0042): the stored THREAD_ANALYSIS item becomes one story_analysis note; the writer is injected.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { writeStoryNote } = require('../src/recordNotes');

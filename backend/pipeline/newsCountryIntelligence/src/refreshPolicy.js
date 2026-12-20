@@ -1,25 +1,11 @@
 'use strict';
 
-// Country-briefing refresh policy (Batch 1 / R1). Pure: no AWS, no network (the caller passes
-// the already-fetched world file), so it is unit-tested in ../test/refresh.test.js.
-//
-// A country is re-briefed only when there is something new to say:
-//   new            no record yet
-//   same-day       already briefed today (UTC) -> never twice a day (HISTORY#<day> is one row per day)
-//   unchanged      article count identical to the last briefing (today's rule, kept)
-//   alert          an open HIGH situation or GDACS alert that opened / changed after the last briefing
-//   baseline       last briefing older than baselineHours (weekly)
-//   coverage-jump  >= jumpMin new stories since the last briefing AND >= jumpFactor x the country's own pace
-// The top `topN` countries by coverage are always candidates; up to `maxExtras` further countries are
-// candidates ONLY while they have an active alert.
-
-// Country identity (names, aliases, sub-national places) is the one shared resolver.
 const { isCountryName, canonicalName } = require('./_shared/placeFilter');
 
 const ACTIVE_STATES = new Set(['emerging', 'escalating']);
 
 const DEFAULT_CFG = {
-  baselineHours: 156,   // 6.5 d: a Monday 05:15 briefing is due again the following Monday 05:15
+  baselineHours: 156,
   jumpMin: 8,
   jumpFactor: 2,
   archiveDays: 30,
@@ -29,12 +15,6 @@ const DEFAULT_CFG = {
 
 const ymd = (iso) => String(iso || '').slice(0, 10);
 
-/**
- * hotCountriesFromWorld(world, iso3Names) -> Map<canonicalName, [{ id, kind, since }]>
- * Active situations (emerging / escalating) that are HIGH tier or GDACS-sourced (GDACS opens only
- * Orange / Red). Countries come from affected_names plus iso3_affected via the ISO3 table (news
- * situations carry only ISO3 codes).
- */
 function hotCountriesFromWorld(world, iso3Names = {}) {
   const hot = new Map();
   for (const s of (world && Array.isArray(world.situations) ? world.situations : [])) {
@@ -55,14 +35,12 @@ function hotCountriesFromWorld(world, iso3Names = {}) {
   return hot;
 }
 
-/** decideRefresh -> { refresh, reason, detail? } for ONE country (see the header for the rules). */
 function decideRefresh({ existing, country, now, alerts, cfg = DEFAULT_CFG }) {
   if (!existing) return { refresh: true, reason: 'new' };
   const lastIso = existing.generatedAt;
   if (ymd(lastIso) === now.toISOString().slice(0, 10)) return { refresh: false, reason: 'already-today' };
   if (existing.totalArticles === country.totalArticles) return { refresh: false, reason: 'unchanged' };
 
-  // an alert that opened / changed after the last briefing (an alert already covered by it does not retrigger)
   const fresh = (alerts || []).filter((a) => !a.since || a.since > lastIso);
   if (fresh.length) return { refresh: true, reason: 'alert', detail: fresh.map((a) => `${a.kind}:${a.id}`).join(',') };
 
@@ -78,11 +56,6 @@ function decideRefresh({ existing, country, now, alerts, cfg = DEFAULT_CFG }) {
   return { refresh: false, reason: 'not-due', detail: alerts && alerts.length ? 'alert already covered' : undefined };
 }
 
-/**
- * planRun({ countries, existingByName, hot, now, cfg }) -> array of
- *   { country, tier: 'top20' | 'alert-extra' | 'outside', ...decision }
- * `countries` are groupByCountry() results sorted by coverage (>= 2 stories).
- */
 function planRun({ countries, existingByName, hot, now, cfg = DEFAULT_CFG }) {
   const plan = [];
   let extras = 0;
@@ -95,7 +68,6 @@ function planRun({ countries, existingByName, hot, now, cfg = DEFAULT_CFG }) {
         plan.push({ country: country.countryName, tier: 'alert-extra', alerts: alerts.length, refresh: false, reason: 'extras-cap', detail: `max ${cfg.maxExtras} alert extras` });
       } else {
         const d = decideRefresh({ existing: existingByName[country.countryName], country, now, alerts, cfg });
-        // an extra is only ever briefed because of its alert (no baseline / coverage-jump for it)
         const ok = d.refresh && (d.reason === 'alert' || d.reason === 'new');
         if (ok) extras += 1;
         plan.push({ country: country.countryName, tier: 'alert-extra', alerts: alerts.length, ...(ok || !d.refresh ? d : { refresh: false, reason: 'not-due', detail: 'extra: only an alert refreshes it' }) });
@@ -107,7 +79,6 @@ function planRun({ countries, existingByName, hot, now, cfg = DEFAULT_CFG }) {
   return plan;
 }
 
-/** Which hot canonical names have no country record among today's countries (for the dry-run report). */
 function unmatchedAlerts(hot, countries) {
   const have = new Set(countries.map((c) => canonicalName(c.countryName)));
   return [...hot.keys()].filter((n) => !have.has(n));

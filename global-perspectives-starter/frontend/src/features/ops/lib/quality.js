@@ -1,5 +1,3 @@
-// Reading the `quality` section of ops.json (written daily by newsHealth, backend/monitoring/newsHealth/src/quality.js).
-// Turns each check into display parts. Nothing is invented: a check that has no source says why, one that failed says the error.
 import { dayParts } from '@/features/ops/lib/pipeline.js';
 import { count } from '@/features/ops/lib/readers.js';
 
@@ -91,7 +89,6 @@ function clientErrors(p) {
   return r;
 }
 
-/** The six checks in order: [{ id, title, parts:[part] }]. A check missing from an older file is one part in state 'missing'. */
 export function qualityItems(q) {
   const c = q?.checks || {};
   return [

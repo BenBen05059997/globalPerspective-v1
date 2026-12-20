@@ -1,21 +1,3 @@
-// Analysis Studio eval — quality/analysis/run.mjs
-//
-// Two layers:
-//   Layer A (always, no key): run the guardrail validator against frozen GOLDEN
-//     fixtures and assert the EXACT warning codes. This is the regression net for
-//     features/analysis-studio/lib/analysisValidator.js — the module newsSharedAnalysis copies byte for byte.
-//   Layer B (only with a key): build the REAL prompt (same SYSTEM_PROMPT + lenses +
-//     buildUserMessage the app ships), call the chosen provider, validate the output,
-//     and print a per-case report. This is the live quality check.
-//
-// Run:
-//   node quality/analysis/run.mjs                 # Layer A only
-//   ANALYSIS_EVAL_KEY=sk-… ANALYSIS_EVAL_PROVIDER=deepseek \
-//     ANALYSIS_EVAL_MODEL=deepseek-chat node quality/analysis/run.mjs   # A + B
-//
-// The key is read from the environment and passed straight to the provider — it is
-// never written to disk or logged (mirrors the browser BYOK contract).
-
 import { validateAnalysis } from '../../global-perspectives-starter/frontend/src/features/analysis-studio/lib/analysisValidator.js';
 import {
   SYSTEM_PROMPT,
@@ -41,7 +23,6 @@ function eq(a, b) {
   return a.length === b.length && [...a].sort().join(',') === [...b].sort().join(',');
 }
 
-// ── Layer A — validator regression against GOLDEN ────────────────────────────
 function layerA() {
   console.log('\n── Layer A · validator golden fixtures ──────────────────────');
   for (const g of GOLDEN) {
@@ -69,7 +50,6 @@ function layerA() {
   }
 }
 
-// ── Layer A2 — buildStorySources RICH/THIN classification regression (D2) ────
 function layerRichness() {
   console.log('\n── Layer A2 · buildStorySources RICH/THIN classification ────');
   for (const r of RICHNESS_CASES) {
@@ -85,7 +65,6 @@ function layerRichness() {
   }
 }
 
-// ── Layer A3 — gp-struct scenario places/by regression (D4, S5c) ─────────────
 function layerStruct() {
   console.log('\n── Layer A3 · gp-struct scenario places/by (D4) ──────────────');
   for (const c of STRUCT_CASES) {
@@ -106,7 +85,6 @@ function layerStruct() {
   }
 }
 
-// ── Layer B — live generation + validation ───────────────────────────────────
 async function layerB(provider, model, apiKey) {
   console.log(`\n── Layer B · live generation (${getProvider(provider)?.label || provider} · ${model}) ──`);
   for (const fx of LIVE_FIXTURES) {
@@ -129,8 +107,6 @@ async function layerB(provider, model, apiKey) {
       const res = validateAnalysis(text, { citations, context, thinInput: thin });
       const errs = res.warnings.filter((w) => w.severity === 'error');
       const warns = res.warnings.filter((w) => w.severity === 'warn');
-      // A live case "passes" iff no hard error (phantom source). Soft warns are
-      // reported but not failures — they're verify-flags, not breaches.
       if (errs.length === 0) {
         passed++;
         const tag = warns.length ? warn(`✓ (${warns.length} warn)`) : ok('✓');

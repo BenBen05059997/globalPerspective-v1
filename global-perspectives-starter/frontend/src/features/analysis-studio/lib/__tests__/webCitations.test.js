@@ -11,14 +11,9 @@ describe('renumberWebCitations', () => {
   });
 
   it('renumbers native-provider [n] markers to [Wn], resolving the exact collision fixture (both kinds use [1])', () => {
-    // Our own story is cited as [1] (from `citations`), and Perplexity's own
-    // in-text marker for its ONE search result is ALSO literally "[1]" — the
-    // known collision.
     const text = 'Our story [1] says the strike began. New reporting [1] adds the death toll.';
     const webSources = [{ title: 'Wire report', url: 'https://example.com/wire' }];
     const { text: out, webSources: numbered } = renumberWebCitations(text, webSources, { nativeNumbering: true });
-    // Native numbering treats every [1] in the prose as the provider's own web
-    // citation space — both instances become [W1], never collide with our [n].
     expect(out).toBe('Our story [W1] says the strike began. New reporting [W1] adds the death toll.');
     expect(numbered).toEqual([{ n: 1, title: 'Wire report', url: 'https://example.com/wire' }]);
   });

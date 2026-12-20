@@ -3,8 +3,6 @@ import Button from '@/shared/ui/Button.jsx';
 import { COUNTRIES } from '@/shared/lib/countries.js';
 import { PIN_BUDGET } from '@/shared/lib/board.js';
 
-// Add a pin: followed stories and actors, a search over today's stories, and countries. Each result is one
-// button. The pin budget is a hard stop; the add buttons say so instead of failing quietly.
 const MAX_RESULTS = 8;
 
 function Row({ label, kind, onAdd, disabled }) {

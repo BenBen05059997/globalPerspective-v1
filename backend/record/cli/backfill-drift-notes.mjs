@@ -1,11 +1,3 @@
-// Backfill drift notes (decision 0042): every COUNTRY#<name> / DRIFTLOG#<date> item (the permanent drift archive, no TTL; the
-// DRIFT# rows are the same items, plus 26 older ones with no DRIFTLOG# copy, decision 0053) becomes one drift note through shared notes.js (driftNote), ISO3 from the
-// shared resolveIso3. A country that does not resolve is reported and skipped. The items store no model, so each note is an
-// archive copy: model null and payload.from 'archive' (as the entry copies), never the Lambda's current configured model,
-// which may not be what wrote an older note. A re-run appends nothing (same noteId).
-//
-//   node backfill-drift-notes.mjs [--live] [--dry] [--table T] [--bucket B]
-//   default writes under record/shadow/; --live writes record/. SDK: see sdk.mjs (RECORD_SDK_DIR).
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -18,10 +10,6 @@ const { resolveIso3 } = require('../../shared/src/resolveIso3.js');
 
 const countryOf = (item) => item.countryName || String(item.PK || '').replace(/^COUNTRY#/, '');
 
-/**
- * Pure: DRIFTLOG# and DRIFT# items -> {notes, skipped (unresolved country), failed}. The two rows of one run carry the same body and
- * generatedAt (one noteId); 26 older DRIFT# rows (June-July 2026) were written before DRIFTLOG# existed and have no other copy.
- */
 export function planDriftNotes({ items, producer }) {
   const notes = [];
   const skipped = [];

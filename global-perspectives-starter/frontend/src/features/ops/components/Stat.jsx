@@ -1,6 +1,5 @@
 import Card from '@/shared/ui/Card.jsx';
 
-// One labelled figure on the ops panels; renders nothing when the value is missing.
 export default function Stat({ label, value, sub }) {
   if (value == null) return null;
   return (

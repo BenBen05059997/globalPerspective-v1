@@ -1,6 +1,4 @@
 'use strict';
-// storyCardImage / storyCardData / storyCardGeo / fontMetrics: the pure parts of the story card picture. Offline, no sharp except the one
-// PNG test, which skips when sharp cannot be loaded.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -52,7 +50,6 @@ test('pickLinkLine: medium or strong judged links only; a confirmed pair first; 
   assert.deepEqual(pickLinkLine(['A'], views), { dir: 'fed', otherId: 'B', title: 'medium confirmed', strength: 'medium', confirmed: true });
   assert.equal(pickLinkLine(['A'], [{ judgedLinks: [{ from: 'A', to: 'W', confidence: 'weak' }] }]), null);
   assert.equal(pickLinkLine(['A'], [{ confirmedLinks: [{ otherThreadId: 'B' }], judgedLinks: [] }]), null);
-  // links on a merged-away record count for the story that absorbed it
   assert.equal(pickLinkLine(['A', 'OLD'], [null, { judgedLinks: [{ from: 'OLD', to: 'X', otherTitle: 'x', confidence: 'medium' }] }]).dir, 'feeds');
 });
 
@@ -121,7 +118,7 @@ test('planMap: far actors fall off the map into a note; the frame holds every dr
   const f = p.frame;
   assert.ok(f.w * f.scale > 503 && f.w * f.scale < 505, 'frame fills the panel width');
   for (const s of [...p.own, ...p.striped]) {
-    const pad = 0.04 * f.w; // a margin on every side
+    const pad = 0.04 * f.w;
     assert.ok(s.box[0] - pad >= f.x && s.box[2] + pad <= f.x + f.w, `${s.iso3} inside horizontally`);
     assert.ok(s.box[1] - pad >= f.y && s.box[3] + pad <= f.y + f.h, `${s.iso3} inside vertically`);
   }
@@ -207,7 +204,6 @@ test('fontMetrics: the serif headline face is measured from Fraunces, not Inter'
   const sans = textWidth('Houthi attacks on Saudi Arabia', 34, 600);
   const serif = textWidth('Houthi attacks on Saudi Arabia', 34, 600, 0, 'serif');
   assert.ok(serif > 0 && Math.abs(serif - sans) > 1);
-  // Fraunces 72pt SemiBold, 2048 upem: H measures 80.75 px at 100 px, i 28.2 px (read from the font file)
   assert.ok(Math.abs(textWidth('H', 100, 600, 0, 'serif') - 80.75) < 0.1);
   assert.ok(textWidth('H', 100, 600, 0, 'serif') > 2.5 * textWidth('i', 100, 600, 0, 'serif'));
   const { lines } = wrapText('word '.repeat(60), { size: 34, weight: 600, family: 'serif', maxWidth: 500, maxLines: 3 });
@@ -221,12 +217,11 @@ test('storyCardImage: the headline is set in Fraunces, the rest in Inter', () =>
   assert.ok(/font-family="Inter"/.test(svg));
 });
 
-// ── a link frames the two linked stories first (operator 2026-11-21) ──
 const GULF_OIL = { ...BASE, category: 'energy', countries: ['JPN', 'SAU'], linkPlaces: ['IRN', 'USA', 'BHR'],
   link: { direction: 'fed', strength: 'strong', confirmed: false, title: 'Iran Strikes US Base in Bahrain', category: 'conflict', countries: ['BHR', 'IRN', 'USA'], places: ['BHR', 'IRN', 'USA'] } };
 
 test('planMap: a linked card with a far main country frames the link; the main country is named in the note, the arrow is drawn', () => {
-  const p = planMap(GULF_OIL); // JPN leads the list (main country) but sits far from the Gulf
+  const p = planMap(GULF_OIL);
   assert.deepEqual(p.own.map((s) => s.iso3), ['SAU']);
   assert.deepEqual(p.notes, ['Japan']);
   assert.deepEqual(p.striped.map((s) => s.iso3), ['BHR', 'IRN']);
@@ -267,7 +262,7 @@ test('planMap: a card with no link keeps the main country first and the same map
   assert.deepEqual(p.notes, ['Russia']);
   assert.equal(p.arrow, null);
   assert.equal(p.arrowFault, null);
-  const lead = planMap({ ...BASE, countries: ['JPN', 'SAU'] }); // no link: JPN leads and both are drawn while they fit a third of the world
+  const lead = planMap({ ...BASE, countries: ['JPN', 'SAU'] });
   assert.deepEqual(lead.own.map((s) => s.iso3), ['JPN', 'SAU']);
 });
 

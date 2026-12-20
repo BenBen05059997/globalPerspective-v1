@@ -1,7 +1,4 @@
 'use strict';
-// Re-runs the blind A/B judge (both orders) for the resolver, drift and audit comparisons with the final judge settings
-// (the first pass cut its answers at 400 tokens: parse failures). Reads each job's results.json, writes judge-final.json next to it.
-// The inputs, the answers and the contest pairs are the same as in the first pass.
 const fs = require('node:fs');
 const path = require('node:path');
 const L = require('./claude-compare-lib');

@@ -1,10 +1,3 @@
-// sampleRule — the weekly draw rule, so a reader can verify a published draw in the browser.
-// It mirrors backend/shared/src/questionPool.js (`rankKey`, `draw`), the rule the resolver and the views run:
-//   h = sha256(seedHex + '|' + qid); keep only the lowest h per story; sort by h; take the first K.
-// The Lambda uses Node's synchronous crypto; this uses WebCrypto (async). Parity is enforced by one
-// golden fixture that both sides test against (sampleRuleGolden.json, byte-identical in both
-// places; guarded by scripts/check-shared-sync.mjs).
-
 const enc = new TextEncoder();
 
 export async function sha256Hex(text) {
@@ -12,7 +5,6 @@ export async function sha256Hex(text) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-// pool: [{ q: qid, c: clusterKey }]
 export async function drawFromPool(seedHex, pool, K = 22) {
   const best = new Map();
   for (const { q, c } of pool) {
@@ -24,11 +16,6 @@ export async function drawFromPool(seedHex, pool, K = 22) {
   return { picked: reps.slice(0, K), eligible: pool.length, clusters: best.size };
 }
 
-/**
- * @param {{weekId:string, weekStart:string, commit:{hash:string,committedAt:string}|null,
- *          reveal:{seedHex:string}|null, draw:{K:number,pool:Array,picked:Array}|null}} week  a `questions.weeks[]` entry
- * @returns {{ok:boolean, problems:string[], picked?:number, eligible?:number, clusters?:number}}
- */
 export async function verifyDraw(week) {
   const problems = [];
   if (!week?.commit) problems.push('no commitment was published');

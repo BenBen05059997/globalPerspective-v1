@@ -29,8 +29,8 @@ describe('factRows (Batch 3 / D)', () => {
   it('never shows an undated or unsourced value', () => {
     expect(factRows({ capital: { names: ['X'], source: 'wikidata' } }, NOW)).toEqual([]);
     expect(factRows({ capital: { names: ['X'], checkedAt: chk } }, NOW)).toEqual([]);
-    expect(factRows({ population: { value: 5e6, source: 'wikidata', checkedAt: chk } }, NOW)).toEqual([]); // no data year
-    expect(factRows({ leadership: { headOfState: { name: 'A' }, checkedAt: chk } }, NOW)).toEqual([]);   // no source
+    expect(factRows({ population: { value: 5e6, source: 'wikidata', checkedAt: chk } }, NOW)).toEqual([]);
+    expect(factRows({ leadership: { headOfState: { name: 'A' }, checkedAt: chk } }, NOW)).toEqual([]);
   });
   it('hides a population whose data year is too old', () => {
     expect(factRows({ population: { value: 28250420, year: 2017, source: 'wikidata', checkedAt: chk } }, NOW)).toEqual([]);

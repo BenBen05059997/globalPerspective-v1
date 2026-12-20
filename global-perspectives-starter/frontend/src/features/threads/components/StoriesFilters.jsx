@@ -3,9 +3,6 @@ import Chip from '@/shared/ui/Chip.jsx';
 import { CRISIS_LABEL } from '@/shared/lib/crisisHue';
 import { CRISIS_TYPES, WINDOWS, SORTS } from '@/features/threads/lib/storyGroups';
 
-// StoriesFilters — the left-rail / phone-panel filter set: search, crisis type x4, tier, window,
-// region, sort. Built on the shared FilterGroup (real inputs, 44px rows). Topic categories are not
-// a colour filter any more; only a deep-linked ?category= shows here, as a removable chip.
 const TIER_OPTIONS = [
   { value: 'high', label: 'High' },
   { value: 'elevated', label: 'Elevated' },

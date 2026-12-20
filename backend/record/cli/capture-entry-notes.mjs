@@ -1,11 +1,3 @@
-// Capture the agent's per-entry notes (TOPIC# SUMMARY, PREDICTION, TRACE_CAUSE) into record/notes/entry/ (decision 0042).
-// The agent keeps only the current generation (older ones are pruned, and each item has a ttl), so a run copies what exists now;
-// a note already stored is skipped (same noteId). Every note's subject must be an existing entry fact: an unmatched one is
-// reported and not written.
-//
-//   node capture-entry-notes.mjs [--live] [--dry] [--bucket B]
-//   default writes under record/shadow/; --live writes record/; --dry builds and checks only.
-// SDK: see sdk.mjs (RECORD_SDK_DIR). Reads DynamoDB SummarizeAndPredict and NewsCache, reads and writes S3.
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -17,9 +9,8 @@ const N = require('../../shared/src/notes.js');
 
 const NOTE_TABLE = 'SummarizeAndPredict';
 const TOPICS_TABLE = 'NewsCache';
-const LOOKBACK_DAYS = 100; // as newsStoryRecord: an article seen again keeps the eventId of its first entry fact, up to 100 days back
+const LOOKBACK_DAYS = 100;
 
-/** Pure: TOPIC# items + the topics they were written for -> {notes, unmatched, skipped}. `knownEventIds` = entry facts. */
 export function planEntryNotes({ items, topics, archiveDate, knownEventIds, producer }) {
   const byId = new Map(topics.map((t) => [t.id, t]));
   const notes = [];
@@ -59,7 +50,6 @@ async function main() {
 
   const latest = (await ddb.send(new GetCommand({ TableName: TOPICS_TABLE, Key: { id: 'latest' } }))).Item || {};
   const archiveDate = (latest.activatedAt || latest.updatedAt || new Date().toISOString()).slice(0, 10);
-  // entry facts live in record/facts/ (never shadow): the subject of a note is a real fact, recorded on its first day
   const factDays = ((await s3json.getJson('record/facts/manifest.json')) || { days: [] }).days.filter((d) => d >= addDays(archiveDate, -LOOKBACK_DAYS) && d <= addDays(archiveDate, 1));
   const knownEventIds = new Set();
   for (const d of factDays) for (const f of (await s3json.getLines(`record/facts/${d}.jsonl`)).lines) if (f.kind === 'entry') knownEventIds.add(f.eventId);

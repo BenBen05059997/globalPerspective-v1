@@ -1,5 +1,4 @@
 'use strict';
-// The first screen's stamps in index/today.json (firstScreen.js): read, move, stepDates, watchDated per card, and firstScreen {leadId, order}.
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {resolve} = require('node:path');
@@ -21,7 +20,6 @@ const driftNote = (id, at, asOf, from, to, extra = {}) => N.buildNote({subtype: 
   payload: {threadId: id, asOf, since: '2026-12-01', changeScore: {from, to, delta: to - from}, whyChanged: `why ${from} to ${to}`, noSingleDriver: false, ...extra}, model: 'm', producer});
 const step = (eventId, date, at, topicId = `${eventId}-1`) => ({eventId, date, at, topicId, title: eventId});
 
-// The watch questions of the 6 Dec 2026 live analyses (index/today.json, story cards), with the day each was read.
 const REAL = [
   ['2026-12-04', 'Will the NSA or CISA publish a specific list of vulnerable encryption standards before the end of December 2026?', '2026-12-31'],
   ['2026-12-04', 'Will Brian Greene or other Columbia University mathematicians confirm or dispute the Riemann Hypothesis proof in the coming weeks?', null],
@@ -75,7 +73,6 @@ test('datesIn: forms, years, and what is not a date', () => {
 test('readOf: with every id in the note, a step it lacks counts only when archived on or after the read\'s day', () => {
   const refs = new Map([['late', {day: '2026-12-05', index: 3}], ['old', {day: '2026-11-01', index: 0}]]);
   const read = {generatedAt: '2026-12-04T04:42:00.000Z', entryTopicIds: ['a-1', 'b-1']};
-  // `late` has a record date before the read (its source was published then) but was archived the day after: not covered
   const steps = [step('old', '2026-11-01', '2026-11-01T10:00:00.000Z'), step('a', '2026-12-02', '2026-12-02T10:00:00.000Z'), step('b', '2026-12-03', '2026-12-03T13:00:00.000Z'), step('late', '2026-12-03', '2026-12-03T22:46:00.000Z')];
   assert.deepEqual(F.readOf(read, steps, refs, '2026-12-06T04:40:00.000Z'), {at: read.generatedAt, stepsSince: 1, behind: true});
   assert.deepEqual(F.readOf(read, steps, refs, '2026-12-05T04:40:00.000Z'), {at: read.generatedAt, stepsSince: 1, behind: false}, 'a run on the step\'s archive day may have come before it');
@@ -88,11 +85,10 @@ test('readOf: without the ids (none, or exactly the old cap of 50) a step counts
   const refs = new Map([['s1', {day: '2026-12-05', index: 0}], ['s2', {day: '2026-12-06', index: 0}]]);
   const steps = [step('s0', '2026-12-03', '2026-12-03T10:00:00.000Z'), step('s1', '2026-12-05', '2026-12-05T17:00:00.000Z'), step('s2', '2026-12-06', '2026-12-06T09:00:00.000Z')];
   const legacy = {generatedAt: '2026-12-04T04:41:00.000Z'};
-  // the 6 Dec run saw s1 (archived Dec 5) and did not re-read the story; s2 came after that run, which does not hide it
   assert.deepEqual(F.readOf(legacy, steps, refs, '2026-12-06T04:42:00.000Z'), {at: legacy.generatedAt, stepsSince: 2, behind: true});
   const capped = {generatedAt: legacy.generatedAt, entryTopicIds: Array.from({length: 50}, (_, i) => `x-${i}`)};
   assert.equal(F.readOf(capped, steps, refs, '2026-12-06T04:42:00.000Z').stepsSince, 2);
-  const duterte = {generatedAt: '2026-12-05T04:40:56.377Z'}; // newest step 02:27 the same morning: covered
+  const duterte = {generatedAt: '2026-12-05T04:40:56.377Z'};
   assert.deepEqual(F.readOf(duterte, [step('d', '2026-12-05', '2026-12-05T02:27:54.000Z')], new Map(), '2026-12-06T04:42:00.000Z'), {at: duterte.generatedAt, stepsSince: 0, behind: false});
 });
 
@@ -122,7 +118,6 @@ test('moveOf: uses the matched step record date (publish day) over the drift not
   })];
   const steps = [{eventId: 'e1', date: '2026-12-10', at: '2026-12-10T18:00:00.000Z', topicId: 'ceasefire-1', title: 'Ceasefire proposal backed'}];
   assert.deepEqual(F.moveOf(reads, notes, '2026-12-14', steps).note.event, {title: 'Ceasefire proposal backed', date: '2026-12-10'});
-  // falls back to title match when topicId is absent, and to note.date when no step matches
   const noIdNote = [driftNote(id, '2026-12-12T05:30:00.000Z', '2026-12-12', 68, 80, {
     triggerEvent: {threadId: id, title: 'Ceasefire proposal backed', date: '2026-12-12'},
   })];
@@ -131,7 +126,6 @@ test('moveOf: uses the matched step record date (publish day) over the drift not
 });
 
 test('moveOf: a note whose moved axes all went against the score names no cause of this move (otherWay): no event, the note kept as written', () => {
-  // live 6 Dec: DR Congo Ebola, score 92 -> 88 while the political axis rose 45 -> 55 on a rising death toll
   const reads = [{at: '2026-11-29T04:40:00.000Z', score: 92}, {at: '2026-11-30T04:40:00.000Z', score: 88}];
   const id = 'thread-x';
   const ev = {triggerEvent: {topicId: 't', threadId: id, title: 'Death toll rises', date: '2026-11-30'}};
@@ -152,8 +146,8 @@ test('readHistoryBy: the reads of the thread that wrote the newest analysis (mer
   const notes = [
     historyNote('thread-old', '2026-10-01T04:40:00.000Z', 70), historyNote('thread-old', '2026-10-02T04:40:00.000Z', 99),
     analysisNote('thread-old', '2026-10-02T04:40:01.000Z', 75), analysisNote('thread-old', '2026-12-05T04:40:00.000Z', 80),
-    analysisNote('thread-sib', '2026-11-01T04:40:00.000Z', 20), // a sibling's read: not interleaved
-    analysisNote('thread-old', '2026-12-06T04:40:00.000Z', 'n/a'), // no score: no read in the history (and the analysis is still the newest)
+    analysisNote('thread-sib', '2026-11-01T04:40:00.000Z', 20),
+    analysisNote('thread-old', '2026-12-06T04:40:00.000Z', 'n/a'),
     analysisNote('thread-t', '2026-12-06T04:40:00.000Z', 50),
   ];
   const h = F.readHistoryBy(notes, aliases);
@@ -184,10 +178,9 @@ test('buildViews: index/today.json carries the stamps and the order, satisfies t
     analysisNote('thread-a', '2026-10-19T04:40:00.000Z', 60, {entryTopicIds: ['A first-1']}),
     analysisNote('thread-a', '2026-10-21T04:40:00.000Z', 78, {entryTopicIds: ['A first-1', 'A second-1'], watchQuestions: ['Will Paris and Berlin agree before the end of October?', 'Will it last in the coming weeks?']}),
     driftNote('thread-a', '2026-10-21T05:30:00.000Z', '2026-10-21', 60, 78),
-    analysisNote('thread-c', '2026-10-17T04:40:00.000Z', 55, {entryTopicIds: ['C first-1']}), // thread-c merged into thread-b
+    analysisNote('thread-c', '2026-10-17T04:40:00.000Z', 55, {entryTopicIds: ['C first-1']}),
   ];
   const facts = [...X.golden(), X.entry('thread-a', `${D1}T03:00:00.000Z`, 'Title 1', {id: 'p1'}), X.entry('thread-b', `${D1}T03:00:00.000Z`, 'Title 2', {id: 'p2'})];
-  // the inbox entries' eventIds are url-based: give the facts the same ids so the view places them
   const R = require('../../../shared/src/record');
   const idOf = (n) => R.entryIdentity({sources: e(n).sources, date: D1, title: `Title ${n}`}).eventId;
   const placed = facts.map((f) => (f.eventId === 'p1' ? {...f, eventId: idOf(1)} : f.eventId === 'p2' ? {...f, eventId: idOf(2)} : f));
@@ -203,7 +196,6 @@ test('buildViews: index/today.json carries the stamps and the order, satisfies t
   const b = t.stories['thread-b'];
   assert.deepEqual([b.read.stepsSince, b.read.behind, b.move], [2, true, null], 'the merged-in story\'s read covers neither of the survivor\'s steps; a later run (thread-a\'s, 21 Oct) skipped it');
   assert.deepEqual(t.firstScreen, {leadId: 'thread-a', order: ['thread-a', 'thread-b']});
-  // the stamps move with the build day: they must not reach a view that is written only when its bytes change
   for (const [key, obj] of writeGroups(v).flat()) {
     if (key === 'index/today.json') continue;
     const text = JSON.stringify(obj);

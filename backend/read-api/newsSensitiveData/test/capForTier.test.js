@@ -30,7 +30,7 @@ test('free teaser of 5 (corrections ledger)', () => {
 test('not gated when total <= teaser', () => {
   const r = capForTier([{ id: 1 }], 'free', 1);
   assert.equal(r.items.length, 1);
-  assert.equal(r.gated, false); // exactly at teaser → nothing withheld
+  assert.equal(r.gated, false);
 });
 
 test('empty / non-array input is safe', () => {
@@ -48,10 +48,10 @@ const { dedupeByAsOf } = require('../src/lib.js');
 
 test('dedupeByAsOf: union archive+live, dedup by asOf, newest first', () => {
   const archive = [{ asOf: '2026-07-01', s: 'a' }, { asOf: '2026-06-20', s: 'a' }];
-  const live = [{ asOf: '2026-07-06', s: 'L' }, { asOf: '2026-07-01', s: 'L' }]; // 07-01 dup
+  const live = [{ asOf: '2026-07-06', s: 'L' }, { asOf: '2026-07-01', s: 'L' }];
   const r = dedupeByAsOf([...archive, ...live]);
   assert.deepEqual(r.map(x => x.asOf), ['2026-07-06', '2026-07-01', '2026-06-20']);
-  assert.equal(r.find(x => x.asOf === '2026-07-01').s, 'a'); // archive wins (listed first)
+  assert.equal(r.find(x => x.asOf === '2026-07-01').s, 'a');
 });
 
 test('dedupeByAsOf: empty archive returns live unchanged', () => {

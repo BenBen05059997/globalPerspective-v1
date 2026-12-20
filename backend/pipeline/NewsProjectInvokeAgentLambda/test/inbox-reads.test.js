@@ -1,7 +1,4 @@
 'use strict';
-// The threading window, the freshness gate and the thread forks read from the inboxes (ARCHIVE_READS / FORKS_READS, decision 0035 step 5d):
-// a fixture world is written by the agent's own code (archive rows, entries inbox, PRED# rows, thread pointers, reconciles, forecasts inbox),
-// then read back with each switch value. inbox must answer what ddb answers, with no DynamoDB call for those families; compare answers ddb.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -20,7 +17,6 @@ const D = Object.fromEntries(['GetCommand', 'PutCommand', 'UpdateCommand', 'Quer
 const err = (name, code) => Object.assign(new Error(name), { name, $metadata: { httpStatusCode: code } });
 const clone = (x) => (x === undefined ? undefined : structuredClone(x));
 
-// One world (DynamoDB tables, the S3 bucket, a clock) shared by every agent instance loaded on it.
 function world() {
   const w = { nowMs: 0, tables: new Map(), objs: new Map(), calls: [] };
   const table = (n) => w.tables.get(n) || w.tables.set(n, new Map()).get(n);
@@ -39,12 +35,12 @@ function world() {
       if (c.kind === 'UpdateCommand') {
         const k = keyOf(c.input.Key);
         const v = c.input.ExpressionAttributeValues;
-        if (String(c.input.Key.PK).startsWith('THREAD#')) { // lib.threadPointerUpdate: SET ... ADD topicIds
+        if (String(c.input.Key.PK).startsWith('THREAD#')) {
           const row = t.get(k) || { ...c.input.Key };
           Object.assign(row, { threadId: v[':th'], topicId: v[':t'], title: v[':ti'], generationId: v[':g'], updatedAt: v[':n'] });
           row.topicIds = new Set([...(row.topicIds || []), ...v[':ids']]);
           t.set(k, row);
-        } else { // lib.predThreadFix
+        } else {
           const row = t.get(k);
           row.threadId = v[':t'];
           if (row.drawnThreadId === undefined) row.drawnThreadId = v[':old'];
@@ -78,7 +74,6 @@ function world() {
   return w;
 }
 
-// An agent instance on the world: env ARCHIVE_READS / FORKS_READS as given, both inbox prefixes record/.
 function agent(w, { archive = 'ddb', forks = 'ddb' } = {}) {
   const logs = [];
   const real = createRequire(require.resolve('../src/index.js'));
@@ -91,7 +86,6 @@ function agent(w, { archive = 'ddb', forks = 'ddb' } = {}) {
     require: (n) => (n === '@aws-sdk/client-dynamodb' ? { DynamoDBClient: class {} } : n === '@aws-sdk/lib-dynamodb' ? { ...D, DynamoDBDocumentClient: { from: () => w.ddb } } : n === '@aws-sdk/client-s3' ? sdk : real(n)),
   };
   vm.runInNewContext(fs.readFileSync(require.resolve('../src/index.js'), 'utf8'), context);
-  // answers cross the vm boundary as plain data (the context has its own Array / Object prototypes)
   const plain = (x) => (x === undefined || x === null || typeof x !== 'object' ? x : JSON.parse(JSON.stringify(x)));
   const fns = Object.fromEntries(Object.entries(context.exports._internal).map(([k, f]) => [k, async (...a) => plain(await f(...a))]));
   return { ...fns, logs };
@@ -100,9 +94,6 @@ function agent(w, { archive = 'ddb', forks = 'ddb' } = {}) {
 const topic = (id, title, extra = {}) => ({ id, title, categories: ['economy'], regions: ['Germany'], search_keywords: title.toLowerCase().split(' '), iso3: ['DEU'], actors: [], event_type: 'other', sources: [{ source: 'reuters.com', url: `https://reuters.com/${encodeURIComponent(id)}` }], ...extra });
 const content = JSON.stringify({ scenarios: [{ scenario: 'Likely', triggers: [] }] });
 
-// One agent run as the handler does it, by the ddb instance: window -> joinRun -> forecasts (PRED# put, line queued) -> archive -> entries
-// inbox -> thread pointers -> reconcile -> forecasts flush. `drawn` = topic ids that get a forecast; `drawThread` = the thread the forecaster
-// saw (a later reconcile moves it to the archive's).
 async function run(w, a, at, topics, { drawn = [], drawThread = {} } = {}) {
   w.nowMs = Date.parse(at);
   const gen = `gen-${w.nowMs - 600000}`;
@@ -118,8 +109,6 @@ async function run(w, a, at, topics, { drawn = [], drawThread = {} } = {}) {
   return threadIdById;
 }
 
-// A forecast row as the agent puts it (with triggers, for the near-duplicate gate), its drawn line and its topic in the thread pointer (what
-// that run's writeThreadPointers adds), written straight to the stores.
 async function seedRow(w, row) {
   w.tables.get('GlobalPerspectivePredictionLog').set(`${row.PK}|${row.SK}`, clone(row));
   const pointer = w.tables.get('SummarizeAndPredict').get(`THREAD#${row.threadId}|TOPICS`);
@@ -135,13 +124,10 @@ async function fixture() {
   const a = agent(w);
   w.tables.set('GlobalPerspectivePredictionLog', new Map());
   const r1 = await run(w, a, '2026-10-30T04:25:00.000Z', [topic('port-0', PORT), topic('peru-1', 'Peru election runoff set')], { drawn: ['port-0'] });
-  // a row of the port thread drawn 10 days before the read, with an open branch (deadline after today)
   await seedRow(w, { PK: 'PRED#port-old', SK: '2026-10-22', topicId: 'port-old', threadId: r1['port-0'], scenarios: [{ label: 'x', triggers: [{ text: 'Hamburg dockworkers sign a new wage deal', deadline: '2026-12-01' }] }] });
-  // next day: the story continues under a new topic id; Peru's forecast was drawn under a thread the archive then replaces (a reconcile)
   await run(w, a, '2026-10-31T12:25:00.000Z', [topic('port-2', 'Hamburg port strike spreads to Bremen', { continues_topic: PORT }), topic('peru-0', 'Peru election runoff set')], { drawn: ['peru-0'], drawThread: { 'peru-0': 'thread-drawn-elsewhere' } });
-  // today, an earlier run: same-day lines and rows the next run must see
   await run(w, a, '2026-11-01T04:25:00.000Z', [topic('port-0', 'Hamburg port strike spreads to Bremen'), topic('chile-1', 'Chile copper mine flooded')], { drawn: ['chile-1'] });
-  w.nowMs = Date.parse('2026-11-01T12:25:00.000Z'); // the run that reads
+  w.nowMs = Date.parse('2026-11-01T12:25:00.000Z');
   return { w, writer: a, threads: r1 };
 }
 
@@ -211,7 +197,6 @@ test('the cadence and near-duplicate gates decide the same from either source', 
   assert.equal(decide(inbox).reason, 'fork-within-7d', 'the port thread forked on 2026-10-30');
   assert.deepEqual(draw.openBranchTexts(inbox, today), draw.openBranchTexts(ddb, today));
   assert.deepEqual(draw.openBranchTexts(inbox, today), ['Hamburg dockworkers sign a new wage deal']);
-  // ten days later the 2026-10-30 fork no longer blocks a draw, from either source
   const later = '2026-11-09';
   w.nowMs = Date.parse(`${later}T04:25:00.000Z`);
   const [d2, i2] = [await agent(w).readThreadForks(topic('port-9', 'x'), port, later), await agent(w, { forks: 'inbox' }).readThreadForks(topic('port-9', 'x'), port, later, {})];
@@ -228,7 +213,6 @@ test('a forecast drawn earlier in the same run (in DynamoDB, its line still queu
   const ctx = { reads: {} };
   w.calls.length = 0;
   const before = await inboxA.readThreadForks(topic('port-7', 'x'), port, today, ctx);
-  // port-0 (on the pointer) draws today: DynamoDB has the row at once, the inbox line waits for the end of the run
   await inboxA.logPredictionSnapshot(topic('port-0', 'Hamburg port strike spreads to Bremen'), content, { modelId: 'fake' }, 'gen-x', 2026, { threadIdById: { 'port-0': port }, forks: [] });
   assert.ok(!w.objs.get('record/inbox/forecasts/2026-11-01.jsonl').body.includes('PRED#port-0|2026-11-01'), 'not flushed yet');
   const ddb = await agent(w).readThreadForks(topic('port-7', 'x'), port, today);
@@ -237,7 +221,6 @@ test('a forecast drawn earlier in the same run (in DynamoDB, its line still queu
   assert.deepEqual(after.map((r) => `${r.PK}|${r.SK}`), [...before.map((r) => `${r.PK}|${r.SK}`), 'PRED#port-0|2026-11-01'].sort());
   assert.equal(draw.drawDecision({ decision: { reuse: false, reason: 'x' }, existing: null, lastForkDay: draw.latestForkDay(after), today }).reason, 'fork-within-7d');
   assert.equal(w.calls.filter((c) => c.kind === 'Get' && /inbox\/forecasts/.test(c.key)).length, 91, 'the 91 day files are read once per run (ctx.reads)');
-  // a topic id new to the thread in this run is on the pointer only after the run: DynamoDB misses its row until then, the inbox does not
   await inboxA.logPredictionSnapshot(topic('port-5', 'Hamburg port strike spreads to Bremen'), content, { modelId: 'fake' }, 'gen-x', 2026, { threadIdById: { 'port-5': port }, forks: [] });
   const ddb5 = await agent(w).readThreadForks(topic('port-7', 'x'), port, today);
   const inbox5 = await inboxA.readThreadForks(topic('port-7', 'x'), port, today, ctx);
@@ -261,7 +244,6 @@ test('inbox mode makes no DynamoDB call for the archive rows, the thread pointer
 test('compare answers from DynamoDB and logs each difference as [archive-compare] / [forks-compare]', async () => {
   const { w, threads } = await fixture();
   const today = '2026-11-01';
-  // the archive row of today has an entry the inbox never got (an inbox append that failed), and a PRED# row has no line
   w.tables.get('NewsCache').get('archive#2026-11-01').entries.push({ topicId: 'lost-3', threadId: 'thread-lost', title: 'Lost', archivedAt: '2026-11-01T04:30:00.000Z', generationId: 'gen-lost' });
   w.tables.get('GlobalPerspectivePredictionLog').set('PRED#port-9|2026-10-29', { PK: 'PRED#port-9', SK: '2026-10-29', threadId: threads['port-0'], scenarios: [] });
   const c = agent(w, { archive: 'compare', forks: 'compare' });
@@ -272,7 +254,6 @@ test('compare answers from DynamoDB and logs each difference as [archive-compare
   assert.match(out, /warn \[archive-compare\] window 2026-10-25\.\.2026-11-01: DIFFER 1 .*"onlyDdb":\["lost-3"\]/);
   assert.match(out, /warn \[archive-compare\] freshness: DIFFER 1 .*"lastWrite"/);
   assert.match(out, /warn \[forks-compare\] port-9 .*: DIFFER 1 .*PRED#port-9\|2026-10-29","only":"ddb"/);
-  // with nothing missing, compare says equal
   const { w: w2, threads: t2 } = await fixture();
   const c2 = agent(w2, { archive: 'compare', forks: 'compare' });
   await c2.readPastArchiveEntries(7);

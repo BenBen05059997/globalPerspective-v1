@@ -1,6 +1,5 @@
 .bm-page { width: 100%; }
 .bm-page-head { display: flex; justify-content: center; padding: var(--space-3) var(--space-4) var(--space-2); }
-/* A failed request (BriefingError): a status line, not a placeholder page. */
 .bm-error {
   max-width: 640px; margin: var(--space-10) auto; padding: var(--space-4) var(--space-5);
   display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;

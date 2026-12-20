@@ -1,10 +1,3 @@
-// Backfill country facts notes (decision 0053): every current SummarizeAndPredict item PK FACTS#<country>, SK COUNTRY_FACTS
-// becomes one country_facts note through shared notes.js (countryFactsNote), ISO3 from the shared resolveIso3. `at` is the item's
-// lastUpdatedAt and no model wrote it (model null). A country that does not resolve is reported and skipped; a re-run appends
-// nothing (same noteId). Only the current item exists (the weekly run replaces it), so one note per country.
-//
-//   node backfill-country-facts-notes.mjs [--live] [--dry] [--table T] [--bucket B]
-//   default writes under record/shadow/; --live writes record/. SDK: see sdk.mjs (RECORD_SDK_DIR).
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -15,7 +8,6 @@ const { makeS3Json } = require('../../shared/src/s3json.js');
 const N = require('../../shared/src/notes.js');
 const { resolveIso3 } = require('../../shared/src/resolveIso3.js');
 
-/** Pure: FACTS# items -> {notes, skipped (unresolved country or no lastUpdatedAt), failed}. */
 export function planCountryFactsNotes({ items, producer }) {
   const notes = [];
   const skipped = [];

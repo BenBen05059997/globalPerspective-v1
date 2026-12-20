@@ -1,5 +1,3 @@
-// The own-% chip on WATCH and on the story page's forecast board; a trigger without a probability
-// of its own shows no chip and the surface says so once.
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -17,7 +15,6 @@ describe('WATCH slide', () => {
     expect(chips).toHaveLength(1);
     expect(chips[0].textContent).toBe('64% · source: Reuters or AP wire report · awaiting');
     expect(screen.getAllByText(/have no probability of their own/)).toHaveLength(1);
-    // the question links to its track-record entry; the legacy trigger stays plain text
     expect(screen.getByRole('link', { name: 'Country A ratifies the treaty' })).toHaveAttribute('href', '/track-record?q=x');
     expect(screen.queryByRole('link', { name: 'An old trigger' })).toBeNull();
   });
@@ -44,13 +41,11 @@ describe('ThreadForecast (story page)', () => {
     const t2 = { id: '0-1', text: 'Q two', deadline: '2026-11-20', question: true, qid: 'b', p: 30, source: 'Reuters', scoring: 'not_sampled', state: null, verdict: null };
     render(<MemoryRouter><ThreadForecast snapshot={snapshot([t1, t2])} /></MemoryRouter>);
     const chips = screen.getAllByTestId('question-chip').map((c) => c.textContent);
-    // the chance comes BEFORE the sentence, the source and state after it
     expect(chips).toEqual(['62%', 'source: AP · awaiting check', '30%', 'source: Reuters · not in a scored sample']);
     expect(screen.getByText('Q one').closest('.tp-fc-sentence').textContent).toBe('62%Q one');
     expect(screen.getAllByText(/awaiting check/).length).toBeGreaterThan(0);
-    // each question links to its track-record entry and carries its anchor id
     expect(screen.getByRole('link', { name: 'Q one' })).toHaveAttribute('href', '/track-record?q=a');
-    expect(screen.queryByRole('link', { name: 'Q two' })).toBeNull(); // not on the board: plain text, no link
+    expect(screen.queryByRole('link', { name: 'Q two' })).toBeNull();
     expect(screen.getByText('Q two').closest('li')).toHaveAttribute('id', 'q-b');
   });
   it('a confirmed question counts as resolved and shows its verdict', () => {

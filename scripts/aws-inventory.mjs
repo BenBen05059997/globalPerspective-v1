@@ -1,5 +1,3 @@
-// Read-only live-AWS helpers shared by quality/check_aws_inventory.mjs.
-// list/get calls only (ap-northeast-1). Nothing here writes to AWS.
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
@@ -8,7 +6,6 @@ const run = promisify(execFile);
 export const aws = async (...args) => JSON.parse((await run('aws', [...args, '--region', REGION, '--output', 'json'], { maxBuffer: 16 << 20 })).stdout);
 export const fnName = (arn) => (arn || '').match(/:function:([^:]+)/)?.[1] || null;
 
-// Run fn over items n at a time (each CLI start costs seconds). Results keep the input order.
 export const pool = async (items, fn, n = 8) => {
   const out = new Array(items.length);
   let i = 0;
@@ -16,13 +13,8 @@ export const pool = async (items, fn, n = 8) => {
   return out;
 };
 
-// [[FunctionName, Runtime], ...] for every Lambda in the account.
 export const listLambdas = () => aws('lambda', 'list-functions', '--query', 'Functions[].[FunctionName, Runtime]');
 
-// Every EventBridge rule and Scheduler schedule in the account, with the Lambda each one targets.
-//   refs      [{ via, name, lambda }]  one per (rule or schedule, target Lambda), any project
-//   schedules rows for the rules/schedules that target a name in `known` (a Set): expression, tz, state, targets
-//   otherRules / otherSchedules: how many rules / schedules target nothing in `known` (other projects)
 export async function liveSchedules(known) {
   const rules = await aws('events', 'list-rules', '--query', 'Rules[].{Name: Name, State: State, ScheduleExpression: ScheduleExpression, EventPattern: EventPattern}');
   const ruleRows = await pool(rules, async (rule) => {

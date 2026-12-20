@@ -1,18 +1,4 @@
 #!/usr/bin/env node
-/**
- * Class-2 (auth-guard regression) tripwire.
- *
- * Three times now a leftover `if (!user) return` has shipped into a hook that
- * fetches FULLY PUBLIC content, silently blocking anonymous + incognito visitors
- * (receipts: commits 94e9b29, e3e2875, b430159). The backend for these actions
- * has had no auth gate since 2026-04-22, so the guard is always a regression.
- *
- * This is NOT a blanket "no !user guards" rule — useSavedItems MUST keep its
- * guard (saving genuinely needs auth). So we check an explicit ALLOWLIST of the
- * public-content hooks and assert none of them early-return on !user.
- *
- * Usage: node scripts/auth-guard-check.mjs   (exit non-zero if a guard crept in)
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,8 +6,6 @@ import { fileURLToPath } from 'node:url';
 const __dir = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(__dir, '../global-perspectives-starter/frontend/src');
 
-// Basename search under src/ (not a fixed src/hooks/ path) — hooks may live in
-// any feature folder after the frontend restructure (decision 0006).
 function findByBasename(dir, basename) {
   let entries;
   try {
@@ -42,8 +26,6 @@ function findByBasename(dir, basename) {
   return null;
 }
 
-// Public-content hooks: their backend actions are public, so a !user gate here
-// blocks anonymous visitors from content that is meant for everyone.
 const PUBLIC_HOOKS = [
   'useWeeklyArchive.js',
   'useThreadAnalyses.js',
@@ -52,9 +34,6 @@ const PUBLIC_HOOKS = [
   'useGeminiTopics.js',
 ];
 
-// Matches an early-return / bail guard keyed on a falsy user, e.g.
-//   if (!user) return;            if (!user) return null;
-//   if (!user) { ... }            if (!currentUser) return [];
 const GUARD = /if\s*\(\s*!\s*(user|currentUser|authUser)\b[^)]*\)\s*(=>|\{|return\b)/;
 
 let failed = 0;

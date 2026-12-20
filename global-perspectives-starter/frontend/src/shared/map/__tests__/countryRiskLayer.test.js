@@ -35,7 +35,6 @@ describe('countryRiskLayer — tier -> outline weight', () => {
 
 describe('countryRiskLayer — worst axis -> hue', () => {
   it('hue follows the worst axis, not a blended average', () => {
-    // Japan-style case (project_risk_scoring): economic=75 dominates a lower conflict score.
     const e = countryRiskEntry('Japan', { dimensions: { conflict: 50, economic: 75 } }, NOW);
     expect(e.leadAxis).toBe('economic');
     expect(e.tier).toBe('high');
@@ -75,11 +74,11 @@ describe('countryRiskLayer — briefing age -> brightness / hidden', () => {
 
 describe('countryRiskLayer — buildCountryRiskLayer', () => {
   const intelByName = {
-    France: { riskScore: 60, generatedAt: daysAgo(3) },        // elevated
-    Iran: { dimensions: { conflict: 85 }, generatedAt: daysAgo(1) }, // high
-    Egypt: { riskScore: 30, generatedAt: daysAgo(45) },        // hidden — too old
-    Sudan: { dimensions: { humanitarian: 85 }, generatedAt: daysAgo(2) }, // high
-    Atlantis: { riskScore: 90, generatedAt: daysAgo(1) },      // no ISO3 — never drawn
+    France: { riskScore: 60, generatedAt: daysAgo(3) },
+    Iran: { dimensions: { conflict: 85 }, generatedAt: daysAgo(1) },
+    Egypt: { riskScore: 30, generatedAt: daysAgo(45) },
+    Sudan: { dimensions: { humanitarian: 85 }, generatedAt: daysAgo(2) },
+    Atlantis: { riskScore: 90, generatedAt: daysAgo(1) },
   };
 
   it('orders worst tier first, then score desc, and counts (never drops) old briefings', () => {
@@ -99,7 +98,7 @@ describe('countryRiskLayer — riskPeekData', () => {
     expect(peek.category).toContain('High');
     expect(peek.primaryCountry).toBe('Humanitarian');
     expect(peek.updatedLabel).toContain('older');
-    expect(peek.hint).toBe('Click to open the country card'); // a click opens the card on the map, not the country page
+    expect(peek.hint).toBe('Click to open the country card');
   });
   it('returns null for no entry', () => {
     expect(riskPeekData(null)).toBeNull();

@@ -1,6 +1,4 @@
 'use strict';
-// Stored-row reads that feed the story panels and the country systems page: summary / prediction / trace_cause (shape normalised from
-// the SummarizeAndPredict row), systems_analysis (canonical country key first), country_preview / thread_preview (the public SEO preview).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadProxy, invoke } = require('./helpers/proxyHarness');
@@ -64,7 +62,6 @@ test('summary / prediction / trace_cause: a DynamoDB failure is a 500; a missing
   assert.deepEqual([b.status, b.body.error, unset.calls.length], [500, 'Summarize/Prediction table not configured', 0]);
 });
 
-// ── systems_analysis ──────────────────────────────────────────────────────────────────────────────────────────────────
 test('systems_analysis: the canonical country record is tried first and wins; keys and ttl are stripped', async () => {
   const stored = { PK: 'SYSTEMS#United States', SK: 'SYSTEMS_ANALYSIS', ttl: 5, countryName: 'United States', systems: [{ name: 'energy', score: 3 }], generatedAt: 'g' };
   const { handler, calls } = loadProxy({ send: async () => ({ Item: stored }) });
@@ -99,7 +96,6 @@ test('systems_analysis: countryName may come from the query string (GET)', async
   assert.equal(calls[0].input.Key.PK, 'SYSTEMS#Iran');
 });
 
-// ── public previews ───────────────────────────────────────────────────────────────────────────────────────────────────
 test('country_preview: serves only the public preview fields, with defaults for absent ones', async () => {
   const stored = { PK: 'COUNTRY#Iran', SK: 'COUNTRY_INTELLIGENCE', headline: 'H', bluf: 'B', riskScore: 80, dimensions: { political: 1 }, keyDevelopments: ['k'], riskLevel: 'high', generatedAt: 'g' };
   const { handler, calls } = loadProxy({ send: async () => ({ Item: stored }) });

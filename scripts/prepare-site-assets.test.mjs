@@ -63,7 +63,6 @@ test('packages full static content with authoritative runtime config and exclude
     assert.equal(await readFile(path.join(out, 'config.js'), 'utf8'), fixture.config);
     assert.equal(await readFile(path.join(out, 'blog/index.html'), 'utf8'), 'page:blog/index.html');
     assert.equal(await readFile(path.join(out, 'blog/pair-intelligence/index.html'), 'utf8'), 'page:blog/pair-intelligence/index.html');
-    // the sitemap is generated, not copied (scripts/sitemap.test.mjs covers its content); the build stamp rides along from dist
     const sitemap = await readFile(path.join(out, 'sitemap.xml'), 'utf8');
     assert.match(sitemap, /<loc>https:\/\/globalperspective\.net\/track-record<\/loc>/);
     assert.match(sitemap, /<loc>https:\/\/globalperspective\.net\/blog\/pair-intelligence\/<\/loc>/);

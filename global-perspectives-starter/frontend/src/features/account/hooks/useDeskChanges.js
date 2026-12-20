@@ -2,11 +2,6 @@ import { useEffect, useState } from 'react';
 import { fetchCountryHistory } from '@/shared/api/restProxy';
 import { reportFetchError } from '@/shared/api/errorSink';
 
-// Fetch country_history for a batch of followed countries — capped at 3 concurrent requests
-// (matches restProxy's own proxy concurrency cap; see reference_proxy_request_behavior). A
-// single country's failure never blocks the others: it's reported to the error sink and
-// surfaced per-row so the Desk can omit just that country's rows (CLAUDE.md: fail empty and
-// report, don't fail the whole page).
 const CONCURRENCY = 3;
 
 function emptyResult(country) {

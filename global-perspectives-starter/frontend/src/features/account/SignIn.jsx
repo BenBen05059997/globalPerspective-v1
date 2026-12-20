@@ -16,9 +16,6 @@ export default function SignIn() {
   const [guestLoading, setGuestLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  // Where to land after auth. Defaults to /weekly; a ?returnTo= (e.g. from the
-  // membership "sign in to subscribe" link) overrides it. Persist it so the
-  // magic-link round-trip (which may complete in a new tab) can honor it too.
   const returnTo = new URLSearchParams(window.location.search).get('returnTo') || '/weekly';
 
   useEffect(() => {

@@ -21,7 +21,6 @@ const births = (entries) => {
   for (const e of entries) if (e.threadId && !out[e.threadId]) out[e.threadId] = {threadId: e.threadId, born: e.date, bornAt: e.archivedAt, bornAtApprox: false, windowLimited: false, missingBefore: []};
   return out;
 };
-// A scripted store: days = {date: [entries]}; a date not in the map is a missing day.
 function scripted(days, {snapshots = {}, fail = {}} = {}) {
   return {
     async load(date) {
@@ -140,7 +139,6 @@ test('forecast_drawn and verdict facts: threads from the topic, verdict from a q
   const fc = f.lines(`${P}facts/2026-10-20.jsonl`).find((x) => x.kind === 'forecast_drawn');
   assert.deepEqual([fc.threadId, fc.precision, fc.payload.branches[0].branchId, fc.payload.branches[0].p], ['thread-1', 'exact', 'PRED#Topic 1-1/2026-10-20/0-0', 40]);
   assert.deepEqual(fc.iso3, ['FRA']);
-  // The thread and branch are taken from the forecast_drawn fact when the inbox line lacks them.
   f.objs.set(`${P}inbox/verdicts/2026-10-23.jsonl`, {body: `${JSON.stringify(v)}\n`, etag: '"i"'});
   const later = make(scripted({'2026-10-24': e.map((x) => ({...x, date: '2026-10-24'}))}), f, () => '2026-10-25T05:45:00.000Z');
   await later.handler({date: '2026-10-24'});
@@ -241,9 +239,7 @@ test('a backfill keeps its run fact in the replayed day, not in today\'s file', 
   assert.equal(f.json(`${P}runs/2026-10-18.json`).daysWritten.includes('2026-10-21'), false);
 });
 
-// Views (0037): rebuilt from every facts day in the manifest, after the facts append, in one write order.
 const viewKeys = (f) => f.puts.map((p) => p.Key).filter((k) => k.startsWith(`${P}views/`)).map((k) => k.slice(`${P}views/`.length));
-// Distinct articles per day: the same url listed on a later day is not a second fact.
 const fresh = (date, from) => Array.from({length: 20}, (_, n) => entry(date, n + from));
 const dayStore = () => scripted({'2026-10-19': fresh('2026-10-19', 0), '2026-10-20': fresh('2026-10-20', 100)});
 
@@ -262,7 +258,7 @@ test('views are written after the facts, in order: stories, links, counts, then 
   assert.deepEqual([m.runId, m.factsThrough, m.readingsThrough, m.builtAt], ['2026-10-20-1', '2026-10-20', null, '2026-10-21T05:45:00.000Z']);
   assert.equal(f.json(`${P}views/index/active.json`).stories.length, 3);
   assert.equal(f.json(`${P}views/stories/thread-1.json`).entries.length, 7);
-  assert.ok(f.objs.has(`${P}views/counts/2026-10-20.json`) && f.objs.has(`${P}views/counts/2026-10-15.json`)); // current and previous ISO week
+  assert.ok(f.objs.has(`${P}views/counts/2026-10-20.json`) && f.objs.has(`${P}views/counts/2026-10-15.json`));
 });
 
 test('views read every facts day in the manifest, not only the day just written', async () => {
@@ -310,7 +306,7 @@ test('a view failure marks the Run partial with stage views; facts stay and the 
 test('a view failure on a re-run that writes no new facts is still partial, not failed', async () => {
   const f = fakeS3();
   await make(dayStore(), f).handler({date: '2026-10-20'});
-  f.failPut = (i) => i.Key === `${P}views/digests.json`; // an unchanged re-run puts only digests.json and the manifest
+  f.failPut = (i) => i.Key === `${P}views/digests.json`;
   await assert.rejects(() => make(dayStore(), f).handler({date: '2026-10-20'}), /partial/);
   assert.equal(f.json(`${P}runs/2026-10-20.json`).status, 'partial');
 });
@@ -324,7 +320,6 @@ test('a backfill builds the views once, after its last day', async () => {
   assert.ok(f.objs.has(`${P}views/counts/2026-10-18.json`));
 });
 
-// O5 (revised): verdicts come from the resolver's inbox, never from a table.
 const inboxLine = (qid, o = {}) => ({schemaVersion: 1, qid, threadId: 'thread-1', branchId: `B-${qid}`, forkId: 'F', result: 'yes', voidReason: null, decidedAt: '2026-10-20T08:00:00.000Z', decidedBy: 'resolver',
   evidence: {quote: 'twelve chars or more', url: 'https://x.test', title: 't', date: '2026-10-20'}, reason: null, revision: 1, sourceKey: `inbox:verdicts/2026-10-20#${qid}`, ...o});
 const putInbox = (f, prefix, day, lines) => f.objs.set(`${prefix}inbox/verdicts/${day}.jsonl`, {body: lines.map((l) => `${JSON.stringify(l)}\n`).join(''), etag: `"i${day}"`});
@@ -333,7 +328,7 @@ const verdictsOf = (f, prefix = P) => [...f.objs.keys()].filter((k) => k.startsW
 test('O5: the run reads the inbox for the run day and the 6 days before (7 reads), missing days are empty, and no table is asked', async () => {
   const f = fakeS3();
   putInbox(f, P, '2026-10-14', [inboxLine('q-edge', {decidedAt: '2026-10-14T08:00:00.000Z'})]);
-  putInbox(f, P, '2026-10-13', [inboxLine('q-too-old', {decidedAt: '2026-10-13T08:00:00.000Z'})]); // 8 days back: not read
+  putInbox(f, P, '2026-10-13', [inboxLine('q-too-old', {decidedAt: '2026-10-13T08:00:00.000Z'})]);
   putInbox(f, P, '2026-10-20', [inboxLine('q-today')]);
   const gets = [];
   const original = f.client.send;
@@ -389,7 +384,6 @@ test('O5: {inboxFrom} reads the inbox from that day to the run day; the shadow p
   assert.deepEqual(verdictsOf(f, 'record/').map((v) => v.payload.qid), ['q-live']);
 });
 
-// O3: the legacy void job. Facts are seeded straight into a fake bucket so the job reads them as the nightly run would.
 const seedForecast = (f, prefix, date, threadId, branches) => {
   const fact = {schemaVersion: 1, eventId: `fc-${threadId}-${date}`, kind: 'forecast_drawn', at: `${date}T05:00:00.000Z`, date, precision: 'exact', threadId, iso3: [], actorIds: [], sourceIds: [],
     payload: {forkId: `F-${threadId}`, topicId: 't', branches}, producer: {lambda: 'x', runId: 'r'}, sourceKey: `k-${threadId}`, sourceRow: {store: 's', key: 'k'}};
@@ -415,7 +409,6 @@ test('O3: the legacy void job writes one void verdict per branch without a quest
   }
   assert.ok(f.json(`${P}facts/manifest.json`).days.includes('2026-10-27'));
   const before = f.objs.get(`${P}facts/2026-10-27.jsonl`).body;
-  // a later re-run, a different day: same eventIds, nothing appended, no new day file
   const again = await make(scripted({}), f, () => '2026-10-29T06:00:00.000Z').handler({legacyVoid: true});
   assert.deepEqual([again.written, again.alreadyVoid, again.days], [0, 2, []]);
   assert.equal(f.objs.get(`${P}facts/2026-10-27.jsonl`).body, before);
@@ -456,7 +449,6 @@ test('O3: the job is only reachable by the explicit event; a nightly event never
   await assert.doesNotReject(() => make(scripted({}), f).handler({legacyVoid: false, date: '2026-10-20'}).catch((e) => { if (!/partial|failed/.test(e.message)) throw e; }));
 });
 
-// Step 3 (T1): the build reads record/readings/YYYY-Www.jsonl for every ISO week from the first facts day to today; a missing week is empty.
 const putLines = (f, key, lines) => f.objs.set(key, {body: lines.map((l) => `${JSON.stringify(l)}\n`).join(''), etag: `"l${key}"`});
 const reading = (week, threadId, subtype, payload, o = {}) => ({schemaVersion: 1, readingId: `r-${week}-${threadId}-${subtype}`, week, threadId, subtype, payload, cites: ['a'.repeat(40)], covers: {from: '2026-10-12', to: '2026-10-18'}, supersedes: null, run: `review-${week}`, model: 'stub', promptVersion: 'v1', confidence: 'high', ...o});
 
@@ -471,10 +463,9 @@ test('T1: readings written by the review reach the story view and the index; the
   assert.equal(f.json(`${P}views/stories/thread-1.json`).line.text, 'Thread one holds');
   assert.equal(f.json(`${P}views/index/active.json`).stories.find((r) => r.threadId === 'thread-1').line, 'Thread one holds');
   assert.equal(f.json(`${P}views/manifest.json`).readingsThrough, '2026-W43');
-  assert.deepEqual([...new Set(gets)], [`${P}readings/2026-W43.jsonl`]); // facts 10-19..10-20 and today 10-21 are all in W43
+  assert.deepEqual([...new Set(gets)], [`${P}readings/2026-W43.jsonl`]);
 });
 
-// T2: merges from the review's inbox become story_merged facts; the operator's splits become story_split facts.
 const mergeLine = (o = {}) => ({from: 'thread-2', into: 'thread-1', at: '2026-10-20T12:00:00.000Z', reason: 'same event, two thread ids', cites: ['b'.repeat(40), 'c'.repeat(40)], readingId: 'rid-1', ...o});
 const sha1 = (t) => require('node:crypto').createHash('sha1').update(t).digest('hex');
 
@@ -505,7 +496,7 @@ test('T2: a malformed merge line is a merge failure on the Run (partial) and the
 test('T2: the merge inbox is read for the run day and 6 days back, {inboxFrom} reaches further, and the live prefix has its own', async () => {
   const f = fakeS3();
   putLines(f, `${P}inbox/merges/2026-10-14.jsonl`, [mergeLine({at: '2026-10-14T12:00:00.000Z'})]);
-  putLines(f, `${P}inbox/merges/2026-10-13.jsonl`, [mergeLine({at: '2026-10-13T12:00:00.000Z', from: 'thread-0'})]); // 8 days back
+  putLines(f, `${P}inbox/merges/2026-10-13.jsonl`, [mergeLine({at: '2026-10-13T12:00:00.000Z', from: 'thread-0'})]);
   const r = await make(dayStore(), f).handler({date: '2026-10-20'});
   assert.equal(r.counts.story_merged, 1);
   const wide = await make(dayStore(), f).handler({date: '2026-10-20', inboxFrom: '2026-10-01'});
@@ -525,7 +516,6 @@ test('T2: a split line becomes a story_split fact, the views cancel the matching
   assert.equal(f.json(`${P}views/stories/thread-2.json`).aliasOf, null);
   assert.equal(f.json(`${P}views/stories/thread-1.json`).merges.length, 0);
   assert.deepEqual(f.json(`${P}views/index/all.json`).stories.find((x) => x.threadId === 'thread-2').aliasOf, null);
-  // the pair merged again after the split
   putLines(f, `${P}inbox/merges/2026-10-20.jsonl`, [mergeLine(), mergeLine({at: '2026-10-21T08:00:00.000Z'})]);
   await make(dayStore(), f, () => '2026-10-21T06:45:00.000Z').handler({date: '2026-10-20'});
   assert.equal(f.json(`${P}views/stories/thread-2.json`).aliasOf, 'thread-1');
@@ -542,7 +532,6 @@ test('T3: record/operator/aliases.json is read under the prefix of the run (miss
   assert.deepEqual(g.json(`${P}views/stories/thread-1.json`).actorIds, ['name:emmanuel macron']);
 });
 
-// X2: the article inbox
 const rawLine = (n, o = {}) => ({schemaVersion: 1, rawId: `r${n}`, url: `https://www.bbc.co.uk/news/raw${n}?utm_source=rss`, canonicalUrl: `https://bbc.co.uk/news/raw${n}`, title: `Raw ${n}`, outlet: 'BBC', feed: 'bbc-world',
   publishedAt: '2026-10-20T03:00:00.000Z', fetchedAt: '2026-10-20T04:00:00.000Z', snippet: null, lang: 'en', ...o});
 const putArticles = (f, day, lines) => f.objs.set(`${P}inbox/articles/${day}.jsonl`, {body: lines.map((l) => `${JSON.stringify(l)}\n`).join(''), etag: `"a${day}"`});
@@ -647,7 +636,6 @@ test('AD: a recovery day with no archive row and an inbox is ok (inputs.recovere
   assert.deepEqual([pr.status, pr.inputs.recovered, pr.failures.map((x) => x.stage)], ['failed', undefined, ['inputs']]);
 });
 
-// Y1: assignments (0040 rule 3). The entry fact is the ingest claim; the inbox carries the operator's and the review's.
 const assignLine = (o = {}) => ({entryId: 'a'.repeat(40), threadId: 'thread-9', by: 'operator', at: '2026-10-20T12:00:00.000Z', reason: 'belongs here', ...o});
 
 test('Y1: a fresh entry also writes an ingest assignment to its archive thread at the entry time; a re-run appends nothing', async () => {
@@ -698,7 +686,7 @@ test('Y1: inbox assignment lines become assignment facts with eventId sha1(assig
 test('Y1: a bad assignment line (by ingest, no at, no entryId) is an assignment failure on the Run and the good line is kept; the inbox reaches back 7 days', async () => {
   const f = fakeS3();
   putLines(f, `${P}inbox/assignments/2026-10-19.jsonl`, [assignLine({by: 'ingest'}), assignLine({at: undefined}), assignLine({entryId: undefined}), assignLine({at: '2026-10-19T12:00:00.000Z'})]);
-  putLines(f, `${P}inbox/assignments/2026-10-13.jsonl`, [assignLine({at: '2026-10-13T12:00:00.000Z'})]); // 7 days back, outside the window
+  putLines(f, `${P}inbox/assignments/2026-10-13.jsonl`, [assignLine({at: '2026-10-13T12:00:00.000Z'})]);
   await assert.rejects(() => make(dayStore(), f).handler({date: '2026-10-20'}), /assignment/);
   const run = f.json(`${P}runs/2026-10-20.json`);
   assert.deepEqual([run.status, run.failures.map((x) => x.stage), run.counts.assignment >= 1], ['partial', ['assignment', 'assignment', 'assignment'], true]);
@@ -711,7 +699,6 @@ test('Y1: a bad assignment line (by ingest, no at, no entryId) is an assignment 
 test('Y1: assignmentsBackfill derives one ingest assignment per existing entry fact at the entry time, under the run prefix, and a re-run appends nothing', async () => {
   const f = fakeS3();
   await make(scripted({'2026-10-20': twenty('2026-10-20')}), f).handler({date: '2026-10-20'});
-  // simulate facts written before this feature: strip the assignments
   const stripped = f.lines(`${P}facts/2026-10-20.jsonl`).filter((x) => x.kind !== 'assignment');
   putLines(f, `${P}facts/2026-10-20.jsonl`, stripped);
   const r = await make(scripted({}), f, () => '2026-10-27T06:00:00.000Z').handler({assignmentsBackfill: true});

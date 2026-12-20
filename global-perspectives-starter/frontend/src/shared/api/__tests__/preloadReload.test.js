@@ -1,5 +1,3 @@
-// preloadReload: a vite:preloadError reloads the page once; a repeat inside the guard window, or storage that
-// throws, never reloads and never crashes.
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { installPreloadReload } from '../preloadReload.js';
 
@@ -12,7 +10,7 @@ const fire = () => {
 };
 const realLocation = window.location;
 
-beforeAll(() => installPreloadReload()); // once per file: listeners on window would stack
+beforeAll(() => installPreloadReload());
 
 beforeEach(() => {
   reload.mockClear();
@@ -29,7 +27,7 @@ describe('preloadReload', () => {
   it('the event leads to exactly one reload', () => {
     const event = fire();
     expect(reload).toHaveBeenCalledTimes(1);
-    expect(event.defaultPrevented).toBe(false); // the true load error is left to flow on
+    expect(event.defaultPrevented).toBe(false);
   });
 
   it('offline: no reload and no time stamp written (the sink noise rule drops network-failure text while offline)', () => {

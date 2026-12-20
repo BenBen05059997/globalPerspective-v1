@@ -1,5 +1,3 @@
-// useTodayArchive: archive entries from contentService, an empty day is not cached, a failure surfaces as
-// an error string with no entries (the sidebar then renders nothing).
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import archiveFixture from '@fixtures/archive.json';

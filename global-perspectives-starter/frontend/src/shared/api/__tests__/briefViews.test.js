@@ -1,7 +1,3 @@
-// The briefs from the record (decision 0048) against live captures of 2026-10-31 (fixtures/briefs.json): the live latest_daily_brief
-// and weekly_brief answers, and the views newsStoryRecord builds from the same live DAILY_BRIEF# / WEEKLY_BRIEF# rows. The record's
-// answers must equal the actions' answers (data, dateKey, editions); anything the record does not hold answers null (the hooks then
-// ask the action); a failed read is reported, never turned into "no brief".
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import fx from './fixtures/briefs.json';
 
@@ -74,7 +70,7 @@ describe('the weekly brief equals the weekly_brief action', () => {
     const got = await readWeeklyBrief('2026-10-18', views());
     expect(got.weekOf).toBe('2026-10-18');
     expect(got.status).toBe('published');
-    expect(await readWeeklyBrief('2026-06-21', views())).toBeNull(); // a draft: in no view, in no index
+    expect(await readWeeklyBrief('2026-06-21', views())).toBeNull();
     expect(fx.index.weekly.some((w) => w.weekOf === '2026-06-21')).toBe(false);
   });
 

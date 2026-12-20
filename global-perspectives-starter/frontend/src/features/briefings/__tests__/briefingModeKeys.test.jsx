@@ -1,6 +1,3 @@
-// Present mode, desktop: the arrow keys, the slide buttons and the slide chips all go through one
-// path, and the map's focused country follows the slide whichever was used (BC F9: after ArrowLeft
-// the slide changed but the globe stayed on the old country).
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';

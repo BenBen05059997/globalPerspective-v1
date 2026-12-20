@@ -1,12 +1,9 @@
-// Request deadlines: a hung proxy or record-view fetch rejects with a timeout and frees its limiter slot,
-// an external signal still aborts, and a broken token getter never blocks a public action.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const PROXY = 'https://proxy.test/read';
 let api;
 let fetchMock;
 
-// A fetch that never answers but honours its abort signal.
 const hang = (_url, init) => new Promise((_, reject) => {
   init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
 });
@@ -32,7 +29,7 @@ describe('proxy timeout', () => {
     const hung = [1, 2, 3, 4].map((n) => api.fetchSummaryCache(`t${n}`).catch((e) => e));
     const fifth = api.fetchSummaryCache('t5');
     await vi.advanceTimersByTimeAsync(0);
-    expect(fetchMock).toHaveBeenCalledTimes(4); // the fifth waits for a slot
+    expect(fetchMock).toHaveBeenCalledTimes(4);
     fetchMock.mockImplementation(() => ok({ done: true }));
     await vi.advanceTimersByTimeAsync(15000);
     const errs = await Promise.all(hung);

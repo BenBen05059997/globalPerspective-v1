@@ -1,11 +1,7 @@
-// A story view of the record (decisions 0037, 0042) -> the timeline entries the story page has always read from the
-// archive (`narrative_thread`), so the page switches source without changing what readers see (plus `role`, which only the record has). Entries only (recovered
-// article rows are not shown here yet). Entry notes become `ai` text exactly as the archive stored it: markdown as is,
-// json as its text, cut at the archive's 1,500 characters.
 import { resolveCountry } from '@/shared/lib/countries.js';
 import { writtenLateOf } from '@/shared/lib/writtenLate.js';
 
-const MAX_AI_CHARS = 1500; // the agent's archive trim (NewsProjectInvokeAgentLambda trimAi)
+const MAX_AI_CHARS = 1500;
 const AI_FIELD = { summary: 'summary', prediction: 'prediction', cause: 'trace_cause' };
 
 function aiText(note) {
@@ -24,7 +20,6 @@ function aiOf(notes) {
   return Object.values(ai).some(Boolean) ? ai : null;
 }
 
-/** story view -> archive-shaped entries (date ascending, as the view keeps them); [] when the view has none. */
 export function viewEntriesToThread(view) {
   const entries = Array.isArray(view?.entries) ? view.entries : [];
   return entries.filter((e) => e.kind !== 'article').map((e) => {
@@ -39,7 +34,7 @@ export function viewEntriesToThread(view) {
       archivedAt: e.at,
       category: e.category ?? '',
       event_type: e.eventType ?? null,
-      role: e.role ?? null, // the builder's stamp (start | move | measure), shown by EntryRole; the archive path has none
+      role: e.role ?? null,
       iso3,
       regions: iso3.map((c) => resolveCountry(c)?.name).filter(Boolean),
       actors: Array.isArray(e.actors) ? e.actors : [],

@@ -1,10 +1,5 @@
 'use strict';
 
-// newsSavedItems — per-user save/bookmark Lambda, invoked through its Lambda Function URL.
-// event = { body, headers, requestContext, ... }; returns HTTP-style { statusCode, headers, body }.
-//
-// Auth: all actions require a Firebase JWT in `Authorization: Bearer <token>`.
-
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
 const {
   DynamoDBDocumentClient,
@@ -25,7 +20,6 @@ const MAX_QUERY_PAGES = 10;
 const BOARD_PREFIX = 'board#';
 const MAX_METADATA_BYTES = 4096;
 
-// ── DynamoDB client (singleton) ─────────────────────────────────────────────
 let _ddb = null;
 function getDynamoClient() {
   if (!_ddb) {
@@ -37,14 +31,8 @@ function getDynamoClient() {
   return _ddb;
 }
 
-// ── Firebase JWT verification (lightweight, no firebase-admin; one copy in _shared/firebaseAuth.js) ──
 const verifyFirebaseToken = makeFirebaseVerifier({ projectId: FIREBASE_PROJECT_ID, logLabel: 'verifyFirebaseToken: parse/verify failed' });
 
-// CORS is handled by AWS Lambda Function URL config (set via aws lambda
-// update-function-url-config). The Lambda must NOT emit Access-Control-*
-// headers itself or the browser will reject the duplicated values.
-
-// ── Validation ──────────────────────────────────────────────────────────────
 function validateItemType(itemType) {
   if (!itemType || typeof itemType !== 'string') return 'itemType is required';
   if (!ALLOWED_ITEM_TYPES.has(itemType)) return `itemType must be one of: ${[...ALLOWED_ITEM_TYPES].join(', ')}`;
@@ -73,7 +61,6 @@ function buildSavedKey(itemType, itemId) {
   return `${itemType}#${itemId}`;
 }
 
-// ── Core operations (return { ok, data?, error?, status }) ──────────────────
 async function saveItemCore(uid, args) {
   const { itemType, itemId, metadata } = args || {};
 
@@ -145,9 +132,6 @@ async function getSavedItemsCore(uid, args) {
   }
 
   try {
-    // Boards (newsBoard, savedKey `board#<id>`) share this table but are not saved items. savedKey is the sort key, so a
-    // FilterExpression on it is rejected by DynamoDB: drop them here, and keep paging until MAX_SAVED_ITEMS saves are in
-    // hand (Limit counts rows read, boards included).
     const rows = [];
     let startKey;
     for (let page = 0; page < MAX_QUERY_PAGES && rows.length < MAX_SAVED_ITEMS; page += 1) {
@@ -170,10 +154,7 @@ async function getSavedItemsCore(uid, args) {
   }
 }
 
-// ── Function URL handler ────────────────────────────────────────────────────
 async function handleFunctionUrl(event) {
-  // OPTIONS preflight is handled by AWS Function URL CORS config — this
-  // branch is just a fallback if the Lambda is invoked directly.
   const method = event.requestContext?.http?.method || event.httpMethod;
   if (method === 'OPTIONS') {
     return { statusCode: 200, headers: { 'Content-Type': 'application/json' }, body: '' };
@@ -227,7 +208,6 @@ async function handleFunctionUrl(event) {
   }
 }
 
-// ── Handler ─────────────────────────────────────────────────────────────────
 exports.handler = async (event) => {
   try {
     return await handleFunctionUrl(event);

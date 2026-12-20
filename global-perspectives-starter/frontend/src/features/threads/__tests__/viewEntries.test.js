@@ -17,7 +17,7 @@ const view = {
 describe('viewEntriesToThread', () => {
   it('maps a story view to the archive entry shape the page reads', () => {
     const [e, ...rest] = viewEntriesToThread(view);
-    expect(rest).toEqual([]); // recovered article rows are left out
+    expect(rest).toEqual([]);
     expect(e).toMatchObject({ topicId: 'Canada and EU-4', threadId: 'thread-a', date: '2026-10-30', category: 'politics', event_type: 'diplomacy',
       iso3: ['CAN', 'XXX'], regions: ['Canada'], actors: ['Mark Carney'], fromRecord: true });
     expect(e.sources).toEqual([

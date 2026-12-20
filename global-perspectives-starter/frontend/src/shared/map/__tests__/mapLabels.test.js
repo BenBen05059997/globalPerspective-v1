@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { placeMapLabels } from '@/shared/map/mapLabels.js';
 
-const measure = (t) => String(t).length * 10; // wide, deterministic glyphs
+const measure = (t) => String(t).length * 10;
 
 const mk = (id, x, y, text, r = 5) => ({ id, x, y, r, text });
 const boxOf = (l) => {
@@ -49,7 +49,7 @@ describe('placeMapLabels', () => {
   it('treats other markers as obstacles (moves to a free side) but ignores its own', () => {
     const obstacles = [{ id: 'a', x: 100, y: 100, r: 5 }, { id: 'z', x: 130, y: 100, r: 8 }];
     const [l] = placeMapLabels([mk('a', 100, 100, 'Qeshm')], { width: 800, height: 400, obstacles, measure });
-    expect(l.anchor).not.toBe('start'); // the right side is covered by marker z
+    expect(l.anchor).not.toBe('start');
     expect(overlap(boxOf(l), { x0: 122, x1: 138, y0: 92, y1: 108 })).toBe(false);
   });
 

@@ -1,5 +1,4 @@
 'use strict';
-// Views are written only when their bytes changed (digests.js, publish.js; decision 0037 amendment 2026-11-04).
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -13,7 +12,6 @@ const P = 'record/shadow/';
 const silent = {log() {}};
 const AT = '2026-10-22T05:45:00.000Z';
 
-/** Facts as jsonl on one day plus the day manifest; `facts` may be replaced between runs. */
 function setup(facts) {
   const f = fakeS3();
   const load = (list) => {
@@ -33,14 +31,14 @@ test('serialization: the digest hashes the exact bytes s3json puts, and the same
   assert.equal(f.objs.get('k').body, bodyOf(obj));
   assert.equal(md5Of(obj), crypto.createHash('md5').update(f.objs.get('k').body).digest('hex'));
   assert.equal(md5Of(obj), md5Of(JSON.parse(JSON.stringify(obj))));
-  assert.notEqual(md5Of(obj), md5Of({a: obj.a, b: 1})); // key order is part of the bytes
+  assert.notEqual(md5Of(obj), md5Of({a: obj.a, b: 1}));
 });
 
 test('the digest leaves out the top-level builtFrom and nothing else', () => {
   const a = {schemaVersion: 1, builtFrom: {factsThrough: '2026-10-22', readingsThrough: null}, threadId: 't', n: {builtFrom: 1}};
   assert.equal(md5Of(a), md5Of({...a, builtFrom: {factsThrough: '2026-10-23', readingsThrough: '2026-10-19', provisionalThrough: '2026-10-23'}}));
-  assert.equal(md5Of(a), md5Of({schemaVersion: 1, threadId: 't', n: {builtFrom: 1}})); // no stamp at all hashes the same
-  assert.notEqual(md5Of(a), md5Of({...a, n: {builtFrom: 2}})); // a nested builtFrom is content
+  assert.equal(md5Of(a), md5Of({schemaVersion: 1, threadId: 't', n: {builtFrom: 1}}));
+  assert.notEqual(md5Of(a), md5Of({...a, n: {builtFrom: 2}}));
   assert.notEqual(md5Of(a), md5Of({...a, threadId: 'u'}));
 });
 
@@ -51,7 +49,7 @@ test('a day later with a new fact for one story: the untouched stories keep thei
   const old = V.buildViews(facts, {today: '2026-10-22', builtAt: AT, runId: 'r1', factsManifestDays: 7});
   const next = [...facts, X.entry('thread-b', '2026-10-23T04:00:00.000Z', 'B second', {id: 'eb2', iso3: ['FRA'], sources: ['s1']})];
   const now = V.buildViews(next, {today: '2026-10-23', builtAt: '2026-10-23T23:45:00.000Z', runId: 'r2', factsManifestDays: 8});
-  for (const id of ['thread-a', 'thread-old']) { // no new facts for these: the build differs by the stamp alone
+  for (const id of ['thread-a', 'thread-old']) {
     assert.notDeepEqual(old.stories.get(id).builtFrom, now.stories.get(id).builtFrom, id);
     assert.equal(md5Of(old.stories.get(id)), md5Of(now.stories.get(id)), id);
     assert.equal(md5Of(old.links.get(id)), md5Of(now.links.get(id)), id);
@@ -63,7 +61,7 @@ test('a day later with a new fact for one story: the untouched stories keep thei
   const keys = f.puts.slice(before).map((p) => p.Key.slice(`${P}views/`.length));
   assert.ok(keys.includes('stories/thread-b.json') && keys.includes('links/thread-b.json'));
   for (const k of ['stories/thread-a.json', 'stories/thread-old.json', 'links/thread-a.json', 'links/thread-old.json', 'forecasts/thread-a.json']) assert.ok(!keys.includes(k), k);
-  assert.equal(f.json(`${P}views/stories/thread-a.json`).builtFrom.factsThrough, '2026-10-22'); // the file is the one the first run wrote
+  assert.equal(f.json(`${P}views/stories/thread-a.json`).builtFrom.factsThrough, '2026-10-22');
   assert.equal(f.json(`${P}views/stories/thread-b.json`).builtFrom.factsThrough, '2026-10-23');
   assert.equal(f.json(`${P}views/manifest.json`).factsThrough, '2026-10-23');
   assert.ok(second.written < first.written / 2, `${second.written} of ${first.written}`);
@@ -76,7 +74,7 @@ test('a missing digest file writes everything; the log line and result say so', 
   assert.equal(first.digests, 'missing');
   assert.equal(first.viewsSkipped, 0);
   const d = f.json(`${P}views/digests.json`);
-  assert.equal(first.written, Object.keys(d.files).length + 2); // every view + digests.json + manifest
+  assert.equal(first.written, Object.keys(d.files).length + 2);
   assert.match(lines[0], /^\[views\] wrote \d+ of \d+ files \(skipped 0 unchanged\), digests: missing$/);
   assert.equal(d.files['stories/thread-a.json'], md5Of(f.json(`${P}views/stories/thread-a.json`)));
   assert.equal(d.files['manifest.json'], undefined);
@@ -140,11 +138,10 @@ test('a failed write stops the sequence: no digests.json update and the old mani
   assert.equal(f.objs.get(`${P}views/manifest.json`).body, oldManifest);
   assert.equal(f.objs.get(`${P}views/digests.json`).body, oldDigests);
   f.failPut = null;
-  await run({runId: 'r3'}); // the next run still sees the story as changed (old digest) and repairs
+  await run({runId: 'r3'});
   assert.equal(f.json(`${P}views/digests.json`).files['stories/thread-a.json'], md5Of(f.json(`${P}views/stories/thread-a.json`)));
 });
 
-// provisionalThrough is stamped only on a view that holds provisional content
 const prov = () => ({...X.entry('thread-a', '2026-10-22T07:00:00.000Z', 'A today', {id: 'eprov', iso3: ['FRA'], sources: ['s1']}), provisional: true});
 const build = (provisional) => V.buildViews(X.golden(), {today: '2026-10-22', builtAt: AT, runId: 'r', factsManifestDays: 7, provisional});
 
@@ -165,7 +162,7 @@ test('provisionalThrough: on the story, links, count and indexes that hold a pro
 
 test('a refresh adding a provisional entry to one story rewrites that story, not the others; the next refresh writes only digests and manifest', async () => {
   const {f, run} = setup(X.golden());
-  await run(); // nightly-style: no provisional
+  await run();
   const before = f.puts.length;
   const r1 = await run({provisional: [prov()], runId: 'r2'});
   const keys1 = f.puts.slice(before).map((p) => p.Key.slice(`${P}views/`.length));

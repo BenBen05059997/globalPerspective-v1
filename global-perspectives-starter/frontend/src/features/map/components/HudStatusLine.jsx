@@ -1,11 +1,3 @@
-// HudStatusLine — the one honesty line, site-wide (Layout.jsx) and on the map (SituationHome.jsx):
-// "New stories and analysis paused since <date> · disaster alerts live". Rendered ONLY when the
-// newest AI-generated content anywhere on the site (daily brief / stories feed / country briefings,
-// see shared/lib/analysisFreshness.js) is older than the pause threshold (freshness.js
-// `pausedSince`); every date is computed from a real timestamp, never typed. The disaster-alert
-// part is also computed: "live" only when the GDACS source was checked within 2 hours, "last
-// checked <date>" when it was not, and left out when it is unknown. CLAUDE.md: never invent
-// facts/dates; no placeholder UI: it renders nothing rather than guess.
 import { utcDayLabel } from '@/shared/lib/freshness.js';
 import '@/features/map/components/HudStatusLine.css';
 
@@ -15,7 +7,6 @@ function fmtDate(d) {
   return utcDayLabel(x);
 }
 
-/** statusLineText(paused, gdacs) -> the one line, or null when not paused. Pure (tested). */
 export function statusLineText(paused, gdacs) {
   if (!paused) return null;
   const parts = [

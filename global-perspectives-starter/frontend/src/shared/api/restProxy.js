@@ -1,23 +1,15 @@
-// REST proxy client for the newsSensitiveData Lambda cache facade.
-// Reads the endpoint from window.SENSITIVE_PROXY_ENDPOINT or configureProxy().
-
 let PROXY_ENDPOINT = null;
 
 import { withTimeout } from './withTimeout';
 
-// Proxy actions are cache reads (the heaviest is a few hundred KB), so 15 s is generous; past that the
-// request is hung and must free its limiter slot. The token wait is bounded separately and shorter.
 const PROXY_TIMEOUT_MS = 15000;
 const TOKEN_TIMEOUT_MS = 4000;
 
-// Set by AuthContext on init — returns a Promise<string|null> for the Firebase ID token.
 let getAuthToken = null;
 export function setAuthProvider(getTokenFn) {
   getAuthToken = getTokenFn;
 }
 
-// The signed-in user's current ID token (or null). Used by the shared-run endpoint, which lives on its own
-// Lambda but authenticates with the same Firebase token.
 export async function currentAuthToken() {
   try { return getAuthToken ? await getAuthToken() : null; } catch { return null; }
 }
@@ -34,12 +26,6 @@ function assertProxy() {
   PROXY_ENDPOINT = endpoint;
 }
 
-// Concurrency limiter for the shared proxy Lambda. Pages like
-// /weekly/country mount many hooks at once; firing every request simultaneously
-// spins up a burst of cold Lambda containers, some of which error (HTTP 500).
-// Capping in-flight proxy requests turns the burst into small waves — the first
-// wave warms the function, later waves hit warm containers. Tune MAX_PROXY_CONCURRENCY
-// if cold-start 500s persist (lower = fewer simultaneous cold starts, slightly slower load).
 const MAX_PROXY_CONCURRENCY = 4;
 let inFlight = 0;
 const waiting = [];
@@ -58,19 +44,8 @@ function runLimited(task) {
   });
 }
 
-// In-flight request de-dupe: identical concurrent action+payload(+auth) calls collapse into one
-// network request instead of each caller firing its own (e.g. useGeminiTopics mounted
-// independently by several pages and widgets — up to 9x duplicate requests
-// per page load). Keyed on a stable serialization of [action, payload, Authorization] — payload
-// shapes here are plain objects/arrays of strings (no functions/circular refs), so
-// JSON.stringify is a safe key. Including the Authorization header value in the key scopes
-// proxyActionWithAuth calls per-auth-state, so two different signed-in users (or signed-in vs
-// anon) never share a de-duped response. This is de-dupe, not a cache: the map entry is cleared
-// as soon as the promise settles (success OR failure — an in-flight error is not cached), so the
-// next call after completion always re-fetches.
 const inFlightRequests = new Map();
 
-// Single proxy POST + JSON parse, run through the concurrency limiter + in-flight de-dupe.
 function limitedProxyFetch(headers, action, payload) {
   const key = JSON.stringify([action, payload, headers.Authorization || '']);
   const existing = inFlightRequests.get(key);
@@ -99,16 +74,13 @@ async function proxyAction(action, payload = {}) {
   const { res, body } = await limitedProxyFetch({ 'Content-Type': 'application/json' }, action, payload);
 
   if (!res.ok) {
-    // Special case: 503 with stale data should return the data, not throw
     if (res.status === 503 && body && typeof body === 'object') {
-      // Check if Lambda proxy format with body field
       if ('body' in body) {
         const parsed = typeof body.body === 'string' ? JSON.parse(body.body) : body.body;
         if (parsed?.data?.topics && Array.isArray(parsed.data.topics) && parsed.data.topics.length > 0) {
           return parsed;
         }
       }
-      // Check if direct format
       if (body?.data?.topics && Array.isArray(body.data.topics) && body.data.topics.length > 0) {
         return body;
       }
@@ -118,7 +90,6 @@ async function proxyAction(action, payload = {}) {
     throw new Error(`Proxy HTTP ${res.status}: ${details}`);
   }
 
-  // Lambda proxy style: { statusCode, headers, body }
   if (body && typeof body === 'object' && 'statusCode' in body && 'body' in body) {
     try {
       return typeof body.body === 'string' ? JSON.parse(body.body) : body.body;
@@ -153,8 +124,6 @@ async function proxyActionWithAuth(action, payload = {}) {
   assertProxy();
   const headers = { 'Content-Type': 'application/json' };
 
-  // A broken or slow session must not fail a public read: without a token the call goes out anonymous,
-  // and the server answers 401/403 to a member-only action as before.
   if (getAuthToken) {
     let token = null;
     try { token = await withTimeout(TOKEN_TIMEOUT_MS, () => getAuthToken()); } catch { /* anonymous */ }
@@ -172,10 +141,6 @@ async function proxyActionWithAuth(action, payload = {}) {
   return body;
 }
 
-/**
- * The operator's money file (action `ops`, gated by uid on the server): { status: 200, data } or { status: 403, data: null }.
- * Any other failure throws. Not a tier cap: the server answers 403 to every account that is not the operator.
- */
 export async function fetchOps() {
   try {
     const body = await proxyActionWithAuth('ops');
@@ -202,9 +167,6 @@ export async function fetchCountryIntelligence(countryNames) {
   return proxyActionWithAuth('country_intelligence', { countryNames });
 }
 
-// Batch 3 / D: stored country facts (leader / capital / population), each part with its source and
-// its own as-of date. Public. Resolves { data: { [country]: { leadership?, capital?, population? } } };
-// a country (or a part) without a sourced, dated value is simply absent.
 export async function fetchCountryFacts(countryNames) {
   return proxyAction('country_facts', { countryNames });
 }
@@ -221,16 +183,10 @@ export async function fetchDailyBrief(dateKey) {
   return proxyActionWithAuth('daily_brief', { dateKey });
 }
 
-// Batch 3 / B: the newest published daily brief in ONE call (server walks the last `lookbackDays`
-// DAILY_BRIEF# keys). Public (no auth). Resolves { data, dateKey, editions[] }; data is null when
-// nothing was published in the window. Replaces the client's day-by-day lookback for "latest".
 export async function fetchLatestDailyBrief(lookbackDays = 30) {
   return proxyAction('latest_daily_brief', { lookbackDays });
 }
 
-// The latest published weekly brief, or the one published for `week` (its weekOf, YYYY-MM-DD) when
-// given (data null when that week has none). A read API without per-week lookup ignores the field
-// and answers with the latest edition.
 export async function fetchWeeklyBrief(week = null) {
   return proxyAction('weekly_brief', week ? { week } : {});
 }
@@ -243,13 +199,10 @@ export async function fetchCorrectionsFeed(limit = 40) {
   return proxyActionWithAuth('corrections_feed', { limit });
 }
 
-// Batch 4 / F: the story web in one read. No argument = the whole index (links, per-story state, coverage);
-// with a threadId = that story's record + state (the frontend uses the whole index, shared by every surface).
 export async function fetchWebIndex(threadId) {
   return proxyAction('web_index', threadId ? { threadId } : {});
 }
 
-// ── Saved items (newsSavedItems Lambda, separate Function URL endpoint) ────
 async function savedItemsRequest(action, payload = {}) {
   const endpoint = typeof window !== 'undefined' && window.SAVED_ITEMS_ENDPOINT;
   if (!endpoint) throw new Error('Missing SAVED_ITEMS_ENDPOINT');
@@ -278,7 +231,6 @@ export async function fetchSavedItems(itemType = null) {
   return savedItemsRequest('get_saved_items', itemType ? { itemType } : {});
 }
 
-// ── Notification preferences (newsRecommend Lambda, separate Function URL) ──
 async function prefsRequest(action, payload = {}) {
   const endpoint = typeof window !== 'undefined' && window.USER_PREFS_ENDPOINT;
   if (!endpoint) throw new Error('Missing USER_PREFS_ENDPOINT');
@@ -303,9 +255,6 @@ export async function savePrefs(patch = {}) {
   return prefsRequest('set_prefs', patch);
 }
 
-// Follow / unfollow a country's living analysis → member drift-alert emails (member-only;
-// the Lambda returns 403 members_only for non-members). Returns { ok, prefs } incl the
-// updated followedCountries list, so callers can reflect state without a re-fetch.
 export async function followCountry(country) {
   return prefsRequest('follow_country', { country });
 }
@@ -314,8 +263,6 @@ export async function unfollowCountry(country) {
   return prefsRequest('unfollow_country', { country });
 }
 
-// Public in-app notification feed (the bell) — no auth; the breaking-alert feed is a
-// global broadcast. Returns { ok, alerts: [{ threadId, title, url, at }] }.
 export async function fetchAlerts() {
   const endpoint = typeof window !== 'undefined' && window.USER_PREFS_ENDPOINT;
   if (!endpoint) throw new Error('Missing USER_PREFS_ENDPOINT');
@@ -330,8 +277,6 @@ export async function fetchAlerts() {
   return body;
 }
 
-// Single breaking alert for the /breaking/:id redirect (resolves the alert to its story) — no auth.
-// Returns { ok, alert } where alert is null when the id isn't a confirmed alert.
 export async function fetchAlert(id) {
   const endpoint = typeof window !== 'undefined' && window.USER_PREFS_ENDPOINT;
   if (!endpoint) throw new Error('Missing USER_PREFS_ENDPOINT');
@@ -346,10 +291,6 @@ export async function fetchAlert(id) {
   return body;
 }
 
-// ── Board (newsBoard Lambda, separate Function URL, window.BOARD_ENDPOINT) ─────
-// Flat body {action, ...}; replies {success, data} or {success:false, error, code?}. Every action needs the
-// Firebase token except list_presets (pass auth:false). Resolves `data`; a failure throws an Error carrying
-// `status`, `code` and `budget` when the server sent them.
 export function boardConfigured() {
   return typeof window !== 'undefined' && !!window.BOARD_ENDPOINT;
 }
@@ -363,7 +304,6 @@ export async function boardAction(action, body = {}, { auth = true, keepalive = 
     if (!token) throw new Error('Sign in required');
     headers.Authorization = `Bearer ${token}`;
   }
-  // keepalive lets a save started as the page is being closed finish (the browser caps such a body at 64 KB)
   const res = await fetch(endpoint, { method: 'POST', headers, body: JSON.stringify({ ...body, action }), ...(keepalive ? { keepalive: true } : {}) });
   let out;
   try { out = await res.json(); } catch { out = null; }
@@ -377,9 +317,6 @@ export async function boardAction(action, body = {}, { auth = true, keepalive = 
   return out.data;
 }
 
-// ── Polar billing (newsPolarBilling Lambda, separate Function URL) ──────────────
-// All membership actions require a Firebase JWT. The endpoint is set in docs/config.js
-// (window.POLAR_BILLING_ENDPOINT); when it's unset the Membership UI stays hidden.
 export function billingConfigured() {
   return typeof window !== 'undefined' && !!window.POLAR_BILLING_ENDPOINT;
 }
@@ -400,12 +337,10 @@ async function polarRequest(action, extra = {}) {
   return body;
 }
 
-// Create a subscription Polar Checkout Session; returns { url } to redirect to.
 export async function createCheckout(plan) {
   return polarRequest('create_checkout', { plan });
 }
 
-// Current membership for the signed-in user: { tier, status, currentPeriodEnd, creditBalance }.
 export async function fetchMembership() {
   return polarRequest('get_membership');
 }

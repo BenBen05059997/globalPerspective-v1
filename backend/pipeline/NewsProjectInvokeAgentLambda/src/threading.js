@@ -1,19 +1,5 @@
 'use strict';
 
-// Narrative threading: which story thread a topic joins. Pure (no I/O), shared by the agent's
-// threadId assignment, its arc digest and backend/pipeline/cli/threads.mjs.
-//
-// Join rule (measured 2026-10-19, .board/linking/joins.md): a topic joins a past entry's thread when
-//   1. its continues_topic names that entry's title, or
-//   2. its own title is that entry's title, or
-//   3. the composite score (0.5*keywords + 0.3*regions + 0.2*category) is >= JOIN_MIN_SCORE AND the
-//      keyword-only Jaccard is >= JOIN_MIN_KW. Same region + same category alone scores 0.5 with zero
-//      shared words; every judged wrong join had keyword overlap <= 0.10, every right one >= 0.14.
-// A topic that carries a valid continues_thread (a thread id the picking step mapped from its numbered
-// list of followed stories) joins that thread first, whatever the age of the thread's last entry.
-// Otherwise it starts a new thread. Titles compare normalised (case, whitespace, punctuation), so
-// "Former German spy chief…" and "Former German Spy Chief…" are one story.
-
 const crypto = require('crypto');
 
 const JOIN_MIN_SCORE = 0.4;
@@ -59,7 +45,6 @@ function jaccard(setA, setB) {
   return intersection / (setA.size + setB.size - intersection);
 }
 
-// { score: composite, kwScore: keyword-only Jaccard } of a topic against one past entry.
 function joinScore(topic, pastEntry) {
   const kwScore = jaccard(topicSignature(topic), topicSignature(pastEntry));
   const regionsA = new Set((topic.regions || []).map(r => String(r).toLowerCase()));
@@ -79,25 +64,17 @@ const passesJoin = ({ score, kwScore }) => score >= JOIN_MIN_SCORE && kwScore >=
 const continuesEntry = (topic, entry) => Boolean(normalizeTitle(topic.continues_topic)) && normalizeTitle(entry.title) === normalizeTitle(topic.continues_topic);
 const sameTitle = (topic, entry) => Boolean(normalizeTitle(topic.title)) && normalizeTitle(entry.title) === normalizeTitle(topic.title);
 
-// The topic's continues_thread when it is a usable thread id, else null (absent, empty or malformed).
 function continuesThreadId(topic) {
   const v = topic && topic.continues_thread;
   return typeof v === 'string' && /^thread-\S+$/.test(v.trim()) ? v.trim() : null;
 }
 
-// Logs a continues_thread that is present but unusable (once per topic: the callers run before matching).
 function warnBadContinuesThread(topic) {
   const v = topic && topic.continues_thread;
   if (v === undefined || v === null || continuesThreadId(topic)) return;
   console.warn(`[join] ignoring bad continues_thread ${JSON.stringify({ topicId: topic.id || topic.topicId || null, continues_thread: v })}`);
 }
 
-// The thread a topic joins among past archive entries:
-// { threadId (null = start a new thread), via: 'continues_thread'|'continues_topic'|'title'|'score'|'new', score, kwScore, matched }.
-// continues_thread wins and needs no entry in pastEntries (the thread may be quiet for more than the 7-day window);
-// score/kwScore then come from its newest entry in pastEntries, or are 0.
-// pastEntries come newest first, so a title match takes the most recent entry.
-// score/kwScore are the best composite seen (for the log), or the joined entry's when it joined.
 function matchThread(topic, pastEntries = []) {
   const withThread = pastEntries.filter(e => e && e.threadId);
   const direct = continuesThreadId(topic);
@@ -105,7 +82,6 @@ function matchThread(topic, pastEntries = []) {
     const matched = withThread.find(e => e.threadId === direct) || null;
     return { threadId: direct, via: 'continues_thread', ...(matched ? joinScore(topic, matched) : { score: 0, kwScore: 0 }), matched };
   }
-  // Preserve newest-first order for undated legacy entries; dated entries use real time.
   const latest = (entry) => Math.max(0, ...withThread.filter(e => e.threadId === entry.threadId)
     .map(e => Date.parse(e.archivedAt || e.date || '')).filter(Number.isFinite));
   const newest = (entries) => entries.reduce((best, e) => !best || latest(e) > latest(best) ? e : best, null);
@@ -132,9 +108,6 @@ function matchThread(topic, pastEntries = []) {
   return { threadId: null, via: 'new', score: bestAny.score, kwScore: bestAny.kwScore, matched: null };
 }
 
-// The thread a topic gets (a new one when nothing matches) as the agent logs it:
-// { topicId, threadId, via, score, kwScore } — score/kwScore are the joined entry's, or the best seen
-// for a new thread, rounded to 3 places.
 function joinRecord(topic, pastEntries = []) {
   warnBadContinuesThread(topic);
   const m = matchThread(topic, pastEntries);
@@ -149,9 +122,6 @@ function joinRecord(topic, pastEntries = []) {
   };
 }
 
-// Resolve historical anchors first, then compare every unresolved topic with this run's
-// assigned members before minting another id. Reverse explicit continuation handles a
-// topic naming a later member. Existing historical threads are never silently merged.
 function joinRun(topics, pastEntries = []) {
   topics.forEach(warnBadContinuesThread);
   const records = topics.map(t => ({ topicId: t.id || t.topicId || null, ...matchThread(t, pastEntries) }));
@@ -182,7 +152,6 @@ function joinRun(topics, pastEntries = []) {
     ...(r.conflict ? { conflict: r.conflict } : {}), ...(r.runAnchorTopicId ? { runAnchorTopicId: r.runAnchorTopicId } : {}) }));
 }
 
-// Past entries on the same story as the topic, by the same rule (the forecast's arc digest).
 function relatedEntries(topic, pastEntries = []) {
   return pastEntries.filter(e => continuesEntry(topic, e) || sameTitle(topic, e) || passesJoin(joinScore(topic, e)));
 }

@@ -3,27 +3,6 @@ import './BootLoader.css';
 import './BootLoaderInline.css';
 import { removeStaticBoot, bootWaitedMs } from './staticBoot.js';
 
-// BootLoader — the shared "Option B" loading screen: a wireframe globe with a rotating radar
-// sweep, and (optionally) a SENSOR STATUS list. The class names and DOM match the static copy
-// injected by index.html, so the pre-JS boot hands off to this without a visible change.
-//
-// Honesty rules (product rules, not style):
-//   - Sensor state comes ONLY from the `sensors` prop. This component never advances a state on a
-//     timer and never shows a percentage. The one timer is the "slow network" note, which says
-//     nothing about progress.
-//   - A failed sensor is reported plainly (which one, and which are fine) with a real RETRY.
-//
-// Props:
-//   sensors     [{ id, label, state: 'wait' | 'ok' | 'fail' }] — omit for the compact mark + sweep.
-//   variant     'full' (fixed full-screen cover) | 'inline' (in flow, e.g. a Suspense fallback)
-//   ready       true => fill the globe and crossfade away. Default: every sensor is 'ok'.
-//   onDone      called once the crossfade finished (unmount the loader here).
-//   onRetry     shows the RETRY button in the failure state.
-//   onContinue  shows a second button (OPEN ANYWAY) so data that did load is never hidden behind
-//               another sensor's failure.
-//   text        one honest line under the mark, e.g. "Loading stories" (page loaders). No progress claims.
-//   slowAfterMs delay before "Still connecting: slow network" (default 8000).
-
 export const SWEEP_MS = 2600;
 const STATE_TEXT = { wait: 'CONNECTING', ok: '✓ READY', fail: 'NOT LOADED' };
 
@@ -32,7 +11,6 @@ function joinNames(names) {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-/** Honest one-liner worded from which sensors actually failed and which are fine. */
 export function failureLine(sensors) {
   const failed = sensors.filter((s) => s.state === 'fail').map((s) => s.label);
   const ok = sensors.filter((s) => s.state === 'ok').map((s) => s.label);
@@ -47,8 +25,6 @@ function prefersReducedMotion() {
 }
 
 function Globe() {
-  // 200 x 200 viewBox: circle r=96, meridians rx 48/80, equator + prime meridian, parallels at
-  // y=60/140 (chord half-width sqrt(96^2-40^2) = 87.3), a dashed inner ring.
   return (
     <svg className="gp-boot__svg" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
       <circle className="gp-boot__disc" cx="100" cy="100" r="96" />
@@ -80,16 +56,11 @@ export default function BootLoader({
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
   const retryRef = useRef(null);
-  // The sweep's phase comes from the page clock, so the static index.html copy (same formula) and
-  // this one are on the same angle at the moment of handoff.
   const [phase] = useState(() => -Math.round(performance.now() % SWEEP_MS));
 
-  // First React commit: take the pre-JS boot node away (no-op when there isn't one). If the visitor
-  // has already been watching the full boot since page load, the slow note counts from then.
   const waitedRef = useRef(0);
   useLayoutEffect(() => { removeStaticBoot(); waitedRef.current = bootWaitedMs(); }, []);
 
-  // "Still connecting: slow network" — a note about elapsed time only; it never touches a sensor.
   useEffect(() => {
     if (!pending || isReady) return undefined;
     setSlow(false);
@@ -97,7 +68,6 @@ export default function BootLoader({
     return () => clearTimeout(t);
   }, [pending, isReady, slowAfterMs]);
 
-  // Reduced motion has no crossfade to wait for.
   useEffect(() => {
     if (isReady && prefersReducedMotion() && !doneRef.current) { doneRef.current = true; onDoneRef.current?.(); }
   }, [isReady]);

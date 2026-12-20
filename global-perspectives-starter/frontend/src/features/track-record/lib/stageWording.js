@@ -1,20 +1,9 @@
-// stageWording — the public status line, staged 0-3.
-// Every number and date comes from the server's `questions` block
-// (or the archived pilot's own record); this module never invents a count or a date.
 import { fmtDay } from '@/shared/lib/trFormatDate.js';
 import { ACCURACY_UNLOCK_AT } from '@/features/track-record/lib/accuracyLock.js';
 
 const STAGE3_AT = 400;
 const SIX_MONTHS_MS = 183 * 86400000;
 
-/**
- * @param {object} args
- * @param {object|null} args.questions  data.questions from the track-record view (null if absent)
- * @param {string|null} args.lastResolvedAt  newest confirmedAt of the archived pilot
- * @param {string} args.eraCutFrom
- * @param {number} args.pilotCount
- * @param {Date} args.now
- */
 export function stageWording({ questions = null, lastResolvedAt = null, eraCutFrom, pilotCount = 0, now = new Date() }) {
   const q = questions;
   const resolved = q?.counts?.resolved ?? 0;

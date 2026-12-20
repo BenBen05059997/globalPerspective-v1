@@ -1,12 +1,8 @@
 'use strict';
-// manifest.js: a day manifest {schemaVersion:1, days:[sorted unique]} rewritten under If-Match; on a lost race the object is re-read and
-// the union recomputed, so two writers cannot lose a day. Tested against a scripted s3json (no S3).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeManifest } = require('../src/manifest');
 
-// A scripted s3json: reads answer from `state`, puts are recorded, `lose(n)` makes the first n conditional puts return false (412)
-// after letting `onLose` change the stored object, as a concurrent writer would.
 function fakeJson({ obj = null, etag = null, lose = 0, onLose = () => {} } = {}) {
   const f = { state: { obj, etag }, puts: [], reads: 0, losses: lose };
   f.s3json = {
@@ -40,7 +36,7 @@ test('addDays writes nothing when every day is already there (and returns the st
   const days = await makeManifest(f.s3json).addDays('k', ['2026-10-02', '2026-10-01']);
   assert.deepEqual(days, ['2026-10-01', '2026-10-02']);
   assert.equal(f.puts.length, 0);
-  assert.deepEqual(await makeManifest(f.s3json).addDays('k', []), ['2026-10-01', '2026-10-02']); // an empty list is no change either
+  assert.deepEqual(await makeManifest(f.s3json).addDays('k', []), ['2026-10-01', '2026-10-02']);
 });
 
 test('addDays with no days against no manifest still creates it (an empty manifest, not a missing one)', async () => {
@@ -60,7 +56,7 @@ test('addDays treats a stored object without a days array as empty and rewrites 
 test('addDays on a lost race re-reads, recomputes the union and keeps the other writer\'s day', async () => {
   const f = fakeJson({
     obj: { schemaVersion: 1, days: ['2026-10-01'] }, etag: '"e1"', lose: 1,
-    onLose: (s) => { s.obj = { schemaVersion: 1, days: ['2026-10-01', '2026-10-02'] }; s.etag = '"e2"'; }, // the other writer got in first
+    onLose: (s) => { s.obj = { schemaVersion: 1, days: ['2026-10-01', '2026-10-02'] }; s.etag = '"e2"'; },
   });
   const days = await makeManifest(f.s3json).addDays('k', ['2026-10-03']);
   assert.deepEqual(days, ['2026-10-01', '2026-10-02', '2026-10-03']);
@@ -74,7 +70,7 @@ test('addDays on a lost race where the other writer already added our day writes
     onLose: (s) => { s.obj = { schemaVersion: 1, days: ['2026-10-03'] }; s.etag = '"e2"'; },
   });
   assert.deepEqual(await makeManifest(f.s3json).addDays('k', ['2026-10-03']), ['2026-10-03']);
-  assert.equal(f.puts.length, 1); // the lost one; the retry found nothing to add
+  assert.equal(f.puts.length, 1);
 });
 
 test('addDays survives 5 lost races and succeeds on the 6th attempt', async () => {

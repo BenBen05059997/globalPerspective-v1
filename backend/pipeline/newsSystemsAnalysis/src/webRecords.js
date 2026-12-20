@@ -1,10 +1,5 @@
 'use strict';
 
-// Batch 4 / E: builds the per-story web records (`THREAD#<id>/WEB`) and the one-read index
-// (`WEB#INDEX/LATEST`) from ALL current SYSTEMS# rows, plus the measured coverage. Pure: no AWS,
-// no LLM, `now` is passed in. Each web keeps its OWN confidence (never the max across webs).
-// Freshness: rows older than 30 days are ignored here; readers also apply amber at 7 days.
-
 const MAX_AGE_DAYS = 30;
 const SCOPE_DAYS = 14;
 const DAY = 86400000;
@@ -30,10 +25,6 @@ function topPlaces(t) {
   return [...t.regions.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 3).map(([name, n]) => ({ name, n }));
 }
 
-/**
- * @param {{rows:Array, entries:Array, now:Date|number|string, targets?:string[], runId?:string, isCountry:Function}} a
- * @returns {{index:object, records:Array}}
- */
 function buildWebIndex({ rows, entries, now, targets = [], runId = null, isCountry, scopeDays = SCOPE_DAYS }) {
   const nowMs = new Date(now).getTime();
   const nowIso = new Date(nowMs).toISOString();
@@ -71,7 +62,6 @@ function buildWebIndex({ rows, entries, now, targets = [], runId = null, isCount
   const byConf = (x, y) => (CONF_RANK[y.confidence] || 0) - (CONF_RANK[x.confidence] || 0);
   for (const r of recs.values()) { r.into.sort(byConf); r.from.sort(byConf); r.shared.sort((x, y) => y.weight - x.weight); }
 
-  // ---- scope + state + coverage ----
   const scopeFrom = day(new Date(nowMs - scopeDays * DAY).toISOString());
   const scope = [...info.values()].filter((t) => t.lastDate >= scopeFrom);
   const stateOf = (id, n) => {

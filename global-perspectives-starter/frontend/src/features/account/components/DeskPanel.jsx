@@ -10,21 +10,14 @@ import '@/features/account/components/Desk.css';
 import Card from '@/shared/ui/Card.jsx';
 import SectionHeader from '@/shared/ui/SectionHeader.jsx';
 
-// Desk (A4, K1 board): the default account view — since-your-last-visit (left), following +
-// saved (right). Countries only in v1 (operator decision, no story follows). No backend changes:
-// everything here reads usePreferences/useMembership/country_history, which already exist.
 export default function DeskPanel({ savedItems, savedLoading, onUnsave }) {
   const { isMember } = useMembership();
   const { prefs, loading: prefsLoading } = usePreferences();
   const followedCountries = prefs.followedCountries || [];
 
-  // Only fetch country_history for members with follows — a non-member's followedCountries is
-  // always empty (FollowButton gates on isMember), so this also naturally avoids empty fetches.
   const fetchCountries = isMember ? followedCountries : [];
   const { results, loading: changesLoading } = useDeskChanges(fetchCountries);
 
-  // F2.18: "analysis paused" (shown next to stale drift notes below) must reflect the site's own
-  // real paused-since check, not just this panel's own staleness.
   const { brief: latestBrief, loading: briefLoading, error: briefError } = useDailyBrief();
   const paused = pausedSince({
     newestAnalysisAt: latestBrief?.generatedAt,

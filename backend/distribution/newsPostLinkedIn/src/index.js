@@ -23,36 +23,22 @@ const POSTS_TABLE = process.env.SOCIAL_POSTS_TABLE || process.env.LINKEDIN_POSTS
 const SITE_URL = process.env.SITE_URL || 'https://globalperspective.net/';
 const PK_PREFIX = process.env.SUMMARY_PREDICT_PK_PREFIX || 'TOPIC#';
 const POST_TTL_DAYS = 30;
-// Both post pictures (the story card and the map fallback) are 1200 x 630 PNGs.
 const POST_IMAGE_SIZE = { width: 1200, height: 630 };
 
-// LinkedIn
 const LINKEDIN_ACCESS_TOKEN = process.env.LINKEDIN_ACCESS_TOKEN || '';
 const LINKEDIN_PERSON_ID = process.env.LINKEDIN_PERSON_ID || '';
 const LINKEDIN_API_VERSION = '202601';
 
-// Bluesky
 const BLUESKY_IDENTIFIER = process.env.BLUESKY_IDENTIFIER || '';
 const BLUESKY_APP_PASSWORD = process.env.BLUESKY_APP_PASSWORD || '';
 
-// Time limit of each LinkedIn and Bluesky call. A platform that lets one call run past it gets no further call in that run (picture
-// upload or post, see timedOut): its remaining topics wait for the next run, the other platform still runs, and a platform that
-// landed no post makes the run throw.
-// Bounded: silence. Waiting for a platform that has stopped answering costs a run one limit per platform. Two platforms that are
-// silent at their first call, each after an 8 s story card read from a site that is silent too, end at about 56 s of the
-// function's 90 s.
-// Not bounded: slow answers. A topic takes up to three calls on a platform (LinkedIn: start the upload, send the picture, post;
-// Bluesky: sign in, send the picture, post), each with its own limit. A platform that answers every call just inside the limit
-// can use about 60 s on one topic with no call timing out, so such a run can still end at the function's own time limit.
 const PLATFORM_TIMEOUT_MS = 20000;
 
-/** A call that ran past PLATFORM_TIMEOUT_MS: AbortSignal.timeout ends it with a TimeoutError, also while the answer's body is read. */
 const timedOut = (err) => err?.name === 'TimeoutError';
 
 const MAX_POSTS_PER_RUN = parseInt(process.env.MAX_POSTS_PER_RUN || '5', 10);
 const MAX_POSTS_PER_DAY = parseInt(process.env.MAX_POSTS_PER_DAY || '100', 10);
 
-// RECORD_READS=ddb|record|compare (decision 0054): where the topic pool (NewsCache `latest`) comes from
 const RECORD_READS = readMode();
 const records = lazyRecordReads();
 
@@ -60,10 +46,6 @@ const ddbClient = new DynamoDBClient({ region: REGION });
 const ddb = DynamoDBDocumentClient.from(ddbClient, { marshallOptions: { removeUndefinedValues: true } });
 
 const SIGNIFICANCE_ORDER = { high: 0, medium: 1, low: 2 };
-
-// ---------------------------------------------------------------------------
-// Handler
-// ---------------------------------------------------------------------------
 
 exports.handler = async (event) => {
   console.log('newsPostLinkedIn invoked', { event: JSON.stringify(event).substring(0, 200) });
@@ -108,9 +90,6 @@ exports.handler = async (event) => {
     return response(500, { status: 'error', error: err.message });
   }
 
-  // A platform that attempted posts and landed none (expired token, API change) must not return
-  // normally: throwing counts as a Lambda error, so the Lambda Errors metric counts it.
-  // Partial success on a platform is a normal return.
   const allFailed = allPostsFailed(aggregateResults);
   if (allFailed.length) {
     console.error('Every attempted post failed on', allFailed.join(', '), JSON.stringify(aggregateResults));
@@ -119,16 +98,11 @@ exports.handler = async (event) => {
   return response(200, { status: 'ok', platforms: aggregateResults });
 };
 
-// Names of platforms that attempted at least one post and posted none.
 function allPostsFailed(aggregateResults) {
   return Object.entries(aggregateResults)
     .filter(([, r]) => r && r.attempted > 0 && r.posted === 0)
     .map(([name]) => name);
 }
-
-// ---------------------------------------------------------------------------
-// Platform configuration
-// ---------------------------------------------------------------------------
 
 function buildPlatformList() {
   const platforms = [];
@@ -159,10 +133,6 @@ function buildPlatformList() {
 
   return platforms;
 }
-
-// ---------------------------------------------------------------------------
-// Per-platform run loop
-// ---------------------------------------------------------------------------
 
 async function runPlatform(platform, allTopics) {
   const { name, maxPerRun, maxPerDay, formatFn, postFn, needsSummary } = platform;
@@ -204,7 +174,6 @@ async function runPlatform(platform, allTopics) {
 
   for (const { topic, fingerprint } of toPost) {
     try {
-      // The story card: the picture, and our forecast (the story's) in the text.
       const card = await cardOf(name, topic);
       const forecast = forecastSentence(card?.forecast);
       const summary = needsSummary ? await readSummaryContent(topic.id || topic.topicId, 'SUMMARY') : '';
@@ -250,11 +219,6 @@ async function runPlatform(platform, allTopics) {
   return { status: 'ok', posted: results.length, attempted: toPost.length, results };
 }
 
-// ---------------------------------------------------------------------------
-// Shared helpers
-// ---------------------------------------------------------------------------
-
-/** The story card data of a topic in a story (storyCardPost), with the topic's title as its headline; null without one or on failure. */
 async function cardOf(name, topic) {
   if (!topic.threadId) return null;
   try {
@@ -265,7 +229,6 @@ async function cardOf(name, topic) {
   }
 }
 
-/** The post picture: the story card; without one, or when drawing it fails, the old map; null posts text-only. */
 async function postImage(name, topic, card) {
   if (card) {
     try {
@@ -358,7 +321,6 @@ function truncateAtSentence(text, maxLen) {
 }
 
 function buildHashtags(topic) {
-  // LinkedIn 2026 best practice: 3–5 hashtags max (>5 measurably hurts reach), at the end.
   const tags = (topic.regions || [])
     .slice(0, 2)
     .map(r => `#${r.replace(/[^a-zA-Z0-9]/g, '')}`)
@@ -368,10 +330,6 @@ function buildHashtags(topic) {
   tags.push('#GlobalPerspectives');
   return tags.join(' ');
 }
-
-// ---------------------------------------------------------------------------
-// Per-platform dedup
-// ---------------------------------------------------------------------------
 
 async function getAlreadyPostedFingerprintsForPlatform(platform, fingerprints) {
   const posted = new Set();
@@ -386,12 +344,10 @@ async function getAlreadyPostedFingerprintsForPlatform(platform, fingerprints) {
     try {
       const keys = batch.map(fp => ({ PK: `POSTED#${platform}#${fp}` }));
 
-      // LinkedIn backward compat: also check legacy PK format
       if (platform === 'LINKEDIN') {
         batch.forEach(fp => keys.push({ PK: `POSTED#${fp}` }));
       }
 
-      // DynamoDB BatchGetItem max 100 keys per table
       const keyBatches = [];
       for (let j = 0; j < keys.length; j += 100) {
         keyBatches.push(keys.slice(j, j + 100));
@@ -406,7 +362,6 @@ async function getAlreadyPostedFingerprintsForPlatform(platform, fingerprints) {
           })
         );
         (Responses?.[POSTS_TABLE] || []).forEach(item => {
-          // Extract fingerprint from either format
           const pk = item.PK;
           let fp;
           if (pk.startsWith(`POSTED#${platform}#`)) {
@@ -469,17 +424,12 @@ async function recordPostedTopicForPlatform(platform, fingerprint, topic, postId
   }
 }
 
-// ---------------------------------------------------------------------------
-// Formatters
-// ---------------------------------------------------------------------------
-
 function formatLinkedInPost(topic, summary, forecast) {
   const category = CATEGORY_LABEL[topic.category] || 'World';
   const MAX_CHARS = 3000;
 
   const header = `[${category}] ${topic.title}\n\n`;
 
-  // Deep-link to the specific story's page (not the homepage).
   const link = topic.threadId ? absoluteUrl(storyHref(topic.threadId), SITE_URL) : SITE_URL;
   const footer = `\nRead full analysis: ${link}\n\n` +
     buildHashtags(topic);
@@ -487,7 +437,6 @@ function formatLinkedInPost(topic, summary, forecast) {
   const reservedChars = header.length + footer.length + 20;
   const availableChars = MAX_CHARS - reservedChars;
 
-  // Our forecast (one sentence, from the story) follows the summary.
   const tail = forecast ? `\n\n${forecast}` : '';
   const cleanSummary = summary ? stripMarkdown(summary) : '';
   const body = (cleanSummary ? truncateAtSentence(cleanSummary, availableChars - tail.length) : '') + tail;
@@ -501,27 +450,23 @@ function formatLinkedInPost(topic, summary, forecast) {
   return post;
 }
 
-/** The link of a post: the story's page (else the site), shown as the site's bare name; Bluesky makes the name a link (a facet). */
 function postLink(topic) {
   const uri = topic.threadId ? absoluteUrl(storyHref(topic.threadId), SITE_URL) : SITE_URL;
   return { uri, display: new URL(SITE_URL).host };
 }
 
-/** A short post (Bluesky, 300 characters): [Category] title, our forecast, the link (postLink's short name), hashtags. Over the limit
- *  the forecast's words are cut first, then the forecast goes, then the title is cut. */
 function formatShortPost(topic, maxLen, forecast = '') {
   const category = CATEGORY_LABEL[topic.category] || 'World';
   const tail = `\n\n${postLink(topic).display}\n\n${buildHashtags(topic)}`;
   const len = (t) => [...t].length;
   const head = `[${category}] ${topic.title}`;
-  const room = maxLen - len(head) - len(tail) - 2; // room for "\n\n" + forecast
+  const room = maxLen - len(head) - len(tail) - 2;
   if (forecast && len(forecast) <= room) return `${head}\n\n${forecast}${tail}`;
   if (forecast && room >= 40) return `${head}\n\n${cutAtWord(forecast, room)}${tail}`;
   if (len(head) + len(tail) <= maxLen) return `${head}${tail}`;
   return `${cutAtWord(head, maxLen - len(tail))}${tail}`;
 }
 
-/** Cut text to at most max characters at a word break, ending in '…'. */
 function cutAtWord(text, max) {
   const chars = [...text];
   if (chars.length <= max) return text;
@@ -530,12 +475,7 @@ function cutAtWord(text, max) {
   return `${(sp > max / 2 ? cut.slice(0, sp) : cut).replace(/[\s,;:]+$/, '')}…`;
 }
 
-// ---------------------------------------------------------------------------
-// Platform poster: LinkedIn
-// ---------------------------------------------------------------------------
-
 async function uploadLinkedInImage(accessToken, personId, imageBuffer) {
-  // Step 1: Initialize upload
   const initRes = await fetch('https://api.linkedin.com/rest/images?action=initializeUpload', {
     method: 'POST',
     headers: {
@@ -565,7 +505,6 @@ async function uploadLinkedInImage(accessToken, personId, imageBuffer) {
     throw new Error('LinkedIn image init: missing uploadUrl or image URN');
   }
 
-  // Step 2: Upload binary
   const uploadRes = await fetch(uploadUrl, {
     method: 'PUT',
     headers: {
@@ -585,14 +524,13 @@ async function uploadLinkedInImage(accessToken, personId, imageBuffer) {
 }
 
 async function postToLinkedIn(accessToken, personId, commentary, imageBuffer) {
-  // Upload image if provided
   let imageUrn = null;
   if (imageBuffer) {
     try {
       imageUrn = await uploadLinkedInImage(accessToken, personId, imageBuffer);
       console.log(`[LINKEDIN] Image uploaded: ${imageUrn}`);
     } catch (imgErr) {
-      if (timedOut(imgErr)) throw imgErr; // no text-only post either: the platform gets no further call in this run
+      if (timedOut(imgErr)) throw imgErr;
       console.warn(`[LINKEDIN] Image upload failed, posting text-only:`, imgErr.message);
     }
   }
@@ -610,7 +548,6 @@ async function postToLinkedIn(accessToken, personId, commentary, imageBuffer) {
     isReshareDisabledByAuthor: false,
   };
 
-  // Attach image if uploaded
   if (imageUrn) {
     postBody.content = {
       media: {
@@ -641,11 +578,6 @@ async function postToLinkedIn(accessToken, personId, commentary, imageBuffer) {
   return { success: true, postUrn };
 }
 
-// ---------------------------------------------------------------------------
-// Platform poster: Bluesky (AT Protocol)
-// ---------------------------------------------------------------------------
-
-/** Bluesky shows a link only through a facet: the UTF-8 byte range of the link's shown text (its last place in the post) and its address. */
 function linkFacets(text, links) {
   const out = [];
   for (const { display, uri } of links || []) {
@@ -658,7 +590,6 @@ function linkFacets(text, links) {
 }
 
 async function postToBluesky(identifier, appPassword, text, imageBuffer, links = []) {
-  // Step 1: Create session (login)
   const sessionRes = await fetch('https://bsky.social/xrpc/com.atproto.server.createSession', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -674,7 +605,6 @@ async function postToBluesky(identifier, appPassword, text, imageBuffer, links =
   const session = await sessionRes.json();
   const { accessJwt, did } = session;
 
-  // Step 2: Upload image if provided
   let embed = undefined;
   if (imageBuffer) {
     try {
@@ -703,12 +633,11 @@ async function postToBluesky(identifier, appPassword, text, imageBuffer, links =
         console.warn(`[BLUESKY] Image upload failed: ${blobRes.status}, posting text-only`);
       }
     } catch (imgErr) {
-      if (timedOut(imgErr)) throw imgErr; // no text-only post either: the platform gets no further call in this run
+      if (timedOut(imgErr)) throw imgErr;
       console.warn('[BLUESKY] Image upload error, posting text-only:', imgErr.message);
     }
   }
 
-  // Step 3: Create post record
   const now = new Date().toISOString();
   const record = {
     $type: 'app.bsky.feed.post',
@@ -742,5 +671,4 @@ async function postToBluesky(identifier, appPassword, text, imageBuffer, links =
   return { success: true, postId: result.uri || null };
 }
 
-
-exports.loadLatestTopics = loadLatestTopics; // for tests
+exports.loadLatestTopics = loadLatestTopics;

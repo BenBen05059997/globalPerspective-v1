@@ -1,6 +1,3 @@
-// quality/check_links.mjs — the ratchet on hand-built page addresses: what counts as one, what is ignored,
-// which files are allowed to build routes, and the live repo against its baseline. Also the copied-text
-// footers in shared/ui/CopyBriefing.jsx, which now build their addresses with links.js.
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';

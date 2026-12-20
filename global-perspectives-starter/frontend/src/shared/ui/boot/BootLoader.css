@@ -1,9 +1,4 @@
-/* BootLoader — shared boot screen. The class names and rules below are mirrored, minified, in
-   frontend/index.html's inline <style> (the pre-JS copy); a test keeps the two class sets in step.
-   One tone (dark) on every page since 2026-10-01: it reads the role tokens (tokens.css); the
-   fallbacks are those same values so the pre-JS copy (which has no tokens.css yet) paints
-   identically (quality/boot_tokens_guard.mjs keeps them equal). */
-html { background: var(--bg, #070d15); } /* no light flash before tokens.css / the cover paints */
+html { background: var(--bg, #070d15); }
 .gp-boot {
   --gp-boot-solid: var(--bg, #070d15);
   --gp-boot-accent: var(--accent, #5fd4ff);
@@ -19,7 +14,6 @@ html { background: var(--bg, #070d15); } /* no light flash before tokens.css / t
   opacity: 1; transition: opacity 0.45s ease 0.3s;
 }
 .gp-boot *, .gp-boot *::before, .gp-boot *::after { box-sizing: border-box; }
-/* full: a fixed full-screen cover; cover: the same cover for the compact pre-JS copy (off `/`) */
 .gp-boot--full, .gp-boot--cover {
   position: fixed; inset: 0; z-index: 9000; background: var(--gp-boot-solid);
 }

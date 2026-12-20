@@ -1,18 +1,3 @@
-// quality/analysis/source_check.mjs — the SOURCE-TRUTH check (faithfulness ≠ truth).
-//
-// Our other checks verify the analysis is faithful to our summary. This checks the
-// thing underneath: is the SOURCE trustworthy, and did OUR summary drift from it?
-//
-//   L1  — source robustness (deterministic, no model call): corroboration (# distinct
-//         outlets) + tier/outlet-type mix from topic.sources[]. Single-source / low-tier
-//         ⇒ "unverified". (NewsGuard-style outlet credibility is a paid upgrade later.)
-//   L1.5 — summary-faithfulness (LLM): compare OUR cached summary back to the RAW article
-//         snippets and flag drift the analysis layer can't see — hedge-stripping
-//         ("could"→"is"), over-generalization, or framing ADDED beyond the sources.
-//
-//   ANALYSIS_EVAL_KEY=sk-… node quality/analysis/source_check.mjs [howMany]
-//   node quality/analysis/source_check.mjs --l1-only      # robustness only, no key
-
 import { runChat } from '../../global-perspectives-starter/frontend/src/features/analysis-studio/lib/llm.js';
 
 const PROXY = 'https://ba4q3fnwq6.execute-api.ap-northeast-1.amazonaws.com/default/proxy';
@@ -30,7 +15,6 @@ async function proxy(action, payload = {}) {
   return b;
 }
 
-// L1 — deterministic source robustness from the sources[] metadata we already store.
 function robustness(sources) {
   const n = sources.length;
   const outlets = new Set(sources.map((s) => (s.source || '').toLowerCase()).filter(Boolean));
@@ -54,7 +38,6 @@ const DRIFT_SYS = [
   'Only flag claims genuinely absent from or contradicted by the article text — if the article supports it anywhere, do not flag it. Be terse: one short line per drift, or reply EXACTLY "OK — summary supported by the article." if there is none.',
 ].join(' ');
 
-// Strip HTML to readable-ish text (no deps). Crude but enough for an LLM to judge support.
 function htmlToText(html) {
   return (html || '')
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
@@ -67,7 +50,6 @@ function htmlToText(html) {
     .trim();
 }
 
-// Fetch + extract one article. Returns { ok, text } or { ok:false, status }.
 async function fetchArticle(url) {
   try {
     const r = await fetch(url, {
@@ -101,8 +83,6 @@ async function main() {
       const summary = (sm?.data?.content || sm?.data?.summary || sm?.content || '').slice(0, 1500);
       if (!summary) { console.log(`   ${C.dim}L1.5: (no cached summary)${C.rst}`); continue; }
 
-      // Fetch the FULL article from MULTIPLE cited outlets (so a claim attributed to any
-      // of them is covered), concatenate; fall back to snippets only if all fetches fail.
       const parts = [], outletsUsed = [];
       for (const s of sources.filter((x) => x.url).slice(0, 5)) {
         if (parts.length >= 3) break;

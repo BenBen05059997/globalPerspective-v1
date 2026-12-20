@@ -52,7 +52,6 @@ test('the message names what is wrong, the board counts and what to do; no secre
   assert.ok(m.subject.length <= 100);
 });
 
-// ---- the record's board (decision 0052) ----
 const { settleFromRecord } = require('../src/settleCheck');
 const view = (h = {}, extra = {}) => ({
   schemaVersion: 1, questions: { firstCommit: { weekId: '2026-W41', committedAt: '2026-10-01T10:30:00.000Z' }, counts: { locked: 3, resolved: 1, void: 1, awaiting: 1, pastDeadlineUnchecked: 0 },

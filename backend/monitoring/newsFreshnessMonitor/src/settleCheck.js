@@ -1,18 +1,12 @@
 'use strict';
 
-// Dead-man's alarm for the weekly prediction settle flow (Batch 4 phase C). Pure: no network, no
-// SNS, no clock. The monitor feeds it the record's track-record view, manifest and the resolver's heartbeat,
-// put together by settleFromRecord (decision 0052).
-// Every condition needs something to have been committed first, so nothing can fire during the
-// warm-up (before the first seed commitment exists) and an empty board is silent.
-
 const { forecastHref, absoluteUrl } = require('./_shared/links');
 
-const OVERDUE_DAYS = 10;     // due + 3-day grace, then this many more days without a verdict
-const STALE_BOARD_HOURS = 6;  // the aggregate is rebuilt every 30 minutes
-const STALE_VIEWS_HOURS = 9;  // the record's views are rebuilt after every ingest and nightly: at most 8 hours apart (the pages' rule, viewsFresh.js)
+const OVERDUE_DAYS = 10;
+const STALE_BOARD_HOURS = 6;
+const STALE_VIEWS_HOURS = 9;
 const TICK_STALE_DAYS = 3;
-const SEND_HOUR_UTC = 12;     // the monitor runs at :30 of every even hour; only the 12:30 run sends
+const SEND_HOUR_UTC = 12;
 
 function evaluateSettle(questions, nowIso) {
   if (!questions || !questions.settleHealth) return { alert: false, reasons: [], note: 'no question board yet' };
@@ -31,11 +25,6 @@ function evaluateSettle(questions, nowIso) {
   return { alert: reasons.length > 0, reasons };
 }
 
-/**
- * The `questions` block evaluateSettle reads, from the record (decision 0052): `view` = record/views/track-record.json, `manifest` = record/views/manifest.json,
- * `heartbeat` = record/views/health/settle-tick.json (the resolver's, `{at}`) or null. The view carries the facts' half of settleHealth; the daily tick is the
- * heartbeat's: stale when the last tick (else the first commitment) is over TICK_STALE_DAYS old, the board's rule. Null when the view has no question block.
- */
 function settleFromRecord({ view, manifest, heartbeat }, nowIso) {
   const q = view && view.questions;
   if (!q || !q.settleHealth) return null;

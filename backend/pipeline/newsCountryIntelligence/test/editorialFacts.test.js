@@ -1,7 +1,4 @@
 'use strict';
-// Editorial facts gating: only country_facts.json entries with verified === true get the OPERATOR-VERIFIED
-// heading; unverified entries (such as Israel) are never injected, and auto-fetched Wikidata/ACLED facts
-// carry an honest auto-fetched heading and refresh cleanly on warm containers.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
@@ -57,7 +54,7 @@ test('auto-fetched Wikidata/ACLED facts are never labelled OPERATOR-VERIFIED and
   assert.match(block, /auto-fetched from Wikidata \/ ACLED, not operator-verified/);
   assert.match(block, /Leader X \(PM\)/);
   assert.match(block, /12 conflict events/);
-  assert.doesNotMatch(block, /Iran-Israel War/); // Israel's unverified activeConflicts must NOT be injected
+  assert.doesNotMatch(block, /Iran-Israel War/);
 });
 
 test('warm container second call refreshes auto-fetched leadership instead of sticking to the first run', async () => {

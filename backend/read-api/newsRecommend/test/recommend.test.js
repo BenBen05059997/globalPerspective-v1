@@ -1,6 +1,4 @@
 'use strict';
-// newsRecommend: the default `recommend` action, anonymous ("Trending") versus signed in (personalised from saved items, profile cached on the
-// prefs row), plus the direct-invoke path the digest cron uses. Ranking maths is covered by src/test-scoring.mjs; this checks the wiring.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { harness, authed, post, json, noCors, fb } = require('./harness');
@@ -23,9 +21,8 @@ const serve = ({ saved = [], topicList = topics } = {}) => (name, input) => {
   if (input.TableName === 'SavedT') return { Items: saved };
   return {};
 };
-// The default action reads `limit` from the top level of the body (README: body `{ limit? }`), not from `payload`.
 const rec = (handler, body, headers = authed()) => handler({ requestContext: { http: { method: 'POST' } }, headers, body: JSON.stringify(body) });
-const tick = () => new Promise((r) => setImmediate(r)); // cacheProfile is fire-and-forget
+const tick = () => new Promise((r) => setImmediate(r));
 
 test('anonymous: ranks the pool as Trending, reads no saved items, writes nothing, and trims each topic to its public fields', async () => {
   const handler = h.load();
@@ -40,7 +37,7 @@ test('anonymous: ranks the pool as Trending, reads no saved items, writes nothin
   assert.equal(body.personalized, false);
   assert.equal(body.count, 3);
   assert.deepEqual(Object.keys(body.items[0]).sort(), ['category', 'personalized', 'regions', 'score', 'sourceCount', 'threadId', 'title', 'topicId']);
-  assert.equal(body.items[0].topicId, 'T1'); // most sources, same recency
+  assert.equal(body.items[0].topicId, 'T1');
   assert.equal(body.items[0].sourceCount, 3);
   assert.equal(body.items.every((i) => i.personalized === false), true);
 });
@@ -79,7 +76,7 @@ test('signed in: loads the caller\'s saves, ranks by them, excludes saved thread
   assert.deepEqual(update.input.Key, { uid: 'user-1' });
   assert.equal(update.input.UpdateExpression, 'SET interestProfile = :p, updatedAt = :now, email = if_not_exists(email, :e)');
   assert.equal(update.input.ExpressionAttributeValues[':e'], 'me@example.com');
-  assert.deepEqual(update.input.ExpressionAttributeValues[':p'].countries, { japan: 2, iran: 1 }); // the saved Iran thread contributes its region
+  assert.deepEqual(update.input.ExpressionAttributeValues[':p'].countries, { japan: 2, iran: 1 });
   assert.deepEqual(update.input.ExpressionAttributeValues[':p'].threads, ['thread-iran']);
 });
 

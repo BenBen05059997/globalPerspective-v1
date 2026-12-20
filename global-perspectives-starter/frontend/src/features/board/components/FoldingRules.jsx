@@ -1,10 +1,6 @@
 import { FOLD_AFTER_DAYS, DEAD_BRANCH_P, ARRIVALS_SHOWN } from '@/features/board/lib/folding.js';
 import '@/features/board/presets.css';
 
-// "How the board folds": what folds, what is written when, the three promises, and where the ideas came from.
-// The thresholds come from lib/folding.js, and every sentence here is one the code keeps (the story tree folds old
-// events and low branches; retiring a pin greys it). Folding by cluster of pins and by multiple changes on a string
-// is not built, so it is not listed.
 const FOLDS = [
   [`Older than ${FOLD_AFTER_DAYS / 7} weeks`, 'One node with a count'],
   [`A branch under ${DEAD_BRANCH_P}%`, 'Not drawn on the story tree until you unfold it'],

@@ -1,5 +1,3 @@
-// The monthly (artboard 7): everything here is counted or read from what the board and the record views already
-// hold; nothing is written by a model. Each part is empty when there is nothing to show, and an empty part is absent.
 import { dueBranches } from '@/features/board/components/DueStrip.jsx';
 import { dueCounts, uniqueStories, branchesOf } from '@/features/board/lib/branchDays.js';
 
@@ -9,18 +7,15 @@ const QUIET_DAYS = 28;
 const day = (iso) => (typeof iso === 'string' ? iso.slice(0, 10) : '');
 const ago = (today, n) => new Date(Date.parse(today) - n * DAY).toISOString().slice(0, 10);
 
-/** The stored weekly summaries, newest first: [{ text, date }]. */
 function summaryVersions(board) {
   return (board?.summary?.versions || []).filter((v) => v?.text && day(v.writtenAt))
     .map((v) => ({ text: v.text, date: day(v.writtenAt) })).sort((a, b) => (a.date < b.date ? 1 : -1));
 }
 
-/** The first sentence of a stored summary: one line for the arc. */
 export const firstLine = (text) => (/^[\s\S]*?[.!?](?=\s|$)/.exec(text.trim())?.[0] || text.trim());
 
 const branchRows = (stories) => uniqueStories(stories).flatMap(({ story }) => branchesOf(story));
 
-/** The month on this board as of `today` (YYYY-MM-DD): { arc, previous, strings, ours, yours, missed, quiet, dates }. */
 export function monthlyView(board, stories, today) {
   const since = ago(today, MONTH_DAYS);
   const versions = summaryVersions(board);

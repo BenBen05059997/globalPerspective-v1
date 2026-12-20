@@ -1,5 +1,3 @@
-// The entry label (role, stamped by newsStoryRecord) wherever an entry renders on the story page: chapter slides (desktop and
-// phone share ChapterSlide), the phone deck, CompactTimeline rows, the opened StoryEntryCard and Read in full's plain list.
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
@@ -30,7 +28,7 @@ const view = {
     row('e4', '2026-11-12', 'Unlabelled headline', null),
   ],
 };
-const entries = viewEntriesToThread(view); // oldest first, as the view keeps them; articles dropped
+const entries = viewEntriesToThread(view);
 const newestFirst = [...entries].reverse();
 const wrap = (ui) => render(<MemoryRouter>{ui}</MemoryRouter>);
 const labelOf = (title) => within(screen.getByText(title).closest('li, .tp-tl-row, .compact-timeline-content, .story-entry-card'));

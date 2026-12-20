@@ -1,5 +1,3 @@
-// OrientationBanner (H1, M5b): shows once, dismisses, remembers the dismissal, and survives a
-// throwing localStorage (private-window / blocked storage — CLAUDE.md: never crash on it).
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import OrientationBanner from '@/features/map/components/OrientationBanner.jsx';

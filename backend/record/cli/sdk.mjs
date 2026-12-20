@@ -1,5 +1,3 @@
-// The AWS SDK for the record CLIs: the Lambdas get it from the runtime, a local run loads it from the working directory or from
-// RECORD_SDK_DIR (RECOVER_SDK_DIR still works), a scratch directory with `npm i --no-save @aws-sdk/client-s3 @aws-sdk/client-dynamodb @aws-sdk/lib-dynamodb`.
 import { createRequire } from 'node:module';
 import path from 'node:path';
 

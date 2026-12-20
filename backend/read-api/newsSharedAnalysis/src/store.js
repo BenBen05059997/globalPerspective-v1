@@ -1,5 +1,3 @@
-// DynamoDB access for shares (table GlobalPerspectiveShares: PK `id`; GSI `uid-createdAt-index`, KEYS_ONLY).
-// Every function takes the document client so tests can inject a fake; index.js builds the real one lazily.
 export function makeStore({ client, table, commands }) {
   const { GetCommand, PutCommand, DeleteCommand, QueryCommand } = commands;
   return {
@@ -16,7 +14,6 @@ export function makeStore({ client, table, commands }) {
       const r = await client.send(new GetCommand({ TableName: table, Key: { id } }));
       return r.Item || null;
     },
-    // the caller has already checked ownership; the condition makes the delete race-safe
     async deleteOwned(id, uid) {
       try {
         await client.send(new DeleteCommand({ TableName: table, Key: { id }, ConditionExpression: 'uid = :u', ExpressionAttributeValues: { ':u': uid } }));

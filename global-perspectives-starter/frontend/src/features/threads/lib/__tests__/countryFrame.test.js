@@ -49,7 +49,6 @@ describe('countryFrameBounds (real 110m coastlines)', () => {
 describe('frameViewBox', () => {
   const size = { w: 1440, h: 200 };
   const insets = { top: 56 };
-  // Where does the world point (lng, lat) land, in px, with this viewBox?
   const toPx = (vb, lng, lat) => ({
     x: (((lng + 180) / 360) * WORLD_W - vb.x) * vb.scale,
     y: (((90 - lat) / 180) * WORLD_H - vb.y) * vb.scale,

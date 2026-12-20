@@ -1,5 +1,4 @@
 'use strict';
-// The many-at-once indexes (indexViews.js): analyses.json, web.json, countries.json. Built from notes by buildViews.
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {readFileSync, writeFileSync} = require('node:fs');
@@ -17,7 +16,6 @@ const note = (subtype, kind, id, part, at, payload) => ({subtype, subject: {kind
 const T1 = '2026-10-21T05:00:00.000Z';
 const T2 = '2026-10-21T05:00:10.000Z';
 
-// thread-a and thread-b are in a France web (a judged link both ways, a shared-actor edge); thread-c is a node of a Germany web with no edge
 const notes = () => [
   note('story_analysis', 'story', 'thread-a', '', '2026-10-20T04:00:00.000Z', {threadTitle: 'Old title', storyArc: 'old'}),
   note('story_analysis', 'story', 'thread-a', '', T1, {threadTitle: 'A title', storyArc: 'A arc', watchQuestions: ['Q1?'], dimensions: {conflict: {score: 60, why: 'w'}}, riskScore: 60, trajectory: 'long text', rootCauseChain: {a: 1}, entryShortTitles: [{topicId: 't', shortTitle: 's'}], keyActors: ['x']}),
@@ -29,7 +27,7 @@ const notes = () => [
   note('country', 'country', 'UKR', '', T1, {countryName: 'Ukraine', riskScore: 61, riskLevel: 'elevated', headline: 'H', trajectory: 'stable', dimensions: {conflict: {score: 61, why: 'w'}}, riskSignals: ['s1', 's2'], keyActors: ['big'], bluf: 'long'}),
   note('country', 'country', 'UKR', 'systems', T1, {nodes: []}),
   note('drift', 'country', 'UKR', '', T2, {countryName: 'Ukraine', whyChanged: 'x'}),
-  note('country', 'country', 'POL', '', T1, {countryName: 'Poland'}), // no generatedAt would be a malformed note; asStored always adds it, so this one is kept with its fields
+  note('country', 'country', 'POL', '', T1, {countryName: 'Poland'}),
 ];
 const build = (n = notes(), o = {}) => V.buildViews(X.golden(), {...opts, ...o, notes: n});
 
@@ -38,10 +36,9 @@ test('analyses index: the read fields of every story with an analysis (latest no
   assert.deepEqual(Object.keys(idx.analyses), ['thread-a', 'thread-b']);
   const {title, line, lineWeek, lineReason, name, iso3, regions, tier, riskScore, riskAt, tierReason, lastFactAt, lastEntryAt, category, born, themeId, ...own} = idx.analyses['thread-a'];
   assert.deepEqual(own, {threadId: 'thread-a', threadTitle: 'A title', storyArc: 'A arc', watchQuestions: ['Q1?'], dimensions: {conflict: {score: 60, why: 'w'}}, generatedAt: T1});
-  // the shared story fields beside the model's: the story's own title (not the model's), the analysis score as the tier's source, its date as riskAt
   assert.deepEqual([title, line, lineWeek, lineReason, name, iso3, regions, tier, riskScore, riskAt, tierReason, born], ['A second', null, null, 'no reading yet', null, ['DEU', 'FRA'], ['Europe'], 'elevated', 60, T1, null, '2026-10-18']);
   assert.equal(lastFactAt, '2026-10-22T06:00:00.000Z');
-  assert.deepEqual([lastEntryAt, category], ['2026-10-20T04:00:00.000Z', 'conflict']); // the newest news entry, not the newer fact of another kind
+  assert.deepEqual([lastEntryAt, category], ['2026-10-20T04:00:00.000Z', 'conflict']);
   assert.deepEqual([idx.analyses['thread-b'].tier, idx.analyses['thread-b'].riskScore, idx.analyses['thread-b'].riskAt, idx.analyses['thread-b'].tierReason], [null, null, null, 'analysis has no score']);
   assert.equal(JSON.stringify(idx).includes('driftNote'), false);
   assert.deepEqual(build([]).indexes['analyses.json'].analyses, {});
@@ -62,14 +59,14 @@ test('web index: links once per direction, shared once per pair, threads with st
     ['thread-a', 'thread-b', 'strong', 'forward', 'France', T1], ['thread-b', 'thread-a', 'weak', 'back', 'France', T1]]);
   assert.deepEqual(w.links[0].cited, [{topicId: 't', date: '2026-10-20', title: 'T'}]);
   assert.deepEqual(w.shared.map((s) => [s.a, s.b, s.actors, s.weight, s.country]), [['thread-a', 'thread-b', ['Macron'], 1, 'France']]);
-  assert.deepEqual(w.websUsed, [{country: 'Germany', generatedAt: T1, nodes: 1}, {country: 'France', generatedAt: T1, nodes: 2}]); // by ISO3 (DEU, FRA)
+  assert.deepEqual(w.websUsed, [{country: 'Germany', generatedAt: T1, nodes: 1}, {country: 'France', generatedAt: T1, nodes: 2}]);
   assert.equal(w.generatedAt, T1);
   assert.equal(w.maxAgeDays, 30);
   const {threadId, title, line, lineWeek, lineReason, name, regions, tier, riskScore, riskAt, tierReason, lastFactAt, lastEntryAt, category, born, themeId, ...own} = w.threads['thread-a'];
-  assert.deepEqual(own, {state: 'linked', entries: 2, places: [{name: 'France', n: 2}, {name: 'Germany', n: 1}], analysedIn: [{country: 'France', generatedAt: T1}], iso3: ['FRA', 'DEU']}); // `iso3` stays the web's own (top places), not the stamp's
+  assert.deepEqual(own, {state: 'linked', entries: 2, places: [{name: 'France', n: 2}, {name: 'Germany', n: 1}], analysedIn: [{country: 'France', generatedAt: T1}], iso3: ['FRA', 'DEU']});
   assert.deepEqual([threadId, title, regions, tier, riskScore, riskAt, tierReason], ['thread-a', 'A second', ['Europe'], 'elevated', 60, T1, null]);
   assert.equal(w.threads['thread-c'].state, 'analysed_no_links');
-  assert.equal(w.threads['thread-old'], undefined); // no recent entry, in no web: not in the index
+  assert.equal(w.threads['thread-old'], undefined);
 });
 
 test('web index is the links views: every judged link and backbone row of every story is in it (one implementation)', () => {
@@ -123,6 +120,6 @@ test('golden: the indexes of the notes fixture are exactly the reviewed JSON, an
   for (const [name, schema] of [['analyses.json', 'analyses-index'], ['web.json', 'web-index'], ['countries.json', 'countries-index'], ['weekly.json', 'weekly-index']]) {
     const validate = ajv.compile(load(`${schema}.schema.json`));
     assert.equal(validate(actual[name]), true, `${name}: ${JSON.stringify(validate.errors)}`);
-    assert.deepEqual(load(`examples/${schema}.json`), actual[name]); // the example is the golden
+    assert.deepEqual(load(`examples/${schema}.json`), actual[name]);
   }
 });

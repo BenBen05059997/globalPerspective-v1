@@ -1,6 +1,4 @@
 'use strict';
-// NOTES_READS (decision 0053): the briefing's story analyses, previous briefing, recent corrections and country facts answer the same
-// from the record's notes as from DynamoDB; compare mode answers from DynamoDB and logs the difference. DynamoDB and S3 are stubbed.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
@@ -75,7 +73,7 @@ test('notes mode: story analyses, previous briefing, recent corrections and coun
   assert.deepEqual(strip((await load('notes').reads.loadThreadAnalyses([{ threadId: 't1' }])).t1), strip((await load('ddb').reads.loadThreadAnalyses([{ threadId: 't1' }])).t1));
   const block = await load('notes').reads.buildDriftBlock('Japan');
   assert.equal(block, await load('ddb').reads.buildDriftBlock('Japan'));
-  assert.match(block, /As of 2026-10-25.*\n- As of 2026-10-24/); // the newest two, newest first
+  assert.match(block, /As of 2026-10-25.*\n- As of 2026-10-24/);
   const nf = load('notes'); await nf.reads.loadAndMergeDDBFacts('Japan');
   assert.equal(nf.reads.editorialFacts().Japan.currentLeadership, facts.leadershipString);
 });

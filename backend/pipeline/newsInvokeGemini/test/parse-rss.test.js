@@ -74,7 +74,6 @@ test('the 26-feed list: every feed has a fixture and parses to items with title 
     }
     if (items.every((i) => !i.publishedAt)) noDate.push(feed.name);
   }
-  // Nikkei Asia's RDF feed carries only title and link (no date, no description): the one feed without a date.
   assert.deepEqual(noDate, ['Nikkei Asia']);
 });
 

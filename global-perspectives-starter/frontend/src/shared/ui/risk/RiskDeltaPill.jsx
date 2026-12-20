@@ -1,9 +1,3 @@
-// RiskDeltaPill — shows 24h riskScore delta (e.g. "↗ +5" or "↘ -3").
-// Props:
-//   snapshots: array of { riskScore, date } sorted oldest→newest
-//              (from useCountryHistory — HISTORY#YYYY-MM-DD keys)
-//   size:      "sm" | "md"  default "sm"
-
 export default function RiskDeltaPill({ snapshots, size = 'sm' }) {
   if (!Array.isArray(snapshots) || snapshots.length < 2) return null;
 

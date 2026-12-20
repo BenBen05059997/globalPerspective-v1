@@ -1,16 +1,3 @@
-// Measures a copy of the record against DynamoDB after the history copy (decision 0047). Local files only; nothing is written anywhere
-// but stdout.
-//
-//   node check-history.mjs --record DIR [--fallback DIR] --ddb DIR [--live-views DIR] [--from 2026-03-07]
-//
-//   --record     the record to measure: a directory with facts/, views/, legacy/ (the dry run's <out>/record/shadow/, or `aws s3 sync` of record/)
-//   --fallback   read-through for files --record lacks (the seed of the dry run: a copy of the live record/)
-//   --ddb        archive.json (archive#DAY rows), pred.json (PRED# rows) and, optionally, thread_analysis.json (THREAD_ANALYSIS items), each a
-//                JSON array of plain items (what `backfill-history.mjs --ddb-cache` writes; thread_analysis.json is a Scan with SK = THREAD_ANALYSIS)
-//   --live-views a copy of the live record/views/, to compare stories and the track record before and after
-//
-// Prints one JSON report: entries per archive month against the facts (every archive entry is a fact, or says why not), stories, forecasts,
-// analyses and notes the CLIs would write, view sizes, and what changed against the live views.
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -45,7 +32,6 @@ export function report({ rec, ddb, liveViews, from }) {
   const kinds = {};
   for (const f of facts) bump(kinds, f.kind);
 
-  // ---- archive entries against entry facts (the reader's normalised entries, so ids are the ones the facts run computed) ----
   const client = memoryClient({ archive: ddb.archive, pred: ddb.pred });
   const archiveDays = ddb.archive.map((r) => r.id.slice(8)).sort();
   const entryFacts = facts.filter((f) => f.kind === 'entry');
@@ -79,11 +65,10 @@ export function report({ rec, ddb, liveViews, from }) {
     const entries = {
       archiveDays: archiveDays.length, entryFacts: entryFacts.length, months, totals,
       archiveDaysWithNoEntryFact: archiveDays.filter((d) => !perDay[d] || !perDay[d].facts),
-      sameEventTwoFacts: dupEvents.length, // an article listed again more than 100 days later: two facts, the views keep the earlier
+      sameEventTwoFacts: dupEvents.length,
       sep05: { archive: (perDay['2026-09-05'] || {}).archive, facts: (perDay['2026-09-05'] || {}).facts, factsInFile: facts.filter((f) => f.kind === 'entry' && f.date === '2026-09-05').length },
     };
 
-    // ---- stories ----
     const all = rec.json('views/index/all.json');
     const stories = (all ? all.stories : []);
     const live = liveViews ? JSON.parse(fs.readFileSync(path.join(liveViews, 'index/all.json'), 'utf8')).stories : [];
@@ -113,7 +98,6 @@ export function report({ rec, ddb, liveViews, from }) {
       },
     };
 
-    // ---- forecasts ----
     const forecastKeys = new Set(facts.filter((f) => f.kind === 'forecast_drawn').map((f) => f.sourceKey));
     const legacyDays = (rec.json('legacy/predictions/manifest.json') || { days: [] }).days;
     const legacy = legacyDays.flatMap((d) => rec.lines(`legacy/predictions/${d}.jsonl`));
@@ -136,7 +120,6 @@ export function report({ rec, ddb, liveViews, from }) {
       unthreaded0905to0930: { rows: sep.length, asFact: sep.filter((r) => forecastKeys.has(`${r.PK}|${r.SK}`)).length, legacy: sep.filter((r) => legacyKeys.has(`${r.PK}|${r.SK}`)).length },
     };
 
-    // ---- analyses and notes the CLIs would write on this record ----
     const producer = { lambda: 'record/cli/check-history', runId: 'check' };
     const storyIds = new Set(stories.map((s) => s.threadId));
     const rows = factDays.map((d) => ({ date: d, entries: (ddb.archive.find((r) => r.id === `archive#${d}`) || {}).entries })).filter((r) => r.entries);
@@ -150,7 +133,6 @@ export function report({ rec, ddb, liveViews, from }) {
     };
     const notes = { entryNotes: entryPlan.notes.length, entryNotesUnmatched: entryPlan.unmatched.length, archiveEntriesWithAi: archiveEntries.length };
 
-    // ---- views: sizes and what changed ----
     const sizeOf = (rel) => { const t = rec.text(rel); return t ? Buffer.byteLength(t) : null; };
     const idx = Object.fromEntries(['active', 'all', 'analyses', 'web', 'countries', 'weekly'].map((n) => [n, sizeOf(`views/index/${n}.json`)]));
     const storyFiles = stories.map((s) => ({ id: s.threadId, bytes: sizeOf(`views/stories/${s.threadId}.json`) })).filter((x) => x.bytes !== null);

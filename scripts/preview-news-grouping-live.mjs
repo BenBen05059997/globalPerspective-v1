@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-// Preview what newsSituationTracker would group THIS sweep, from the live inputs. Read-only:
-// S3 GETs and one `lambda get-function-configuration` through the AWS CLI; no writes, no invoke, no shadow
-// state. It runs the tracker's own planNews (planNewsSituations + planNewsGrouping) on
-//   stories/index.json (same eligibility filter as the tracker), threads/story-map.json,
-//   situations/index.json + situations/state/<id>.json (the LIVE prefixes), situations/inbox/gdacs-latest.json.
-//
-//   node scripts/preview-news-grouping-live.mjs [--out preview.md] [--min-urls 2] [--min-outlets 2] [--title-sim]
-//
-// Bucket and story-eligibility knobs come from the live Lambda env (WORLD_BUCKET, STORY_MAP_*), else the
-// tracker's code defaults. Needs AWS CLI credentials with read access.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';

@@ -5,11 +5,6 @@ import Button from '@/shared/ui/Button.jsx';
 import SectionHeader from '@/shared/ui/SectionHeader.jsx';
 import '@/features/home/AIComponents.css';
 
-// AiResultCard — the one frame for a story's Summary / Prediction / Trace result on /today (and in
-// the archive modal): loading (BootLoader), the honest unavailable state, or a titled card whose
-// body can be hidden. The card scrolls itself into view when it loads, opens or fails.
-//   title      section label        loadingText  the one honest line while loading
-//   what       name used by AiUnavailable          hasResult    there is a result to show
 export default function AiResultCard({
   title, loadingText, what, hasResult, isLoading, error, onRetry, onClear,
   isCollapsed = false, onToggleCollapse, lastActive, children,

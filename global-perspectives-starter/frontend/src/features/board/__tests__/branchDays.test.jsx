@@ -10,16 +10,15 @@ import FoldingRules from '../components/FoldingRules.jsx';
 import { DEAD_BRANCH_P } from '../lib/folding.js';
 afterEach(cleanup);
 
-// 2026-11-03 is a Tuesday: its ISO week ends Sunday 8 Nov.
 const TODAY = '2026-11-03';
 const b = (branchId, due, extra = {}) => ({ branchId, text: branchId, due, ...extra });
 const story = (threadId, branches) => ({ threadId, forks: [{ forkId: `f-${threadId}`, drawnAt: '2026-10-20', branches }] });
 const branches = [
-  b('late1', '2026-11-01'), b('late2', '2026-10-01'),                       // open, due before today: late
-  b('today', TODAY), b('thu', '2026-11-05'), b('sun', '2026-11-08'),         // live, due this week
-  b('next', '2026-11-09'), b('far', '2027-01-01'), b('nodate', undefined),   // live, due later or never
-  b('done', '2026-10-01', { verdict: { result: 'yes', at: '2026-10-02' } }), // settled: not open
-  b('old', '2026-10-01', { legacy: true }),                                  // recorded before scoring: not open
+  b('late1', '2026-11-01'), b('late2', '2026-10-01'),
+  b('today', TODAY), b('thu', '2026-11-05'), b('sun', '2026-11-08'),
+  b('next', '2026-11-09'), b('far', '2027-01-01'), b('nodate', undefined),
+  b('done', '2026-10-01', { verdict: { result: 'yes', at: '2026-10-02' } }),
+  b('old', '2026-10-01', { legacy: true }),
 ];
 const stories = { 'pin-ref': story('nk', branches) };
 
@@ -32,9 +31,9 @@ describe('one definition of today, live, late and due this week', () => {
     const by = (id) => branches.find((x) => x.branchId === id);
     expect(branches.filter(isOpen).map((x) => x.branchId)).toEqual(['late1', 'late2', 'today', 'thu', 'sun', 'next', 'far', 'nodate']);
     expect(branches.filter((x) => isLate(x, TODAY)).map((x) => x.branchId)).toEqual(['late1', 'late2']);
-    expect(isLate(by('today'), TODAY)).toBe(false); // due today is not late
+    expect(isLate(by('today'), TODAY)).toBe(false);
     expect(branches.filter((x) => isLive(x, TODAY)).map((x) => x.branchId)).toEqual(['today', 'thu', 'sun', 'next', 'far', 'nodate']);
-    expect(branches.filter((x) => isDueThisWeek(x, TODAY)).map((x) => x.branchId)).toEqual(['today', 'thu', 'sun']); // to the Sunday
+    expect(branches.filter((x) => isDueThisWeek(x, TODAY)).map((x) => x.branchId)).toEqual(['today', 'thu', 'sun']);
   });
   it('counts and wording: live and late, zero parts left out', () => {
     const counts = branchCounts(stories['pin-ref'].forks, TODAY);
@@ -50,17 +49,13 @@ describe('one definition of today, live, late and due this week', () => {
 
   it('the card, the due strip, the monthly and the unsettled zone agree on the same board', () => {
     const board = { pins: [], strings: [], weights: {} };
-    // pin card
     expect(pinCountParts({ recordAvailable: true, counts: { liveBranches: 99 } }, stories['pin-ref'], TODAY)).toEqual(['6 live branches · 2 late']);
-    // due strip: this week's three then the two late ones; four shown and "+1 more" make 3 + 2, as the others count
     const strip = render(<DueStrip stories={stories} today={TODAY} />);
     expect(screen.getAllByRole('listitem')).toHaveLength(4);
     expect(screen.getByText('+1 more due this week or past due')).toBeInTheDocument();
     strip.unmount();
-    // monthly: due this week and past due
     const m = monthlyView(board, stories, TODAY);
     expect(m.ours).toEqual({ settled: 0, dueThisWeek: 3, late: 2 });
-    // unsettled zone
     expect(dueCounts(stories, TODAY)).toEqual({ dueThisWeek: 3, late: 2 });
     render(<UnsettledZone ids={['nk']} stories={stories} today={TODAY}
       counts={{ byDate: { [TODAY]: { byStory: { nk: { newEntries: 2, branchesDue: 11, verdicts: 0 } } } }, loading: false, error: false, week: [TODAY], since: null, visit: null }} />);
@@ -95,7 +90,7 @@ describe('due strip says how many more are due this week', () => {
     render(<DueStrip stories={many} today={TODAY} />);
     expect(screen.getAllByRole('listitem')).toHaveLength(4);
     expect(screen.getByText('+4 more due this week or past due')).toBeInTheDocument();
-    expect(dueCounts(many, TODAY)).toEqual({ dueThisWeek: 7, late: 1 }); // 4 shown + 4 more
+    expect(dueCounts(many, TODAY)).toEqual({ dueThisWeek: 7, late: 1 });
     cleanup();
     render(<DueStrip stories={{ x: story('nk', week) }} today={TODAY} />);
     expect(screen.getByText('+3 more due this week')).toBeInTheDocument();

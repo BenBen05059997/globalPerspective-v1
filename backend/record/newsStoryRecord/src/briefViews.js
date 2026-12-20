@@ -1,16 +1,9 @@
 'use strict';
 
-// The briefs as views (decision 0048), from the daily_brief and weekly_brief notes. One file per brief, in the shape the
-// `daily_brief` / `weekly_brief` actions answer (`brief` = the action's `data`: the stored row with generatedAt and model back in,
-// iso3 filled in by the shared briefWithIso3 / weeklyWithIso3), and one small index of what exists. Pure: no I/O, no clock.
-// Public data only, and no more than the anonymous actions serve: the actions have no membership gate, but `weekly_brief` serves a
-// published brief only, so a draft (or a brief the operator held back) is in no index and its weekly view is a tombstone (`held: true, brief: null`) that overwrites any earlier published file; digests.js never deletes a view file. The latest note of a subject
-// wins (a regenerated day replaces the earlier text, as the DynamoDB row is overwritten).
 const {briefWithIso3, weeklyWithIso3} = require('./_shared/briefs');
 
 const SCHEMA_VERSION = 1;
 
-/** subject id -> its newest note (by `at`, then noteId, so the choice never depends on file order) */
 function latestBySubject(noteLines, subtype) {
   const newest = new Map();
   for (const n of noteLines) {
@@ -21,10 +14,8 @@ function latestBySubject(noteLines, subtype) {
   return newest;
 }
 
-/** The row as the action serves it: payload + the note's at (generatedAt) and model, countries filled in. */
 const rowOf = (n) => ({...n.payload, generatedAt: n.at, model: n.model});
 
-/** -> {daily: Map(dateKey -> view), weekly: Map(weekOf -> view), held: Map(weekOf -> tombstone view), index} */
 function buildBriefViews(noteLines, builtFrom) {
   const daily = new Map();
   for (const n of latestBySubject(noteLines, 'daily_brief').values()) {

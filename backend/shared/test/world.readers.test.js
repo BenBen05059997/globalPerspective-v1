@@ -44,12 +44,11 @@ test('archiveDay: today-archive adds only entries archived today and only for th
     { topicId: 'stale', threadId: 'thread-s', archivedAt: '2026-10-17T09:00:00.000Z', sources: [] },
   ] });
   const d = await w.archiveDay(c, '2026-10-18', { nowMs });
-  assert.strictEqual(d.source, 'today-archive'); // no archive#2026-10-18 row
+  assert.strictEqual(d.source, 'today-archive');
   assert.deepStrictEqual(d.entries.map((e) => e.topicId), ['fresh-1']);
   assert.ok(!(await w.archiveDay(c, '2026-10-17', { nowMs })).entries.some((e) => e.topicId === 'fresh-1'));
-  const same = await w.archiveDay(c, '2026-10-18'); // no nowMs: today-archive is not consulted
+  const same = await w.archiveDay(c, '2026-10-18');
   assert.strictEqual(same, null);
-  // a day row that exists keeps its own entry and gains the missing one
   c.put('NewsCache', { id: 'archive#2026-10-18', entries: [{ topicId: 'fresh-1', threadId: 'thread-n', sources: [{ source: 'a.com' }] }] });
   const merged = await w.archiveDay(c, '2026-10-18', { nowMs });
   assert.strictEqual(merged.source, 'archive');
@@ -74,11 +73,11 @@ test('threadAnalysis: normalised, missing threads absent, TTL-expired rows dropp
   const a = out['thread-a'];
   assert.deepStrictEqual([a.title, a.riskScore, a.tier, a.lead, a.iso3, a.asOfDay, a.entryCount], ['Story A', 78, 'high', 'political', ['FRA'], '2026-10-19', 31]);
   assert.deepStrictEqual(a.keyActors, [{ name: 'Emmanuel Macron', role: 'France · President', mentionCount: 8 }, { name: 'Marine Le Pen', role: null, mentionCount: null }]);
-  assert.deepStrictEqual(out['thread-old'].iso3, []); // older rows have no iso3
+  assert.deepStrictEqual(out['thread-old'].iso3, []);
   const live = await w.threadAnalysis(c, ['thread-a', 'thread-old'], { nowMs: Date.parse('2026-10-20T00:00:00Z') });
   assert.deepStrictEqual(Object.keys(live), ['thread-a']);
   assert.deepStrictEqual(await w.threadAnalysis(c, []), {});
-  assert.strictEqual(c.calls.filter((x) => x[0] === 'batchGet').length, 2); // [] makes no call
+  assert.strictEqual(c.calls.filter((x) => x[0] === 'batchGet').length, 2);
 });
 
 test('threadHistory / countryHistory: ascending, from..to, rows without a score or date dropped, tier from score', async () => {
@@ -124,7 +123,7 @@ test('scenarios by topicIds: percent units, older rows without p, sorted, range 
   assert.strictEqual(s.questionSchema, true);
   assert.deepStrictEqual([s.scenarios[0].probability, s.scenarios[1].probability, s.scenarios[0].probabilityRange], [60, 15, '55-65%']);
   assert.deepStrictEqual(s.scenarios[0].triggers[0], { id: '0-0', trigger: 'Charges filed', due: '2027-01-05', p: 65, resolutionSource: 'AG announcement', question: true, qid: 'q1', status: 'pending' });
-  assert.strictEqual(s.scenarios[1].triggers[0].id, '1-0'); // no id on the row: scenario-trigger index
+  assert.strictEqual(s.scenarios[1].triggers[0].id, '1-0');
   assert.deepStrictEqual((await w.scenarios(c, { topicIds: ['t-a2', 't-a1'], from: '2026-10-15', to: '2026-10-31' })).map((x) => x.pk), ['PRED#t-a2']);
   assert.deepStrictEqual(await w.scenarios(c, { topicIds: ['t-nothing'] }), []);
 });
@@ -133,7 +132,7 @@ test('scenarios by threadId: TOPICS pointer, extra topicIds, a row naming anothe
   const c = fresh();
   assert.deepStrictEqual((await w.scenarios(c, { threadId: 'thread-a' })).map((s) => s.pk), ['PRED#t-a1', 'PRED#t-a2']);
   const more = await w.scenarios(c, { threadId: 'thread-a', topicIds: ['t-other', 't-x'] });
-  assert.deepStrictEqual(more.map((s) => s.pk), ['PRED#t-a1', 'PRED#t-a2', 'PRED#t-x']); // t-other belongs to thread-zzz
+  assert.deepStrictEqual(more.map((s) => s.pk), ['PRED#t-a1', 'PRED#t-a2', 'PRED#t-x']);
   assert.deepStrictEqual(await w.scenarios(c, { threadId: 'thread-no-pointer' }), []);
 });
 
@@ -167,7 +166,7 @@ test('webIndex / webLatest: normalised bundle; bad links dropped; no row is empt
   assert.deepStrictEqual(idx.links.map((l) => [l.from, l.to]), [['thread-a', 'thread-b'], ['thread-b', 'thread-c']]);
   assert.deepStrictEqual(idx.links[0], { sourceRow: { store: 'SummarizeAndPredict', key: { PK: 'WEB#INDEX', SK: 'LATEST' }, index: 0 }, sourceKey: 'web|thread-a|thread-b', from: 'thread-a', to: 'thread-b', confidence: 'strong', lagDays: 1, mechanism: 'm', cited: [{ date: '2026-10-14', topicId: 't-a1', title: 'T' }], country: 'France', generatedAt: '2026-10-19T05:00:00.000Z' });
   assert.deepStrictEqual([idx.links[1].confirmed, idx.links[1].confirmedBy, idx.links[1].strength], [true, 'rule', 'strong']);
-  assert.deepStrictEqual(idx.links[1].sourceRow.index, 2); // the bad link at raw index 1 was filtered: index 2 stays 2
+  assert.deepStrictEqual(idx.links[1].sourceRow.index, 2);
   assert.strictEqual(idx.links[1].sourceKey, 'web|thread-b|thread-c');
   assert.deepStrictEqual(idx.shared, [{ sourceRow: { store: 'SummarizeAndPredict', key: { PK: 'WEB#INDEX', SK: 'LATEST' }, index: 0 }, sourceKey: 'web-shared|thread-a|thread-b', a: 'thread-a', b: 'thread-b', actors: ['Iran'], weight: 2, country: 'France', generatedAt: null }]);
   assert.deepStrictEqual(Object.keys(idx.threads), ['thread-a']);
@@ -181,14 +180,14 @@ test('webIndex / webLatest: normalised bundle; bad links dropped; no row is empt
   const empty = fakeClient();
   assert.deepStrictEqual(await w.webIndex(empty), { generatedAt: null, links: [], shared: [], threads: {} });
   assert.strictEqual(await w.webLatest(empty), null);
-  empty.putS3('web/latest.json', { links: [], shared: [], threads: {} }); // an unwrapped bundle is accepted
+  empty.putS3('web/latest.json', { links: [], shared: [], threads: {} });
   assert.deepStrictEqual((await w.webLatest(empty)).index.links, []);
 });
 
 test('sampledQuestions: normalised, blind (no probability), threadId only from a thread- clusterKey', async () => {
   const c = fresh();
   const all = await w.sampledQuestions(c);
-  assert.deepStrictEqual(all.map((q) => q.qid), ['q3', 'q1', 'q2']); // by deadline
+  assert.deepStrictEqual(all.map((q) => q.qid), ['q3', 'q1', 'q2']);
   assert.deepStrictEqual(all[1], { sourceRow: { store: 'GlobalPerspectivePredictionLog', key: { PK: 'Q#q1', SK: 'SAMPLED' } }, sourceKey: 'Q#q1|SAMPLED',
     qid: 'q1', threadId: 'thread-a', clusterKey: 'thread-a', question: 'Q?', deadline: '2026-11-22', issuedAt: '2026-10-11T04:26:03.157Z', resolutionSource: 'AG announcement', triggerId: '0-0', pred: { PK: 'PRED#t-a2', SK: '2026-10-16' } });
   const q2 = all.find((q) => q.qid === 'q2');
@@ -206,7 +205,7 @@ test('sampledQuestions: deadline window inclusive, threadId, and qids use BatchG
   assert.deepStrictEqual((await w.sampledQuestions(c, { from: '2026-11-23' })).map((q) => q.qid), ['q2']);
   assert.deepStrictEqual((await w.sampledQuestions(c, { to: '2026-10-24' })).map((q) => q.qid), []);
   assert.deepStrictEqual((await w.sampledQuestions(c, { threadId: 'thread-b' })).map((q) => q.qid), ['q3']);
-  assert.deepStrictEqual((await w.sampledQuestions(c, { threadId: 'cluster-xyz' })).map((q) => q.qid), ['q2']); // clusterKey match
+  assert.deepStrictEqual((await w.sampledQuestions(c, { threadId: 'cluster-xyz' })).map((q) => q.qid), ['q2']);
   const b = fakeClient(); seed(b);
   const got = await w.sampledQuestions(b, { qids: ['q2', 'nope', 'q1', 'q2'], to: '2026-12-31' });
   assert.deepStrictEqual(got.map((q) => q.qid), ['q1', 'q2']);
@@ -226,10 +225,10 @@ test('webAt: dated hit (provenance = dated key), miss -> null, miss + fallback l
   const fb = await w.webAt(c, '2026-10-17', { fallback: 'latest' });
   assert.deepStrictEqual([fb.runId, fb.key, fb.fellBackTo], ['web-1', 'web/latest.json', 'web/latest.json']);
   assert.ok(fb.index.links.every((l) => l.sourceRow.key === 'web/latest.json'));
-  assert.deepStrictEqual((await w.webAt(c, '2026-10-18', { fallback: 'latest' })).fellBackTo, null); // a hit never falls back
+  assert.deepStrictEqual((await w.webAt(c, '2026-10-18', { fallback: 'latest' })).fellBackTo, null);
   const none = fakeClient();
   assert.strictEqual(await w.webAt(none, '2026-10-17', { fallback: 'latest' }), null);
-  assert.deepStrictEqual((await w.webLatest(c)).index.links[0].sourceRow.key, 'web/latest.json'); // shared normaliser, same shape
+  assert.deepStrictEqual((await w.webLatest(c)).index.links[0].sourceRow.key, 'web/latest.json');
   await assert.rejects(() => w.webAt(c, 'yesterday'), /YYYY-MM-DD/);
   await assert.rejects(() => w.webAt(c, '2026-10-18', { fallback: 'x' }), /fallback/);
 });
@@ -268,13 +267,11 @@ test('read errors propagate: a failure is never treated as absence', async () =>
 test('provenance: archive entries carry NewsCache key, raw index before filtering, and a generation-based sourceKey', async () => {
   const c = fresh();
   const d = await w.archiveDay(c, '2026-10-16');
-  // raw array: [t-a2, t-b1, legacy]; all objects kept
   assert.deepStrictEqual(d.entries.map((e) => e.sourceRow), [0, 1, 2].map((index) => ({ store: 'NewsCache', key: { id: 'archive#2026-10-16' }, index })));
   assert.deepStrictEqual(d.entries.map((e) => e.sourceKey), ['archive#2026-10-16|gen-1|t-a2', 'archive#2026-10-16|gen-1|t-b1', 'archive#2026-10-16||legacy-id-only']);
-  // no generationId: archivedAt
   c.put('NewsCache', { id: 'archive#2026-10-19', entries: [null, { topicId: 'x-1', threadId: 'thread-a', archivedAt: '2026-10-19T04:00:00.000Z', sources: [] }, { topicId: 'x-2', generationId: 'g9' }] });
   const f = await w.archiveDay(c, '2026-10-19');
-  assert.deepStrictEqual(f.entries.map((e) => [e.sourceRow.index, e.sourceKey]), [[1, 'archive#2026-10-19|2026-10-19T04:00:00.000Z|x-1'], [2, 'archive#2026-10-19|g9|x-2']]); // the null entry did not shift the next index
+  assert.deepStrictEqual(f.entries.map((e) => [e.sourceRow.index, e.sourceKey]), [[1, 'archive#2026-10-19|2026-10-19T04:00:00.000Z|x-1'], [2, 'archive#2026-10-19|g9|x-2']]);
 });
 
 test('provenance: today-archive entries merged into the day keep their own row and raw index', async () => {
@@ -288,7 +285,7 @@ test('provenance: today-archive entries merged into the day keep their own row a
   const d = await w.archiveDay(c, '2026-10-18', { nowMs });
   assert.deepStrictEqual(d.entries.map((e) => [e.topicId, e.sourceRow, e.sourceKey]), [
     ['own', { store: 'NewsCache', key: { id: 'archive#2026-10-18' }, index: 0 }, 'archive#2026-10-18|g1|own'],
-    ['fresh-1', { store: 'NewsCache', key: { id: 'today-archive' }, index: 1 }, 'today-archive|g1|fresh-1'], // stale at raw index 0 was filtered; fresh-1 keeps 1
+    ['fresh-1', { store: 'NewsCache', key: { id: 'today-archive' }, index: 1 }, 'today-archive|g1|fresh-1'],
   ]);
 });
 
@@ -301,7 +298,7 @@ test('provenance: analysis, history points, drift (both rows merged), scenarios,
   const ch = await w.countryHistory(c, 'France');
   assert.strictEqual(ch[1].sourceKey, 'COUNTRY#France|HISTORY#2026-10-15');
   const notes = await w.driftNotes(c, { threadId: 'thread-a' });
-  assert.deepStrictEqual(notes[0].sourceRow.key, { PK: 'THREAD#thread-a', SK: 'DRIFTLOG#2026-10-16' }); // the row the note was taken from
+  assert.deepStrictEqual(notes[0].sourceRow.key, { PK: 'THREAD#thread-a', SK: 'DRIFTLOG#2026-10-16' });
   assert.deepStrictEqual(notes[0].sourceRows, [{ PK: 'THREAD#thread-a', SK: 'DRIFT#2026-10-16' }, { PK: 'THREAD#thread-a', SK: 'DRIFTLOG#2026-10-16' }]);
   assert.strictEqual(notes[0].sourceKey, 'THREAD#thread-a|DRIFT#2026-10-16');
   assert.deepStrictEqual([notes[1].sourceRow.key.SK, notes[1].sourceRows.length, notes[1].sourceKey], ['DRIFT#2026-10-18', 1, 'THREAD#thread-a|DRIFT#2026-10-18']);

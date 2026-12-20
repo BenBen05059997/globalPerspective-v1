@@ -12,7 +12,7 @@ describe('deriveFedInto', () => {
       nodes: [{ threadId: 'this', summary: 'This story' }, { threadId: 'other', summary: 'Other story' }],
       edges: [
         { from: 'this', to: 'other', confidence: 'strong', lagDays: 3 },
-        { from: 'other', to: 'this', confidence: 'weak' }, // incoming — not FED INTO
+        { from: 'other', to: 'this', confidence: 'weak' },
       ],
     }];
     const out = deriveFedInto('this', records);
@@ -63,7 +63,7 @@ describe('deriveFedFrom', () => {
       nodes: [{ threadId: 'this', summary: 'This story' }, { threadId: 'other', summary: 'Other story' }],
       edges: [
         { from: 'other', to: 'this', confidence: 'medium', lagDays: 5 },
-        { from: 'this', to: 'other', confidence: 'weak' }, // outgoing — not fed-from
+        { from: 'this', to: 'other', confidence: 'weak' },
       ],
     }];
     const out = deriveFedFrom('this', records);

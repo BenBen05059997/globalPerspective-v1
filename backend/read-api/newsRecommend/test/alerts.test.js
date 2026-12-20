@@ -3,7 +3,6 @@ const test = require('node:test');
 const assert = require('node:assert');
 const Module = require('node:module');
 
-// Stub the AWS SDK: record every command and answer from `state`.
 const state = { sent: [], item: null, items: [] };
 const orig = Module._load;
 Module._load = function (req, ...r) {

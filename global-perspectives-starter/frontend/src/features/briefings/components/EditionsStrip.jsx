@@ -4,16 +4,10 @@ import Button from '@/shared/ui/Button.jsx';
 import { nearestWeek, labelledDateKeys, editionDateLabel } from '@/features/briefings/lib/editions.js';
 import '@/features/briefings/components/EditionsStrip.css';
 
-// EditionsStrip — one mark per day (daily), oldest to newest, left to right, over the real probe
-// window (ending at the latest known edition — it never probes past it, see useDailyEditionsIndex).
-// Never a dead end: every dashed mark explains itself and offers the latest edition.
-//   solid   (●) — a real edition exists, clickable
-//   dashed  (○) — no edition was published for that date
-//   unknown (?) — not yet probed
 export default function EditionsStrip({ marks, currentDateKey, onSelect, onGoLatest, latestLabel }) {
-  const [explain, setExplain] = useState(null); // a dateKey | null
+  const [explain, setExplain] = useState(null);
   if (!marks || marks.length === 0) return null;
-  const ordered = [...marks].reverse(); // oldest first, reading left to right
+  const ordered = [...marks].reverse();
   const dateKeysAsc = ordered.map((m) => m.dateKey);
   const labelled = labelledDateKeys(dateKeysAsc, currentDateKey);
 
@@ -73,12 +67,6 @@ export default function EditionsStrip({ marks, currentDateKey, onSelect, onGoLat
   );
 }
 
-// WeeklyEditionNav — the weekly archive: the one edition shown, a step to the nearest earlier edition
-// the record's index lists (`weeks`; weekly editions are not every calendar week, so a fixed 7-day step
-// lands on empty weeks), and the latest. No row of probed marks. When the read API answers with the
-// latest edition instead of the requested week, the "Week ending" label names the edition shown.
-// With no index (`weeks` null) there is no step: an edition is never guessed.
-//   hrefForWeek(week | null) -> the address for that edition (null = latest)
 export function WeeklyEditionNav({ weekOf, requestedWeek, weeks, hrefForWeek }) {
   if (!weekOf) return null;
   const label = editionDateLabel(weekOf);

@@ -4,7 +4,6 @@ const assert = require('node:assert/strict');
 const { makeStoreOn, BOARD_PREFIX } = require('../src/store');
 const { ENV } = require('./helpers');
 
-// The real store over a fake `send` that records command inputs (needs the AWS SDK installed in src/node_modules).
 let C = null;
 try { C = require('../src/node_modules/@aws-sdk/lib-dynamodb'); } catch { /* not installed */ }
 

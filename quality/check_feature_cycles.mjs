@@ -1,12 +1,3 @@
-// check_feature_cycles — fails on any feature<->feature import cycle or any shared/ -> features/ import.
-//
-// Walks frontend src/**/*.{js,jsx} (tests excluded: __tests__/ and *.test.*), resolves every
-// static `import … from`, `export … from`, bare `import '…'` and dynamic `import('…')` specifier
-// (`@/` alias and relative), maps each file to its unit (features/<name>, shared, app) and runs
-// Tarjan SCC over the feature graph. No dependencies.
-//
-//   node quality/check_feature_cycles.mjs           exit 1 on a cycle or a shared -> features edge
-//   node quality/check_feature_cycles.mjs --edges   also print every cross-feature edge
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,7 +19,7 @@ const unitOf = (abs) => {
   return top === 'features' ? `features/${name}` : top;
 };
 
-const edges = new Map(); // feature -> Map(feature -> ['file -> spec'])
+const edges = new Map();
 const shared = [];
 for (const f of files) {
   const from = unitOf(f);
@@ -48,7 +39,6 @@ for (const f of files) {
   }
 }
 
-// Tarjan SCC
 let idx = 0;
 const index = new Map(), low = new Map(), stack = [], on = new Set(), sccs = [];
 function strong(v) {

@@ -46,14 +46,13 @@ test('tick is idempotent: a second tick the same day writes no new commitments',
   const before = store.rows.size;
   const out = await run({ action: 'tick' }, deps(store, '2026-10-01T22:00:00.000Z'));
   assert.deepEqual(out.committed, []);
-  // only the new heartbeat row differs
   assert.equal(store.rows.size, before + 1);
 });
 
 test('a missed Monday is repaired by Tuesday: the ended week is drawn, and the next commits exist', async () => {
   const store = fakeStore();
-  await run({ action: 'tick' }, deps(store, '2026-10-01T10:30:00.000Z')); // commits W41, W42
-  const out = await run({ action: 'tick' }, deps(store, '2026-10-13T10:30:00.000Z')); // Tuesday after W41
+  await run({ action: 'tick' }, deps(store, '2026-10-01T10:30:00.000Z'));
+  const out = await run({ action: 'tick' }, deps(store, '2026-10-13T10:30:00.000Z'));
   assert.deepEqual(out.drawn.map((d) => d.weekId), ['2026-W41']);
   assert.deepEqual(out.committed, ['2026-W43', '2026-W44']);
   assert.ok(await store.get('SEED#2026-W41', 'REVEAL'));

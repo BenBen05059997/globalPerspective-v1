@@ -1,25 +1,4 @@
 #!/usr/bin/env node
-// One-off recovery of the four news runs a model outage lost: 2026-11-14 20:15 UTC and 2026-11-15 04:15, 12:15, 20:15 (decision 0061).
-// Runs from a laptop. The live Lambdas (newsIngest, newsAgent) are not invoked and get no replay mode: this script runs their own functions
-// (newsInvokeGemini/src/selection.js, NewsProjectInvokeAgentLambda/src/story-text.js) on the articles saved in record/inbox/articles/.
-//
-// Two modes. Neither touches DynamoDB, neither generates a forecast (no forecast function is called; the only model steps are topic_selection,
-// summary and trace_cause).
-//   generate (default)   Per slot: rebuild the article pool as of the slot, select topics, write a summary and a cause note per topic, all
-//                        through the shared chat() on an Anthropic model. WRITES NOTHING TO AWS: the would-be inbox lines, notes, topics and
-//                        usage go to --out (default recovery-late-out/). Reads the saved articles and entries from --data-dir (local copies,
-//                        so no AWS call at all) or, without it, read-only from S3 (--bucket). The key is read from --key-file into the
-//                        process env and never printed.
-//   --write --out DIR    Appends exactly the files of an earlier generate run (the ones the operator read) to record/inbox/entries/DAY.jsonl
-//                        and record/notes/entry/ (record/shadow/ with --shadow). No model call. Idempotent per out dir only: the same inboxId /
-//                        noteId appends nothing, but a second generate makes new inboxIds, so write the files of ONE generate run; the write
-//                        refuses when the target day file already holds late lines of the same slot with other inboxIds. Before the first append
-//                        to each object it saves the object's current content under OUT/backup/<key> (the bucket has no versioning) and refuses
-//                        to go on if that fails. It refuses a day file the Today view still reads: index/today.json reads the inbox files of
-//                        the last two UTC days (publish.js readTodayInbox) and keeps entries archived within 24 h of the newest write, so a late
-//                        line in the file of UTC yesterday or today would show as fresh; a day D can be written from D+2 00:00 UTC. It also
-//                        refuses a line without the marker or with any forecast key. Then run newsStoryRecord for the two days (decision 0061).
-// Every entry line carries writtenLate {writtenAt: the real write time, slot: the missed run}. Day keys come from the slot, never from the clock.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -35,9 +14,9 @@ const notesLib = require('../../shared/src/notes.js');
 const prices = require('../../monitoring/newsHealth/src/prices.json');
 const { FOLLOWED_DAYS } = require('../../pipeline/newsInvokeGemini/src/selection.js');
 
-const MODEL = 'anthropic:claude-sonnet-5-5'; // the live GROK_MODEL of newsIngest and newsAgent (read 2026-11-17)
-const AGENT_MAX_TOKENS = '1500'; // the live newsAgent MAX_TOKENS (decision 0060)
-const LIMIT = 13; // TOPICS_LIMIT as decision 0060 records it
+const MODEL = 'anthropic:claude-sonnet-5-5';
+const AGENT_MAX_TOKENS = '1500';
+const LIMIT = 13;
 const OUT_FILES = { manifest: 'manifest.json', notes: 'notes.jsonl', usage: 'usage.jsonl' };
 
 const jsonl = (lines) => lines.map((l) => JSON.stringify(l)).join('\n') + (lines.length ? '\n' : '');
@@ -48,7 +27,6 @@ function loadS3(bucket) {
   return makeS3Json({ client: new sdk.S3Client({ region: REGION }), GetObjectCommand: sdk.GetObjectCommand, PutObjectCommand: sdk.PutObjectCommand, bucket });
 }
 
-/** Where the saved articles and entries come from: local copies (--data-dir, no AWS) or read-only S3. */
 function makeReader({ dataDir, bucket }) {
   if (dataDir) return { source: `dir ${dataDir}`, lines: async (kind, day) => readJsonl(path.join(dataDir, kind, `${day}.jsonl`)) };
   if (!bucket) throw new Error('give --data-dir (local copies) or --bucket / WORLD_BUCKET (read-only S3)');
@@ -62,13 +40,11 @@ export function storiesMarkdown(r) {
   return head + body;
 }
 
-/** The real clock, never the same instant twice: a slot's `batch` is its lines' inboxId prefix, and a repeated one would make the append drop lines. */
 function strictlyIncreasing(now) {
   let last = 0;
   return () => { last = Math.max(Date.parse(now()), last + 1); return new Date(last).toISOString(); };
 }
 
-/** The generate mode. `deps` = { chat, resolveProvider, now } (injected by tests). */
 async function generate(v, deps0) {
   const deps = { ...deps0, now: strictlyIncreasing(deps0.now) };
   const slots = v.slots ? v.slots.split(',') : SLOTS;
@@ -109,7 +85,6 @@ async function generate(v, deps0) {
       manifest.slots.push({ ...summary, usageSoFar: { requests: meter.state.requests, usd: Number(meter.state.usd.toFixed(4)) } });
       console.log(`   pool ${r.pool.pool} (${r.promptArticles} in the prompt) -> ${r.selection ? r.selection.topics : 0} topics, ${summary.entriesWritten} entries, ${summary.failures.length} failure(s); spent ${meter.state.usd.toFixed(3)} USD`);
       if (!r.ok) { console.log(`   slot failed (${r.failures.map((f) => f.message).join('; ')}); later slots depend on it, stopping`); exit = 2; break; }
-      // the lines join the day file in slot order and the next slot sees them (its seen-today list, its titles, its threading window)
       addReplayed(replayed, r.day, r.lines);
       allNotes.push(...r.notes);
       for (const day of Object.keys(replayed)) {
@@ -132,7 +107,6 @@ async function generate(v, deps0) {
 const FORECAST_KEYS = ['prediction', 'forecast', 'scenarios'];
 const hasForecast = (l) => FORECAST_KEYS.some((k) => l[k]) || (l.ai && typeof l.ai === 'object' && FORECAST_KEYS.some((k) => l.ai[k]));
 
-/** Save what the object holds now to OUT/backup/<key> before the first append (nothing to save when it does not exist). Throws when the copy cannot be written. */
 async function backupObject(s3, out, key, kind) {
   let text = '';
   if (kind === 'json') { const o = await s3.getJson(key); text = o === null ? '' : `${JSON.stringify(o)}\n`; }
@@ -148,7 +122,6 @@ async function backupObject(s3, out, key, kind) {
   return { key, existed: true, file };
 }
 
-/** The write mode: the files of an earlier generate run -> the inbox and the entry notes. No model, no key. */
 async function writeOut(v, deps) {
   const out = path.resolve(v.out);
   const manifest = JSON.parse(fs.readFileSync(path.join(out, OUT_FILES.manifest), 'utf8'));
@@ -167,7 +140,6 @@ async function writeOut(v, deps) {
   }
   for (const { day, lines } of plan) {
     if (!slotDays.has(day)) throw new Error(`${day}: not the day of a generated slot`);
-    // index/today.json reads the inbox files of the last two UTC days and shows entries archived within 24 h of the newest write: the file of UTC yesterday or today must stay untouched
     if (day >= addDays(today, -1)) throw new Error(`${day}: refusing to write into today's, yesterday's or a later file (the Today view still reads it and would show these stories as new); possible from ${addDays(day, 2)} 00:00 UTC`);
     for (const l of lines) {
       if (!l.writtenLate || dayOf(l.writtenLate.slot) !== day) throw new Error(`${day}: a line without a writtenLate marker for this day (${l.inboxId})`);
@@ -179,7 +151,6 @@ async function writeOut(v, deps) {
   const noteLines = dayRunIds ? allNoteLines.filter((n) => n.producer && dayRunIds.has(n.producer.runId)) : allNoteLines;
   for (const n of noteLines) if (n.subtype !== 'entry' || n.part === 'prediction') throw new Error(`notes: ${n.noteId} is not a summary or cause note`);
   const s3 = deps.s3json || loadS3(bucket);
-  // a second generate run has other inboxIds: refuse when the target already holds late lines of the same slot that are not these
   for (const { day, lines } of plan) {
     const ours = new Set(lines.map((l) => l.inboxId));
     const slots = new Set(lines.map((l) => l.writtenLate.slot));
@@ -187,7 +158,6 @@ async function writeOut(v, deps) {
     if (clash.length) throw new Error(`${day}: the file already holds ${clash.length} late line(s) of the same slot with other inboxIds (an earlier generate run was written); not appending a second set`);
   }
   console.log(`WRITE to ${bucket}/${prefix}: ${plan.map((p) => `${p.day} ${p.lines.length} lines`).join(', ')}; ${noteLines.length} notes`);
-  // every object this write appends to is saved first; one failed copy stops the whole write before any append
   const noteDays = [...new Set(noteLines.map((n) => n.date))].sort();
   const backups = [];
   for (const { day } of plan) backups.push(await backupObject(s3, out, `${prefix}inbox/entries/${day}.jsonl`, 'lines'));
@@ -219,7 +189,6 @@ export async function main(argv = process.argv.slice(2), injected = {}) {
   let chat = injected.chat;
   let resolveProvider = injected.resolveProvider;
   if (!chat) {
-    // the key goes into this process's env for llm.js and nowhere else: it is not printed, logged or passed on
     const key = fs.readFileSync(v['key-file'], 'utf8').trim();
     if (!key) throw new Error(`${v['key-file']} is empty`);
     process.env.ANTHROPIC_API_KEY = key;

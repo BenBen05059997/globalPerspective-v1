@@ -1,22 +1,11 @@
 const API_BASE = 'https://ba4q3fnwq6.execute-api.ap-northeast-1.amazonaws.com/default/proxy';
 const SITE_URL = 'https://globalperspective.net';
 
-// --- Client-error reports (POST /api/errors) ---------------------------------------------------------------------------
-// The browser error sink posts here (same origin) and the Worker forwards to the newsClientErrors Function URL. Reports that
-// come from a cloud data-centre network are an automated fleet whose fetches time out, not readers: they are answered 204 and
-// never forwarded. One place to list those networks (request.cf.asn): 8075 = Microsoft.
 const CLIENT_ERRORS_URL = 'https://ooi55v2xlsgwyphl4bpyc7gwpu0lhhcq.lambda-url.ap-northeast-1.on.aws/';
 const DATA_CENTRE_ASNS = new Set([8075]);
 
-// --- S3 "world" data (map-as-home; DATA_STRATEGY.md) --------------------------
-// The private world bucket is read here via SigV4 and served under /data/*.
-// Secrets (Worker secret store): S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY.
-// The reader IAM user (gp-worker-s3-reader) is read-only on world/*,
-// situations/state/*, stories/state/*.  This SigV4 code was proven against real
-// S3 from Node on 2026-09-08 (S0·T3).
 const S3_BUCKET = 'globalperspective-world-280362093938';
 const S3_REGION = 'ap-northeast-1';
-// Only these prefixes may be fetched through /data/* (defence in depth on top of IAM):
 const DATA_ALLOWED = [/^world\/[\w./-]+\.json$/, /^situations\/state\/[\w.#:@+-]+\.json$/, /^stories\/state\/[\w.#:@+-]+\.json$/, /^record\/views\/[\w./-]+\.json$/];
 
 const _enc = new TextEncoder();
@@ -45,23 +34,12 @@ async function s3Get(key, env) {
   return fetch(`https://${host}${canonicalUri}`, { headers: { ...headers, Authorization: authorization } });
 }
 
-// Firebase ID-token check for member bundles. STUB — deny until implemented.
-// TODO(S2/member): verify RS256 against Google JWKS
-// (https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com),
-// check aud === FIREBASE_PROJECT_ID and exp. Until then, member bundles are denied so we never
-// serve gated depth unauthenticated (fail-closed).
 async function isMemberAuthorized(_request, _env) { return false; }
 
-
-// Bots we want to serve pre-rendered HTML to: lower-case substrings of the User-Agent. A token must not occur in an ordinary
-// browser's User-Agent (worker.test.mjs holds the near misses). Add one only from its vendor's own documentation page; the README
-// lists the pages the 2026-12-07 additions were read on.
 const BOT_PATTERNS = [
-  // Social and chat link-preview bots
   'twitterbot', 'facebookexternalhit', 'linkedinbot', 'slackbot',
   'discordbot', 'whatsapp', 'telegrambot', 'pinterest',
   'googlemessages', 'snap url preview service',
-  // AI crawlers and fetchers (high value)
   'gptbot', 'chatgpt-user', 'oai-searchbot',
   'claude-web', 'claudebot', 'claude-user', 'claude-searchbot', 'anthropic',
   'perplexitybot', 'perplexity-user', 'google-extended', 'google-gemininotebook', 'ccbot',
@@ -69,7 +47,6 @@ const BOT_PATTERNS = [
   'mistralai-user', 'mistralai-index', 'mistralai-training',
   'meta-externalagent', 'meta-externalfetcher', 'meta-webindexer',
   'duckassistbot', 'amazonbot', 'amzn-searchbot', 'amzn-user',
-  // Search engines ('applebot' also covers Applebot-Extended, which is a robots.txt name and never a request)
   'googlebot', 'google-inspectiontool', 'bingbot', 'duckduckbot', 'yandexbot', 'baiduspider', 'applebot',
 ];
 
@@ -79,7 +56,6 @@ function isBotRequest(userAgent) {
   return BOT_PATTERNS.some(pattern => ua.includes(pattern));
 }
 
-// Never pre-rendered for bots (SPA shell only): /analyze/s/<id> share links.
 const NO_PRERENDER = [/^\/analyze\/s(\/|$)/];
 
 function escapeHtml(str) {
@@ -118,8 +94,6 @@ function buildBotHtml({ title, description, url, heading, bodyHtml, ogType }) {
 </html>`;
 }
 
-// Root URL — static positioning + page directory. Deliberately no Lambda call:
-// static copy can't go stale-wrong, and this is the most-linked URL on the site.
 function renderRootPage() {
   const bodyHtml = `
 <p>Global Perspectives is an AI-powered global news intelligence platform that <strong>shows its work</strong>:
@@ -153,17 +127,13 @@ are resolved. The running record is published at <a href="${SITE_URL}/track-reco
   });
 }
 
-// --- The record's views (decisions 0037, 0048, 0051, 0054) ----------------------------------------------------
-// The bot pre-render reads the record's public view files straight from the world bucket (the same objects /data/record/views/* serves; the
-// Worker's own S3 path, no self-fetch) and asks the DynamoDB-backed read API action only where no view answers. A view that is missing,
-// unreadable, or (for "the newest") built more than MAX_VIEW_AGE_MS ago answers null and the action is asked, as before.
 const MAX_VIEW_AGE_MS = 9 * 60 * 60 * 1000;
 const VIEW_ID = /^[A-Za-z0-9_-]{1,200}$/;
 
 async function viewJson(path, env) {
   try {
     const res = await s3Get(`record/views/${path}`, env);
-    if (!res.ok) return null; // 404/403 = not generated; anything else is no answer either
+    if (!res.ok) return null;
     return await res.json();
   } catch (err) {
     return null;
@@ -175,7 +145,6 @@ async function viewsFresh(env) {
   return Number.isFinite(built) && Date.now() - built <= MAX_VIEW_AGE_MS;
 }
 
-// the `topics` answer from index/today.json: the latest run's topics in its order, or null when the view has no complete latest run
 async function viewTopics(env) {
   if (!(await viewsFresh(env))) return null;
   const view = await viewJson('index/today.json', env);
@@ -186,7 +155,6 @@ async function viewTopics(env) {
   return { topics, generatedDate: view.latest.generatedDate, updatedAt: view.latest.updatedAt };
 }
 
-// the `daily_brief` (dateKey) / `latest_daily_brief` (no dateKey) answer: the brief view, or null
 async function viewDailyBrief(dateKey, env) {
   let key = dateKey;
   if (!key) {
@@ -198,7 +166,6 @@ async function viewDailyBrief(dateKey, env) {
   return brief && brief.dateKey === key ? brief : null;
 }
 
-// the `weekly_brief` answer (published weeks only, as the action serves them): week = the weekOf asked for, none = the newest
 async function viewWeeklyBrief(week, env) {
   let key = week;
   if (!key) {
@@ -210,14 +177,12 @@ async function viewWeeklyBrief(week, env) {
   return brief && brief.weekOf === key && brief.status === 'published' ? brief : null;
 }
 
-// the `thread_preview` answer: the story view's analysis (a merged story's alias has none: the action answers)
 async function viewThreadPreview(threadId, env) {
   if (!VIEW_ID.test(threadId) || !(await viewsFresh(env))) return null;
   const a = (await viewJson(`stories/${threadId}.json`, env))?.analysis;
   return a?.threadTitle ? { threadTitle: a.threadTitle, entryShortTitles: a.entryShortTitles || [], generatedAt: a.generatedAt || null } : null;
 }
 
-// the `country_preview` answer: the page names the country, the countries index finds its ISO3, the country view holds the briefing
 async function viewCountryPreview(countryName, env) {
   if (!(await viewsFresh(env))) return null;
   const countries = (await viewJson('index/countries.json', env))?.countries;
@@ -259,7 +224,6 @@ async function renderCountryPage(countryName, env) {
     const title = `${data.headline} — ${countryName}`;
     const description = data.bluf || `Intelligence briefing for ${countryName} — risk level: ${data.riskLevel || 'moderate'}`;
     const url = `${SITE_URL}/weekly/country/${encodeURIComponent(countryName)}`;
-    // a key development is { date, text } (newsCountryIntelligence writes it so; the view and the action pass it on unchanged)
     const keyDevs = (Array.isArray(data.keyDevelopments) ? data.keyDevelopments : []).filter(d => d && typeof d.text === 'string' && d.text.trim());
     const devsHtml = keyDevs.length
       ? `<h2>Key Developments</h2><ul>${keyDevs.map(d => `<li>${dateKeyOrNull(d.date) ? `${escapeHtml(d.date)} — ` : ''}${escapeHtml(d.text)}</li>`).join('')}</ul>`
@@ -275,13 +239,6 @@ async function renderCountryPage(countryName, env) {
   }
 }
 
-// /briefings (one page, three modes — see features/briefings/README.md): read = the daily brief
-// (?date=YYYY-MM-DD), weekly = the weekly signals brief (?week=YYYY-MM-DD), present = the slide deck
-// (?deck=weekly for the weekly one). Bots get the brief behind the mode; present renders the same
-// brief as read/weekly and names that page as canonical. The canonical always names the edition
-// actually served (a requested date with no edition falls back to the nearest earlier one), never the
-// requested date. Each renderer returns null when there is nothing real to show, so the caller falls
-// through to the SPA shell (never an empty or invented page).
 async function proxyData(action, payload) {
   const res = await fetch(API_BASE, {
     method: 'POST',
@@ -306,7 +263,6 @@ const threadLink = (threadId, text) => (typeof threadId === 'string' && /^thread
 const countryLink = (name) => `<a href="${SITE_URL}/weekly/country/${encodeURIComponent(name)}">${escapeHtml(name)}</a>`;
 
 async function renderDailyBrief(dateParam, env) {
-  // A requested date walks back up to 7 days to the nearest earlier edition (as the page does).
   let data = null;
   if (dateParam) {
     for (let back = 0; back <= 7 && !data; back++) {
@@ -329,7 +285,6 @@ async function renderDailyBrief(dateParam, env) {
     ? `<p>${escapeHtml(String(stats.totalArticles || 0))} articles · ${escapeHtml(String(stats.countriesCovered || 0))} countries · ${escapeHtml(String(stats.sourceOutlets || 0))} outlets</p>`
     : '';
   const stories = Array.isArray(data.topStories) ? data.topStories.filter(s => s && s.title) : [];
-  // a story links to its story page only when the brief carries a real thread id (older briefs have none)
   const storiesHtml = stories.length
     ? `<h2>Top Stories</h2><ul>${stories.map(s => `<li><strong>${threadLink(s.threadId, s.title)}</strong>${(s.regions || []).length ? ` (${s.regions.map(countryLink).join(', ')})` : ''}${s.prediction ? ` — ${escapeHtml(s.prediction)}` : ''}</li>`).join('')}</ul>`
     : '';
@@ -379,8 +334,6 @@ async function renderBriefingsPage(searchParams, env) {
   }
 }
 
-// /today — today's topics (the `topics` proxy action the page reads): each topic with its regions,
-// linked to its story page only when it carries a real thread id.
 async function renderTodayPage(env) {
   try {
     const data = (await viewTopics(env)) || (await proxyData('topics', {}));
@@ -400,12 +353,6 @@ async function renderTodayPage(env) {
   }
 }
 
-// /track-record: the record view views/track-record.json, the page's only source (decision 0044). No action stands behind it, so a
-// missing, stale or unexpected view means no pre-render. Every sentence and label is the page's own (frontend features/track-record:
-// TrackRecordPage.jsx, TrackRecordText.jsx, lib/notReadyCopy.js, lib/trackRecordView.js) and the threshold is lib/accuracyLock.js's;
-// worker.test.mjs fails when they differ. A score is printed only where the page prints one (the threshold reached and the view's
-// `scoring` present), as the view's numbers without the page's skill verdict. Not here: the July pilot, the dates the page estimates
-// in the browser, and the ledger of changed reads (a gated read-API action, in no view).
 const ACCURACY_UNLOCK_AT = 150;
 const TRACK_RECORD_INTRO = "We keep score on ourselves. Every forecast is logged the moment it's made with dated, falsifiable triggers; "
   + 'every read that changes is corrected in the open with the event that moved it.';
@@ -447,14 +394,10 @@ async function renderTrackRecordPage(env) {
   }
 }
 
-// Retired addresses answer with a real 301 (decisions 0017 and 0028; the client redirects in
-// app/LegacyRedirects.jsx and app/MapRedirect.jsx stay as the fallback). The request's query string
-// is kept: its keys are appended after the target's own (a target key wins).
 function legacyTarget(url) {
   const path = url.pathname.replace(/\/+$/, '') || '/';
   if (path === '/daily') return '/briefings?mode=read';
   if (path.startsWith('/daily/')) {
-    // a malformed date (or escape) goes to the latest edition, never a guessed date
     const date = dateKeyOrNull(path.slice('/daily/'.length));
     return date ? `/briefings?mode=read&date=${date}` : '/briefings?mode=read';
   }
@@ -463,8 +406,6 @@ function legacyTarget(url) {
   if (path === '/map') return '/';
   if (path === '/weekly' && url.searchParams.get('section') === 'countries') return '/weekly/countries';
   if (path === '/analyze') {
-    // the retired Analysis Studio (2026-10-20): the first requested story when it is a thread id, else the
-    // countries list. /analyze/s/<id> (shared runs) is a longer path and stays the SPA.
     const first = (url.searchParams.get('stories') || '').split(',')[0].trim();
     return /^thread-[^/?#]+$/.test(first) ? `/weekly/thread/${encodeURIComponent(first)}` : '/weekly/countries';
   }
@@ -497,9 +438,6 @@ function botHtmlResponse(html) {
   });
 }
 
-// The client routes: every <Route path> in frontend/src/app/App.jsx except the "*" catch-all. A path that matches none of these
-// (and is not a retired address, a /blog page or a file) gets the SPA shell with a real 404. worker.test.mjs fails when this list
-// and App.jsx differ. ":name" is one path segment, as in the router.
 const APP_ROUTES = [
   '/', '/today', '/map', '/privacy', '/about', '/disclosures', '/contact', '/daily', '/daily/:dateKey', '/analyze', '/analyze/s/:id',
   '/membership', '/track-record', '/track-record/text', '/weekly-brief', '/briefings', '/board', '/board/:boardId', '/ops',
@@ -509,7 +447,6 @@ const APP_ROUTES = [
 const APP_ROUTE_RES = APP_ROUTES.map((p) => new RegExp(`^${p.split('/').map((seg) => (seg.startsWith(':') ? '[^/]+' : seg)).join('/')}$`));
 const isAppRoute = (pathname) => APP_ROUTE_RES.some((re) => re.test(pathname.replace(/\/+$/, '') || '/'));
 
-// Vite's content-hashed build files (/assets/<name>-<8-char hash>.<ext>): the name changes with the content, so they never go stale.
 const HASHED_ASSET = /^\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.[A-Za-z0-9]+$/;
 
 async function forwardClientError(request) {
@@ -539,11 +476,8 @@ const worker = {
     const url = new URL(request.url);
     const userAgent = request.headers.get('User-Agent') || '';
 
-    // World data (map-as-home): /data/<key> → SigV4 GET from the private S3 bucket.
-    // e.g. /data/world/latest.json, /data/situations/state/<id>.json
     if (url.pathname.startsWith('/data/')) {
       const key = decodeURIComponent(url.pathname.slice('/data/'.length));
-      // CORS header on ALL responses (incl. errors) so a 404/401 isn't masked as a CORS failure.
       const dataErr = (obj, status) => new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
       if (!DATA_ALLOWED.some((re) => re.test(key))) {
         return dataErr({ error: 'not found' }, 404);
@@ -554,18 +488,12 @@ const worker = {
       }
       try {
         const upstream = await s3Get(key, env);
-        // The reader IAM user has GetObject but not ListBucket, so S3 answers a MISSING key with
-        // 403 (not 404) to avoid leaking existence. Auth is proven working by the bundles that do
-        // resolve, so treat 403/404 here as "not there yet" for the client.
         if (upstream.status === 404 || upstream.status === 403) {
           return dataErr({ error: 'not generated yet' }, 404);
         }
         if (!upstream.ok) {
           return dataErr({ error: 'upstream', status: upstream.status }, 502);
         }
-        // Public bundles cache at the edge; member bundles are private to the viewer. The browser needs its own
-        // max-age: with only s-maxage and stale-while-revalidate it counts every copy as stale, serves it from cache
-        // and revalidates in the background, so each read shows up as two requests (the second can fail on its own).
         const cacheControl = isMember
           ? 'private, no-store'
           : 'public, max-age=60, s-maxage=300, stale-while-revalidate=600';
@@ -584,12 +512,8 @@ const worker = {
       }
     }
 
-    // Client-error reports: dropped for data-centre networks, otherwise forwarded to the newsClientErrors Function URL and its
-    // answer passed back. The Lambda reads only the method and the JSON body (no Origin check, no source IP), so the body and
-    // content-type are what matter. Never cached; never a client route.
     if (url.pathname === '/api/errors') return forwardClientError(request);
 
-    // RSS Feed
     if (url.pathname === '/rss' || url.pathname === '/rss/') {
       const upstream = await fetch(`${API_BASE}?action=rss`, {
         cf: { cacheTtl: 1800, cacheEverything: true },
@@ -604,17 +528,13 @@ const worker = {
       });
     }
 
-    // Retired addresses: real 301s for every client, before any pre-render or shell.
     if (request.method === 'GET') {
       const redirect = legacyRedirect(url);
       if (redirect) return redirect;
     }
 
-    // Bot pre-rendering. Paths in NO_PRERENDER are never pre-rendered (Studio share links: per-reader,
-    // private-by-default content; they get the plain SPA shell through the fallback below, like a human).
     const skipPrerender = NO_PRERENDER.some((re) => re.test(url.pathname));
     if (isBotRequest(userAgent) && !skipPrerender) {
-      // Root URL: static positioning + page directory (no Lambda call)
       if (url.pathname === '/') {
         return new Response(renderRootPage(), {
           headers: {
@@ -625,53 +545,38 @@ const worker = {
         });
       }
 
-      // Thread page: /weekly/thread/:threadId
       const threadMatch = url.pathname.match(/^\/weekly\/thread\/([^/]+)\/?$/);
       if (threadMatch) {
         const html = await renderThreadPage(decodeURIComponent(threadMatch[1]), env);
         if (html) return botHtmlResponse(html);
       }
 
-      // Country page: /weekly/country/:countryName
       const countryMatch = url.pathname.match(/^\/weekly\/country\/([^/]+)\/?$/);
       if (countryMatch) {
         const html = await renderCountryPage(decodeURIComponent(countryMatch[1]), env);
         if (html) return botHtmlResponse(html);
       }
 
-      // Briefings: /briefings with ?mode=read|weekly|present, ?date=, ?week=, ?deck= (query strings are
-      // read from url.searchParams; url.pathname never contains them, so one match serves every variant)
       if (/^\/briefings\/?$/.test(url.pathname)) {
         const html = await renderBriefingsPage(url.searchParams, env);
         if (html) return botHtmlResponse(html);
       }
 
-      // Today's topics: /today
       if (/^\/today\/?$/.test(url.pathname)) {
         const html = await renderTodayPage(env);
         if (html) return botHtmlResponse(html);
       }
 
-      // Track record: /track-record (its text twin /track-record/text is not pre-rendered)
       if (/^\/track-record\/?$/.test(url.pathname)) {
         const html = await renderTrackRecordPage(env);
         if (html) return botHtmlResponse(html);
       }
     }
 
-    // Static blog (docs/blog/**/index.html on the origin): /blog and /blog/* are real pages, not client
-    // routes, so they skip the SPA-shell fallback below and go straight to the origin (GitHub Pages),
-    // which supplies its own /blog -> /blog/ redirect and genuine 404s. No bot branch above matches /blog.
     if (request.method === 'GET' && (url.pathname === '/blog' || url.pathname.startsWith('/blog/'))) {
       return fetch(request);
     }
 
-    // SPA-aware fallback: any non-asset path (no "." in the last segment) that
-    // wasn't already handled above (not /data/*, not /rss, not bot-prerendered)
-    // gets the SPA shell (docs/index.html): status 200 for a client route (APP_ROUTES),
-    // 404 for any other path. Either way the shell is the body, so the client router's
-    // catch-all (`*` -> NotFound in App.jsx) still renders the "not found" UI; the status
-    // is what a crawler reads before executing JS.
     const lastSegment = url.pathname.split('/').pop() || '';
     const looksLikeAsset = lastSegment.includes('.');
     if (request.method === 'GET' && !looksLikeAsset) {
@@ -687,11 +592,8 @@ const worker = {
           },
         });
       }
-      // If fetching the shell itself failed for some reason, fall through to
-      // the default passthrough below rather than surfacing a worker error.
     }
 
-    // Everything else: pass through to GitHub Pages. A content-hashed build file is cached for a year.
     const origin = await fetch(request);
     if (HASHED_ASSET.test(url.pathname) && origin.status === 200) {
       const asset = new Response(origin.body, origin);
@@ -702,7 +604,6 @@ const worker = {
   },
 };
 
-// HEAD answers exactly as GET does, minus the body.
 export default {
   async fetch(request, env) {
     if (request.method !== 'HEAD') return worker.fetch(request, env);

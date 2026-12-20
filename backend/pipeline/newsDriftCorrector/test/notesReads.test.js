@@ -1,6 +1,4 @@
 'use strict';
-// NOTES_READS (decision 0053): the corrector's history and "already noted" reads answer the same from the record's notes as from
-// DynamoDB (notes mode), and compare mode answers from DynamoDB and logs the difference. DynamoDB and S3 are stubbed.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
@@ -78,13 +76,13 @@ test('notes mode: history, already-noted and thread history match what DynamoDB 
   assert.deepEqual([await load('ddb').reads.alreadyNoted('Japan', '2026-10-25'), await load('ddb').reads.alreadyNoted('Japan', '2026-10-24')], [true, false]);
   const td = await load('ddb').reads.readThreadHistory('t1');
   const tn = await load('notes').reads.readThreadHistory('t1');
-  assert.deepEqual(byDay(tn), byDay(td).map((r) => ({ ...r, dimensions: r.dimensions }))); // 10-10 from the history copy, 10-11 from the analysis note
+  assert.deepEqual(byDay(tn), byDay(td).map((r) => ({ ...r, dimensions: r.dimensions })));
 });
 
 test('compare mode answers from DynamoDB and logs the difference; the default mode logs nothing', async () => {
   const c = load('compare', { skew: true });
   const rows = await c.reads.readHistory('Japan');
-  assert.equal(rows.length, 1); // DynamoDB's (skewed) answer
+  assert.equal(rows.length, 1);
   assert.ok(c.logs.warn.some((l) => l.includes('[notes-compare] readHistory Japan')), c.logs.warn.join('\n'));
   const same = load('compare');
   await same.reads.readHistory('Japan');

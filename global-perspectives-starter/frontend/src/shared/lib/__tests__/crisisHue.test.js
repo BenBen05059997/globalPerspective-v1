@@ -29,7 +29,6 @@ describe('crisisTypeForCategory', () => {
     expect(crisisTypeForCategory('climate')).toBe('humanitarian');
   });
 
-  // Real categories seen in the 2026-09-13 topics feed that carry no crisis claim.
   it('falls back to neutral for categories with no crisis claim', () => {
     expect(crisisTypeForCategory('technology')).toBe('neutral');
     expect(crisisTypeForCategory('society')).toBe('neutral');

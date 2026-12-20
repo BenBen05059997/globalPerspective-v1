@@ -1,6 +1,3 @@
-// Desk (A4) render tests. Fixture data (IRAN_COUNTRY_HISTORY) is trimmed from a real,
-// read-only country_history proxy response (see fixtures/iranCountryHistory.js) — the row
-// rendered from it below is checked verbatim against that real note.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { renderHook } from '@testing-library/react';
@@ -22,11 +19,7 @@ const reportFetchError = vi.fn();
 const dailyBriefMock = vi.hoisted(() => vi.fn(() => Promise.resolve({ data: { generatedAt: new Date().toISOString() } })));
 vi.mock('@/shared/api/restProxy', () => ({
   fetchCountryHistory: (...args) => fetchCountryHistory(...args),
-  // DeskPanel now also computes the site's real "analysis paused" state (F2.18) via
-  // useDailyBrief — default to a fresh brief so existing assertions aren't affected; the
-  // dedicated "analysis paused" test below overrides this.
   fetchDailyBrief: dailyBriefMock,
-  // Batch 3 / B: useDailyBrief() (no date) now calls fetchLatestDailyBrief; the same mock controls both.
   fetchLatestDailyBrief: (...args) => dailyBriefMock(...args),
 }));
 vi.mock('@/shared/api/errorSink', () => ({
@@ -49,8 +42,6 @@ beforeEach(() => {
   reportFetchError.mockReset();
   mockUsePreferences.mockReset();
   mockUseMembership.mockReset();
-  // DeskSinceLastVisit writes gp_desk_last_visit_v1 on unmount (leaving the Desk) — clear
-  // between tests so one test's cleanup doesn't set the "last visit" the next test reads.
   window.localStorage.clear();
 });
 
@@ -62,11 +53,8 @@ describe('Desk — member with follows and notes', () => {
 
     renderDesk();
 
-    // "First visit" line — no gp_desk_last_visit_v1 stored in this fresh jsdom localStorage.
     expect(await screen.findByText(/first visit on this browser/i)).toBeInTheDocument();
 
-    // The one real driftNote: asOf 2026-08-19, axis moves computed from the Aug 18 -> Aug 19
-    // snapshots (humanitarian 90->70 is the larger move, economic 80->90 the other >=10 move).
     const head = await screen.findByText((_, el) => el?.className === 'desk-row-head'
       && el.textContent === 'Aug 19 · IRAN · HUMANITARIAN 90→70, ECONOMIC 80→90');
     expect(head.querySelector('a').getAttribute('href')).toBe('/weekly/country/Iran');
@@ -74,10 +62,8 @@ describe('Desk — member with follows and notes', () => {
     expect(screen.getByText(/MODEL JUDGMENT · stored explanation/)).toBeInTheDocument();
     expect(screen.getByText(/The UAE's indefinite trade embargo on Iran directly escalates economic isolation/)).toBeInTheDocument();
 
-    // Server-gated (this fixture's driftNotesGated: true) -> the honest gate line, no blur.
     expect(screen.getByText('Earlier changes are part of membership.')).toBeInTheDocument();
 
-    // Following chip with the real latest snapshot's risk score.
     expect(screen.getByRole('link', { name: /Iran.*risk 95.*high/i })).toBeInTheDocument();
   });
 });
@@ -114,8 +100,6 @@ describe('Desk — "analysis paused" note (F2.18)', () => {
     fetchCountryHistory.mockResolvedValue(IRAN_COUNTRY_HISTORY);
 
     renderDesk();
-    // The fixture's note is well over 30 days old relative to "today" — isStaleSince fires —
-    // and the daily brief mock above is stale, so the "— analysis paused." suffix should show.
     expect(await screen.findByText(/No new changes since .* — analysis paused\./)).toBeInTheDocument();
   });
 

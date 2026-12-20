@@ -29,13 +29,6 @@ const WeeklyMap = lazy(() => import('@/features/threads/components/WeeklyMap'));
 const DEFAULT_SORT = 'articles';
 const VIEWS = ['list', 'board', 'timeline', 'map', 'web', 'changes'];
 
-// /weekly — Stories (A: intel-feed list, B: status board, C: 30-day timeline, the Map view, the story Web).
-// The Countries tab is a link to /weekly/countries (old ?section=countries links redirect in app/LegacyRedirects.jsx).
-// URL: ?view=list|board|timeline|map|web|changes, ?category=<topic> (ThreadPage breadcrumb), and the filters:
-// ?q= ?crisis=a,b ?tiers=a,b ?region= ?window=1d|3d|7d ?sort=recent|rising (defaults are left out).
-// Phone: READ / MAP / TIMELINE tabs, READ default. The changed-since-last-visit section lives inside
-// READ and only exists once a previous-visit baseline does; `?view=changes` (the old CHANGES tab)
-// opens READ scrolled to it, or plain READ without a baseline.
 export default function WeeklyPage() {
   const isPhone = useIsPhone();
   const peek = usePeek();
@@ -52,15 +45,10 @@ export default function WeeklyPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const viewParam = searchParams.get('view');
   const view = VIEWS.includes(viewParam) ? viewParam : 'list';
-  // ?category= is case-insensitive; a name that is not a topic is said so (below), never read as "all stories".
   const categoryParam = (searchParams.get('category') || '').trim();
   const categoryKey = categoryParam.toLowerCase();
   const category = CATEGORY_ORDER.includes(categoryKey) ? categoryKey : null;
   const unknownCategory = categoryParam && !category ? categoryParam : null;
-  // Filters, sort and search live in the URL too, so the page follows Back/Forward. A view change pushes a history
-  // entry (Back returns to the previous view); everything else replaces (no entry per keystroke or click).
-  // The search text is typed state (a router-controlled input drops keystrokes typed before the URL update lands);
-  // the URL gets a copy with replace, and Back/Forward (POP) put the URL's text back.
   const urlQ = searchParams.get('q') || '';
   const navType = useNavigationType();
   const [q, setQText] = useState(urlQ);
@@ -93,7 +81,6 @@ export default function WeeklyPage() {
 
   const { dayMap, titles, sortedDates: allDates, loading, error, dataUpdatedAt, refetch } = useWeeklyArchive();
   const baseline = useLastVisit();
-  // One "now" per loaded archive: ages are stable while the page is open.
   const now = useMemo(() => Date.now(), [dayMap]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { threads, standalone } = useMemo(() => buildThreads(dayMap, allDates, now, titles), [dayMap, allDates, now, titles]);
@@ -107,17 +94,14 @@ export default function WeeklyPage() {
   );
   const listedStandalone = useMemo(() => filterStandalone(standalone, filters, now), [standalone, filters, now]);
 
-  // Counts shown next to each filter option: each facet counted with every other active filter applied (not its own).
   const facets = useMemo(() => facetCounts(threads, filters, analyses, now), [threads, filters, analyses, now]);
   const counts = useMemo(
-    () => ({ total: facets.total, crisis: facets.crisis, tier: scoresFailed ? {} : facets.tier }), // no scores read: no tier counts (not "all unscored")
+    () => ({ total: facets.total, crisis: facets.crisis, tier: scoresFailed ? {} : facets.tier }),
     [facets, scoresFailed],
   );
   const regions = facets.regions;
-  // The header and the strip count what the filters leave (the facet counts on the left leave out their own filter).
   const headerCounts = useMemo(() => (scoresFailed ? { total: listed.length } : tierCounts(listed, analyses)), [listed, analyses, scoresFailed]);
 
-  // `?view=changes` on a phone: once the list has rendered, scroll to the changed section (it only exists with a baseline).
   const scrollToChanged = isPhone && view === 'changes' && Number.isFinite(baseline) && ready && !loading;
   useEffect(() => {
     if (scrollToChanged) document.getElementById('sf-changed')?.scrollIntoView?.({ block: 'start' });
@@ -162,7 +146,6 @@ export default function WeeklyPage() {
   if (!ready || loading) return <BootLoader variant="inline" label="Loading stories" text="Loading stories" />;
 
   if (threads.length === 0 && standalone.length === 0) {
-    // A failed load (already reported by the hook) says so and offers a retry; an answered-but-empty archive says that.
     return (
       <div className="wp-section-wrap">
         {header}

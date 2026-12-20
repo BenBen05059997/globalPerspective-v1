@@ -1,5 +1,3 @@
-// Batch 3 / C: a daily top story links to its story page only when it carries a real threadId.
-// Present mode: the rising thread on the country-to-watch slide is a story link only with a real id.
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';

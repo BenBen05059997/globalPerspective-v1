@@ -5,7 +5,7 @@ const TOPICS = [
   { title: 'A', threadId: 't-a', category: 'energy', iso3: ['SAU', 'IRQ'] },
   { title: 'B', threadId: 't-b', category: 'society', iso3: ['DEU'] },
   { title: 'C', threadId: 't-c', category: 'military', iso3: ['DEU'] },
-  { title: 'D', threadId: 't-d', category: 'politics', regions: ['Middle East'] }, // no iso3 — broad region
+  { title: 'D', threadId: 't-d', category: 'politics', regions: ['Middle East'] },
   { title: 'E', threadId: 't-e', category: 'conflict', iso3: ['UKR'] },
 ];
 
@@ -30,7 +30,6 @@ describe('storiesForShading', () => {
   it('prefers a real crisis category over neutral to represent a mixed group', () => {
     const out = storiesForShading(TOPICS, []);
     const deu = out.find((o) => o.iso3 === 'DEU');
-    // 'society' -> neutral, 'military' -> conflict: the group should surface conflict.
     expect(deu.crisisType).toBe('conflict');
     expect(deu.top.title).toBe('C');
   });

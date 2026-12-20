@@ -1,5 +1,3 @@
-// Shared-run page (the Studio retired 2026-10-20; links already out there keep working): a read-only noindex
-// page with honest states.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';

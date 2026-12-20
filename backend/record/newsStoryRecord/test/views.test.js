@@ -34,7 +34,6 @@ test('every view carries schemaVersion 1 and builtFrom; readings are null with t
 
 test('liveBranchCount counts branches due today or later with no verdict; latestVerdictAt is the newest verdict', () => {
   const row = rowOf(build(X.golden()), 'thread-a');
-  // a-0 due 10-25 live, a-1 due 10-21 past, a-2 due today but has a verdict, a-3 past with a verdict
   assert.deepEqual([row.forkCount, row.branchCount, row.liveBranchCount, row.latestVerdictAt], [1, 4, 1, '2026-10-22T06:00:00.000Z']);
   assert.equal(rowOf(build(X.golden(), {today: '2026-10-25'}), 'thread-a').liveBranchCount, 1);
   assert.equal(rowOf(build(X.golden(), {today: '2026-10-26'}), 'thread-a').liveBranchCount, 0);
@@ -72,7 +71,7 @@ test('a merged story is an alias view, an alias row in all.json only, and its en
   assert.deepEqual(b.merges, [{from: 'thread-c', into: 'thread-b', at: '2026-10-21T09:05:00.000Z', reason: 'same event'}]);
   assert.deepEqual(rowOf(v, 'thread-b').aliases, ['thread-c']);
   assert.equal(rowOf(v, 'thread-b').entryCount, 2);
-  assert.equal(b.forks.length, 0); // the merged story's forecasts do not move (Choices)
+  assert.equal(b.forks.length, 0);
 });
 
 test('active index: a fact 59 days back is active, 60 days back is only in all.json; rows by lastFactAt desc then id', () => {
@@ -81,10 +80,9 @@ test('active index: a fact 59 days back is active, 60 days back is only in all.j
   const v = build(f);
   assert.deepEqual(v.active.stories.map((r) => r.threadId), ['a-new', 'b-new', 'in']);
   assert.deepEqual(v.all.stories.map((r) => r.threadId), ['a-new', 'b-new', 'in', 'out']);
-  assert.deepEqual([v.links.get('out').links, v.links.get('out').confirmedLinks], [[], []]); // inactive: an empty links view overwrites any old file
+  assert.deepEqual([v.links.get('out').links, v.links.get('out').confirmedLinks], [[], []]);
 });
 
-// Links need 5% specificity, so these tests pad the active index with unrelated stories: 100 fillers make one carrier 1% and two 2%.
 const pad = (at, n = 100) => Array.from({length: n}, (_, i) => X.entry(`pad${String(i).padStart(3, '0')}`, at, 'x', {sources: [`p${i}`]}));
 const day = (d) => `${d}T10:00:00.000Z`;
 
@@ -96,9 +94,9 @@ test('links: sources never count; an outlet-only pair has no row', () => {
 test('links: a background country carried by 5% or more of active stories never links on its own', () => {
   const at = day('2026-10-20');
   const bg = Array.from({length: 6}, (_, i) => X.entry(`bg${i}`, at, 'x', {iso3: ['USA'], sources: [`b${i}`]}));
-  const f = [...bg, ...pad(at, 94)]; // 6 of 100 = 6%
+  const f = [...bg, ...pad(at, 94)];
   assert.deepEqual(build(f).links.get('bg0').links, []);
-  const rare = [...bg.slice(0, 4), ...pad(at, 96)]; // 4 of 100 = 4%
+  const rare = [...bg.slice(0, 4), ...pad(at, 96)];
   assert.deepEqual(build(rare).links.get('bg0').links.map((l) => l.otherThreadId), ['bg1', 'bg2', 'bg3']);
 });
 
@@ -126,7 +124,6 @@ test('links: sorted by the rarest shared ID then otherThreadId; max 50; inactive
     ...pad(at, 150),
   ];
   const links = build(f).links.get('me');
-  // name:rare is carried by 2 of 156 active stories; FRA by 2; name:less by 4 -> rare and FRA before less
   assert.deepEqual(links.links.map((l) => [l.otherThreadId, l.grounds]), [['c-both', 2], ['z-rare', 1], ['a-less', 1], ['b-less', 1]]);
   assert.deepEqual([links.confirmedLinks, links.confirmedLinksReason], [[], 'no reading yet']);
   const many = Array.from({length: 60}, (_, i) => X.entry(`t${String(i).padStart(2, '0')}`, at, 'x', {actorIds: ['name:m']}));
@@ -139,13 +136,12 @@ test('counts: new entries, branches due and verdicts per story per fact day; the
   const v = build(X.golden());
   assert.deepEqual(v.counts.get('2026-10-20').byStory, {'thread-a': {newEntries: 1, branchesDue: 1, verdicts: 1}});
   assert.deepEqual(v.counts.get('2026-10-21').byStory, {'thread-a': {newEntries: 0, branchesDue: 1, verdicts: 0}});
-  assert.deepEqual(v.counts.get('2026-10-17').byStory, {'thread-b': {newEntries: 1, branchesDue: 0, verdicts: 0}}); // the merged story counts for its survivor
+  assert.deepEqual(v.counts.get('2026-10-17').byStory, {'thread-b': {newEntries: 1, branchesDue: 0, verdicts: 0}});
   assert.deepEqual(v.counts.get('2026-10-22').total, {newEntries: 0, branchesDue: 1, verdicts: 1});
-  // 2026-10-22 is a Thursday: previous week starts Monday 10-12
   assert.deepEqual([...v.counts.keys()][0], '2026-10-12');
   assert.equal([...v.counts.keys()].at(-1), '2026-10-22');
-  assert.equal(V.countDaysFor('2026-10-19').length, 8); // a Monday: last Monday through today
-  assert.deepEqual(V.countDaysFor('2026-10-25').slice(0, 2), ['2026-10-12', '2026-10-13']); // a Sunday is still in the week of 10-19
+  assert.equal(V.countDaysFor('2026-10-19').length, 8);
+  assert.deepEqual(V.countDaysFor('2026-10-25').slice(0, 2), ['2026-10-12', '2026-10-13']);
   assert.deepEqual(V.countDaysFor('2026-10-22', ['2026-09-01', '2026-10-20']).slice(0, 2), ['2026-09-01', '2026-10-12']);
 });
 
@@ -196,7 +192,6 @@ test('X3: counts.articles is the article facts of that day; articles are not ent
   assert.deepEqual(JSONIFY([v.stories, v.all, v.active, v.manifest.factsThrough]), JSONIFY([base.stories, base.all, base.active, base.manifest.factsThrough]));
 });
 
-// Y2: views follow the latest assignment per entry (0040 rule 3).
 const T1 = '2026-10-18T04:00:00.000Z';
 const ingestAll = (facts) => facts.filter((f) => f.kind === 'entry' && f.threadId).map((e) => X.assignment(e.eventId, e.threadId, e.at, 'ingest'));
 const stripIds = (v) => JSONIFY({stories: [...v.stories], links: [...v.links], counts: [...v.counts], active: v.active, all: v.all});
@@ -205,7 +200,6 @@ test('Y2: ingest assignments alone change nothing: the views are byte-identical 
   const plain = X.golden();
   const withIngest = [...X.golden(), ...ingestAll(X.golden())];
   assert.deepEqual(stripIds(build(withIngest)), stripIds(build(plain)));
-  // an ingest assignment to a merged-away thread behaves like the entry's own thread
   assert.equal(JSON.stringify(build(withIngest).manifest), JSON.stringify(build(plain).manifest));
 });
 
@@ -226,9 +220,8 @@ test('Y2: a reassigned entry leaves the old story and joins the new one tagged r
   assert.deepEqual([rowOf(v, 'thread-a').entryCount, rowOf(v, 'thread-b').entryCount], [1, 3]);
   assert.deepEqual(rowOf(v, 'thread-b').title, 'A second');
   assert.deepEqual(v.counts.get('2026-10-20').byStory, {'thread-b': {newEntries: 1, branchesDue: 0, verdicts: 0}, 'thread-a': {newEntries: 0, branchesDue: 1, verdicts: 1}});
-  assert.deepEqual(a.iso3, ['FRA']); // DEU came with ea2
+  assert.deepEqual(a.iso3, ['FRA']);
   assert.deepEqual(b.iso3, ['DEU', 'FRA', 'UKR']);
-  // the old story keeps its forecasts and verdicts
   assert.equal(a.forks.length, 1);
 });
 
@@ -271,7 +264,6 @@ test('Y2: a correction follows its entry, and factsThrough counts an assignment 
   assert.equal(v.manifest.factsThrough, '2026-10-23');
 });
 
-// AJ: an assignment may name an article fact (the recovered articles the gap benchmark links to stories).
 const art = (id, at, o = {}) => X.fact('article', null, at, {id, sourceIds: ['s9'], payload: {url: `https://x.test/${id}`, canonicalUrl: `https://x.test/${id}`, title: `Title ${id}`, outlet: 'X News', feed: null, snippet: 'snippet' in o ? o.snippet : 'a snippet', lang: null, recoveredAt: null, recoveredFrom: o.recoveredFrom ?? null}});
 const A1 = () => art('art1', '2026-10-16T03:00:00.000Z', {recoveredFrom: 'gdelt-gkg'});
 
@@ -324,7 +316,7 @@ test('AJ: an article assigned to a merged-away story follows the survivor, tagge
 test('AJ: a build with articles but no article assignment is identical to the entry-only build', () => {
   const plain = build(X.golden());
   const v = build([...X.golden(), A1(), art('art2', '2026-10-17T00:00:00.000Z')]);
-  const noCounts = (x) => ({...stripIds(x), counts: undefined}); // counts.articles legitimately differs
+  const noCounts = (x) => ({...stripIds(x), counts: undefined});
   assert.deepEqual(noCounts(v), noCounts(plain));
   assert.deepEqual(JSONIFY([...v.counts.values()].map((c) => c.byStory)), JSONIFY([...plain.counts.values()].map((c) => c.byStory)));
 });
@@ -341,7 +333,7 @@ test('entry notes (0042) attach to their entry, latest per part; sources carry o
   assert.deepEqual(row.notes, {summary: {format: 'markdown', content: 'new', at: '2026-10-21T18:00:00.000Z', model: 'deepseek-flash'}, cause: {format: 'json', content: {proximate: {}}, at: '2026-10-21T10:00:00.000Z', model: 'deepseek-flash'}});
   assert.deepEqual(row.sources[0], {sourceId: e.sources[0].sourceId, outlet: 'Reuters', url: 'https://www.reuters.com/world/x', title: 'x', outletCountry: 'GB', outletType: 'wire', snippet: 'Feed text', tier: 'primary'});
   assert.deepEqual(row.actors, ['Ana Example']);
-  assert.equal('notes' in build([e]).stories.get('thread-a').entries[0], false); // no notes: no field
+  assert.equal('notes' in build([e]).stories.get('thread-a').entries[0], false);
 });
 
 test('an exact entry note beats an archive copy of the same part, even when the copy is later; copies are marked', () => {
@@ -368,9 +360,8 @@ test('notes in views (0042): analysis as stored, judged links on both stories, c
   assert.deepEqual(v.links.get('thread-a').judgedLinks, [{otherThreadId: 'thread-b', otherTitle: 'Story B', iso3: '', mechanism: 'drives', generatedAt: '2026-10-21T05:00:00.000Z', model: 'm'}]);
   assert.deepEqual(v.links.get('thread-b').judgedLinks.map((l) => l.otherThreadId), ['thread-a']);
   const c = v.countries.get('UKR');
-  // public view: only the newest drift note (the anonymous depth of country_history), with the full count
   assert.deepEqual([c.drift.map((d) => d.whyChanged), c.driftCount, c.intelligence.riskScore, c.systems.web], [['latest'], 2, 61, 1]);
-  assert.equal(build([e]).countries.size, 0); // no notes: no country views
+  assert.equal(build([e]).countries.size, 0);
 });
 
 test('story drift notes (0042): the latest one rides on the story analysis as stored; none without an analysis; country views ignore them', () => {
@@ -380,13 +371,13 @@ test('story drift notes (0042): the latest one rides on the story analysis as st
   const notes = [
     note('story_analysis', 'story', 'thread-a', '2026-10-21T05:00:00.000Z', {lead: 'L'}),
     note('drift', 'story', 'thread-a', '2026-10-19T05:30:00.000Z', {whyChanged: 'first'}), note('drift', 'story', 'thread-a', '2026-10-21T05:30:00.000Z', {whyChanged: 'latest'}),
-    note('drift', 'story', 'thread-b', '2026-10-21T05:30:00.000Z', {whyChanged: 'no analysis'}), // thread-b has no analysis note
+    note('drift', 'story', 'thread-b', '2026-10-21T05:30:00.000Z', {whyChanged: 'no analysis'}),
     note('drift', 'country', 'thread-a', '2026-10-22T05:30:00.000Z', {whyChanged: 'a country, not the story'})];
   const v = build([e, f], {notes});
   assert.deepEqual(v.stories.get('thread-a').analysis.driftNote, {whyChanged: 'latest', generatedAt: '2026-10-21T05:30:00.000Z', model: 'm'});
-  assert.equal(v.stories.get('thread-b').analysis, null); // the old action attached drift only to an existing analysis
+  assert.equal(v.stories.get('thread-b').analysis, null);
   assert.equal('driftNote' in build([e], {notes: notes.slice(0, 1)}).stories.get('thread-a').analysis, false);
-  assert.deepEqual([...v.countries.keys()], ['thread-a']); // only the country-kind drift note makes a country view
+  assert.deepEqual([...v.countries.keys()], ['thread-a']);
   assert.equal(v.countries.get('thread-a').driftCount, 1);
 });
 
@@ -405,23 +396,22 @@ test('web notes (0042): the story web beside the judged links: state, webs a sto
   const web = (iso3, at, nodes, backbone = []) => note('web', {kind: 'country', id: iso3}, '', at, {country: iso3, nodes, backbone});
   const pair = (iso3, at) => note('link', {kind: 'pair', id: 'thread-a__thread-b'}, iso3, at, {from: 'thread-a', to: 'thread-b', mechanism: 'drives'});
   const notes = [
-    web('FRA', '2026-10-21T05:00:00.000Z', [{threadId: 'thread-a', summary: 'Summary A'}, {threadId: 'thread-b'}, {threadId: 'thread-gone', summary: 'Gone summary'}], [{from: 'thread-a', to: 'thread-b', sharedActors: ['Macron'], weight: 1}, {from: 'thread-a', to: 'thread-gone', sharedActors: ['X'], weight: 1}, {from: 'thread-a', to: 'thread-out', sharedActors: ['Y'], weight: 1}]), // thread-out is no node of the web: the edge is ignored
+    web('FRA', '2026-10-21T05:00:00.000Z', [{threadId: 'thread-a', summary: 'Summary A'}, {threadId: 'thread-b'}, {threadId: 'thread-gone', summary: 'Gone summary'}], [{from: 'thread-a', to: 'thread-b', sharedActors: ['Macron'], weight: 1}, {from: 'thread-a', to: 'thread-gone', sharedActors: ['X'], weight: 1}, {from: 'thread-a', to: 'thread-out', sharedActors: ['Y'], weight: 1}]),
     pair('FRA', '2026-10-21T05:00:00.000Z'),
-    pair('UKR', '2026-10-15T05:00:00.000Z'), web('UKR', '2026-10-21T05:00:00.000Z', [{threadId: 'thread-c'}]), // the newer UKR web has no edge: the old UKR link is no longer in the web
-    web('POL', '2026-08-01T05:00:00.000Z', [{threadId: 'thread-old'}]), // over 30 days: not a web any more
+    pair('UKR', '2026-10-15T05:00:00.000Z'), web('UKR', '2026-10-21T05:00:00.000Z', [{threadId: 'thread-c'}]),
+    web('POL', '2026-08-01T05:00:00.000Z', [{threadId: 'thread-old'}]),
   ];
   const v = build(X.golden(), {notes}).links;
   const a = v.get('thread-a');
   assert.deepEqual(a.judgedLinks.map((l) => l.iso3), ['FRA']);
   assert.deepEqual(a.web.analysedIn, [{iso3: 'FRA', country: 'FRA', generatedAt: '2026-10-21T05:00:00.000Z', nodes: 3}]);
-  // the title of a story with no entry in the record is the web node's summary
   assert.deepEqual(a.web.backbone.map((b) => [b.otherThreadId, b.otherTitle, b.actors, b.weight]), [['thread-b', 'B first', ['Macron'], 1], ['thread-gone', 'Gone summary', ['X'], 1]]);
   assert.deepEqual([a.web.state, a.web.entries, a.web.places.map((p) => [p.iso3, p.name, p.n])], ['linked', 2, [['FRA', 'France', 2], ['DEU', 'Germany', 1]]]);
   assert.deepEqual(a.web.otherPlaces, {'thread-b': [{iso3: 'FRA', name: 'France', n: 1}], 'thread-gone': []});
-  assert.equal(v.get('thread-b').web.backbone[0].otherThreadId, 'thread-a'); // both ends carry the edge
-  assert.deepEqual([v.get('thread-c').web.state, v.get('thread-c').web.analysedIn.map((w) => w.iso3)], ['analysed_no_links', ['UKR']]); // a node with no edge
-  assert.deepEqual([v.get('thread-old').web.state, v.get('thread-old').web.analysedIn], [null, []]); // no recent entry, in no web
-  assert.equal(build(X.golden()).links.get('thread-a').web.state, 'country_not_analysed'); // no notes: two entries, in no web
+  assert.equal(v.get('thread-b').web.backbone[0].otherThreadId, 'thread-a');
+  assert.deepEqual([v.get('thread-c').web.state, v.get('thread-c').web.analysedIn.map((w) => w.iso3)], ['analysed_no_links', ['UKR']]);
+  assert.deepEqual([v.get('thread-old').web.state, v.get('thread-old').web.analysedIn], [null, []]);
+  assert.equal(build(X.golden()).links.get('thread-a').web.state, 'country_not_analysed');
 });
 
 test('judged links: a pair held both ways in one web is two rows (the weaker is the note\'s payload.reverse), on both stories', () => {
@@ -446,7 +436,7 @@ test('an entry with no iso3 takes the countries of its archive places text; regi
   const entry = story.entries.find((e) => e.eventId === old.eventId);
   assert.deepEqual(entry.iso3, ['FRA']);
   const kept = V.buildViews(X.golden(), {today: '2026-10-22', builtAt: '2026-10-22T05:45:00.000Z', runId: 'r', factsManifestDays: 1});
-  assert.deepEqual(JSON.parse(JSON.stringify(kept.stories.get(old.threadId).entries.find((e) => e.eventId === old.eventId).iso3)), old.iso3); // an entry with iso3 is unchanged
+  assert.deepEqual(JSON.parse(JSON.stringify(kept.stories.get(old.threadId).entries.find((e) => e.eventId === old.eventId).iso3)), old.iso3);
 });
 
 test('an analysis or drift note filed under a merged-away story id is served on the story it merged into; the latest wins', () => {
@@ -458,37 +448,35 @@ test('an analysis or drift note filed under a merged-away story id is served on 
   const v = build(X.golden(), {notes});
   assert.equal(v.stories.get('thread-b').analysis.lead, 'filed under the merged id, newer');
   assert.equal(v.stories.get('thread-b').analysis.driftNote.whyChanged, 'also under the merged id');
-  assert.equal(v.stories.get('thread-c').analysis, undefined); // the alias view stays a stub
+  assert.equal(v.stories.get('thread-c').analysis, undefined);
 });
 
 test('a survivor\'s links view also holds the judged links of the stories merged into it, pointed at the survivor; the merged view and a link to itself stay out', () => {
   const link = (pair, from, to) => ({subtype: 'link', subject: {kind: 'pair', id: pair}, part: 'FRA', at: '2026-10-22T05:00:00.000Z', model: 'm', noteId: pair, iso3: ['FRA'], payload: {from, to, confidence: 'medium', mechanism: 'm'}});
   const v = build(X.golden(), {notes: [link('thread-a__thread-c', 'thread-c', 'thread-a'), link('thread-b__thread-c', 'thread-c', 'thread-b')]});
   assert.deepEqual(v.links.get('thread-b').judgedLinks.map((l) => [l.otherThreadId, l.from, l.to]), [['thread-a', 'thread-b', 'thread-a']]);
-  assert.deepEqual(v.links.get('thread-c').judgedLinks.map((l) => [l.from, l.to]).sort(), [['thread-c', 'thread-a'], ['thread-c', 'thread-b']]); // the alias view keeps what it had
-  assert.deepEqual(v.links.get('thread-a').judgedLinks.map((l) => [l.otherThreadId]), [['thread-c']]); // other stories' views are not changed
+  assert.deepEqual(v.links.get('thread-c').judgedLinks.map((l) => [l.from, l.to]).sort(), [['thread-c', 'thread-a'], ['thread-c', 'thread-b']]);
+  assert.deepEqual(v.links.get('thread-a').judgedLinks.map((l) => [l.otherThreadId]), [['thread-c']]);
 });
 
 test('titleOf: the newest non-article entry in the 30-day window, else the newest entry overall, else the newest article, else null', () => {
   const {titleOf} = require('../src/views');
   const e = (date, title, kind) => ({date, title, ...(kind ? {kind} : {})});
-  const today = '2026-11-04'; // window starts 2026-10-05
+  const today = '2026-11-04';
   assert.equal(titleOf([e('2026-10-01', 'old'), e('2026-10-20', 'mid'), e('2026-11-02', 'new')], today), 'new');
-  assert.equal(titleOf([e('2026-10-20', 'mid'), e('2026-11-03', 'article', 'article')], today), 'mid'); // an article never titles a story that has an entry
-  assert.equal(titleOf([e('2026-09-01', 'older'), e('2026-09-20', 'newest in none')], today), 'newest in none'); // no entry in the window: newest overall
-  assert.equal(titleOf([e('2026-09-20', 'out'), e('2026-10-05', 'edge')], today), 'edge'); // the window's first day counts
+  assert.equal(titleOf([e('2026-10-20', 'mid'), e('2026-11-03', 'article', 'article')], today), 'mid');
+  assert.equal(titleOf([e('2026-09-01', 'older'), e('2026-09-20', 'newest in none')], today), 'newest in none');
+  assert.equal(titleOf([e('2026-09-20', 'out'), e('2026-10-05', 'edge')], today), 'edge');
   assert.equal(titleOf([e('2026-10-10', 'a1', 'article'), e('2026-10-12', 'a2', 'article')], today), 'a2');
   assert.equal(titleOf([], today), null);
-  // ties: same date and `at` -> the later place in the archive list (day, then sourceRow.index), then eventId
   const t = (eventId, at = '2026-11-02T10:54:55.000Z') => ({date: '2026-11-02', at, eventId, title: eventId});
   const refs = new Map([['x1', {day: '2026-11-02', index: 5}], ['x2', {day: '2026-11-02', index: 9}], ['x3', {day: '2026-11-02', index: 2}], ['x4', {day: '2026-11-03', index: 0}]]);
   assert.equal(titleOf([t('x1'), t('x2'), t('x3')], today, refs), 'x2');
-  assert.equal(titleOf([t('x2'), t('x3'), t('x1')], today, refs), 'x2'); // input order does not matter
-  assert.equal(titleOf([t('x2'), t('x4')], today, refs), 'x4'); // listed on a later archive day
-  assert.equal(titleOf([t('b'), t('a')], today), 'b'); // no refs: eventId breaks the tie
+  assert.equal(titleOf([t('x2'), t('x3'), t('x1')], today, refs), 'x2');
+  assert.equal(titleOf([t('x2'), t('x4')], today, refs), 'x4');
+  assert.equal(titleOf([t('b'), t('a')], today), 'b');
 });
 
-// role (decision 0058: the builder stamps an entry's place in our record; pages show it and never compute it)
 const roles = (v, id) => v.stories.get(id).entries.map((e) => [e.eventId, e.role]);
 const measure = (f) => ({...f, payload: {...f.payload, eventType: 'measure'}});
 const limitedBorn = (threadId, at) => ({...X.born(threadId, at, at.slice(0, 10)), payload: {born: at.slice(0, 10), firstTitle: 'x', windowLimited: true, missingBefore: []}});
@@ -497,7 +485,7 @@ test('role: a single entry is start; later entries are move; merged-in entries c
   assert.deepEqual(roles(build([X.entry('one', '2026-10-20T00:00:00.000Z', 'only', {id: 'o1'})]), 'one'), [['o1', 'start']]);
   const v = build(X.golden());
   assert.deepEqual(roles(v, 'thread-a'), [['ea1', 'start'], ['ea2', 'move']]);
-  assert.deepEqual(roles(v, 'thread-b'), [['ec1', 'start'], ['eb1', 'move']]); // ec1 came from the merged thread-c and is older
+  assert.deepEqual(roles(v, 'thread-b'), [['ec1', 'start'], ['eb1', 'move']]);
   assert.deepEqual(roles(v, 'thread-old'), [['eo1', 'start']]);
 });
 
@@ -525,11 +513,11 @@ test('role: a story_born that says windowLimited leaves the first entry null; th
   const at = '2026-10-18T04:00:00.000Z';
   const base = [X.entry('w', at, 'first', {id: 'w1'}), X.entry('w', '2026-10-19T04:00:00.000Z', 'second', {id: 'w2'})];
   assert.deepEqual(roles(build([limitedBorn('w', at), ...base]), 'w'), [['w1', null], ['w2', 'move']]);
-  assert.deepEqual(roles(build([X.born('w', at, '2026-10-18'), ...base]), 'w'), [['w1', 'start'], ['w2', 'move']]); // windowLimited absent: a start
+  assert.deepEqual(roles(build([X.born('w', at, '2026-10-18'), ...base]), 'w'), [['w1', 'start'], ['w2', 'move']]);
   const cLimited = X.golden().map((f) => (f.kind === 'story_born' && f.threadId === 'thread-c' ? limitedBorn('thread-c', f.at) : f));
-  assert.deepEqual(roles(build(cLimited), 'thread-b'), [['ec1', null], ['eb1', 'move']]); // the merged-in thread-c may be older than the record
+  assert.deepEqual(roles(build(cLimited), 'thread-b'), [['ec1', null], ['eb1', 'move']]);
   const bLimited = X.golden().map((f) => (f.kind === 'story_born' && f.threadId === 'thread-b' ? limitedBorn('thread-b', f.at) : f));
-  assert.deepEqual(roles(build(bLimited), 'thread-b'), [['ec1', 'start'], ['eb1', 'move']]); // its first entry is thread-c's, born inside the window
+  assert.deepEqual(roles(build(bLimited), 'thread-b'), [['ec1', 'start'], ['eb1', 'move']]);
 });
 
 test('role: an entry whose eventType is measure is measure, first or later, and even when the story may be older', () => {
@@ -549,12 +537,11 @@ test('role: an article row has no role and never takes the start, even when it i
   assert.deepEqual(roles(v, 'thread-a').slice(1), [['ea1', 'start'], ['ea2', 'move']]);
 });
 
-// steps (decision 0058: the builder counts and picks them, so no page does)
 test('steps: count and days over every non-article row, merged-in ones included; the first is the role rule\'s, the newest the title rule\'s', () => {
   const v = build(X.golden());
   const b = v.stories.get('thread-b');
   assert.deepEqual([b.stepCount, b.stepDays], [2, 2]);
-  assert.deepEqual(b.firstStep, {eventId: 'ec1', date: '2026-10-17', title: 'C first', role: 'start'}); // from the merged thread-c
+  assert.deepEqual(b.firstStep, {eventId: 'ec1', date: '2026-10-17', title: 'C first', role: 'start'});
   assert.deepEqual(b.newestStep, {eventId: 'eb1', date: '2026-10-19', title: 'B first', role: 'move', sourceCount: 1});
   assert.equal(b.newestStep.title, b.title);
   const row = v.all.stories.find((r) => r.threadId === 'thread-b');
@@ -575,15 +562,14 @@ test('steps: a headline re-dated to a later day is not a step (the page\'s dropR
   const f = [
     X.entry('h', day(10), 'Strike on the airport', {id: 'h1'}),
     X.entry('h', day(11), 'Port closed', {id: 'h2'}),
-    X.entry('h', day(12), '  strike on the AIRPORT ', {id: 'h3'}), // the same headline a day later: dropped (trim, lower case)
-    X.entry('h', day(12, 6), 'Port closed', {id: 'h4'}), // and again
+    X.entry('h', day(12), '  strike on the AIRPORT ', {id: 'h3'}),
+    X.entry('h', day(12, 6), 'Port closed', {id: 'h4'}),
   ];
   const s = build(f).stories.get('h');
-  assert.deepEqual(s.entries.map((e) => e.eventId), ['h1', 'h2', 'h3', 'h4']); // every row stays in the view
+  assert.deepEqual(s.entries.map((e) => e.eventId), ['h1', 'h2', 'h3', 'h4']);
   assert.deepEqual([s.stepCount, s.stepDays, s.firstStep.eventId, s.newestStep.eventId, s.title], [2, 2, 'h1', 'h2', 'Port closed']);
   const row = build(f).all.stories.find((r) => r.threadId === 'h');
-  assert.deepEqual([row.stepCount, row.stepDays, row.entryCount], [2, 2, 4]); // entryCount still counts every row
-  // the page's own rule, run on the view's rows, leaves exactly the counted steps
+  assert.deepEqual([row.stepCount, row.stepDays, row.entryCount], [2, 2, 4]);
   const {dropRedatedRepeats} = require('../src/_shared/dropRedatedRepeats');
   const kept = dropRedatedRepeats(s.entries).filter((e) => e.kind !== 'article');
   assert.deepEqual([kept.length, new Set(kept.map((e) => e.date)).size], [s.stepCount, s.stepDays]);
@@ -599,20 +585,18 @@ test('steps: counted before the 400 cap; ties on date and time go by archive pla
   assert.deepEqual([t.firstStep.eventId, t.newestStep.eventId, t.title], ['b', 'a', 'a']);
 });
 
-// The role rule (0063 item 6 as amended on the story-kinds board): a step's kind follows the order we first recorded it in, not its record
-// date. The record date comes from the earliest source's publish time, so a step recorded later can carry an earlier date; it stays a move.
 test('role: a later-recorded step with an earlier record date does not take the start; the title still follows the record date', () => {
   const rec = (id, at, archiveDay, index = 0) => ({...X.entry('flip', at, id, {id}), sourceKey: `archive#${archiveDay}|${id}`, sourceRow: {store: 'NewsCache', key: {id: `archive#${archiveDay}`}, index}});
   const first = rec('first', '2026-10-20T10:00:00.000Z', '2026-10-20');
   assert.deepEqual(roles(build([first]), 'flip'), [['first', 'start']]);
-  const late = rec('late', '2026-10-19T22:00:00.000Z', '2026-10-21'); // recorded a day later, one source published the evening before
+  const late = rec('late', '2026-10-19T22:00:00.000Z', '2026-10-21');
   const v = build([first, late]);
   assert.deepEqual(roles(v, 'flip'), [['late', 'move'], ['first', 'start']]);
   assert.equal(v.stories.get('flip').firstStep.eventId, 'first');
-  assert.equal(v.stories.get('flip').title, 'first'); // titleOf keeps entryOrder: the newest record date names the story
-  const sameDay = rec('same', '2026-10-20T09:00:00.000Z', '2026-10-21'); // same record date, recorded later: a move
+  assert.equal(v.stories.get('flip').title, 'first');
+  const sameDay = rec('same', '2026-10-20T09:00:00.000Z', '2026-10-21');
   assert.deepEqual(roles(build([first, sameDay]), 'flip'), [['same', 'move'], ['first', 'start']]);
-  const earlierInList = rec('early', '2026-10-20T11:00:00.000Z', '2026-10-20', 0); // same archive day: the place in its list decides
+  const earlierInList = rec('early', '2026-10-20T11:00:00.000Z', '2026-10-20', 0);
   assert.deepEqual(roles(build([rec('first', '2026-10-20T10:00:00.000Z', '2026-10-20', 3), earlierInList]), 'flip'), [['first', 'move'], ['early', 'start']]);
 });
 

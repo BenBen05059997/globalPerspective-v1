@@ -9,7 +9,7 @@ test('the server derives the SAME context and numbering as the browser (golden f
   const r = await freezeSources({ stories, fetchers: goldenFetchers() });
   assert.equal(r.ok, true);
   assert.equal(r.frozen.context, golden.expected.context);
-  assert.deepEqual(r.frozen.citations.map(({ threadId, ...c }) => c), golden.expected.citations); // threadId is server-only
+  assert.deepEqual(r.frozen.citations.map(({ threadId, ...c }) => c), golden.expected.citations);
   assert.equal(r.frozen.thin, golden.expected.thin);
 });
 test('frozen sources drop non-http(s) links and carry the full numbered text', async () => {
@@ -38,9 +38,8 @@ test('an unknown story (no thread, not in today\'s topics) is refused with 422',
 });
 test('a failing archive read is a 502, never a partial share', async () => {
   const r = await freezeSources({ stories: [stories[1]], fetchers: goldenFetchers({ summary: async () => { throw new Error('down'); }, prediction: async () => { throw new Error('down'); }, traceCause: async () => { throw new Error('down'); } }) });
-  // a story whose material fails still freezes with what it has (fail empty); the builder itself never throws
   assert.equal(r.ok, true);
-  assert.equal(r.frozen.sources.length, 2); // only the topic's own headline sources remain (one of them is a javascript: link, which keeps its text but loses the link)
+  assert.equal(r.frozen.sources.length, 2);
   assert.equal(r.frozen.sources.filter((s) => s.url).length, 1);
 });
 test('sameNumbering: identical passes; any difference in count, kind, date, label or url fails', () => {
@@ -74,7 +73,6 @@ test('the proxy client\'s time limit covers the answer body: a body that stalls 
   await assert.rejects(makeProxyFetchers({ proxyUrl: 'https://proxy.example/x', fetchImpl: refused }).summary('t'), /proxy HTTP 502/);
 });
 
-// ---- decision 0052: the forecast from the record's forecasts view, the action as fallback ----
 const fork = (topic, day) => ({ forkId: `PRED#${topic}/${day}`, drawnAt: `${day}T05:00:00.000Z`, branches: [{ branchId: `PRED#${topic}/${day}/0-0`, text: 'Likely', p: 40, trigger: 'Will it', resolutionSource: 'R', due: '2026-12-01', question: true, qid: 'q1', scenarioP: 60, scoring: 'sampled', state: 'awaiting' }] });
 const viewsFetch = (files, calls = []) => async (url) => {
   calls.push(url);

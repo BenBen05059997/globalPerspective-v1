@@ -1,10 +1,4 @@
 'use strict';
-// Offline harness for the handler tests of the pipeline Lambdas (newsThreadAnalysis, newsCountryIntelligence, newsDriftCorrector,
-// newsSystemsAnalysis, newsCountryFactsUpdater). Nothing here touches AWS or the network:
-//   - the AWS SDK modules are replaced (Module._load) by an in-memory DynamoDB (fakeDdb) and S3 (fakeS3),
-//   - the shared llm.js `chat` is replaced by a scripted fake (fakeLlm); stripCodeFence stays the real one,
-//   - `https` can be replaced too (the facts updater talks to Wikidata and ACLED through it).
-// A Lambda is loaded fresh for each test with the environment the test wants (these Lambdas read env at load time).
 const Module = require('node:module');
 const path = require('node:path');
 const realLlm = require('../src/llm');
@@ -13,7 +7,6 @@ const { inboxLines } = require('../src/entriesInbox');
 
 const SHARED_SRC = path.resolve(__dirname, '../src');
 
-// Command classes named like the SDK's, so fakeDdb tells a GetCommand from a PutCommand by constructor name.
 const GetCommand = class GetCommand { constructor(input) { this.input = input; } };
 const PutCommand = class PutCommand { constructor(input) { this.input = input; } };
 const QueryCommand = class QueryCommand { constructor(input) { this.input = input; } };
@@ -23,13 +16,6 @@ const PutObjectCommand = class PutObjectCommand { constructor(input) { this.inpu
 
 const rowKey = (key) => (key.id !== undefined ? `id:${key.id}` : `${key.PK}|${key.SK}`);
 
-/**
- * In-memory DynamoDB. `rows` is an array of items: { id, ... } (NewsCache style) or { PK, SK, ... }.
- *   get    -> { Item } (missing -> {})            put -> stored and logged in `puts` ({ table, item })
- *   query  -> the rows of PK whose SK starts with the begins_with value, newest SK first when ScanIndexForward is false, up to Limit
- *   scan   -> `opts.scan(input)` when given, else every row
- * `opts.fail(cmdName, input)` may return an Error to throw for that call (a DynamoDB outage).
- */
 function fakeDdb(rows = [], opts = {}) {
   const store = new Map();
   const put = (item) => store.set(rowKey(item.id !== undefined ? { id: item.id } : item), item);
@@ -59,9 +45,8 @@ function fakeDdb(rows = [], opts = {}) {
   return d;
 }
 
-/** In-memory S3 with ETags: a write whose If-Match / If-None-Match fails answers 412, a missing key NoSuchKey. */
 function fakeS3(initial = {}, opts = {}) {
-  const objs = new Map(Object.entries(initial)); // key -> { body, etag }
+  const objs = new Map(Object.entries(initial));
   let n = 0;
   const s = { objs, puts: [] };
   s.send = async (cmd) => {
@@ -82,17 +67,11 @@ function fakeS3(initial = {}, opts = {}) {
     objs.set(i.Key, { body: String(i.Body), etag: `"e${n}"` });
     return { ETag: `"e${n}"` };
   };
-  /** The JSON lines stored at key. */
   s.lines = (key) => (objs.has(key) ? objs.get(key).body.split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
-  /** Every key written under prefix. */
   s.keys = (prefix = '') => [...objs.keys()].filter((k) => k.startsWith(prefix)).sort();
   return s;
 }
 
-/**
- * Scripted replacement for llm.js `chat`. `script` is a string, an Error (thrown), a function (opts, callNumber) -> string | Error | { content, finishReason?, usage? },
- * or an array of those used in order (the last one repeats). Every call is kept in `calls` (the options chat got: step, model, user, ...).
- */
 function fakeLlm(script) {
   const l = { calls: [] };
   l.chat = async (o) => {
@@ -106,21 +85,15 @@ function fakeLlm(script) {
   return l;
 }
 
-/** archive#YYYY-MM-DD row key and the UTC 'YYYY-MM-DD' of `daysAgo` days ago (what archiveEntries.js stamps on the entries of that row). */
 function dayAgo(daysAgo) {
   const d = new Date();
   d.setUTCDate(d.getUTCDate() - daysAgo);
   return { key: archiveRowKey(d), date: d.toISOString().slice(0, 10) };
 }
-/** NewsCache rows { id: 'archive#...', entries } from { daysAgo: [entries] }. */
 function archiveRows(byDaysAgo) {
   return Object.entries(byDaysAgo).map(([n, entries]) => ({ id: dayAgo(Number(n)).key, entries }));
 }
 
-/**
- * The entries-inbox day files for fakeS3({...}) from { daysAgo: [entries] }, written with the shared writer (one batch a day):
- * { 'record/inbox/entries/DAY.jsonl': { body, etag } }. The same entries as archiveRows(byDaysAgo) hold in DynamoDB.
- */
 function inboxObjects(byDaysAgo, prefix = 'record/') {
   return Object.fromEntries(Object.entries(byDaysAgo).map(([n, entries]) => {
     const { date } = dayAgo(Number(n));
@@ -131,12 +104,6 @@ function inboxObjects(byDaysAgo, prefix = 'record/') {
 
 function inDir(file, dir) { return file.startsWith(dir + path.sep); }
 
-/**
- * Load `file` (absolute path of a Lambda's index.js) fresh and run `body(ctx)` with the fakes in place, then restore everything.
- *   env    variables to set for the load and the run (undefined deletes one)
- *   ddb, s3, llm, https, extra   the fakes (see above); `extra` is { moduleName: replacement } for anything else the Lambda requires
- * ctx = { mod, logs: { log, info, warn, error } (everything the Lambda printed, one string per call), ...the fakes }
- */
 async function withLambda(file, opts, body) {
   const { env = {}, ddb = fakeDdb(), s3 = fakeS3(), llm = fakeLlm(() => { throw new Error('unexpected LLM call'); }), https, extra = {} } = opts;
   const lambdaSrc = path.dirname(file);

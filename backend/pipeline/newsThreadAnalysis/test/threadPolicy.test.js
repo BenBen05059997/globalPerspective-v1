@@ -1,5 +1,4 @@
 'use strict';
-// Change-driven thread analysis + DeepSeek request body (Batch 2 / D2) — `cd src && npm test`.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const P = require('../src/threadPolicy');
@@ -42,10 +41,10 @@ test('selection: only changed threads, newest first, then larger; cap; the rest 
   ];
   const existing = { 'big-old': { entryTopicIds: Array.from({ length: 9 }, (_, i) => `o${i}`) }, unchanged: { entryTopicIds: ['u1', 'u2'] } };
   const plan = P.selectThreads({ threads, existingByThread: existing, maxThreads: 2 });
-  assert.deepEqual(plan.filter((p) => p.run).map((p) => p.threadId), ['mid-fresh', 'small-fresh']);   // newest date, then size
+  assert.deepEqual(plan.filter((p) => p.run).map((p) => p.threadId), ['mid-fresh', 'small-fresh']);
   const by = Object.fromEntries(plan.map((p) => [p.threadId, p]));
   assert.equal(by['third-new'].reason, 'over-cap');
-  assert.equal(by['big-old'].reason, 'no-new-events');        // a large old thread no longer holds a slot
+  assert.equal(by['big-old'].reason, 'no-new-events');
   assert.equal(by.unchanged.run, false);
 });
 
@@ -59,8 +58,6 @@ test('threadIso3: resolved regions, most-mentioned first, regions dropped', () =
   assert.deepEqual(P.threadIso3([]), []);
 });
 
-// ─── Short titles: the answer does not grow with the story ───────────────────────
-
 const days = (n, from = 0) => Array.from({ length: n }, (_, i) => [`e${from + i}`, `2026-11-${String(from + i + 1).padStart(2, '0')}`]);
 const titles = (ids) => ids.map((id) => ({ topicId: id, shortTitle: `Title ${id}` }));
 
@@ -69,7 +66,6 @@ test('short titles are asked only for entries the stored analysis has none for',
   assert.deepEqual(P.entriesToTitle(t, null).map((e) => e.topicId), ['e0', 'e1', 'e2', 'e3', 'e4']);
   assert.deepEqual(P.entriesToTitle(t, { entryShortTitles: titles(['e0', 'e1', 'e2']) }).map((e) => e.topicId), ['e3', 'e4']);
   assert.deepEqual(P.entriesToTitle(t, { entryShortTitles: titles(['e0', 'e1', 'e2', 'e3', 'e4']) }), []);
-  // a stored item with an empty or missing title does not count as titled
   assert.deepEqual(P.entriesToTitle(t, { entryShortTitles: [...titles(['e0', 'e1', 'e2', 'e3']), { topicId: 'e4', shortTitle: ' ' }] }).map((e) => e.topicId), ['e4']);
 });
 
@@ -83,7 +79,7 @@ test('at most MAX_NEW_TITLES are asked in one run, the newest ones; the answer s
 });
 
 test('merge: stored titles are kept, new ones added, oldest entry first; entries gone from the window are dropped', () => {
-  const t = th('t', days(4, 1)); // e1..e4 (e0 aged out)
+  const t = th('t', days(4, 1));
   const existing = { entryShortTitles: titles(['e0', 'e1', 'e2']) };
   const asked = P.entriesToTitle(t, existing);
   const merged = P.mergeShortTitles(t, existing, asked, [{ topicId: 'e4', shortTitle: ' New four ' }, { topicId: 'e3', shortTitle: 'New three' }]);
@@ -100,7 +96,7 @@ test('merge: from the answer only the asked ids are taken (a stored title is nev
   const merged = P.mergeShortTitles(t, existing, asked, [
     { topicId: 'e0', shortTitle: 'Rewritten' }, { topicId: 'nope', shortTitle: 'Invented' }, { topicId: 'e2', shortTitle: '' }, null, 'x',
   ]);
-  assert.deepEqual(merged, titles(['e0', 'e1'])); // e2 got no usable title: left out, asked again next run
+  assert.deepEqual(merged, titles(['e0', 'e1']));
   assert.deepEqual(P.entriesToTitle(t, { entryShortTitles: merged }).map((e) => e.topicId), ['e2']);
   assert.deepEqual(P.mergeShortTitles(t, null, P.entriesToTitle(t, null), undefined), []);
 });

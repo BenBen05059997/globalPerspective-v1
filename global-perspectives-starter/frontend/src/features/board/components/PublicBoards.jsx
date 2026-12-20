@@ -1,7 +1,3 @@
-// PublicBoards: /board for a visitor who is not signed in (board look SPEC §1, §2, §6). The list: the theme boards
-// ("Linked stories", from themes.json), the sign-in line, then the region boards. With ?theme= or ?preset= it opens that
-// board. Both lists are public reads; a list that failed is left out (its hook reported it), and with both failed the page
-// says so. While they load, only the heading and the sentence show.
 import { Link } from 'react-router';
 import { boardHref } from '@/shared/lib/links.js';
 import Button from '@/shared/ui/Button.jsx';
@@ -99,7 +95,6 @@ export default function PublicBoards({ search, presets, signIn }) {
   );
 }
 
-/** The sign-in line and button, as live (kept on every public board view). */
 export function SignInLine({ returnTo }) {
   return (
     <div className="bl-signin">

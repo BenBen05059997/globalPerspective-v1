@@ -1,7 +1,3 @@
-// accuracyLock — "Accuracy locked until 150 resolved". Below the
-// threshold: no Brier, no skill, no STRONG/WEAK word — only "n resolved of 150 needed". `n` here
-// must already be the POST-PILOT count (see pilotExclusion.js) — the pilot's 122 never count
-// toward unlocking this.
 export const ACCURACY_UNLOCK_AT = 150;
 
 export function isAccuracyLocked(postPilotResolved) {

@@ -1,17 +1,3 @@
-// accuracyEstimate — "expected between <date> and <date>" for the accuracy score (and the
-// calibration bands), computed from the real state of the sample. It is always an ESTIMATE and
-// is rendered with that word. Pure and deterministic: no randomness, `now` is passed in.
-//
-// Model (all inputs real or the published method):
-//   - questions already resolved count now; open sampled questions settle at the first Monday
-//     on/after max(deadline + 3 days, today) (the weekly review day);
-//   - every not-yet-drawn week (the committed ones, then later weeks up to the horizon) adds K
-//     questions: K = the observed average sample size once 2 weeks are drawn, else the published K;
-//     their deadlines follow the observed lead times (once 10 are observed), else the published
-//     7-90 day window; they settle at the first Monday on/after max(deadline + 3 days, the draw);
-//   - the earliest date assumes no voids, the latest assumes `voidHigh` (25%) voids.
-// Returns null when there is nothing to base it on (no committed week).
-
 import { DAY, ms, iso, mondayOnOrAfter } from '@/features/track-record/lib/utcDay.js';
 
 const GRACE = 3;

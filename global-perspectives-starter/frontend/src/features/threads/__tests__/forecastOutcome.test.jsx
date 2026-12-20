@@ -1,4 +1,3 @@
-// One verdict wording for the WATCH slide and the forecast block (decision 0038, S9); source rows (S11).
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';

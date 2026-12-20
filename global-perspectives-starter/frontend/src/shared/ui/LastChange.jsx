@@ -4,35 +4,18 @@ import JudgmentTip, { READ_NOTE, SCORE_NOTE } from '@/shared/ui/JudgmentTip.jsx'
 import { shortDay } from '@/shared/ui/StoryCard.jsx';
 import { TIER_LABEL } from '@/shared/lib/situationLabels.js';
 import { storyHref } from '@/shared/lib/links.js';
-import '@/shared/ui/primitives.css'; // .gp-hit
+import '@/shared/ui/primitives.css';
 import '@/shared/ui/blocks.css';
-
-// LastChange (first screen SPEC §2c, §3c): the last change of our read, from the builder's story stamp (`move`, `read`,
-// `newestStep` of index/today.json; decision 0058: the builder stamps, the page words). One pure function words every state, and
-// the card and the list row both draw from it, so they never say a state differently. A missing value hides its line; a missing
-// `move` key is never read as "no change note" (it falls to the "New …" rule), and a missing `note` key writes no cause line.
 
 const steps = (n) => `${n} ${n === 1 ? 'step' : 'steps'}`;
 const text = (s) => (typeof s === 'string' && s.trim() ? s.trim() : '');
 
-/** The stamped move when it is recent and whole (scores and day); else null (the "New …" rule then speaks). */
 function recentMove(story) {
   const m = story?.move;
   if (!m || m.recent !== true || !Number.isFinite(m.from) || !Number.isFinite(m.to) || !shortDay(m.on)) return null;
   return m;
 }
 
-/**
- * Every wording of the last change, for the card and the row.
- * Returns null when the stamp gives nothing to say, else:
- *   move   null | { span: "84 → 80 on Dec 6" (the card's kicker follows "Last change of our read · ", the span kept on one line;
- *                   its `scores` "84 → 80" open the SCORE_NOTE popover), day: "Dec 6",
- *                   level: "Rose from Elevated to High." | null, levelShort: "Elevated to High" | null,
- *                   cause: 'why' | 'no-single' | 'other-way' | 'no-note' | null, sentence, why, event: { label, title } | null }
- *   fresh  null | { day: "New Dec 6", headline: string | null }   (the move is not recent, or there is none)
- *   behind null | "Our read: Nov 21 · 3 steps since"              (row only: the read is behind)
- *   row    the one line of a list row (SPEC §3c), or null
- */
 export function lastChangeText(story, { titleIsHeadline = false } = {}) {
   if (!story) return null;
   const read = story.read;
@@ -55,7 +38,6 @@ export function lastChangeText(story, { titleIsHeadline = false } = {}) {
     let sentence = '';
     if (note === null) { cause = 'no-note'; sentence = 'No change note was written for this move.'; }
     else if (note?.noSingleDriver === true) { cause = 'no-single'; sentence = 'Our note names no single cause.'; }
-    // the note's cause explains an axis that moved against the score, not this move (the builder dropped its event); a stamp without the key: false
     else if (note?.otherWay === true) { cause = 'other-way'; sentence = 'Our note does not explain this move.'; }
     else if (why) { cause = 'why'; sentence = why; }
     const ev = cause === 'why' ? note.event : null;
@@ -80,7 +62,6 @@ export function lastChangeText(story, { titleIsHeadline = false } = {}) {
   return { move, fresh, behind, row };
 }
 
-/** A text button that opens a disclosure below it (not a popup: Escape does not close it). */
 function Toggle({ open, onClick, controls, children }) {
   return (
     <button type="button" className="gp-lc__toggle gp-hit" aria-expanded={open} aria-controls={controls} onClick={onClick}>
@@ -89,7 +70,6 @@ function Toggle({ open, onClick, controls, children }) {
   );
 }
 
-/** The note as written, clamped (3 lines, 2 on phones) with a "Whole note" button only when the clamp cuts text. */
 function ClampedNote({ level, why }) {
   const id = useId();
   const ref = useRef(null);
@@ -116,7 +96,6 @@ function ClampedNote({ level, why }) {
   );
 }
 
-/** The state's sentence ("Our note names no single cause.", "Our note does not explain this move.") with a "Read the note" disclosure that opens the note as written. */
 function SentenceWithNote({ level, sentence, why }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -133,10 +112,6 @@ function SentenceWithNote({ level, sentence, why }) {
   );
 }
 
-/**
- * The last change of our read. `variant="card"`: the card block (SPEC §2c). `variant="row"`: the one line of a list row (§3c),
- * as text. `titleIsHeadline`: the title shown is the newest step's headline (the story has no name), so "New Dec 6" leaves it out.
- */
 export default function LastChange({ story, titleIsHeadline = false, variant = 'card' }) {
   const t = lastChangeText(story, { titleIsHeadline });
   if (variant === 'row') return t?.row ?? null;
@@ -165,10 +140,6 @@ export default function LastChange({ story, titleIsHeadline = false, variant = '
   );
 }
 
-/**
- * The read's date (SPEC §2d): "Our read: Dec 6", then "· 1 step since →" linked to the story's Timeline tab when steps came after
- * the read (the story page has no per-step anchor), and from 3 steps the newest headline on its own line. No read: nothing.
- */
 export function ReadSince({ story, storyId }) {
   const read = story?.read;
   const day = shortDay(read?.at);

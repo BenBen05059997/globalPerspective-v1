@@ -1,6 +1,3 @@
-// /today with a real, non-empty archive (tests/fixtures/archive.json): the left-rail archive sidebar
-// (grouping, category chips, search, count), which entries are hidden because they are still live
-// topics, and the saved-analysis modal a row opens (tabs per available analysis, sources, close).
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -25,7 +22,6 @@ vi.mock('@/features/home/hooks/useTodayArchive', () => ({ useTodayArchive: () =>
 import Home from '@/features/home/Home';
 import TodayArchiveSidebar from '@/features/home/components/TodayArchiveSidebar';
 
-// The newest day of the fixture (12 real entries: politics 1, conflict 4, energy 1, ...).
 const DAY = archiveFixture.data['2026-04-26'];
 const ENTRIES = DAY.entries;
 const byCategory = (c) => ENTRIES.filter((e) => e.category === c);
@@ -48,10 +44,8 @@ describe('TodayArchiveSidebar', () => {
     mount(<TodayArchiveSidebar entries={ENTRIES} />);
     expect(screen.getByText('Earlier today')).toBeInTheDocument();
     for (const e of ENTRIES) expect(screen.getByText(e.title)).toBeInTheDocument();
-    // one group header per category present
     const groups = new Set(ENTRIES.map((e) => e.category));
     for (const g of groups) expect(screen.getByRole('heading', { level: 3, name: g })).toBeInTheDocument();
-    // known categories follow the fixed order (conflict, politics, military, disaster, technology); the rest go last
     const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
     const order = ['conflict', 'politics', 'military', 'disaster', 'technology'].map((c) => headings.indexOf(c));
     expect(order).toEqual([...order].sort((a, b) => a - b));
@@ -81,7 +75,6 @@ describe('TodayArchiveSidebar', () => {
     fireEvent.click(chip);
     for (const e of byCategory('conflict')) expect(screen.getByText(e.title)).toBeInTheDocument();
     for (const e of ENTRIES.filter((x) => x.category !== 'conflict')) expect(screen.queryByText(e.title)).toBeNull();
-    // group headers drop out while one category is selected
     expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'conflict' }));
     for (const e of ENTRIES) expect(screen.getByText(e.title)).toBeInTheDocument();
@@ -121,7 +114,7 @@ describe('TodayArchiveSidebar', () => {
 
 describe('ArchiveTopicModal via the sidebar', () => {
   const withAi = {
-    ...ENTRIES[1], // "Trump cancels US envoys ..." with regions United States / Iran / Pakistan, no threadId
+    ...ENTRIES[1],
     ai: { summary: '- First takeaway\n- Second takeaway', prediction: JSON.stringify({ scenarios: [{ label: 'Stalemate', probability_range: '40-55%', rationale: 'Talks stall for weeks.' }] }) },
   };
 
@@ -133,7 +126,6 @@ describe('ArchiveTopicModal via the sidebar', () => {
     expect(within(dialog).getByRole('link', { name: 'Iran' })).toHaveAttribute('href', '/weekly/country/Iran');
     expect(within(dialog).getByRole('link', { name: 'Pakistan' })).toHaveAttribute('href', '/weekly/country/Pakistan');
 
-    // Summary and Prediction exist; Trace Cause does not
     expect(within(dialog).getByRole('tab', { name: 'Summary' })).toBeInTheDocument();
     expect(within(dialog).getByRole('tab', { name: 'Prediction' })).toBeInTheDocument();
     expect(within(dialog).queryByRole('tab', { name: 'Why it happened' })).toBeNull();
@@ -144,7 +136,6 @@ describe('ArchiveTopicModal via the sidebar', () => {
     expect(within(dialog).getByText('Talks stall for weeks.')).toBeInTheDocument();
     expect(within(dialog).queryByText('First takeaway')).toBeNull();
 
-    // every source is an outbound link to its url
     const sourceLinks = within(dialog).getAllByRole('link', { name: (n) => n.length > 0 }).filter((a) => a.classList.contains('archive-source-link'));
     expect(sourceLinks).toHaveLength(withAi.sources.length);
     expect(sourceLinks[0]).toHaveAttribute('href', withAi.sources[0].url);
@@ -152,7 +143,6 @@ describe('ArchiveTopicModal via the sidebar', () => {
     expect(sourceLinks[0]).toHaveAttribute('rel', expect.stringContaining('noopener'));
   });
 
-  // The archive trims forecast / trace text to 1,500 characters + "...", so the stored JSON is cut and does not parse.
   const cut = (obj) => `${JSON.stringify(obj).slice(0, 40)}...`;
   const full = { scenarios: [{ label: 'Full scenario', probability_range: '10-20%', rationale: 'From the full note.' }] };
   const traceFull = { proximate: { what: 'Full trace from the note.' } };
@@ -248,9 +238,7 @@ describe('Home with an archive', () => {
     expect(within(rail).queryByText(liveTopic.title)).toBeNull();
     expect(within(rail).getByText(ENTRIES[1].title)).toBeInTheDocument();
     expect(rail.querySelector('.gp-sec__count')).toHaveTextContent(String(ENTRIES.length - 1));
-    // the strip counts what the rail lists
     expect(document.querySelector('.ss-strip')).toHaveTextContent(new RegExp(`${ENTRIES.length - 1}\\s*earlier today`));
-    // the live topic is still on the page body
     expect(document.getElementById(`topic-${liveTopic.topicId}`)).not.toBeNull();
   });
 

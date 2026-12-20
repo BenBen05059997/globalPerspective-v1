@@ -1,7 +1,3 @@
-// notReadyCopy — every "not ready yet" sentence on /track-record, in one place, so the wording and
-// the rule for when each line disappears cannot drift between the full page and the text page.
-// Rules: every date is computed from real data (a fixture without the date yields no date string);
-// every projection says "estimate"; nothing is shown as a placeholder.
 import { fmtDay } from '@/shared/lib/trFormatDate.js';
 import { DAY, ms, iso, mondayOnOrAfter } from '@/features/track-record/lib/utcDay.js';
 
@@ -12,7 +8,6 @@ function currentWeek(q, now) {
   return (q?.weeks || []).find((w) => w.weekStart <= today && today < iso(ms(w.weekStart) + 7 * DAY)) || null;
 }
 
-/** Lines under the status headline. Each entry: { key, text }. */
 export function statusNotes(q, now = new Date()) {
   const notes = [];
   if (!q || (!q.issued && !q.firstCommit)) {
@@ -53,7 +48,6 @@ function windowText(est) {
   return `${est.earliest === est.latest ? 'Expected around' : 'Expected'} ${range} (estimate: based on ${plural(b.locked, 'locked question', 'locked questions')} and ${per}, with ${Math.round(b.voidLow * 100)}–${Math.round(b.voidHigh * 100)}% voided; it moves as real results arrive).`;
 }
 
-/** The locked-accuracy explanation. `est` from estimateAccuracyWindow (or null). */
 export function accuracyNotReady(q, est, target = 150) {
   const c = q?.counts || {};
   const base = `Accuracy score: not ready yet. It appears after ${target} questions are resolved (now ${c.resolved ?? 0}, void ${c.void ?? 0}, open ${c.awaiting ?? 0}, awaiting check ${c.pastDeadlineUnchecked ?? 0}).`;
@@ -61,7 +55,6 @@ export function accuracyNotReady(q, est, target = 150) {
   return w ? `${base} ${w}` : base;
 }
 
-/** Calibration bands (needs Stage 3: 400 resolved and 6 months since the first draw). */
 export function calibrationNotReady(q, est400, now = new Date()) {
   const firstDraw = (q?.weeks || []).find((w) => w.drawn)?.weekStart;
   let date = est400?.earliest || null;
@@ -73,7 +66,6 @@ export function calibrationNotReady(q, est400, now = new Date()) {
   return `Calibration by probability band: not ready yet. It is shown once a band has 20 resolved questions and the record has 400 resolved questions over 6 months.${when}`;
 }
 
-/** Text for an empty or all-open board. */
 export function boardStatus(q, now = new Date()) {
   const c = q?.counts || {};
   if (!q || !c.locked) return 'No questions are locked yet.';
@@ -85,17 +77,14 @@ export function boardStatus(q, now = new Date()) {
   return `${plural(c.locked, 'question', 'questions')} locked, none resolved yet. The first deadline is ${fmtDay(earliest)}${when}.`;
 }
 
-/** A drawn week that had fewer eligible stories than the sample size. */
 export function drawShort(week, K = 22) {
   if (!week?.drawn || week.picked == null || week.picked >= K) return null;
   return `Only ${plural(week.picked, 'story', 'stories')} had an eligible question in the week of ${fmtDay(week.weekStart)}, so the sample is ${week.picked}; it is never padded.`;
 }
 
-/** The pilot is a one-off fact, not a series of missed weeks. */
 export function pilotNote(lastResolvedAt, pilotCount) {
   if (!lastResolvedAt) return null;
   return `July pilot: ${pilotCount} triggers were settled once, on ${fmtDay(lastResolvedAt)}, under a retired method (archived, not scored).`;
 }
 
-/** The record view itself could not be read (missing, unreadable or another shape): no figures, said as a fact. */
 export const TRACK_RECORD_UNAVAILABLE = 'The track-record view could not be read (it is missing, unreadable or not published yet), so no figures are shown.';

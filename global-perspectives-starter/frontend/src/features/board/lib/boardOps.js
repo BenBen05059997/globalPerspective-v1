@@ -1,5 +1,3 @@
-// boardOps — pure edits and read-models for one board. No network, no React. The server normalises and
-// validates every save (pin budget, pair order, ours = inferred); these keep the local copy in the same shape.
 import { PIN_BUDGET, pairKey, normalizeActor } from '@/shared/lib/board.js';
 import { COUNTRIES } from '@/shared/lib/countries.js';
 
@@ -9,7 +7,6 @@ export const KIND_WORD = { thread: 'Story', country: 'Country', actor: 'Actor' }
 
 const sameRef = (p, kind, refId) => p.kind === kind && (kind === 'actor' ? normalizeActor(p.refId) === normalizeActor(refId) : p.refId === refId);
 
-/** The smallest unused pin id of the form p01, p02, ... */
 export function nextPinId(pins) {
   const used = new Set(pins.map((p) => p.pinId));
   for (let i = 1; ; i += 1) {
@@ -18,12 +15,9 @@ export function nextPinId(pins) {
   }
 }
 
-/** Pins that count toward the budget: a retired pin (retiredAt) is greyed and does not. */
 const livePins = (board) => board.pins.filter((p) => !p.retiredAt);
 export const livePinCount = (board) => livePins(board).length;
 
-/** addPin(board, {kind, refId}, now) -> { board, status: 'added' | 'restored' | 'duplicate' | 'full', pin? }.
- *  Adding what is already on the board as a retired pin restores it (it takes a budget slot again). */
 export function addPin(board, { kind, refId }, now = new Date().toISOString()) {
   const existing = board.pins.find((p) => sameRef(p, kind, refId));
   if (existing?.retiredAt) {
@@ -36,13 +30,10 @@ export function addPin(board, { kind, refId }, now = new Date().toISOString()) {
   return { board: { ...board, pins: [...board.pins, pin] }, status: 'added', pin };
 }
 
-/** Retire: the pin gets retiredAt and is drawn greyed. It keeps its strings and the reader's lines, and stops counting
- *  toward the pin budget. Nothing is deleted. */
 export function retirePin(board, pinId, now = new Date().toISOString()) {
   return { ...board, pins: board.pins.map((p) => (p.pinId === pinId && !p.retiredAt ? { ...p, retiredAt: now } : p)) };
 }
 
-/** Restore clears retiredAt (the caller checks the budget first: livePinCount < PIN_BUDGET). */
 export function restorePin(board, pinId) {
   return { ...board, pins: board.pins.map((p) => {
     if (p.pinId !== pinId) return p;
@@ -56,9 +47,6 @@ export function findString(board, idA, idB) {
   return board.strings.find((s) => pairKey(s.a, s.b) === key) || null;
 }
 
-/** Keep: a `yours` string between two pins, with an optional one-line claim. There is one string per pair (as the
- *  server keeps), and a string of ours is never replaced: on a pair that already holds one, the reader's line goes on
- *  our string (cut or not, its state stays as it was). Only the reader's own earlier string is replaced. */
 export function keepString(board, idA, idB, line, now = new Date().toISOString()) {
   const [a, b] = idA < idB ? [idA, idB] : [idB, idA];
   const key = pairKey(a, b);
@@ -72,7 +60,6 @@ export function keepString(board, idA, idB, line, now = new Date().toISOString()
   return { ...board, strings: [...board.strings.filter((s) => pairKey(s.a, s.b) !== key), next] };
 }
 
-/** Cut sets cutAt; it never deletes the string. */
 export function cutString(board, idA, idB, now = new Date().toISOString()) {
   const key = pairKey(idA, idB);
   return { ...board, strings: board.strings.map((s) => (pairKey(s.a, s.b) === key ? { ...s, cutAt: now } : s)) };
@@ -87,9 +74,6 @@ export function restoreString(board, idA, idB) {
   }) };
 }
 
-/** The order pins are laid out in: kind then pin id; with `strings` given, pins joined by an uncut string are
- *  walked one after another so they sit next to each other. It depends only on the pins and strings, so a pin keeps
- *  its place between renders. */
 function pinOrder(pins, strings) {
   const kindOrder = { thread: 0, country: 1, actor: 2 };
   const base = [...pins].sort((p, q) => (kindOrder[p.kind] - kindOrder[q.kind]) || (p.pinId < q.pinId ? -1 : 1));
@@ -112,8 +96,6 @@ function pinOrder(pins, strings) {
   return sorted;
 }
 
-/** Pins on an ellipse (a point at the centre for one), in pinOrder. Returns { pinId: {x, y} } inside a
- *  width x height box, every centre at least `margin` {x, y} from the edges. */
 export function layoutPins(pins, width, height, strings = [], margin = { x: 0, y: 0 }) {
   const sorted = pinOrder(pins, strings);
   const out = {};
@@ -121,7 +103,7 @@ export function layoutPins(pins, width, height, strings = [], margin = { x: 0, y
   const cx = width / 2;
   const cy = height / 2;
   if (n === 1) { out[sorted[0].pinId] = { x: cx, y: cy }; return out; }
-  const rx = width / 2 - margin.x; // pin centres keep `margin` (a card's half-size) clear of the edges
+  const rx = width / 2 - margin.x;
   const ry = height / 2 - margin.y;
   sorted.forEach((p, i) => {
     const t = (i / n) * Math.PI * 2 - Math.PI / 2;
@@ -130,9 +112,6 @@ export function layoutPins(pins, width, height, strings = [], margin = { x: 0, y
   return out;
 }
 
-/** The narrow (phone) layout: pins in pinOrder down two columns, zigzag, each a half `step` below the last, so
- *  neighbours in the order (often joined by a string) sit side by side. Returns { pos: { pinId: {x, y} }, height }:
- *  the box is `width` wide and as tall as the pins need, every centre `margin` {x, y} from the edges. */
 export function layoutColumns(pins, width, strings = [], margin = { x: 0, y: 0 }, step = 0) {
   const sorted = pinOrder(pins, strings);
   const pos = {};
@@ -142,8 +121,6 @@ export function layoutColumns(pins, width, strings = [], margin = { x: 0, y: 0 }
   return { pos, height: Math.round(2 * margin.y + (Math.max(sorted.length - 1, 0) * step) / 2) };
 }
 
-/** Where a suggested (ghost) pin sits: near the pins it touches, on the free spot farthest from every pin.
- *  `touched` and `placed` are lists of {x, y}. */
 export function ghostPosition(touched, placed, width, height) {
   const cx = touched.reduce((t, p) => t + p.x, 0) / (touched.length || 1);
   const cy = touched.reduce((t, p) => t + p.y, 0) / (touched.length || 1);
@@ -163,10 +140,6 @@ export function ghostPosition(touched, placed, width, height) {
 
 const overlaps = (a, b) => Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < a.h + b.h;
 
-/** Where each string label sits. `items` are { id, a, b } (the string's two ends); `obstacles` are cards { x, y, w, h }
- *  (centre and size). A label goes at its string's midpoint; if that covers a card, another label or the edge, it
- *  slides along the string and off to its side. If nothing full-size is free it shrinks to `small` (the short tag);
- *  if even that has no free spot it stays small at the midpoint. -> { id: { x, y, small } } */
 export function placeLabels(items, obstacles, width, height, full, small, { dropBlocked = false } = {}) {
   const slides = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8];
   const sides = [0, 1, -1, 2, -2];
@@ -191,7 +164,7 @@ export function placeLabels(items, obstacles, width, height, full, small, { drop
       }
       if (hit) break;
     }
-    if (!hit && dropBlocked) continue; // no clear spot: no label (the string's title and the string list carry its text)
+    if (!hit && dropBlocked) continue;
     if (!hit) hit = { r: spot(small, 0, 0.5), small: true };
     placed.push(hit.r);
     out[it.id] = { x: hit.r.x, y: hit.r.y, small: hit.small };
@@ -199,15 +172,12 @@ export function placeLabels(items, obstacles, width, height, full, small, { drop
   return out;
 }
 
-/** The pin's request body for `connect`. */
 export const pinRef = (p) => ({ kind: p.kind, refId: p.refId });
 
 export function countryName(iso3) {
   return COUNTRIES[iso3]?.name || iso3;
 }
 
-/** Tests that found no link between two pins, and where no string joins them yet: [{ a, b, text }] with pin ids and the
- *  server's own note. */
 export function failedCombos(board, results) {
   const pinOf = (ref) => board.pins.find((p) => sameRef(p, ref.kind, ref.refId));
   const out = [];
@@ -220,12 +190,10 @@ export function failedCombos(board, results) {
   return out;
 }
 
-/** "What is missing": actors that appear on two or more of the board's pins (read from the connect results
- *  already fetched this session) and that the member does not follow. -> [{ name, pins: [pinId...] }]. */
 export function missingActors(board, results, followedActors) {
   const followed = new Set((followedActors || []).map(normalizeActor));
   const pinOf = (ref) => board.pins.find((p) => sameRef(p, ref.kind, ref.refId));
-  const seen = new Map(); // normalized -> { name, pins:Set }
+  const seen = new Map();
   for (const r of results || []) {
     const a = pinOf(r.a);
     const b = pinOf(r.b);
@@ -246,8 +214,6 @@ export function missingActors(board, results, followedActors) {
 
 const humanize = (id) => String(id).replace(/^thread-/, '').replace(/[-_]+/g, ' ').trim() || String(id);
 
-/** What a pin shows: title / name, kind word, and the risk number where one exists. `titles` and `risks` are
- *  { refId: value } read from today's topics, the thread analyses or a preset. */
 export function pinLabel(pin, titles = {}, risks = {}) {
   if (pin.kind === 'country') return { label: countryName(pin.refId), risk: null };
   if (pin.kind === 'actor') return { label: pin.refId, risk: null };

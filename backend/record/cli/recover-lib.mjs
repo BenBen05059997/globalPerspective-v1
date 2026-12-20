@@ -1,4 +1,3 @@
-// Pure helpers of the recovery script. They live in the newsRecover Lambda (one copy, shared with the operator CLI); this file re-exports them.
 import { createRequire } from 'node:module';
 const r = createRequire(import.meta.url)('../newsRecover/src/recover.js');
 export const {

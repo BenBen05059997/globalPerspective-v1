@@ -153,7 +153,7 @@ describe('slow note counts from page load when the full pre-JS boot was handed o
     vi.useFakeTimers();
     vi.setSystemTime(0);
     document.body.insertAdjacentHTML('beforeend', '<div id="gp-boot" class="gp-boot gp-boot--full"></div>');
-    vi.spyOn(performance, 'now').mockReturnValue(6000); // the visitor has already waited 6 s
+    vi.spyOn(performance, 'now').mockReturnValue(6000);
     render(<BootLoader sensors={S('wait', 'wait', 'wait')} slowAfterMs={8000} />);
     act(() => { vi.advanceTimersByTime(1900); });
     expect(screen.queryByText(/slow network/)).toBeNull();

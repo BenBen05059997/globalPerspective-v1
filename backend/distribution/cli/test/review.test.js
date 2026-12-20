@@ -1,7 +1,4 @@
 'use strict';
-// Run: node --test "backend/distribution/cli/test/*.test.js"
-// breaking/review.js is the only path that makes a proposed alert public (status 'confirmed'). It shells out to the AWS CLI and reads
-// the operator's answers from stdin, so it is run as a real child process against a fake `aws` (cliHarness.js). No AWS, no network.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -22,8 +19,6 @@ const puts = (r) => r.awsCalls.filter((c) => c.op === 'put-item');
 const written = (r) => puts(r).map((c) => unmarshal({ M: c.item }));
 const byStatus = (list, status) => list.filter((a) => a.status === status);
 const near = (iso) => Math.abs(Date.now() - Date.parse(iso)) < 60000;
-
-// ── listing: which rows the operator is shown ─────────────────────────────────
 
 test('--list shows proposed and sent rows only, highest score first, and never prompts or writes', async () => {
   const r = await run('review.js', {
@@ -76,8 +71,6 @@ test('paged scans are followed with --starting-token until NextToken runs out', 
   assert.equal(scans[2].flags['starting-token'], '2');
   assert.match(r.stdout, /3 alert\(s\) awaiting review/);
 });
-
-// ── confirming ────────────────────────────────────────────────────────────────
 
 test('"c" confirms: one put-item on the alerts table with status confirmed, confirmedAt, confirmedBy human, everything else untouched', async () => {
   const original = alert('k1');
@@ -136,8 +129,6 @@ test('"w" with an empty note still confirms, with no editorNote and the draft un
   assert.equal(out.draft.text, 'Body w2');
 });
 
-// ── rejecting ─────────────────────────────────────────────────────────────────
-
 test('"r" rejects: status rejected plus reviewedAt, and no confirmedAt / confirmedBy', async () => {
   const r = await run('review.js', { items: [alert('r1')], answers: ['r'] });
   assert.equal(puts(r).length, 1);
@@ -149,8 +140,6 @@ test('"r" rejects: status rejected plus reviewedAt, and no confirmedAt / confirm
   assert.equal(out.title, 'Story r1');
   assert.match(r.stdout, /→ rejected \(will not send\)/);
 });
-
-// ── nothing is confirmed without an explicit answer ───────────────────────────
 
 test('blank, "s", unrecognised words, "yes", "confirm", "y" all leave every row untouched (no put-item at all)', async () => {
   const items = ['a', 'b', 'c', 'd', 'e', 'f'].map((k, i) => alert(k, { score: 60 - i }));
@@ -186,7 +175,7 @@ test('"w" followed by EOF before the note is typed confirms nothing', async () =
 test('only the rows the operator answered for are written, each with the status of its own answer, in score order', async () => {
   const r = await run('review.js', {
     items: [alert('lo', { score: 1 }), alert('hi', { score: 99 }), alert('mid', { score: 50 })],
-    answers: ['c', 's', 'r'], // hi -> confirm, mid -> skip, lo -> reject
+    answers: ['c', 's', 'r'],
   });
   const out = written(r);
   assert.deepEqual(out.map((a) => [a.alertKey, a.status]), [['hi', 'confirmed'], ['lo', 'rejected']]);
@@ -200,8 +189,6 @@ test('a row that is already confirmed or rejected is never offered, so it cannot
   assert.equal(r.table.find((a) => a.alertKey === 'done').confirmedAt, '2026-10-01T00:00:00Z');
   assert.equal(r.table.find((a) => a.alertKey === 'rej').status, 'rejected');
 });
-
-// ── failures ──────────────────────────────────────────────────────────────────
 
 test('when put-item fails the CLI exits 1, never prints "confirmed", and the row stays unconfirmed', async () => {
   const r = await run('review.js', { items: [alert('a')], answers: ['c'], fail: 'put-item' });
@@ -217,10 +204,7 @@ test('when the scan fails the CLI exits 1 and prompts for nothing', async () => 
   assert.equal(puts(r).length, 0);
 });
 
-// ── the readers: what a confirmed / rejected write looks like to the public API ──
-
 const RECOMMEND = path.resolve(__dirname, '../../../read-api/newsRecommend/src/index.js');
-/** newsRecommend loaded against a fake table holding `rows` (a Scan honours the FilterExpression's :confirmed value, as DynamoDB would). */
 function recommendOver(rows) {
   const seen = [];
   const aws = stubAws({
@@ -243,7 +227,6 @@ test('what review.js writes is exactly what newsRecommend publishes: confirmed s
   const wrote = written(r);
   assert.deepEqual(wrote.map((a) => a.alertKey), ['pub', 'rej']);
 
-  // The table the CLI wrote to is the table the reader scans (newsRecommend's default BREAKING_ALERTS_TABLE).
   assert.equal(puts(r)[0].flags['table-name'], TABLE);
 
   const { mod, seen, stop } = recommendOver(r.table);

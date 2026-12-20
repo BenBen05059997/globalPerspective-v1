@@ -1,5 +1,3 @@
-// useWebIndex: the record's web view first, the web_index action when the view is missing or unreadable (reported),
-// and the action alone when asked (useStoryLinks needs its run `targets`).
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 

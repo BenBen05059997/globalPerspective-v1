@@ -15,8 +15,6 @@ import Trajectory from '@/features/briefings/components/Trajectory.jsx';
 import PlaceLinks from '@/features/briefings/components/PlaceLinks.jsx';
 import { threadIdOf, placeNames, firstCountry, peekInputForStory, peekInputForSignal } from '@/features/briefings/lib/briefingSlides.js';
 
-// A brief's riskLevel as the neutral TierChip; a value outside the four tiers stays plain text
-// (TierChip would otherwise read it as "Not scored").
 const TIERS = new Set(['low', 'moderate', 'elevated', 'high']);
 function RiskLevel({ level }) {
   const tier = String(level).toLowerCase();
@@ -41,8 +39,6 @@ function Peekable({ id, item, children }) {
   );
 }
 
-// ── Daily ─────────────────────────────────────────────────────────────────────
-
 function DaySlide({ brief }) {
   return (
     <div className="bm-slide bm-slide-day">
@@ -58,8 +54,6 @@ function DaySlide({ brief }) {
   );
 }
 
-// One line under a top story: its next dated question with its own probability (only when the
-// story has a threadId and a question exists; otherwise nothing).
 function StoryNextQuestion({ threadId }) {
   const q = useStoryQuestion(threadId);
   if (!q) return null;
@@ -138,8 +132,6 @@ export function WatchSlide({ countryToWatch, risingThread }) {
   );
 }
 
-// ── Weekly ────────────────────────────────────────────────────────────────────
-
 function WeekSlide({ brief }) {
   return (
     <div className="bm-slide bm-slide-week">
@@ -202,7 +194,6 @@ function WeeklySlide({ slide, brief }) {
   return null;
 }
 
-// The weekly deck ends with the weekly-brief email sign-up (the same card as the weekly read mode).
 export function SlideBody({ mode, slide, brief, isLast = false }) {
   if (!slide) return null;
   if (mode === 'weekly') {

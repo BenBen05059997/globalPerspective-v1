@@ -3,9 +3,6 @@ import { fetchThreadAnalyses } from '@/shared/api/restProxy';
 import { reportFetchError } from '@/shared/api/errorSink';
 import { pinLabel } from '@/features/board/lib/boardOps.js';
 
-// Titles and risk numbers for thread pins (a board stores only the thread id). Sources, in order: today's
-// topics (title), a preset's pins (title, risk; remembered below), the thread analysis (title, risk).
-// A pin with no known title shows its id in words; one with no risk shows no number. Nothing is invented.
 const remembered = { titles: {}, risks: {} };
 
 export function rememberPinInfo(pins) {
@@ -39,7 +36,7 @@ export function usePinInfo(pins, topics) {
       if (a?.riskScore != null && Number.isFinite(Number(a.riskScore))) risks[id] = Number(a.riskScore);
     }
     const categories = {};
-    for (const p of pins) if (p.kind === 'thread' && p.title) titles[p.refId] = p.title; // a feed that carries the title
+    for (const p of pins) if (p.kind === 'thread' && p.title) titles[p.refId] = p.title;
     for (const t of topics || []) {
       if (t.threadId && t.title) titles[t.threadId] = t.title;
       if (t.threadId && t.category) categories[t.threadId] = t.category;

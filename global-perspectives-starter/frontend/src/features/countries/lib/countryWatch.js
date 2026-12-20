@@ -1,16 +1,3 @@
-// countryWatch — the S4 WATCH flag: set when a live GDACS alert or
-// an origin news situation touches the country. Pure function over the map's own `open`
-// situations list (features/map/SituationHome.jsx already fetches this via useWorld()) so the
-// country card never runs its own duplicate fetch.
-//
-//   - GDACS: situation.source === 'gdacs', iso3_affected includes this country, tier is
-//     'elevated' or 'high'.
-//   - News: situation.source !== 'gdacs', this country is the origin (iso3_affected[0] — the
-//     situations payload carries no separate iso3_origin field today, so the first affected
-//     country is the closest honest proxy), escalating is true, and it changed within 24h.
-//
-// Passed watch items are never shown (design rule) — a situation must still be OPEN in `open`
-// (the map's own already-closed-filtered list) to qualify.
 const GDACS_WATCH_TIERS = new Set(['elevated', 'high']);
 const NEWS_WATCH_WINDOW_MS = 24 * 60 * 60 * 1000;
 

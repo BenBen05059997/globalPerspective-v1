@@ -15,17 +15,11 @@ const LABEL = { w: 190, h: 52 };
 const SMALL = { w: 130, h: 24 };
 const clip = (t, n = 30) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
 
-// The map view (artboard 2): the board's pins as rings on their places and its strings as arcs between them, on a
-// sketch of the world's coastlines. Ring weight is the risk tier, ring hue the crisis type (never severity); arc
-// weight is the string's strength, and the arc's dash follows the graph's (dashed = ours, inferred; dotted = yours).
-// A pin with no place (an actor, a story whose record names no country) is not guessed onto the map: it waits in the
-// "No place" chips. Suggested pins (`ghosts`) have no place either. `coverageGap` draws the fog. The pin and string
-// lists under the board are the text form of this map.
 export default function BoardMap({ pins, strings, info, stories = {}, selected = [], pickedKey, ghosts = [], failed = [], coverageGap = null, onPickPin, onPickString, onAddGhost }) {
   const now = useMemo(() => new Date(), []);
   const layout = useMemo(() => {
     const geo = pins.map((p) => ({ pinId: p.pinId, at: placeOfPin(p, stories[p.refId]), touches: touchesOfPin(p, stories[p.refId]) })).filter((p) => p.at);
-    const frame = mapFrame(geo.map((p) => p.at)); // rings only: a far-off touch never stretches the frame
+    const frame = mapFrame(geo.map((p) => p.at));
     const MAP_H = frame.h;
     const centres = ringCentres(geo.map((p) => ({ pinId: p.pinId, at: frame.project(p.at) })));
     const text = Object.fromEntries(pins.filter((p) => centres[p.pinId]).map((p) => [p.pinId, { name: clip(info[p.pinId]?.label || p.refId), line: mapPinLine(p, info[p.pinId], now) }]));
@@ -45,7 +39,6 @@ export default function BoardMap({ pins, strings, info, stories = {}, selected =
       ...Object.values(centres).map((c) => ({ x: c.x, y: c.y, w: RING_R * 2 + 4, h: RING_R * 2 + 4 })),
       ...Object.values(labels),
     ];
-    // a touch inside the frame is a dot; one outside it is an edge marker where its tie leaves the map
     const touches = Object.fromEntries(geo.map((p) => [p.pinId, p.touches.map((t) => {
       const q = frame.project(t.at);
       if (!q) return null;
@@ -55,7 +48,6 @@ export default function BoardMap({ pins, strings, info, stories = {}, selected =
     return { frame, centres, text, labels, touches, strings: placeLabels(shown, obstacles, MAP_W, MAP_H, LABEL, SMALL, { dropBlocked: true }) };
   }, [pins, strings, failed, info, stories, now]);
 
-  // when the map is wider than its box (a phone), open it scrolled to the middle of the pins, not to the Americas
   const box = useRef(null);
   const placedXs = Object.values(layout.centres).map((c) => c.x);
   const midX = placedXs.length ? (Math.min(...placedXs) + Math.max(...placedXs)) / 2 : null;
@@ -84,8 +76,6 @@ export default function BoardMap({ pins, strings, info, stories = {}, selected =
         <svg className="board-svg bm-svg" viewBox={`0 0 ${MAP_W} ${layout.frame.h}`} width={MAP_W} height={layout.frame.h} role="group" aria-label="Board map. The pin and string lists below give the same board as text.">
           <path className="bm-land" d={layout.frame.worldPath} />
           {layout.frame.regions.map((r) => <text key={r.name} className="bm-region" x={r.x} y={r.y} aria-hidden="true">{r.name}</text>)}
-          {/* every other country a story touches: a small mark tied to its ring (a place involved is a place affected) */}
-          {/* a country several stories touch is named once at the edge; every story keeps its own tie */}
           {((named) => Object.entries(layout.touches).flatMap(([pinId, ts]) => ts.map((t) => (
             <g key={`t-${pinId}-${t.iso3}`} className="bm-touch" data-pin-id={pinId}>
               <title>{`${info[pinId]?.label || pinId} also touches ${t.name}`}</title>

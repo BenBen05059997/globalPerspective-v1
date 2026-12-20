@@ -1,6 +1,3 @@
-// MembershipPage: the billing entry page. States (billing not open, signed out, signed-in free,
-// member), the plans/benefits it promises (business copy: asserted, never changed), and the
-// checkout call. The Polar request itself lives in restProxy.createCheckout (mocked here).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -35,7 +32,6 @@ beforeEach(() => {
   reportFetchError.mockReset();
   mockUseAuth.mockReturnValue(SIGNED_IN);
   mockUseMembership.mockReturnValue(FREE);
-  // window.location.href assignment is how the page leaves for Polar; capture it.
   realLocation = window.location;
   Object.defineProperty(window, 'location', { configurable: true, value: { href: HOME } });
 });
@@ -138,7 +134,6 @@ describe('MembershipPage — signed-in free', () => {
     const busy = await screen.findByRole('button', { name: 'Starting checkout…' });
     expect(busy).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Subscribe $15/month' })).toBeDisabled();
-    // clicking either disabled button must not fire another checkout
     fireEvent.click(busy);
     fireEvent.click(screen.getByRole('button', { name: 'Subscribe $15/month' }));
     expect(createCheckout).toHaveBeenCalledTimes(1);
@@ -186,8 +181,6 @@ describe('MembershipPage — checkout failure', () => {
     await waitFor(() => expect(window.location.href).toBe('https://polar.example/checkout/ok'));
   });
 
-  // CLAUDE.md product rule: "fail empty/honest and report to the error sink". The page shows the
-  // error but never calls reportFetchError, so a failed checkout is invisible to the operator.
   it.skip('BUG: reports a failed checkout to the error sink (MembershipPage.jsx subscribe catch does not)', async () => {
     createCheckout.mockRejectedValue(new Error('Polar HTTP 502'));
     renderPage();

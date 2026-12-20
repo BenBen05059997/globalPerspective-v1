@@ -1,5 +1,4 @@
 'use strict';
-// The forecasts inbox (decision 0052): the agent mirrors each PRED# put, and each thread reconcile, to <FORECASTS_INBOX_PREFIX>inbox/forecasts/DAY.jsonl, best-effort.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -15,7 +14,6 @@ class DPut extends Cmd {}
 class DUpdate extends Cmd {}
 const err = (name, code) => Object.assign(new Error(name), { name, $metadata: { httpStatusCode: code } });
 
-// A fake DynamoDB (rows by PK|SK, put-once like the agent's condition) and a fake S3 with ETags.
 function harness({ prefix, failS3 = false } = {}) {
   const objs = new Map();
   const rows = new Map();
@@ -44,7 +42,7 @@ function harness({ prefix, failS3 = false } = {}) {
         return {};
       }
       if (c instanceof DGet) { const r = rows.get(`${c.input.Key.PK}|${c.input.Key.SK}`); return { Item: r && JSON.parse(JSON.stringify(r)) }; }
-      if (c instanceof DUpdate) { // threadId = :t, drawnThreadId = if_not_exists(drawnThreadId, :old)
+      if (c instanceof DUpdate) {
         const row = rows.get(`${c.input.Key.PK}|${c.input.Key.SK}`);
         row.threadId = c.input.ExpressionAttributeValues[':t'];
         if (row.drawnThreadId === undefined) row.drawnThreadId = c.input.ExpressionAttributeValues[':old'];
@@ -83,7 +81,7 @@ test('each logged forecast is one drawn line holding the row as put; a second fo
   const h = harness({ prefix: 'record/shadow/' });
   await draw(h, 'a', 'thread-1');
   await draw(h, 'b', 'thread-2');
-  await draw(h, 'a', 'thread-9'); // first of the day stands: the put is refused, no line
+  await draw(h, 'a', 'thread-9');
   await h.flush();
   const l = lines(h);
   assert.deepEqual(l.map((x) => [x.type, x.row.topicId, x.row.threadId]), [['drawn', 'a', 'thread-1'], ['drawn', 'b', 'thread-2']]);
@@ -109,7 +107,7 @@ test('a retried flush adds nothing; a second run of the day appends its lines to
   const h = harness({ prefix: 'record/shadow/' });
   await draw(h, 'a', 'thread-1');
   await h.flush();
-  await h.flush(); // nothing queued
+  await h.flush();
   await draw(h, 'c', 'thread-3');
   await h.flush();
   assert.deepEqual(lines(h).map((x) => x.row.topicId), ['a', 'c']);

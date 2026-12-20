@@ -3,27 +3,21 @@
 const { chat, providerKey } = require('./_shared/llm');
 const { captureRawArticles } = require('./rawCapture');
 const { makeS3Json } = require('./_shared/s3json');
-// The selection rules (feeds, prompt, validation, filters, seen list) live in selection.js, shared with the recovery script (decision 0061).
 const {
   FEED_FETCH_CAP, FOLLOWED_DAYS, RSS_FEEDS, shouldFilterArticle, buildSelectionPrompt, dedupeByUrl, freshSeen, nextSeenEntries,
   followedStories, selectionRequest, selectionChatOptions, processSelection,
   canonicalIso3, normalizeSourceUrl, filterTopics, capTopics, extractJson,
 } = require('./selection');
 
-// AWS SDK v3 is provided by the Lambda Node.js runtime.
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
 const { DynamoDBDocumentClient, GetCommand, PutCommand } = require('@aws-sdk/lib-dynamodb');
 const ddbDoc = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
-const MODEL_NAME = process.env.GROK_MODEL || 'deepseek-v4-pro'; // fallback only; the env sets the live model
+const MODEL_NAME = process.env.GROK_MODEL || 'deepseek-v4-pro';
 const DEFAULT_LIMIT = 15;
 const CACHE_TABLE = process.env.TOPICS_DDB_TABLE;
 const WORLD_BUCKET = process.env.WORLD_BUCKET || 'globalperspective-world-280362093938';
 const CACHE_ID = process.env.TOPICS_CACHE_ITEM_ID || 'staging';
-
-// ============================================================
-// SEEN TOPICS - 24h soft dedup
-// ============================================================
 
 const SEEN_TOPICS_ID = 'seen-today';
 
@@ -55,13 +49,6 @@ async function writeSeenTopics(entries) {
   }
 }
 
-// ============================================================
-// ARCHIVE ENTRIES - the stories we follow and the repeat drop
-// ============================================================
-
-// The entries of the daily archive rows (`archive#YYYY-MM-DD`, written by the agent) of today and the `days` before, as
-// {date, title, threadId, archivedAt}. Today is included, so a story moved by an earlier run today is listed. A day that cannot be read
-// is left out and logged; the run goes on with what was read (decision 0057), at worst an empty list.
 async function readArchiveEntries(days) {
   if (!CACHE_TABLE) return [];
   const now = Date.now();
@@ -82,12 +69,7 @@ async function readArchiveEntries(days) {
   return entries;
 }
 
-// ============================================================
-// RSS FEED FETCHING - free, fast, no rate limits (the feed list is in selection.js)
-// ============================================================
-
 const { parseRssXml: parseRssCore } = require('./_shared/rss');
-// Feed parsing lives in backend/shared/src/rss.js (also used by the recovery script); `Date.now()` is passed in so tests can fix the clock.
 const parseRssXml = (xml, sourceName) => parseRssCore(xml, sourceName, Date.now());
 
 async function fetchRssFeeds() {
@@ -101,7 +83,7 @@ async function fetchRssFeeds() {
             'Accept': 'application/rss+xml, application/xml, text/xml',
             'User-Agent': 'GlobalPerspectives/1.0'
           },
-          signal: AbortSignal.timeout(10000), // the limit covers the whole call, the feed's body included
+          signal: AbortSignal.timeout(10000),
         });
 
         if (!response.ok) {
@@ -124,20 +106,10 @@ async function fetchRssFeeds() {
     .filter(r => r.status === 'fulfilled')
     .flatMap(r => r.value);
 
-  // Filter old articles
   const freshArticles = allArticles.filter(a => !shouldFilterArticle(a));
   console.log(`RSS total: ${freshArticles.length} fresh articles (filtered ${allArticles.length - freshArticles.length} old)`);
   return freshArticles;
 }
-
-// ============================================================
-// NEWS FETCH — RSS only
-// ============================================================
-// Brave removed from ingest (S7 / plan §2.6, P0·T1 measurement): Brave was ~5.8% of the article
-// pool, ~18% 429-rate-limited, and only 0.4% of chosen topics were sourced solely from Brave-only
-// domains — RSS carries ingest with no meaningful loss and no fallback needed. The wire-service
-// gap (reuters/apnews) it targeted was already near-zero yield (~0.38 articles/run). The five
-// analysis-grounding Lambdas keep Brave; that is a separate provider follow-up.
 
 async function fetchAllNews() {
   const rssArticles = await fetchRssFeeds();
@@ -145,10 +117,6 @@ async function fetchAllNews() {
   console.log(`COMBINED: ${uniqueArticles.length} unique articles (${rssArticles.length} RSS + 0 Brave; Brave removed S7)`);
   return uniqueArticles;
 }
-
-// ============================================================
-// CACHE & UTILS
-// ============================================================
 
 function isScheduledEvent(event) {
   return (
@@ -198,13 +166,6 @@ async function writeCache({ topics, model, limit }) {
   }
 }
 
-// ============================================================
-// MAIN HANDLER
-// ============================================================
-
-// Log the cycle's input (every fetched article the selector saw) + output (chosen topics) to S3
-// (audit/ingest-capture/, below; it replaced the GlobalPerspectiveIngestCapture DDB table, dropped).
-// Fully fenced: any failure is swallowed so it can never break ingestion.
 async function captureIngestion(inputArticles, chosenTopics, generationId) {
   try {
     const input = (inputArticles || []).slice(0, 300).map((a) => ({
@@ -229,11 +190,9 @@ async function captureIngestion(inputArticles, chosenTopics, generationId) {
       generationId: generationId || null,
       inputCount: input.length,
       chosenCount: chosen.length,
-      input,   // what the selector SAW (the audit basis for "missed high-impact?")
-      chosen,  // what it CHOSE
+      input,
+      chosen,
     });
-    // latest.json (its former reader newsImpactAudit was removed 2026-11-01) + a dated copy per run, so past runs can be replayed
-    // (e.g. the Jev selection backtest). Path: <prefix>/YYYY-MM-DD/HHMM.json.
     const prefix = process.env.INGEST_CAPTURE_PREFIX || 'audit/ingest-capture';
     for (const Key of [`${prefix}/latest.json`, `${prefix}/${runId.slice(0, 10)}/${runId.slice(11, 16).replace(':', '')}.json`]) {
       await s3.send(new PutObjectCommand({
@@ -249,7 +208,6 @@ async function captureIngestion(inputArticles, chosenTopics, generationId) {
   }
 }
 
-// The inbox writer over the real S3 client (tests inject their own into captureRawArticles).
 function realS3Json() {
   const { S3Client, GetObjectCommand, PutObjectCommand } = require('@aws-sdk/client-s3');
   return makeS3Json({
@@ -280,13 +238,11 @@ exports.handler = async (event) => {
       ? Math.max(1, Math.min(20, configuredLimit))
       : Math.max(1, Math.min(20, parseInt(qs.limit || DEFAULT_LIMIT, 10) || DEFAULT_LIMIT));
 
-    // Fetch news + read DynamoDB context in parallel
     const [allArticles, seenEntries, archiveEntries] = await Promise.all([
       fetchAllNews(),
       readSeenTopics(),
       readArchiveEntries(FOLLOWED_DAYS),
     ]);
-    // RAW CAPTURE (0040 rule 1): everything fetched is stored before the model sees it. Fenced; never blocks the run.
     await captureRawArticles({
       articles: allArticles,
       now: new Date(),
@@ -295,15 +251,12 @@ exports.handler = async (event) => {
     });
 
     console.log(`Seen topics from last 24h: ${seenEntries.length}`);
-    // The stories we follow, numbered for this run: the prompt lists them and the answer's `follows` names one by number.
     const { stories } = followedStories(archiveEntries, Date.now());
 
-    // One prompt row per event; the full pool stays for URL validation and source enrichment (selection.js).
     const { prompt } = selectionRequest({ articles: allArticles, limit, stories });
 
     console.log('Sending to the model, article count:', allArticles?.length || 0);
 
-    // Shared llm.js (thinking off); the options are selection.js's, shared with the recovery script.
     const result = await chat(selectionChatOptions({ prompt, model: MODEL_NAME }));
     const text = result.content;
 
@@ -322,15 +275,12 @@ exports.handler = async (event) => {
       return { statusCode: 502, headers, body: JSON.stringify({ error: msg }) };
     }
 
-    // Parse, validate the source urls against the pool, enrich, filter, drop repeats of the last 24 h, cap (selection.js).
     const { topics: filtered } = processSelection({ text, articles: allArticles, seenEntries, archiveEntries, stories, limit, nowMs: Date.now(), env: process.env });
 
     const cacheResult = await writeCache({ topics: filtered, model: MODEL_NAME, limit });
 
-    // Capture harness — fire-and-forget; fenced internally so it never affects ingestion.
     await captureIngestion(allArticles, filtered, cacheResult.generationId);
 
-    // Update seen topics for soft dedup
     const mergedEntries = nextSeenEntries(seenEntries, filtered, Date.now());
     await writeSeenTopics(mergedEntries);
 
@@ -359,7 +309,6 @@ exports.handler = async (event) => {
   } catch (err) {
     console.error('Lambda error:', err);
     if (isScheduledEvent(event)) {
-      // Fail the run: returning here reported success (Errors=0) and the agent marked the day processed.
       throw err;
     }
     return { statusCode: 500, headers, body: JSON.stringify({ error: err?.message || 'Unexpected error' }) };

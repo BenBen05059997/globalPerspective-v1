@@ -1,6 +1,4 @@
 'use strict';
-// Action `ops`: the operator's money file. Only a valid Firebase token whose uid is in OPS_OPERATOR_UIDS gets it; every other
-// caller gets 403 and the bucket is never read.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const opsModule = require('../src/ops');
@@ -14,7 +12,6 @@ test('operatorUids: comma list, blanks dropped, empty means nobody', () => {
   assert.equal(opsModule.operatorUids(undefined).size, 0);
 });
 
-// Replace the S3 reader before index.js loads, then load it with the harness (which stubs the AWS SDK).
 function load({ uids, verify, file = OPS, reads = [] }) {
   const original = opsModule.s3JsonReader;
   opsModule.s3JsonReader = () => async (key) => { reads.push(key); if (file instanceof Error) throw file; return file; };

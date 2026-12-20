@@ -1,18 +1,5 @@
 'use strict';
 
-// Provider-agnostic email send. Currently Resend. This is the ONLY file that knows
-// the provider — swapping later is a rewrite of this one function; callers pass plain
-// { from, to, subject, text, html, headers }.
-//
-// No npm dependency — uses global fetch (Node 18+; the Lambda runs nodejs22.x). Key from
-// RESEND_API_KEY (plaintext env, project convention — see feedback-no-secrets-manager).
-//
-// Copied from newsBreakingAlert/src/sendEmail.js and EXTENDED with a `headers` param
-// so the sender can attach List-Unsubscribe / List-Unsubscribe-Post (RFC 8058) for
-// one-click unsubscribe + deliverability.
-
-// Time limit of one send, reply body included: far longer than a healthy send takes and far below the function limit (120 s).
-// A send past the limit throws like any failed send: that recipient is counted as an error and the next one is tried.
 const SEND_TIMEOUT_MS = 20000;
 
 async function sendEmail({ apiKey, from, to, subject, text, html, replyTo, headers }) {

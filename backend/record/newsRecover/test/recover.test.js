@@ -1,5 +1,4 @@
 'use strict';
-// node --test ../test/*.test.js  (offline: the fetcher and S3 are fakes; no network, no AWS)
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const zlib = require('node:zlib');
@@ -8,7 +7,7 @@ const R = require('../src/recover');
 
 const NOW = Date.now();
 const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
-const DAY = iso(NOW - 86400000);             // yesterday, a closed UTC day
+const DAY = iso(NOW - 86400000);
 const D8 = DAY.replace(/-/g, '');
 const quiet = { log() {}, warn() {} };
 
@@ -30,7 +29,6 @@ const GKG = [
   gkgRow(`${D8}071500`, 'example.org', 'https://example.org/x', 'Not one of our outlets'),
 ].join('\n');
 
-/** The s3json surface the handler uses, over a Map. appendLines skips an idKey already stored. */
 function fakeS3() {
   const files = new Map(); const writes = [];
   return {
@@ -58,7 +56,7 @@ test('a closed day is rebuilt from GDELT GKG: only fetched rows, each marked rec
   const r = await recoverDay({ day: DAY, noWayback: true }, { s3, fetchText: gkgFetch(), feeds: feeds(), now: NOW, log: quiet });
   assert.equal(r.status, 'ok');
   assert.equal(r.gkg.status, 'ok');
-  assert.equal(r.counts.appended, 2);              // the example.org row is not one of our outlets
+  assert.equal(r.counts.appended, 2);
   assert.equal(r.counts.inboxLines, 2);
   const lines = s3.files.get(ARTICLES);
   assert.deepEqual(lines.map((l) => l.title).sort(), ['Floods hit the north', 'Port reopens']);
@@ -73,7 +71,7 @@ test('a second run adds nothing (rawId already stored) and says so', async () =>
   await recoverDay({ day: DAY, noWayback: true }, deps);
   const again = await recoverDay({ day: DAY, noWayback: true }, deps);
   assert.equal(again.counts.appended, 0);
-  assert.equal(again.counts.found, 0);             // dedupe against the stored day file
+  assert.equal(again.counts.found, 0);
   assert.equal(again.counts.inboxLines, 2);
   assert.equal(s3.files.get(ARTICLES).length, 2);
 });

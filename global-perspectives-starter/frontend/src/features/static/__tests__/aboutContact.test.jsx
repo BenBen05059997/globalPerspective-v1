@@ -1,6 +1,3 @@
-// AboutContact wording (F4, review R2): no invented fixed-rate claims ("hundreds of articles
-// daily", "every hour", "every 4 hours") — "on a schedule" plus a real computed
-// paused-since date instead.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -37,7 +34,7 @@ describe('AboutContact', () => {
   });
 
   it('adds a computed "analysis paused since <date>" note when analysis is paused', () => {
-    const old = new Date(Date.now() - 40 * 60 * 60 * 1000).toISOString(); // 40h — past the 36h threshold
+    const old = new Date(Date.now() - 40 * 60 * 60 * 1000).toISOString();
     briefValue = { brief: { generatedAt: old }, loading: false, error: null };
     renderAbout();
     expect(screen.getByText(/Analysis has been paused since/)).toBeInTheDocument();

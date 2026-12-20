@@ -1,10 +1,3 @@
-/* Deck shell — the slide-deck chrome shared by story mode (threads)
-   and briefing mode (briefings): desktop .sm-* (top bar, stage, slide card, nav, dots, scrolling body
-   with a bottom fade, kicker/title/text) and phone .psm-* (root, top bar, panels, slide view, nav,
-   dots). Each deck imports this file; page-specific rules stay in the page's own stylesheet.
-   Role and scale tokens only (tokens.css). */
-
-/* ── Desktop ── */
 .sm-root {
   display: flex;
   flex-direction: column;
@@ -32,9 +25,6 @@
   color: var(--accent);
 }
 .sm-body { flex: 1 1 auto; display: flex; min-height: 0; }
-/* ── Stage: map + slide card side by side (review fix #5 — the card used to float on top of
-   the map, covering ~40% of it and forcing an off-centre camera hack; now they share the row so
-   the map's own centring logic never needs to know about the card). ── */
 .sm-stage { position: relative; flex: 1 1 auto; display: flex; flex-direction: row; min-width: 0; }
 .sm-slidecard {
   position: relative;
@@ -72,10 +62,7 @@
   letter-spacing: 0.05em;
   cursor: pointer;
 }
-/* the one selected style: accent outline + accent text */
 .sm-slidedot.on { border-color: var(--accent); color: var(--accent); }
-/* Review fix #8/#9: the card's body scrolls WITHIN a fixed-height card (never grows past the
-   viewport) and gets a bottom fade so a clipped slide is an obvious, not a silent, cut. */
 .sm-slidescroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--space-3) var(--space-4) var(--space-4); }
 .sm-slidefade {
   position: absolute;
@@ -104,7 +91,6 @@
   .sm-slidecard { flex: 1 1 auto; max-width: 100%; border-left: none; border-top: 1px solid var(--hairline-strong); }
 }
 
-/* ── Phone ── */
 .psm-root {
   box-sizing: border-box;
   display: flex;
@@ -162,11 +148,7 @@
   background: none;
   cursor: pointer;
 }
-/* the one selected style: an accent ring (outline), no fill */
 .psm-slidedot.on { border: 2px solid var(--accent); }
-/* Larger invisible hit area so the visual dot stays small: tall (44px) but only as wide as the gap allows.
-   It used to be inset: -16px on all sides, so neighbouring hit areas overlapped and a tap on the centre of
-   one dot landed on the NEXT dot (found by the Batch 4 F Playwright run on the FED INTO / WATCH dots). */
 .psm-slidedot::after {
   content: '';
   position: absolute;

@@ -1,11 +1,3 @@
-// Backfill country notes (decision 0042): every current COUNTRY# / COUNTRY_INTELLIGENCE item becomes a full `country` note (its
-// own generatedAt and model), and every older COUNTRY# / HISTORY#<date> row becomes a reduced history copy (payload.from
-// 'history', model null: the row did not record it) through shared notes.js. A HISTORY# row written by the same run as a
-// briefing item (same generatedAt) is that briefing's subset and is not a second note. A country name with no ISO3 is
-// reported and skipped; a re-run appends nothing (same noteId). Views prefer an exact note over a copy.
-//
-//   node backfill-country-notes.mjs [--live] [--dry] [--no-history] [--bucket B]
-//   default writes under record/shadow/; --live writes record/. SDK: see sdk.mjs (RECORD_SDK_DIR).
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -18,7 +10,6 @@ const { resolveIso3 } = require('../../shared/src/resolveIso3.js');
 
 const NOTE_TABLE = 'SummarizeAndPredict';
 
-/** Pure: briefing items and HISTORY# rows (as stored) -> {notes, skipped, counts}. */
 export function planCountryNotes({ items, history = [], producer }) {
   const notes = [];
   const skipped = [];

@@ -1,17 +1,13 @@
 'use strict';
-// Offline handler I/O tests for newsSituationTracker: fake S3 that records every get/put/delete, fake CloudWatch.
-// Covers the live vs shadow (DRY_RUN) write sets, archive-then-delete of dropped situations, absorbed old ids,
-// the inbox read contract and the metric dimension. Run: node --test handler.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
 const core = require('./_shared/situations-core');
 
-// ── fakes ────────────────────────────────────────────────────────────────────
 const objects = new Map();
-const ops = [];           // { op: 'get'|'put'|'delete', key, input }
-const metrics = [];       // PutMetricData inputs
-let failPutKey = null;    // substring: a put whose key contains it throws
+const ops = [];
+const metrics = [];
+let failPutKey = null;
 class GetObjectCommand { constructor(input) { this.input = input; this.kind = 'get'; } }
 class PutObjectCommand { constructor(input) { this.input = input; this.kind = 'put'; } }
 class DeleteObjectCommand { constructor(input) { this.input = input; this.kind = 'delete'; } }
@@ -55,7 +51,6 @@ function load(env = {}) {
   }
 }
 
-// ── fixtures ─────────────────────────────────────────────────────────────────
 const NOW = Date.parse('2026-10-31T12:00:00.000Z');
 const NOW_ISO = '2026-10-31T12:00:00.000Z';
 const TTL = 9999999999;
@@ -65,12 +60,11 @@ const feature = (type, id, level, iso3, country) => ({
 });
 const obsEq = core.buildObservation(feature('EQ', '77', 'Orange', 'PHL', 'Philippines'), '2026-10-31T11:50:00.000Z');
 const gdacsState = (type, id, level, iso3, country) => core.buildSituation(null, core.buildObservation(feature(type, id, level, iso3, country), '2026-10-29T00:00:00.000Z'), '2026-10-29T00:00:00.000Z', TTL).item;
-const oldClosed = { ...gdacsState('FL', 'old', 'Orange', 'BRA', 'Brazil'), state: 'closed', closed_at: '2026-10-27T00:00:00.000Z' }; // 4 days > 48h
+const oldClosed = { ...gdacsState('FL', 'old', 'Orange', 'BRA', 'Brazil'), state: 'closed', closed_at: '2026-10-27T00:00:00.000Z' };
 const cooling = gdacsState('TC', '9', 'Red', 'JPN', 'Japan');
 
 const seed = (prefix = '') => {
   const j = (k, v) => objects.set(k, JSON.stringify(v));
-  // upstream inputs always live in the live prefixes
   j('situations/inbox/gdacs-latest.json', { source: 'gdacs', observed_at: '2026-10-31T11:50:00.000Z', events: [obsEq] });
   j('stories/index.json', { updated_at: '2026-10-31T11:00:00.000Z', degraded: false, status: 'ok', count: 0, stories: [] });
   const base = prefix ? 'shadow/situations' : 'situations';
@@ -88,7 +82,6 @@ test.beforeEach((t) => {
 const writes = () => ops.filter((o) => o.op !== 'get');
 const parsed = (k) => JSON.parse(objects.get(k));
 
-// ── live mode ────────────────────────────────────────────────────────────────
 test('live: folds the GDACS inbox, archives then deletes an aged-out closed situation, publishes the world bundle', async () => {
   seed();
   const out = await load({ DRY_RUN: 'false' }).handler();
@@ -97,12 +90,10 @@ test('live: folds the GDACS inbox, archives then deletes an aged-out closed situ
   assert.equal(out.mode, 'live');
   assert.equal(out.observations, 1);
 
-  // new GDACS event opened; the unlisted open one cools (and does not close yet)
   assert.equal(parsed('situations/state/gdacs_EQ_77.json').tier, 'elevated');
   assert.equal(parsed('situations/state/gdacs_TC_9.json').cooling_checks, 1);
   assert.notEqual(parsed('situations/state/gdacs_TC_9.json').state, 'closed');
 
-  // dropped closed situation: full life story copied to archive/, state object removed
   const archive = parsed('situations/archive/gdacs_FL_old.json');
   assert.equal(archive.situationId, 'gdacs#FL#old');
   assert.equal(archive.archived_at, NOW_ISO);
@@ -113,16 +104,14 @@ test('live: folds the GDACS inbox, archives then deletes an aged-out closed situ
   assert.ok(iPut >= 0 && iDel > iPut, 'archive is written before the state object is deleted');
   assert.deepEqual(ops.filter((o) => o.op === 'delete').map((o) => o.key), ['situations/state/gdacs_FL_old.json']);
 
-  // index lists only survivors
   const index = parsed('situations/index.json');
   assert.deepEqual(index.ids.sort(), ['gdacs#EQ#77', 'gdacs#TC#9']);
   assert.equal(index.situations.length, 2);
 
-  // world bundle: latest (60s cache), member (no cache), timestamped snapshot, history
   const world = parsed('world/latest.json');
   assert.equal(world.generated_at, NOW_ISO);
   assert.equal(world.sources.gdacs, '2026-10-31T11:50:00.000Z');
-  assert.equal(world.stale, false); // 10 min old GDACS snapshot is fresh
+  assert.equal(world.stale, false);
   assert.deepEqual(world._counts, { open: 2, total: 2 });
   assert.equal(parsed('world/latest.member.json')._member, true);
   assert.equal(ops.find((o) => o.key === 'world/latest.json' && o.op === 'put').input.CacheControl, 'public, max-age=60');
@@ -131,7 +120,6 @@ test('live: folds the GDACS inbox, archives then deletes an aged-out closed situ
   assert.equal(parsed('situations/history/2026/10/31/12/1200.json').situations.length, 2);
   assert.ok(!writes().some((o) => o.key.includes('shadow')));
 
-  // the inbox is a stable pointer: read, never written or deleted
   assert.ok(!writes().some((o) => o.key.startsWith('situations/inbox/')));
 });
 
@@ -139,7 +127,7 @@ test('live: a stale GDACS snapshot marks the bundle stale; a missing one too', a
   seed();
   objects.set('situations/inbox/gdacs-latest.json', JSON.stringify({ observed_at: '2026-10-31T10:00:00.000Z', events: [obsEq] }));
   await load({ DRY_RUN: 'false' }).handler();
-  assert.equal(parsed('world/latest.json').stale, true); // 120 min > 45
+  assert.equal(parsed('world/latest.json').stale, true);
 
   objects.clear(); seed(); objects.delete('situations/inbox/gdacs-latest.json');
   const out = await load({ DRY_RUN: 'false' }).handler();
@@ -160,7 +148,7 @@ test('live: a failed archive write skips the delete (state is kept) and the swee
 
 test('live: a closed situation inside the keep window is kept, not archived', async () => {
   seed();
-  const recent = { ...oldClosed, closed_at: '2026-10-31T00:00:00.000Z' }; // 12h
+  const recent = { ...oldClosed, closed_at: '2026-10-31T00:00:00.000Z' };
   objects.set('situations/state/gdacs_FL_old.json', JSON.stringify(recent));
   await load({ DRY_RUN: 'false' }).handler();
   assert.ok(objects.has('situations/state/gdacs_FL_old.json'));
@@ -206,12 +194,10 @@ test('live: emits the sweep metrics tagged Mode=live', async () => {
   }
 });
 
-// ── shadow mode ──────────────────────────────────────────────────────────────
 test('shadow (DRY_RUN unset or anything but "false"): writes only under shadow/situations and world/shadow, never the live prefixes or the inbox', async () => {
   for (const env of [{}, { DRY_RUN: 'true' }, { DRY_RUN: 'FALSE' }]) {
     objects.clear(); ops.length = 0; metrics.length = 0;
     seed('shadow');
-    // a live universe that shadow must not touch
     objects.set('situations/index.json', JSON.stringify({ ids: ['gdacs#FL#live'] }));
     objects.set('world/latest.json', '{"live":true}');
     const liveSnapshot = new Map([...objects].filter(([k]) => k === 'situations/index.json' || k === 'world/latest.json'));
@@ -227,14 +213,12 @@ test('shadow (DRY_RUN unset or anything but "false"): writes only under shadow/s
     for (const [k, v] of liveSnapshot) assert.equal(objects.get(k), v);
     assert.ok(!w.some((o) => o.key.startsWith('situations/inbox/')));
 
-    // shadow still reads the live inputs
     const reads = ops.filter((o) => o.op === 'get').map((o) => o.key);
     assert.ok(reads.includes('situations/inbox/gdacs-latest.json'));
     assert.ok(reads.includes('stories/index.json'));
     assert.ok(reads.includes('shadow/situations/index.json'));
     assert.ok(!reads.includes('situations/index.json'));
 
-    // the shadow universe is complete: state, index, archive of the aged-out one, world bundle
     assert.ok(objects.has('shadow/situations/state/gdacs_EQ_77.json'));
     assert.ok(objects.has('shadow/situations/archive/gdacs_FL_old.json'));
     assert.ok(!objects.has('shadow/situations/state/gdacs_FL_old.json'));
@@ -253,7 +237,6 @@ test('shadow: deletes only shadow state objects', async () => {
   assert.deepEqual(ops.filter((o) => o.op === 'delete').map((o) => o.key), ['shadow/situations/state/gdacs_FL_old.json']);
 });
 
-// ── news grouping (NEWS_GROUPING) ────────────────────────────────────────────
 const gstory = (storyId, over = {}) => ({ storyId, title: storyId, axis: 'conflict', max_severity: 4, outlets: 4, velocity: 1, spread_new_iso3: [], centroid: { lat: 1, lon: 2 }, iso3: [storyId.split('#')[1]], category: 'war', headlines: [], ...over });
 const seedStories = (stories) => {
   seed();
@@ -295,7 +278,6 @@ test('grouping flag on, live: the next sweep keeps the group (grouped for life)'
   await mod.handler();
   const ids1 = newsIds('situations/index.json');
   assert.equal(ids1.length, 1);
-  // only the second story is left, with unrelated URLs: its story id still belongs to the group
   objects.set('stories/index.json', JSON.stringify({ updated_at: '2026-10-31T11:00:00.000Z', degraded: false, status: 'ok', stories: [{ ...dupes[1], headlines: [] }] }));
   await mod.handler();
   assert.deepEqual(newsIds('situations/index.json'), ids1);
@@ -303,7 +285,6 @@ test('grouping flag on, live: the next sweep keeps the group (grouped for life)'
   assert.ok(s.member_story_ids.includes('conflict#IRN#qeshm') && s.member_story_ids.includes('political#USA#pentagon'));
 });
 
-// ── title-similarity trial (NEWS_GROUPING_TITLE_SIM; only matters when NEWS_GROUPING is on) ──
 const simPair = [
   gstory('conflict#USA#us-military', { title: 'US strikes Iran\'s Qeshm Island ahead of midterm elections', iso3: ['USA', 'IRN'], headlines: [{ title: 'a', url: 'https://x.com/a', domain: 'x.com' }] }),
   gstory('conflict#IRN#jd-vance', { title: 'US strikes Iran\'s Qeshm Island on eve of midterms', iso3: ['IRN', 'USA'], headlines: [{ title: 'b', url: 'https://y.com/b', domain: 'y.com' }] }),

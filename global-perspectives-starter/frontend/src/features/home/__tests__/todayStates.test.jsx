@@ -1,6 +1,3 @@
-// /today page states and data mapping: loading, empty, a failed load with and without topics on screen,
-// the stale / new-data banners, region grouping, the source counts and panel, the trust strip (shown only
-// from real numbers), and a successful Summary through contentService.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -124,7 +121,7 @@ describe('/today topics', () => {
     topicsState = state({ topics });
     mount();
     const card = document.getElementById('topic-fr');
-    expect(within(card).getByText('Lead story · urgent')).toBeInTheDocument(); // the lead card carries urgency in its flag
+    expect(within(card).getByText('Lead story · urgent')).toBeInTheDocument();
     expect(within(card).getByText('Trending on X')).toBeInTheDocument();
     expect(within(card).getByRole('link', { name: 'France' })).toHaveAttribute('href', '/weekly/country/France');
     const quiet = document.getElementById('topic-de');
@@ -138,7 +135,6 @@ describe('/today topics', () => {
     const card = document.getElementById('topic-fr');
     const meta = card.querySelector('.home-topic-meta');
     expect(meta).toHaveTextContent('2 sources for this step');
-    // two sources from two outlets -> same number, so the outlet count is not repeated as its own span
     expect([...meta.querySelectorAll(':scope > span')].map((x) => x.textContent)).not.toContain('2 outlets');
 
     fireEvent.click(within(card).getByRole('button', { name: '2 sources for this step ↗' }));
@@ -197,10 +193,8 @@ describe('/today trust strip', () => {
     expect(cards).toHaveLength(3);
     expect(cards[0]).toHaveTextContent('1,234');
     expect(cards[0]).toHaveTextContent('forecast questions drawn into weekly samples — only these count toward the score; no accuracy before 150 resolved');
-    // the pilot-era count was never scored, so it is not shown
     expect(strip).not.toHaveTextContent('9,999');
     expect(within(cards[0]).getByRole('link')).toHaveAttribute('href', '/track-record');
-    // corrections use the server total (87), not the 5 rows the anonymous reader got
     expect(cards[1]).toHaveTextContent('87');
     expect(within(cards[1]).getByRole('link', { name: /Members see the full history/ })).toHaveAttribute('href', '/membership');
     expect(cards[2]).toHaveTextContent('2');
@@ -266,13 +260,12 @@ describe('/today with the builder stamps (CONTRACT: role, storyId, stories, late
     expect(within(kerch).getByText('Will the bridge reopen by Friday?')).toBeInTheDocument();
     expect(within(kerch).queryByText('Second question')).toBeNull();
     expect(within(kerch).getByRole('link', { name: 'Track record →' })).toHaveAttribute('href', '/track-record');
-    // the story link follows storyId (the merged-into story), not the agent's threadId
     expect(within(kerch).getByRole('link', { name: 'Open the story →' })).toHaveAttribute('href', '/weekly/thread/thread-kerch');
 
     const fresh = document.getElementById('topic-n1');
     expect(within(fresh).getByText('Starts a story')).toBeInTheDocument();
     expect(within(fresh).getByText('This is the story’s first step. Its next steps will show here.')).toBeInTheDocument();
-    expect(fresh.querySelector('.gp-watch')).toBeNull(); // no question, no box
+    expect(fresh.querySelector('.gp-watch')).toBeNull();
     expect(document.getElementById('topic-t2').querySelector('.gp-scard__steps').textContent).toBe('Nov 18 Began: Second step already');
 
     const none = document.getElementById('topic-x0');
@@ -303,7 +296,7 @@ describe('/today with the builder stamps (CONTRACT: role, storyId, stories, late
     expect(screen.getByTestId('today-count').textContent).toBe('Today no story we follow moved, 1 new story began, no measured change.');
     const cards = document.querySelectorAll('article.home-topic');
     expect(cards).toHaveLength(1);
-    expect(cards[0].id).toBe('topic-f3'); // the newest step's item: its sources and AI buttons
+    expect(cards[0].id).toBe('topic-f3');
     expect(within(cards[0]).getByText('Starts a story')).toBeInTheDocument();
     expect(cards[0].querySelector('h3').textContent).toBe('Rival bids');
     expect([...cards[0].querySelectorAll('.gp-scard__steps li')].map((li) => li.textContent)).toEqual(['Nov 19 Began: Route announced', 'Also today: Fares set']);

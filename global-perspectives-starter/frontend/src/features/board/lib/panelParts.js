@@ -1,10 +1,7 @@
 import { dayMonth } from '@/shared/lib/branchWording.js';
 
-// Pure helpers for the verdict, weekly and arrivals panels (artboards 3, 4, 5).
-
 const norm = (s) => String(s ?? '').trim().toLowerCase();
 
-/** Dated headlines from the story records, one row per source of a shared outlet, newest first. */
 export function evidenceRows(stories, outlets, limit = 5) {
   const want = new Set((outlets || []).map(norm));
   if (!want.size) return [];
@@ -24,7 +21,6 @@ export function evidenceRows(stories, outlets, limit = 5) {
   return rows.sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, limit);
 }
 
-/** Plain-text memo of a verdict, for copying. */
 export function verdictMemo({ labelA, labelB, strengthWord, note, shared, evidence, line }) {
   const out = [`${labelA} / ${labelB}`, strengthWord];
   if (note) out.push(note);

@@ -1,5 +1,4 @@
 'use strict';
-// node --test backend/shared/test/rss.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { parseRssXml, itemLink } = require('../src/rss');

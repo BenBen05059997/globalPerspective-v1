@@ -1,11 +1,3 @@
-// Backfill brief notes (decision 0048): every DAILY_BRIEF# / DAILY_BRIEF row becomes a `daily_brief` note and every WEEKLY_BRIEF# /
-// WEEKLY_BRIEF row a `weekly_brief` note (draft rows too: the views serve published ones only), through the same builders the
-// writers use (shared notes.js). The note's `at` is the row's own generatedAt and its model the row's, so a row the writers
-// (newsPostDevTo, newsWeeklyBrief) also wrote makes the same noteId and a re-run appends nothing. A row the builder refuses is
-// reported and skipped. Reads DynamoDB only.
-//
-//   node backfill-brief-notes.mjs [--live] [--dry] [--bucket B]
-//   default writes under record/shadow/; --live writes record/. SDK: see sdk.mjs (RECORD_SDK_DIR).
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -17,7 +9,6 @@ const N = require('../../shared/src/notes.js');
 
 const NOTE_TABLE = 'SummarizeAndPredict';
 
-/** Pure: daily and weekly rows (as stored) -> {daily, weekly (notes), skipped, counts}. */
 export function planBriefNotes({ daily = [], weekly = [], producer }) {
   const skipped = [];
   const plan = (rows, build) => rows.flatMap((row) => {

@@ -1,6 +1,4 @@
 'use strict';
-// RECORD_READS (decision 0054): the daily brief's day entries come from the record's views in record mode, from DynamoDB in ddb mode (the
-// default), and from DynamoDB with a logged comparison in compare mode. The thread analyses and country briefings follow NOTES_READS (0053).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { stubAws, hoursAgo, freshManifest } = require('../../../shared/test/stubAws');

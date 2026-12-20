@@ -1,8 +1,3 @@
-// Freezing the sources of a shared run. The client says WHICH stories (topicId, optional threadId); everything
-// else — titles, regions, the archive snippets, the stored analysis, the forecast log — is fetched HERE from our
-// public proxy (with the reader's own bearer token, so the depth matches what their run saw) and put through
-// the same builder the browser uses (analysisContext.js). Then the server's numbered sources must equal the
-// numbers the reader's run cited (409 sources_changed otherwise). No client-supplied source text is stored.
 import { createContextBuilder } from './analysisContext.js';
 import * as promptLib from './analysisPrompt.js';
 import { safeWhy, safeTriggerEvent } from './driftNote.js';
@@ -12,13 +7,9 @@ import { viewForecast, forecastOfThread } from './forecastFromView.js';
 
 const clip = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim().slice(0, n);
 
-const VIEWS_MAX_AGE_MS = 9 * 60 * 60 * 1000; // the record's views are rebuilt at least every 8 hours (decision 0050); older is stale
+const VIEWS_MAX_AGE_MS = 9 * 60 * 60 * 1000;
 const THREAD_ID = /^[A-Za-z0-9_-]{1,200}$/;
 
-/**
- * A story's forecast from the record's forecasts view (decision 0052), the browser's rule (shared/api/forecastViews.js): answered while the manifest is under 9 hours old,
- * a story with no file has drawn no question; not answered (stale, unreadable) and the story has no forecast (prediction_snapshot is retired, 0052). `viewsUrl` = <site>/data/record/views.
- */
 function makeRecordForecast({ viewsUrl, fetchImpl, timeoutMs, now = Date.now }) {
   async function getView(path) {
     const ctrl = new AbortController();
@@ -34,7 +25,6 @@ function makeRecordForecast({ viewsUrl, fetchImpl, timeoutMs, now = Date.now }) 
     if (!THREAD_ID.test(threadId || '')) return { answered: false, snapshot: null };
     const manifest = await getView('manifest.json');
     const built = Date.parse(manifest && manifest.builtAt);
-    // stale, or a build that wrote no forecasts views (then a missing file would not mean "no forecast")
     if (!Number.isFinite(built) || now() - built > VIEWS_MAX_AGE_MS || !Number.isInteger(manifest.forecastViews)) return { answered: false, snapshot: null };
     const view = await getView(`forecasts/${threadId}.json`);
     if (!view) return { answered: true, snapshot: null };
@@ -42,7 +32,6 @@ function makeRecordForecast({ viewsUrl, fetchImpl, timeoutMs, now = Date.now }) 
   };
 }
 
-/** Plain HTTP client for the public proxy, same request shape as the browser's restProxy. `recordViewsUrl` is where the story's forecast comes from (the record's views); without it no forecast is read. */
 export function makeProxyFetchers({ proxyUrl, token = null, fetchImpl = fetch, timeoutMs = 8000, recordViewsUrl = null, now = Date.now }) {
   async function call(action, payload, auth) {
     const headers = { 'Content-Type': 'application/json' };
@@ -53,7 +42,6 @@ export function makeProxyFetchers({ proxyUrl, token = null, fetchImpl = fetch, t
     let body;
     try {
       res = await fetchImpl(proxyUrl, { method: 'POST', headers, body: JSON.stringify({ action, payload }), signal: ctrl.signal });
-      // The limit covers the answer's body too: a body that is not JSON reads as null, a body that did not arrive in time fails the call.
       try { body = await res.json(); } catch (e) { if (ctrl.signal.aborted) throw e; body = null; }
     } finally { clearTimeout(timer); }
     if (!res.ok) throw new Error(`proxy HTTP ${res.status}`);
@@ -73,9 +61,6 @@ export function makeProxyFetchers({ proxyUrl, token = null, fetchImpl = fetch, t
   };
 }
 
-/**
- * @returns {Promise<{ok:true, frozen:object}|{ok:false, status:number, code:string, message:string}>}
- */
 export async function freezeSources({ stories, fetchers, onError = () => {} }) {
   let todays = [];
   try {
@@ -123,7 +108,6 @@ export async function freezeSources({ stories, fetchers, onError = () => {} }) {
     return { ok: false, status: 502, code: 'upstream_failed', message: 'Our archive could not be read just now. Please try again.' };
   }
 
-  // Each source / citation names its story's thread (the shared context modules key them by story title).
   const threadOf = new Map();
   for (const s of selected) if (!threadOf.has(s.title)) threadOf.set(s.title, s.threadId);
   const threadIdFor = (storyTitle) => threadOf.get(storyTitle) || null;
@@ -141,7 +125,6 @@ export async function freezeSources({ stories, fetchers, onError = () => {} }) {
   };
 }
 
-// The reader's run cited [n] against ITS numbering; ours must be the same list (n, kind, date, label, url).
 export function sameNumbering(serverCitations, clientCitations) {
   if (!Array.isArray(serverCitations) || !Array.isArray(clientCitations)) return false;
   if (serverCitations.length !== clientCitations.length) return false;

@@ -6,13 +6,11 @@ import {
   dayCounts, daysWithNews, listCounts, eventCount, ARCHIVE_DAYS, deriveBoardStatus, boardColumns, BOARD_RULE, BOARD_COLUMNS,
 } from '@/features/threads/lib/storyGroups';
 
-// "now" = 2026-10-01 12:00 UTC. Day keys are real UTC YYYY-MM-DD strings.
 const NOW = new Date('2026-10-01T12:00:00Z').getTime();
 const ago = (days) => new Date(NOW - days * MS_DAY).toISOString().slice(0, 10);
 const entry = (threadId, title, extra = {}) => ({ topicId: `${threadId}-${title}`, threadId, title, category: 'conflict', regions: ['Iran'], sources: [{ source: 'a.com' }], ...extra });
 
 function archive(spec) {
-  // spec: { daysAgo: { updatedAt?, entries: [...] } }
   const dayMap = {};
   for (const [d, v] of Object.entries(spec)) dayMap[ago(Number(d))] = { entries: v.entries, updatedAt: v.updatedAt || null, source: 'archive' };
   const sortedDates = Object.keys(dayMap).sort((a, b) => b.localeCompare(a));
@@ -92,7 +90,7 @@ describe('daysWithNews', () => {
   it('counts distinct days, not the calendar span', () => {
     const days = { [ago(10)]: { entries: [entry('g', 'First')] }, [ago(0)]: { entries: [entry('g', 'Last')] } };
     const { threads } = buildThreads(days, Object.keys(days).sort(), NOW);
-    expect(threads[0].dayCount).toBe(2); // 11 calendar days apart, 2 with news
+    expect(threads[0].dayCount).toBe(2);
   });
 });
 
@@ -167,7 +165,7 @@ describe('facetCounts (R3-5: each facet counts every other filter, not its own)'
     const f = facetCounts(threads, { crisis: ['conflict'] }, an, NOW);
     expect(f.tier).toMatchObject({ high: 1, elevated: 0, none: 0, total: 1 });
     expect(f.crisis.conflict).toBe(1);
-    expect(f.crisis.political).toBe(1); // what ticking it would add
+    expect(f.crisis.political).toBe(1);
   });
   it('crisis and region counts follow the tier filter', () => {
     const { threads } = sample();
@@ -203,8 +201,8 @@ describe('window + filters', () => {
     expect(f({ tiers: ['none'] })).toEqual(['t-arch', 't-week', 't-yday']);
     expect(f({ region: 'Middle East' }).every((id) => id !== 't-old')).toBe(true);
     expect(f({ category: 'politics' })).toEqual(['t-yday']);
-    expect(f({ q: 'gulf' })).toEqual(['t-now']); // matches the analysis title
-    expect(f({ q: 'kenya' })).toEqual(['t-yday']); // matches a region
+    expect(f({ q: 'gulf' })).toEqual(['t-now']);
+    expect(f({ q: 'kenya' })).toEqual(['t-yday']);
     expect(f({ window: '7d', crisis: ['humanitarian'] })).toEqual([]);
   });
   it('single mentions follow window/crisis/search; a tier filter hides them unless it includes "none"', () => {
@@ -223,7 +221,6 @@ describe('sorts', () => {
     expect(sortThreads(threads, 'articles')[0].threadId).toBe('t-now');
     expect(sortThreads(threads, 'recent').map((t) => t.threadId)[0]).toBe('t-now');
     expect(sortThreads(threads, 'recent').map((t) => t.threadId).slice(-1)[0]).toBe('t-arch');
-    // statuses follow the Board (deriveBoardStatus): spec = { daysAgo: events that day }
     const mk = (id, spec) => {
       const entries = Object.entries(spec).flatMap(([d, n]) => Array.from({ length: n }, () => ({ date: ago(Number(d)) })));
       const dates = Object.keys(spec).map((d) => ago(Number(d))).sort();
@@ -238,14 +235,13 @@ describe('sorts', () => {
     expect(r).toEqual(['rise', 'new', 'steady', 'quiet']);
   });
   it('risingThreads selects exactly what the Board calls New or Rising (R3-6), rising first', () => {
-    // spec: { daysAgo: events that day }
     const mk = (id, spec) => {
       const entries = Object.entries(spec).flatMap(([d, n]) => Array.from({ length: n }, () => ({ date: ago(Number(d)) })));
       const dates = Object.keys(spec).map((d) => ago(Number(d))).sort();
       return { threadId: id, entries, dates, articleCount: entries.length };
     };
     const threads = [
-      mk('quiet', { 9: 3, 5: 3, 1: 1 }), // the Board says quieter
+      mk('quiet', { 9: 3, 5: 3, 1: 1 }),
       mk('rise', { 12: 1, 3: 1, 1: 3 }),
       mk('fresh', { 1: 4 }),
       mk('steady', { 12: 1, 6: 1 }),
@@ -318,7 +314,6 @@ describe('timeline layout', () => {
 });
 
 describe('board status (from coverage, never invented)', () => {
-  // spec: { daysAgo: n articles }
   const thread = (spec, id = 't') => {
     const days = {};
     for (const [d, n] of Object.entries(spec)) days[d] = { entries: Array.from({ length: n }, (_, i) => entry(id, `a${d}-${i}`)) };
@@ -343,13 +338,13 @@ describe('board status (from coverage, never invented)', () => {
   });
   it('rising: >= 2 articles in the last 3 days and more than the 3 before', () => {
     expect(key({ 9: 1, 5: 1, 2: 2, 0: 2 })).toBe('rising');
-    expect(key({ 9: 1, 1: 1 })).toBe('steady'); // 1 article is not a rise
-    expect(key({ 9: 1, 4: 3, 1: 3 })).toBe('steady'); // equal
+    expect(key({ 9: 1, 1: 1 })).toBe('steady');
+    expect(key({ 9: 1, 4: 3, 1: 3 })).toBe('steady');
   });
   it('quieter: no article in the last 3 days, or >= 2 before and fewer now', () => {
-    expect(key({ 9: 2, 5: 1 })).toBe('quieter'); // nothing in the last 3 days
-    expect(key({ 9: 1, 5: 3, 1: 1 })).toBe('quieter'); // 3 before, 1 now
-    expect(key({ 9: 1, 5: 1, 1: 1 })).toBe('steady'); // 1 -> 1
+    expect(key({ 9: 2, 5: 1 })).toBe('quieter');
+    expect(key({ 9: 1, 5: 3, 1: 1 })).toBe('quieter');
+    expect(key({ 9: 1, 5: 1, 1: 1 })).toBe('steady');
   });
   it('a story first seen long ago with coverage now and before is steady', () => {
     expect(key({ 20: 1, 5: 2, 1: 2 })).toBe('steady');

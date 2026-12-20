@@ -4,8 +4,6 @@
 
 const API = 'https://ba4q3fnwq6.execute-api.ap-northeast-1.amazonaws.com/default/proxy';
 
-// ── Colors (no dependencies) ─────────────────────────────────────────────────
-
 const c = {
   reset: '\x1b[0m',
   bold: '\x1b[1m',
@@ -39,10 +37,6 @@ const CAT_COLORS = {
   security: c.yellow,
   society: c.cyan,
 };
-
-// ── API helpers ──────────────────────────────────────────────────────────────
-
-// ── Country flag emoji ────────────────────────────────────────────────────────
 
 const COUNTRY_CODES = {
   'afghanistan':'AF','albania':'AL','algeria':'DZ','argentina':'AR','armenia':'AM',
@@ -96,8 +90,6 @@ async function api(action, payload = {}) {
   return data.data;
 }
 
-// ── Interactive terminal helpers ──────────────────────────────────────────────
-
 const ALT_SCREEN_ON = '\x1b[?1049h';
 const ALT_SCREEN_OFF = '\x1b[?1049l';
 const HIDE_CURSOR = '\x1b[?25l';
@@ -124,8 +116,6 @@ function wrapText(text, width) {
 function truncate(str, max) {
   return str.length > max ? str.slice(0, max - 1) + '…' : str;
 }
-
-// ── Commands ─────────────────────────────────────────────────────────────────
 
 async function cmdToday() {
   const data = await api('today');
@@ -167,7 +157,6 @@ function printTodayFlat(entries) {
 }
 
 async function interactiveToday(entries) {
-  // Build category groups
   const CAT_ORDER = ['conflict', 'politics', 'economy', 'technology', 'environment', 'health', 'society', 'military', 'diplomacy', 'security', 'science', 'culture', 'other'];
   const catMap = {};
   for (const e of entries) {
@@ -191,12 +180,10 @@ async function interactiveToday(entries) {
   function render() {
     const cols = process.stdout.columns || 80;
     const rows = process.stdout.rows || 24;
-    let buf = '\x1b[2J\x1b[H'; // clear + home
+    let buf = '\x1b[2J\x1b[H';
 
-    // ── Header ──
     buf += `${c.bold} 📰 Global Perspectives${c.reset}${c.dim}  ${entries.length} topics${c.reset}\n`;
 
-    // ── Category tabs ──
     buf += '\n ';
     for (let i = 0; i < categories.length; i++) {
       const cat = categories[i];
@@ -210,11 +197,9 @@ async function interactiveToday(entries) {
     }
     buf += '\n\n';
 
-    // ── Item list ──
     const items = currentItems();
     const maxListRows = expanded ? Math.floor((rows - 8) / 2) : rows - 8;
 
-    // Adjust scroll
     if (itemIdx < scrollOffset) scrollOffset = itemIdx;
     if (itemIdx >= scrollOffset + maxListRows) scrollOffset = itemIdx - maxListRows + 1;
 
@@ -235,19 +220,16 @@ async function interactiveToday(entries) {
       }
     }
 
-    // Scroll indicator
     if (items.length > maxListRows) {
       const pct = Math.round(((itemIdx + 1) / items.length) * 100);
       buf += `\n${c.dim}   ${itemIdx + 1}/${items.length} (${pct}%)${c.reset}`;
     }
 
-    // ── Expanded detail ──
     if (expanded && items[itemIdx]) {
       const e = items[itemIdx];
       buf += '\n\n';
       buf += ` ${c.dim}${'─'.repeat(cols - 2)}${c.reset}\n`;
 
-      // AI tab bar
       buf += ' ';
       for (let t = 0; t < AI_TABS.length; t++) {
         const hasData = e.ai?.[AI_TABS[t]];
@@ -280,13 +262,11 @@ async function interactiveToday(entries) {
       }
     }
 
-    // ── Keybindings bar ──
     buf += `\n${c.dim} ←→${c.reset} category  ${c.dim}↑↓${c.reset} navigate  ${c.dim}Enter${c.reset} ${expanded ? 'collapse' : 'expand'}  ${c.dim}Tab${c.reset} AI tab  ${c.dim}q${c.reset} quit`;
 
     process.stdout.write(buf);
   }
 
-  // Enter alternate screen
   process.stdout.write(ALT_SCREEN_ON + HIDE_CURSOR);
   process.stdin.setRawMode(true);
   process.stdin.resume();
@@ -298,7 +278,7 @@ async function interactiveToday(entries) {
     process.stdin.on('data', (key) => {
       const items = currentItems();
 
-      if (key === 'q' || key === '\x03') { // q or Ctrl+C
+      if (key === 'q' || key === '\x03') {
         process.stdout.write(ALT_SCREEN_OFF + SHOW_CURSOR);
         process.stdin.setRawMode(false);
         resolve();
@@ -306,29 +286,24 @@ async function interactiveToday(entries) {
         return;
       }
 
-      // Arrow up / k
       if (key === '\x1b[A' || key === 'k') {
         itemIdx = Math.max(0, itemIdx - 1);
       }
-      // Arrow down / j
       else if (key === '\x1b[B' || key === 'j') {
         itemIdx = Math.min(items.length - 1, itemIdx + 1);
       }
-      // Arrow left / h / Shift+Tab — previous category
       else if (key === '\x1b[D' || key === 'h' || key === '\x1b[Z') {
         catIdx = (catIdx - 1 + categories.length) % categories.length;
         itemIdx = 0;
         scrollOffset = 0;
         expanded = false;
       }
-      // Arrow right / l — next category
       else if (key === '\x1b[C' || key === 'l') {
         catIdx = (catIdx + 1) % categories.length;
         itemIdx = 0;
         scrollOffset = 0;
         expanded = false;
       }
-      // Number keys 1-9 — jump to category
       else if (key >= '1' && key <= '9') {
         const idx = parseInt(key) - 1;
         if (idx < categories.length) {
@@ -338,26 +313,21 @@ async function interactiveToday(entries) {
           expanded = false;
         }
       }
-      // Enter — toggle expand
       else if (key === '\r' || key === '\n') {
         expanded = !expanded;
         aiTab = 0;
       }
-      // Tab — cycle AI tab
       else if (key === '\t') {
         if (expanded) aiTab = (aiTab + 1) % AI_TABS.length;
         else expanded = true;
       }
-      // Escape — collapse
       else if (key === '\x1b' && expanded) {
         expanded = false;
       }
-      // g — go to top
       else if (key === 'g') {
         itemIdx = 0;
         scrollOffset = 0;
       }
-      // G — go to bottom
       else if (key === 'G') {
         itemIdx = items.length - 1;
       }
@@ -443,7 +413,6 @@ async function cmdThread(threadId) {
 }
 
 async function cmdCountries() {
-  // Use today's topics to find most-mentioned countries
   const data = await api('today');
   const entries = data?.entries || [];
   const counts = {};
@@ -491,14 +460,10 @@ ${c.dim}https://globalperspective.net${c.reset}
 `);
 }
 
-// ── JSON mode ────────────────────────────────────────────────────────────────
-
 async function cmdJson(action, payload) {
   const data = await api(action, payload);
   console.log(JSON.stringify(data, null, 2));
 }
-
-// ── Main ─────────────────────────────────────────────────────────────────────
 
 async function main() {
   const args = process.argv.slice(2);

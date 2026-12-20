@@ -1,5 +1,3 @@
-// /today fails inline and honestly (P3b): no modal, no "Something went wrong", the failure goes to the
-// client-error sink, and every unavailable state carries a working Retry.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';

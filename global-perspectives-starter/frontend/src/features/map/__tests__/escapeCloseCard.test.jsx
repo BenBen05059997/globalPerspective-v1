@@ -1,6 +1,3 @@
-// Desktop: Esc closes the open situation card (?focus= dropped like the back button does) and returns focus where the card was
-// opened from (first screen SPEC §7): an alert of no listed story -> the "Other alerts on the map" fold's summary; a card with no
-// row at all -> the list. Esc in a text field, or with nothing open, does nothing. (The story-row cases: firstScreenConsole.)
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';

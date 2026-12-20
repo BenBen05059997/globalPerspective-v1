@@ -1,5 +1,4 @@
 'use strict';
-// The shared story fields (decision 0058 rule 7): storyStamp.js and where views.js and indexViews.js put them.
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
@@ -27,22 +26,16 @@ test('title is passed through unchanged; a story without one has null', () => {
 
 test('lastEntryAt and category come from the newest news entry; articles, entries without a category and a story with no entry are handled', () => {
   const e = (at, category, extra = {}) => ({eventId: at, at, category, ...extra});
-  const article = (at) => ({eventId: at, at, kind: 'article', title: 'A placed article'}); // article rows carry kind 'article' and no category
+  const article = (at) => ({eventId: at, at, kind: 'article', title: 'A placed article'});
   const pick = (entries) => { const s = storyStamp({...base, entries}); return [s.lastEntryAt, s.category]; };
-  // no entry (a story of forecasts or verdicts only), or no entries argument: both null; lastFactAt is unaffected
   assert.deepEqual(pick([]), [null, null]);
   assert.deepEqual(pick(undefined), [null, null]);
   assert.equal(storyStamp({...base, entries: []}).lastFactAt, '2026-10-22T06:00:00.000Z');
-  // the newest entry sets both; the raw category is kept (no mapped crisis type)
   assert.deepEqual(pick([e('2026-10-20T00:00:00.000Z', 'Diplomacy'), e('2026-10-21T00:00:00.000Z', 'Armed Conflict')]), ['2026-10-21T00:00:00.000Z', 'Armed Conflict']);
-  // the newest entry has no category: lastEntryAt is its date, category is the newest entry that has one
   for (const none of [null, undefined, '', '  ']) assert.deepEqual(pick([e('2026-10-19T00:00:00.000Z', 'Health'), e('2026-10-20T00:00:00.000Z', 'Politics'), e('2026-10-21T00:00:00.000Z', none)]), ['2026-10-21T00:00:00.000Z', 'Politics']);
-  // every entry without a category: category null
   assert.deepEqual(pick([e('2026-10-21T00:00:00.000Z', null)]), ['2026-10-21T00:00:00.000Z', null]);
-  // a placed article newer than the newest entry changes neither field; a story of articles only has no news entry
   assert.deepEqual(pick([e('2026-10-20T00:00:00.000Z', 'Economy'), article('2026-10-22T00:00:00.000Z')]), ['2026-10-20T00:00:00.000Z', 'Economy']);
   assert.deepEqual(pick([article('2026-10-22T00:00:00.000Z')]), [null, null]);
-  // the order of the rows does not matter
   assert.deepEqual(pick([e('2026-10-21T00:00:00.000Z', 'Economy'), e('2026-10-20T00:00:00.000Z', 'Health')]), ['2026-10-21T00:00:00.000Z', 'Economy']);
 });
 
@@ -83,7 +76,7 @@ test('iso3: valid codes plus EUU, de-duplicated, sorted; WLD, LAT, UNK and unkno
 });
 
 test('regions: every region the countries fall in (sorted); EUU is Europe; no country and non-countries give []', () => {
-  assert.deepEqual(storyStamp({...base, iso3: ['IRN', 'USA', 'FRA', 'UKR']}).regions, ['Europe', 'Middle East', 'North America']); // a multi-region story counts in each
+  assert.deepEqual(storyStamp({...base, iso3: ['IRN', 'USA', 'FRA', 'UKR']}).regions, ['Europe', 'Middle East', 'North America']);
   assert.deepEqual(storyStamp({...base, iso3: ['EUU']}).regions, ['Europe']);
   assert.deepEqual(storyStamp({...base, iso3: ['WLD', 'LAT']}).regions, []);
   assert.deepEqual(storyStamp({...base, iso3: []}).regions, []);
@@ -93,13 +86,12 @@ test('every stamp satisfies story-stamp.schema.json', () => {
   for (const s of [storyStamp(base), storyStamp({...base, reading: line, analysis: analysis({riskScore: 80}), iso3: ['IRN', 'EUU']}), storyStamp({threadId: 'x', iso3: []})]) assert.equal(validStamp(s), true, JSON.stringify(validStamp.errors));
   assert.equal(validStamp({...storyStamp(base), tier: 'severe'}), false);
   assert.equal(validStamp({...storyStamp(base), regions: ['Atlantis']}), false);
-  assert.equal(storyStamp(base).themeId, null); // the builder sets it once the themes are grouped
+  assert.equal(storyStamp(base).themeId, null);
   assert.equal(validStamp({...storyStamp(base), themeId: 'theme-t1'}), true);
   assert.equal(validStamp({...storyStamp(base), themeId: 'x'}), false);
-  assert.equal(validStamp({...storyStamp(base), themeId: undefined}), false); // required
+  assert.equal(validStamp({...storyStamp(base), themeId: undefined}), false);
 });
 
-// --- the builder -------------------------------------------------------------------------------------------------------------------
 const opts = {today: '2026-10-22', builtAt: '2026-10-22T05:45:00.000Z', runId: 'r', factsManifestDays: 1};
 const note = (subtype, kind, id, at, payload, iso3 = []) => ({subtype, subject: {kind, id}, part: '', at, model: 'm', noteId: `${subtype}${id}${at}`, iso3, payload});
 const facts = () => [
@@ -118,12 +110,12 @@ const pickStamp = (o, keys = STAMP) => Object.fromEntries(keys.map((k) => [k, o[
 test('the stamp title is the existing titleOf result, in the story view, both index files and index/web.json', () => {
   for (const [id, story] of v.stories) {
     if (story.aliasOf) continue;
-    assert.equal(story.title, V.titleOf(story.entries, opts.today), id); // all entries are within the cap here, so the view's entries are the entries titleOf saw
+    assert.equal(story.title, V.titleOf(story.entries, opts.today), id);
     assert.equal(rowOf(v.all, id).title, story.title);
   }
   assert.equal(v.stories.get('thread-a').title, 'A second');
   assert.equal(v.indexes['analyses.json'].analyses['thread-a'].title, 'A second');
-  assert.equal(v.indexes['analyses.json'].analyses['thread-a'].threadTitle, 'Model title'); // the model's wording stays beside it
+  assert.equal(v.indexes['analyses.json'].analyses['thread-a'].threadTitle, 'Model title');
 });
 
 test('the same stamp is in the story view (without line), the rows of all.json and active.json and index/analyses.json', () => {
@@ -135,7 +127,7 @@ test('the same stamp is in the story view (without line), the rows of all.json a
     if (a) assert.deepEqual(pickStamp(a), row, id);
     assert.equal(v.indexes['web.json'].threads[id] === undefined || v.indexes['web.json'].threads[id].tier === row.tier, true);
   }
-  assert.equal(typeof v.stories.get('thread-a').line, 'object'); // the story view keeps its reading object
+  assert.equal(typeof v.stories.get('thread-a').line, 'object');
   assert.deepEqual(v.stories.get('thread-a').line.text, rowOf(v.all, 'thread-a').line);
 });
 

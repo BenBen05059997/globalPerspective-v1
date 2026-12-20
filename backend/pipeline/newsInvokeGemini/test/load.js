@@ -1,6 +1,4 @@
 'use strict';
-// Loads src/index.js without the AWS SDK (the Lambda runtime provides it; dev machines do not have it).
-// `env` becomes process.env of the loaded module; `overrides` replaces modules by name (e.g. './_shared/llm').
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');

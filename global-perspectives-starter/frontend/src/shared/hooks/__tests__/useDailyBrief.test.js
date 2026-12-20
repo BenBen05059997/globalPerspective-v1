@@ -1,12 +1,7 @@
-// F1.1 (map-console review R1): useDailyBrief used to run its own independent backward scan on
-// every mount — two components mounting it for the same date (Layout + SituationHome, both
-// defaulting to "today") doubled the request count, and a "nothing found" result was never
-// cached, so a multi-week outage repeated the full scan on every page load. These tests cover the
-// fixes: a shared in-flight request across concurrent mounts and caching the empty result.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 
-vi.mock('@/shared/api/recordViews.js', () => ({ makeRecordViews: () => ({ fetchBriefsIndex: async () => null }) })); // the record is not generated: these tests are about the action path
+vi.mock('@/shared/api/recordViews.js', () => ({ makeRecordViews: () => ({ fetchBriefsIndex: async () => null }) }));
 vi.mock('@/shared/api/restProxy', () => ({ fetchDailyBrief: vi.fn(), fetchLatestDailyBrief: vi.fn() }));
 
 async function freshModule() {
@@ -37,8 +32,6 @@ describe('useDailyBrief — shared request + cache (F1.1)', () => {
 
     expect(a.result.current.brief).toEqual({ generatedAt: '2026-09-26T05:00:00Z' });
     expect(b.result.current.brief).toEqual({ generatedAt: '2026-09-26T05:00:00Z' });
-    // No index: one probe of the day and the 7 before it, run once — the second hook instance reused
-    // the first instance's in-flight promise instead of running its own.
     expect(fetchDailyBrief).toHaveBeenCalledTimes(8);
     expect(fetchDailyBrief).toHaveBeenCalledWith('2026-09-26');
   });
@@ -53,7 +46,6 @@ describe('useDailyBrief — shared request + cache (F1.1)', () => {
     const callsAfterFirst = fetchDailyBrief.mock.calls.length;
     expect(callsAfterFirst).toBeGreaterThan(0);
 
-    // A second, later mount for the same date must hit the cache, not fire the scan again.
     const second = renderHook(() => useDailyBrief('2026-09-26'));
     await waitFor(() => expect(second.result.current.loading).toBe(false));
     expect(second.result.current.brief).toBeNull();
@@ -71,7 +63,6 @@ describe('useDailyBrief — shared request + cache (F1.1)', () => {
     expect(result.current.servedDateKey).toBe('2026-08-01');
   });
 
-  // Batch 3 / B: no explicit date = "latest" = ONE server call (was up to 21 per cold page).
   it('latest mode: several mounts with no date make exactly one latest_daily_brief call and no daily_brief calls', async () => {
     const { useDailyBrief, fetchDailyBrief, fetchLatestDailyBrief } = await freshModule();
     fetchLatestDailyBrief.mockResolvedValue({ data: { generatedAt: '2026-09-30T02:26:00Z', dateKey: '2026-09-30' }, dateKey: '2026-09-30', editions: ['2026-09-30', '2026-09-12'] });

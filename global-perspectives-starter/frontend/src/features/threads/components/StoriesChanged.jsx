@@ -6,12 +6,6 @@ import StoryLine from '@/features/threads/components/StoryLine.jsx';
 import { changedSince, risingThreads, ageDaysOf, listCounts } from '@/features/threads/lib/storyGroups';
 import EntityLink from '@/shared/ui/EntityLink.jsx';
 
-// StoriesChanged — the right rail (desktop) and the changed section at the top of phone READ.
-// "Changed since your last visit" is read client-side from a localStorage timestamp (see
-// useLastVisit): stories whose REAL last-change time is after it. With no previous-visit baseline
-// (a first-ever visit, or storage blocked) the section is NOT drawn at all: "Moving now" already
-// heads the main list, so a first-visit copy would only duplicate it. Below it, a compact
-// "Gaining coverage this week" (desktop rail only; renamed 2026-10-02 so it does not clash with the Board's "Rising coverage" column).
 const LIMIT = 8;
 
 function visitLabel(ms) {
@@ -38,7 +32,6 @@ function ChangedList({ threads, analyses, baseline, now, peek }) {
   );
 }
 
-/** railRising(threads, now) -> the compact "Gaining coverage this week" items (stories changed within 7 days). */
 export function railRising(threads, now) {
   return risingThreads(threads.filter((t) => ageDaysOf(t, now) <= 7), now, 5);
 }

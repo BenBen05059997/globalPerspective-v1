@@ -1,5 +1,4 @@
 'use strict';
-// resolveIso3 wraps the one country resolver — `node --test backend/shared/test/`.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { resolveIso3, iso3List } = require('../src/resolveIso3');

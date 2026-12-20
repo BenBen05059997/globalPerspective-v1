@@ -1,12 +1,3 @@
-// Backfill story history notes (decision 0053): every SummarizeAndPredict item PK THREAD#<threadId>, SK THREAD_HISTORY#<date> (the
-// day's scalar read of a story: title, trajectory, score, dimensions, lead, entry count; 338 rows, one per story and day) becomes one
-// story_history note copy through shared notes.js (storyHistoryNote): payload.from 'history', model null (the row did not record it).
-// newsDriftCorrector and the board read these as the story's score history. Every story_analysis note carries the same scalars, so
-// the readers (shared noteReads.threadHistory) take the analysis note for a day that has one and this copy for the days before the
-// analysis notes began. A re-run appends nothing (same noteId).
-//
-//   node backfill-story-history-notes.mjs [--live] [--dry] [--table T] [--bucket B]
-//   default writes under record/shadow/; --live writes record/. SDK: see sdk.mjs (RECORD_SDK_DIR).
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -16,7 +7,6 @@ const require = createRequire(import.meta.url);
 const { makeS3Json } = require('../../shared/src/s3json.js');
 const N = require('../../shared/src/notes.js');
 
-/** Pure: THREAD_HISTORY# items -> {notes, skipped (no generatedAt or thread), failed}. */
 export function planStoryHistoryNotes({ items, producer }) {
   const notes = [];
   const skipped = [];

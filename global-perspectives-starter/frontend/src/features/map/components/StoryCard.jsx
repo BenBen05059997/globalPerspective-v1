@@ -1,17 +1,3 @@
-// StoryCard — the console's "click a story → its card" (M5b):
-// header -> WHAT IS HAPPENING (summary) -> WHAT IT MEANS (trajectory) -> WHY (root
-// cause) -> [Open full story]. Every block is a strict subset of the data
-// already on file for this topic/thread — a block with no data is omitted, never padded with
-// placeholder text (CLAUDE.md). Data sources:
-//   - header: the topic record already loaded by the feed (no fetch)
-//   - WHAT IS HAPPENING: SUMMARY cache (action `summary`, topicId) via useStoryCardData
-//   - WHAT IT MEANS: THREAD_ANALYSIS `trajectory` (story view `analysis`, else action `thread_analysis`)
-//   - WHY: THREAD_ANALYSIS `rootCauseChain`, via the shared rootCauseSteps() parser. Each step is
-//     tagged with its basis using the story page's own rule (StoryMode legend): FACT = cited dated
-//     news, INFERENCE = model judgment. A stored cause step carries no citation, so every step is an
-//     INFERENCE; nothing here is ever tagged FACT without data that makes it one.
-//   - in-text links: an exact title of another story in the story-web index (`webThreads`, loaded by
-//     the console) inside the card's text becomes an EntityLink (cardMentions.js); no other matching.
 import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { knownStoryTitles, linkMentions } from '@/features/map/lib/cardMentions.js';
@@ -29,8 +15,6 @@ import LinkSign from '@/shared/ui/LinkSign.jsx';
 import { useLinksView } from '@/shared/api/linksView.js';
 import { pairPlaces, signEligible } from '@/shared/lib/linkLine.js';
 
-// Summary/trajectory text shaping lives in shared/lib/cardText.js (bullet-aware; see its header).
-
 function fmtDate(iso) {
   if (!iso) return null;
   const d = new Date(iso);
@@ -38,7 +22,6 @@ function fmtDate(iso) {
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-// A card text with its exact story-title mentions turned into EntityLinks (StoryPeek on hover/focus).
 function Mentions({ text, known }) {
   const segs = useMemo(() => linkMentions(text, known), [text, known]);
   return segs.map((seg, i) => (seg.threadId
@@ -49,20 +32,12 @@ function Mentions({ text, known }) {
 export default function StoryCard({ topic, asOf, onBack, webThreads = null, linked = null }) {
   const { loading, summary, analysis, summaryError, analysisError } = useStoryCardData(topic);
   const known = useMemo(() => knownStoryTitles(webThreads, topic?.threadId || null), [webThreads, topic?.threadId]);
-  // The story's own links view (one cached GET, the story page's key) holds the places of every pair the sign shows.
   const linksView = useLinksView(topic?.threadId || null).data;
   if (!topic) return null;
 
-  // F1.7 (review R2): show the topic's real category word (e.g. "climate", "energy") — the
-  // crisis-type mapping stays for the hue dot only (CategoryTag), never as the visible label.
   const category = topic.category ? String(topic.category) : null;
-  // The story's name with its MODEL JUDGMENT tag when today's stamp has one (as every list and the lead card show it).
   const name = storyName(topic.name, topic.title);
   const primaryCountry = topic.primaryCountry || (Array.isArray(topic.regions) ? topic.regions[0] : null);
-  // F2.18: `asOf` is the whole feed batch's date, shared by every topic — showing it as "updated"
-  // on one story implies a per-story check that never happened. Prefer a real per-topic date when
-  // the record actually carries one; otherwise say plainly that it's the feed's date, not this
-  // story's.
   const topicOwnDate = topic.date || topic.publishedAt || topic.firstSeenAt || topic.updatedAt || null;
   const ownDateLabel = topicOwnDate ? fmtDate(topicOwnDate) : null;
   const feedDateLabel = !ownDateLabel ? fmtDate(asOf) : null;
@@ -70,8 +45,6 @@ export default function StoryCard({ topic, asOf, onBack, webThreads = null, link
   const ageDays = effectiveAsOf ? (Date.now() - new Date(effectiveAsOf).getTime()) / 86400000 : null;
   const isOlder = freshnessState(ageDays) === 'older';
 
-  // F2.18: the two fetches are independent — a real failure on one keeps the section that loaded
-  // instead of blanking the whole card.
   const summaryItems = !summaryError && summary?.content ? summaryFacts(summary.content, 3) : [];
   const summaryText = summaryItems.length ? summaryItems : null;
   const summaryDateLabel = fmtDate(summary?.generatedAt);
@@ -79,7 +52,6 @@ export default function StoryCard({ topic, asOf, onBack, webThreads = null, link
   const causeSteps = !analysisError && analysis?.rootCauseChain ? rootCauseSteps(analysis.rootCauseChain).slice(0, 3) : [];
   const analysisDateLabel = fmtDate(analysis?.generatedAt);
 
-  // The story page only for a real thread id (a topic id is not a story address).
   const openFullStoryHref = topic.threadId ? storyHref(topic.threadId) : null;
 
   const linkedInto = linked?.into || [];

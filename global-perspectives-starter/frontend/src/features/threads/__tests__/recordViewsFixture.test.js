@@ -1,5 +1,3 @@
-// The local record-views fixture (`npm run dev:fixture`, fixtures/record-views/) has the shape the builder writes: every file passes
-// newsStoryRecord's view schema, so the story page is checked locally against data it could really receive.
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -30,7 +28,7 @@ describe('record-views fixture', () => {
     expect(rows.some((e) => e.fromThreadId)).toBe(true);
     const article = rows.find((e) => e.kind === 'article');
     expect(article && 'role' in article).toBe(false);
-    for (const e of rows) expect(e.title.startsWith('Fixture')).toBe(true); // plainly test text, never real news
+    for (const e of rows) expect(e.title.startsWith('Fixture')).toBe(true);
   });
 
   it('the links file holds both directions', () => {

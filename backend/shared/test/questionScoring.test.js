@@ -1,11 +1,8 @@
 'use strict';
-// questionScoring.js: the Brier score, skill against a constant base-rate guess, the cluster bootstrap interval and the reliability bins
-// of the sampled questions. Pure; the bootstrap seed derives from n, so the published number does not jitter.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { brier, reliability, computeScoring } = require('../src/questionScoring');
 
-// n items over `clusters` stories; p cycles through `ps`, y follows `yOf(i)`
 const make = (n, { clusters = 30, ps = [20, 40, 60, 80], yOf = (i) => (i % 2 === 0 ? 1 : 0) } = {}) =>
   Array.from({ length: n }, (_, i) => ({ p: ps[i % ps.length], y: yOf(i), cluster: `story-${i % clusters}` }));
 
@@ -20,14 +17,13 @@ test('brier is the mean squared gap between p/100 and the outcome; no items give
 test('computeScoring returns null below the Stage 2 threshold (150 resolved) and a block at it', () => {
   assert.equal(computeScoring([]), null);
   assert.equal(computeScoring(make(149)), null);
-  assert.equal(computeScoring(make(149), { voidCount: 40 }), null); // voids do not count towards n
+  assert.equal(computeScoring(make(149), { voidCount: 40 }), null);
   const s = computeScoring(make(150));
   assert.notEqual(s, null);
   assert.equal(s.n, 150);
 });
 
 test('computeScoring: brier, base rate, reference and skill on a known set', () => {
-  // 150 items: 75 yes at p=60, 75 no at p=40 -> every miss is 0.4, brier 0.16; base rate .5, ref .25, skill 1 - .16/.25 = .36
   const items = Array.from({ length: 150 }, (_, i) => (i < 75 ? { p: 60, y: 1, cluster: `c${i % 15}` } : { p: 40, y: 0, cluster: `c${i % 15}` }));
   const s = computeScoring(items);
   assert.equal(s.brier, 0.16);
@@ -37,7 +33,6 @@ test('computeScoring: brier, base rate, reference and skill on a known set', () 
 });
 
 test('computeScoring: a forecast no better than the base rate scores skill 0, a worse one scores below 0, a perfect one 1', () => {
-  // 40% yes, always said 40%: brier = .4*.36 + .6*.16 = .24 = ref
   const same = Array.from({ length: 150 }, (_, i) => ({ p: 40, y: i < 60 ? 1 : 0, cluster: `c${i % 10}` }));
   assert.equal(computeScoring(same).skill, 0);
   const worse = Array.from({ length: 150 }, (_, i) => ({ p: i < 60 ? 10 : 90, y: i < 60 ? 1 : 0, cluster: `c${i % 10}` }));
@@ -54,7 +49,7 @@ test('computeScoring: all-yes or all-no has no reference variance, so skill is n
     assert.equal(s.baseRate, y);
     assert.equal(s.brierRef, 0);
     assert.equal(s.skill, null);
-    assert.equal(s.ci, null); // fewer than half the resamples have a skill
+    assert.equal(s.ci, null);
     assert.ok(Number.isFinite(s.brier));
   }
 });
@@ -63,14 +58,14 @@ test('computeScoring: voidRate is voids / (resolved + voids), rounded to 3 place
   const items = make(150);
   assert.equal(computeScoring(items).voidRate, 0);
   assert.equal(computeScoring(items, { voidCount: 50 }).voidRate, 0.25);
-  assert.equal(computeScoring(items, { voidCount: 1 }).voidRate, 0.007); // 1/151 = .00662
+  assert.equal(computeScoring(items, { voidCount: 1 }).voidRate, 0.007);
 });
 
 test('computeScoring: the bootstrap interval is deterministic for the same input, brackets the point skill, and is described', () => {
   const items = make(200, { clusters: 40, ps: [15, 35, 65, 85], yOf: (i) => (((i * 7) % 10) < 5 ? 1 : 0) });
   const a = computeScoring(items);
   const b = computeScoring(items.map((r) => ({ ...r })));
-  assert.deepEqual(a.ci, b.ci); // same n -> same seed -> same interval, however many times the cron runs
+  assert.deepEqual(a.ci, b.ci);
   assert.equal(a.ci.method, 'cluster bootstrap by story');
   assert.equal(a.ci.resamples, 2000);
   assert.equal(a.ci.seed, 'n*2654435761');
@@ -85,7 +80,7 @@ test('computeScoring: the point numbers do not depend on item order; the interva
   assert.equal(rev.skill, fwd.skill);
   assert.equal(rev.brier, fwd.brier);
   assert.ok(rev.ci.lo <= rev.ci.hi);
-  assert.ok(Math.abs(rev.ci.lo - fwd.ci.lo) < 0.15 && Math.abs(rev.ci.hi - fwd.ci.hi) < 0.15); // same data, same seed: close, not necessarily identical
+  assert.ok(Math.abs(rev.ci.lo - fwd.ci.lo) < 0.15 && Math.abs(rev.ci.hi - fwd.ci.hi) < 0.15);
 });
 
 test('computeScoring: more independent stories give a narrower interval than few big stories for the same data', () => {
@@ -107,9 +102,9 @@ test('computeScoring: numbers are rounded to 3 places', () => {
 
 test('reliability bins p in 10-point steps, returns only bins with at least 20 items, and p=100 lands in the top bin', () => {
   const items = [
-    ...Array.from({ length: 20 }, (_, i) => ({ p: 25, y: i < 5 ? 1 : 0 })), // 20-30%: n 20 -> shown
-    ...Array.from({ length: 19 }, () => ({ p: 75, y: 1 })), // 70-80%: n 19 -> hidden
-    ...Array.from({ length: 10 }, () => ({ p: 100, y: 1 })), ...Array.from({ length: 10 }, () => ({ p: 95, y: 1 })), // 90-100%: n 20
+    ...Array.from({ length: 20 }, (_, i) => ({ p: 25, y: i < 5 ? 1 : 0 })),
+    ...Array.from({ length: 19 }, () => ({ p: 75, y: 1 })),
+    ...Array.from({ length: 10 }, () => ({ p: 100, y: 1 })), ...Array.from({ length: 10 }, () => ({ p: 95, y: 1 })),
   ];
   const rows = reliability(items);
   assert.deepEqual(rows.map((r) => r.bin), ['20-30%', '90-100%']);

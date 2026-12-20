@@ -1,5 +1,4 @@
 'use strict';
-// The settle check reads the record (decision 0052): three public files under /data/record/views/, through the handler, with no SETTLE_SOURCE needed.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');

@@ -1,13 +1,3 @@
-// check_links — ratchet on hand-built page addresses (engine: quality/ratchet.mjs).
-//
-// Every reader destination has one canonical address built in shared/lib/links.js (frontend) or
-// backend/shared/src/links.js (emails). A route string typed
-// anywhere else is a copy that drifts, so per file and per route the count may only go DOWN (target 0).
-// Counted in frontend src and backend/ (.js/.jsx/.mjs; code comments ignored): each occurrence of a route
-// prefix below that is not part of a longer path segment ('/weekly/countries' is not '/weekly/country').
-// Excluded: the two links.js modules, the route table (app/App.jsx) and the client redirects
-// (app/LegacyRedirects.jsx), and tests.
-//   node quality/check_links.mjs [--report | --lower | --write]
 import { run, isMain } from './ratchet.mjs';
 
 export const ROUTES = [
@@ -17,13 +7,8 @@ export const ROUTES = [
 
 const ALLOWED = new Set(['shared/lib/links.js', 'app/App.jsx', 'app/LegacyRedirects.jsx', 'backend/shared/src/links.js']);
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-// Not preceded by a path/host character (so 'api/daily' or 'example.com/today' are not routes) unless the
-// host is the site's own ('globalperspective.net/daily/…' in copied text is a hand-built address), and not
-// continued by one ('/todays', '/daily-x', '/weekly/countries').
 const PATTERNS = ROUTES.map((r) => [r, new RegExp(`(?:(?<![\\w.\\-/])|(?<=globalperspective\\.net))${escape(r)}(?![\\w-])`, 'g')]);
 
-// Drop JS comments: JSX {/* … */}, whole-line // and * / block lines, and trailing ` // …` (a URL's '://'
-// is never preceded by whitespace, so it survives).
 export function stripJsComments(text) {
   return text
     .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')

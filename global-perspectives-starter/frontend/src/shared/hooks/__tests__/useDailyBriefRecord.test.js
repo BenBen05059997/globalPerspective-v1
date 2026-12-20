@@ -1,7 +1,3 @@
-// useDailyBrief reads the record's briefs first (decision 0048) and asks the action for what the record does not hold: a date it lacks,
-// and everything when it is not generated or cannot be read. While the views are fresh (decision 0050) they are the answer for the latest
-// brief, today included; only views older than 9 hours send it back to the action for today's brief.
-// Fixtures: live captures of 2026-10-31 (shared/api/__tests__/fixtures/briefs.json).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import fx from '@/shared/api/__tests__/fixtures/briefs.json';
@@ -162,7 +158,7 @@ describe('useDailyBrief from the record', () => {
       fetchDailyBrief.mockResolvedValue({ data: null });
       const { result } = renderHook(() => useDailyBrief('2026-11-19'));
       await waitFor(() => expect(result.current.loading).toBe(false));
-      const probed = daysAsked(fetchDailyBrief).filter((d) => d !== '2026-11-20'); // today is the latest lookup's own call (stale views)
+      const probed = daysAsked(fetchDailyBrief).filter((d) => d !== '2026-11-20');
       expect(probed.length).toBeLessThanOrEqual(8);
       expect(probed).toContain('2026-11-19');
       expect(probed.every((d) => d > '2026-11-03')).toBe(true);

@@ -1,56 +1,33 @@
 'use strict';
 
-// newsSituationTracker — the FOLDER (DATA_STRATEGY.md). Sole writer of situation state + the map
-// bundle. Every rate(30 minutes) sweep:
-//   1. read the GDACS observation snapshot situations/inbox/gdacs-latest.json (a stable pointer, never consumed)
-//   2. load current state (situations/index.json → situations/state/<id>.json)
-//   3. FOLD: buildSituation for each observation, coolSituation for open situations gone from the
-//      snapshot, apply the close rule (cooling for N sweeps → closed)
-//   4. write changed state/<id>.json, situations/index.json, situations/history/<...>.json
-//   5. assemble world/latest.json (+ member + timestamped snapshot) — situations + freshness + lede
-//      + ranked + systemic
-// NO LLM in S2 (what_changed is templated by the fold). DRY_RUN writes a parallel shadow universe
-// under world/shadow/ and shadow/situations/.
-
 const core = require('./_shared/situations-core');
 const { storyHref, mapHref } = require('./_shared/links');
 const { buildSituation, coolSituation, buildStorySituation, newsSituationId, mergeStories, planNewsGrouping } = core;
 
 const REGION = process.env.AWS_REGION || 'ap-northeast-1';
 const BUCKET = process.env.WORLD_BUCKET || 'globalperspective-world-280362093938';
-const DRY_RUN = process.env.DRY_RUN !== 'false'; // default true (shadow) until explicitly flipped
-// One event, one situation (strict URL / title+country rules, grouped for life). OFF unless exactly 'true'.
-// With DRY_RUN (the code default) the grouped result lands only in the shadow universe (shadow/situations/,
-// world/shadow/) plus a merge list under shadow/situations/merges/; live world/latest.json is untouched.
+const DRY_RUN = process.env.DRY_RUN !== 'false';
 const NEWS_GROUPING = process.env.NEWS_GROUPING === 'true';
-// Trial (from 2026-11-04): also join clusters by title similarity (same iso3 set, opened within 12 h, title
-// Jaccard >= 0.40; situations-core TITLE_SIM_*). On only when exactly 'true' AND NEWS_GROUPING is on; off = unchanged output.
 const NEWS_GROUPING_TITLE_SIM = process.env.NEWS_GROUPING_TITLE_SIM === 'true';
 const SWEEP_MIN = Number(process.env.SWEEP_MIN) || 10;
-const GDACS_STALE_MIN = Number(process.env.GDACS_STALE_MIN) || 45; // > 2× the 20-min GDACS cadence
+const GDACS_STALE_MIN = Number(process.env.GDACS_STALE_MIN) || 45;
 const CLOSE_AFTER_COOL_CHECKS = Number(process.env.CLOSE_AFTER_COOL_CHECKS) || 3;
-const NEWS_STALE_MIN = Number(process.env.NEWS_STALE_MIN) || 180; // 3 missed runs of the hourly news ingest
+const NEWS_STALE_MIN = Number(process.env.NEWS_STALE_MIN) || 180;
 const CLOSED_KEEP_HOURS = Number(process.env.CLOSED_KEEP_HOURS) || 48;
 const SITUATION_TTL_DAYS = Number(process.env.SITUATION_TTL_DAYS) || 60;
 const METRIC_NS = process.env.METRIC_NS || 'GlobalPerspective/Situations';
 
-// Prefixes differ in shadow so DRY_RUN is a fully parallel universe.
 const P = DRY_RUN
   ? { state: 'shadow/situations/state', index: 'shadow/situations/index.json', history: 'shadow/situations/history', archive: 'shadow/situations/archive', world: 'world/shadow/latest.json', worldSnap: 'world/shadow', worldMember: 'world/shadow/latest.member.json' }
   : { state: 'situations/state', index: 'situations/index.json', history: 'situations/history', archive: 'situations/archive', world: 'world/latest.json', worldSnap: 'world', worldMember: 'world/latest.member.json' };
 const INBOX_PREFIX = 'situations/inbox/';
 const TIER_RANK = { high: 0, elevated: 1, moderate: 2, low: 3 };
-// URL/S3-safe object-key form of a situationId (ids contain '#', unsafe in keys/paths).
 const stateKey = (id) => id.replace(/[^A-Za-z0-9._-]/g, '_');
 
 let _s3, _cw;
 function s3() { if (!_s3) { const { S3Client } = require('@aws-sdk/client-s3'); _s3 = new S3Client({ region: REGION }); } return _s3; }
 function cw() { if (!_cw) { const { CloudWatchClient } = require('@aws-sdk/client-cloudwatch'); _cw = new CloudWatchClient({ region: REGION }); } return _cw; }
 
-// ── pure logic (exported for tests) ──────────────────────────────────────────
-
-// Fold the latest observations into prior state. priorStates: {id: state}. observations: obs[].
-// Returns { states: {id: state}, changes: [{id, change}], counts }.
 function foldSweep(priorStates, observations, nowIso, ttl, opts = {}) {
   const closeAfter = opts.closeAfter ?? CLOSE_AFTER_COOL_CHECKS;
   const states = {};
@@ -59,7 +36,6 @@ function foldSweep(priorStates, observations, nowIso, ttl, opts = {}) {
   const obsById = new Map();
   for (const o of observations) obsById.set(`gdacs#${o.eventKey}`, o);
 
-  // Apply GDACS observations (open/raise/spread/unchanged).
   for (const [id, obs] of obsById) {
     const prev = priorStates[id] || null;
     const { change, item } = buildSituation(prev, obs, nowIso, ttl);
@@ -67,7 +43,6 @@ function foldSweep(priorStates, observations, nowIso, ttl, opts = {}) {
     counts[change] = (counts[change] || 0) + 1;
     if (change !== 'unchanged') changes.push({ id, change });
   }
-  // Merge pre-built situations from other sources (news stories → buildStorySituation, in the caller).
   const extraBuilt = opts.extraBuilt || {};
   for (const [id, r] of Object.entries(extraBuilt)) {
     states[id] = r.item;
@@ -77,7 +52,6 @@ function foldSweep(priorStates, observations, nowIso, ttl, opts = {}) {
   const presentIds = new Set([...obsById.keys(), ...Object.keys(extraBuilt)]);
 
   const dropped = [];
-  // Situations in prior state but absent from every source this sweep → cool, then maybe close.
   for (const [id, prev] of Object.entries(priorStates)) {
     if (presentIds.has(id)) continue;
     const isNews = prev.source === 'news' || id.startsWith('news#');
@@ -87,7 +61,6 @@ function foldSweep(priorStates, observations, nowIso, ttl, opts = {}) {
       continue;
     }
     if (prev.state === 'closed') {
-      // keep for CLOSED_KEEP_HOURS (a returning event re-opens instead of starting over; the map never draws closed ones), then drop (→ handler archives the object)
       const ageH = (new Date(nowIso) - new Date(prev.closed_at || prev.last_change_at || nowIso)) / 3.6e6;
       if (ageH <= (opts.keepHours ?? CLOSED_KEEP_HOURS)) states[id] = prev; else dropped.push(id);
       continue;
@@ -110,13 +83,6 @@ function foldSweep(priorStates, observations, nowIso, ttl, opts = {}) {
   return { states, changes, counts, dropped };
 }
 
-// News stories → situation groups. A story's thread is the current story map's, else the one a prior
-// situation latched for it (topics rotate every ~8h; a URL-proven link holds for the situation's life).
-// Threaded stories key by country + thread (core.newsSituationId) and fold together; the old
-// per-story ids become aliases, and prior states under those old ids are `absorbed` (their life story
-// carries into the group; the caller archives them instead of cooling them).
-// Merge rule (one event, one pin): a humanitarian story sharing a country with a GDACS situation this
-// sweep is skipped — the disaster pin owns it.
 function planNewsSituations(stories, priorStates, storyMap, gdacsIso) {
   const latched = {};
   for (const st of Object.values(priorStates)) {
@@ -141,8 +107,6 @@ function planNewsSituations(stories, priorStates, storyMap, gdacsIso) {
   return { groups: [...groups.values()], absorbed };
 }
 
-// planNews = planNewsSituations, then (NEWS_GROUPING) the strict merge pass. Returns { groups, absorbed,
-// merges }; each group carries `grouping` (the persisted member sets) only when grouping ran.
 function planNews(stories, priorStates, storyMap, gdacsIso, opts = {}) {
   const base = planNewsSituations(stories, priorStates, storyMap, gdacsIso);
   if (!opts.grouping) return { ...base, merges: [] };
@@ -157,9 +121,7 @@ function summarize(state) {
     centroid: state.centroid, iso3_affected: state.iso3_affected, affected_names: state.affected_names || [], spread_arcs: state.spread_arcs || [],
     opened_at: state.opened_at, last_change_at: state.last_change_at, tier_changed_at: state.tier_changed_at || null,
     what_changed: state.what_changed, threadId: state.threadId || null,
-    // the label's story (buildStorySituation); absent on a state written before the field and on a GDACS situation
     ...(state.leadThreadId ? { leadThreadId: state.leadThreadId } : {}),
-    // GDACS only: the feed still lists the event, so the map keeps it however long ago it last changed.
     ...(state.source === 'gdacs' ? { listed: !(state.evidence && state.evidence.gdacs_listed === false) } : {}),
     ...(state.aliases && state.aliases.length ? { aliases: state.aliases } : {}),
     ...(state.threadIds && state.threadIds.length ? { threadIds: state.threadIds } : {}),
@@ -168,7 +130,7 @@ function summarize(state) {
 }
 
 function situationHref(s) {
-  const thread = s.leadThreadId || s.threadId; // the story the row's label names
+  const thread = s.leadThreadId || s.threadId;
   return thread ? storyHref(thread) : mapHref({ situation: s.id });
 }
 
@@ -216,15 +178,13 @@ function assembleWorld(states, nowIso, sources) {
     next_expected_at: new Date(new Date(nowIso).getTime() + SWEEP_MIN * 60000).toISOString(),
     sources,
     stale: sources.newsDegraded === true || sources.gdacsDegraded === true || computeStale(sources, nowIso),
-    situations: all, // includes recently-closed (state:'closed'); the map filters them out
+    situations: all,
     lede: deriveLede(ranked, all),
-    systemic: [], // populated from markets/economic disruption in a later task
+    systemic: [],
     ranked,
     _counts: { open: open.length, total: all.length },
   };
 }
-
-// ── I/O ──────────────────────────────────────────────────────────────────────
 
 async function getJson(key) {
   try {
@@ -243,9 +203,6 @@ async function putJson(key, obj, cacheSeconds) {
     CacheControl: cacheSeconds ? `public, max-age=${cacheSeconds}` : undefined,
   }));
 }
-// GDACS is a full-snapshot source: read its STABLE current pointer every sweep (never consumed), so
-// an empty inbox never spuriously cools live situations. A missing/unreadable snapshot (or one the
-// ingest marked degraded) is "no information", not "no events": GDACS situations freeze like news.
 async function readObservations() {
   const snap = await getJson(`${INBOX_PREFIX}gdacs-latest.json`);
   const gdacsDegraded = !snap || snap.degraded === true || !Array.isArray(snap.events);
@@ -254,17 +211,13 @@ async function readObservations() {
   return { observations, gdacsObservedAt, gdacsDegraded };
 }
 
-// News stories worth showing on the map (higher bar than persistence): ≥3 outlets or severity ≥4.
 const STORY_MAP_MIN_OUTLETS = Number(process.env.STORY_MAP_MIN_OUTLETS) || 3;
 const STORY_MAP_MIN_SEVERITY = Number(process.env.STORY_MAP_MIN_SEVERITY) || 4;
 const STORY_MAP_CAP = Number(process.env.STORY_MAP_CAP) || 40;
-// Feed-quality knobs (slice 5, env-tunable without redeploy): corroboration cap on news tier
-// (1 outlet→moderate, 2→elevated, ≥3→high) and the min gap between repeat 'raised' transitions.
-const CORROBORATION_CAP = process.env.CORROBORATION_CAP !== 'false'; // default on
+const CORROBORATION_CAP = process.env.CORROBORATION_CAP !== 'false';
 const RAISE_COOLDOWN_MIN = Number(process.env.RAISE_COOLDOWN_MIN) || 180;
 async function readStories() {
-  const idx = await getJson('stories/index.json'); // stories are always in the live prefix (single producer)
-  // A stalled ingest leaves a healthy-looking index with an old (or no) updated_at: that is degraded too.
+  const idx = await getJson('stories/index.json');
   const age = idx && idx.updated_at ? (Date.now() - new Date(idx.updated_at).getTime()) / 60000 : Infinity;
   const newsDegraded = !idx || idx.degraded === true || idx.ok === false || idx.status === 'failed' || !(age <= NEWS_STALE_MIN);
   const stories = newsDegraded ? [] : (idx.stories || []);
@@ -274,9 +227,6 @@ async function readStories() {
   return { stories: eligible, storiesAt: (idx && idx.updated_at) || null, newsDegraded };
 }
 
-// Event-registry link map (Phase 1 "the bridge"): storyId → { threadId } written by
-// newsAgent. Best-effort read — a missing/unreadable map means "no links this
-// sweep" (fail open to null threadId), never blocks the sweep.
 async function readStoryMap() {
   const m = await getJson('threads/story-map.json');
   return (m && m.pairs) || {};
@@ -306,10 +256,8 @@ exports.handler = async () => {
 
   const [{ observations, gdacsObservedAt, gdacsDegraded }, { stories, storiesAt, newsDegraded }, priorStates, storyMap] = await Promise.all([readObservations(), readStories(), loadPriorStates(), readStoryMap()]);
 
-  // Build news situations from stories (planNewsSituations: country + thread keys, GDACS merge rule).
   const gdacsIso = new Set();
   for (const o of observations) for (const c of o.iso3_affected || []) gdacsIso.add(c);
-  // Frozen GDACS situations still own their countries (one event, one pin).
   if (gdacsDegraded) for (const st of Object.values(priorStates)) if (st.source === 'gdacs' && st.state !== 'closed') for (const c of st.iso3_affected || []) gdacsIso.add(c);
   const storyOpts = { corroborationCap: CORROBORATION_CAP, raiseCooldownMin: RAISE_COOLDOWN_MIN };
   const { groups, absorbed, merges } = planNews(stories, priorStates, storyMap, gdacsIso, { grouping: NEWS_GROUPING, titleSim: NEWS_GROUPING_TITLE_SIM, now });
@@ -317,21 +265,17 @@ exports.handler = async () => {
   for (const g of groups) {
     extraBuilt[g.id] = buildStorySituation(g.prev, mergeStories(g.stories), now, ttl, { ...storyOpts, threadId: g.threadId, leadThreadId: g.leadThreadId, situationId: g.id, aliases: g.aliases, grouping: g.grouping });
   }
-  // Absorbed old-id states live on inside their group: archive them (below) rather than cool them.
   const foldPrior = { ...priorStates };
   for (const id of absorbed) delete foldPrior[id];
 
   const { states, changes, counts, dropped } = foldSweep(foldPrior, observations, now, ttl, { extraBuilt, newsDegraded, gdacsDegraded });
   dropped.push(...absorbed);
 
-  // Persist changed state objects; write index; write history + world bundle.
   const openIds = Object.keys(states);
   const summaries = Object.values(states).map(summarize);
   await Promise.all(Object.entries(states).map(([id, st]) => putJson(`${P.state}/${stateKey(id)}.json`, st)));
   await putJson(P.index, { updated_at: now, ids: openIds, situations: summaries });
 
-  // Aged-out closed situations: move state → archive (durable record of the full life story),
-  // don't orphan them. (Prior state we still hold, so we can write the archive from memory.)
   for (const id of dropped) {
     const prev = priorStates[id];
     if (!prev) continue;
@@ -343,14 +287,13 @@ exports.handler = async () => {
   }
 
   const world = assembleWorld(states, now, { gdacs: gdacsObservedAt, news: storiesAt, newsDegraded, gdacsDegraded });
-  const memberWorld = { ...world, _member: true }; // same content for now; gated depth arrives with stories (S3)
+  const memberWorld = { ...world, _member: true };
   await putJson(P.world, world, 60);
   await putJson(P.worldMember, memberWorld, 0);
-  const hk = now.slice(0, 13).replace(/[:T-]/g, '/'); // YYYY/MM/DD/HH
+  const hk = now.slice(0, 13).replace(/[:T-]/g, '/');
   await putJson(`${P.worldSnap}/${hk}/${now.slice(11, 16).replace(':', '')}.json`, world);
   await putJson(`${P.history}/${hk}/${now.slice(11, 16).replace(':', '')}.json`, { updated_at: now, situations: summaries });
 
-  // Merge list (grouping on): what joined this sweep and why; standing groups re-confirmed are not repeated.
   const newMerges = merges.filter((m) => m.isNew);
   if (NEWS_GROUPING && newMerges.length) {
     console.log(`[tracker] merges ${JSON.stringify(newMerges)}`);
@@ -358,8 +301,6 @@ exports.handler = async () => {
   }
 
   const openCount = summaries.filter((s) => s.state !== 'closed').length;
-  // Per-transition counts make the cooling/close rule tunable against live churn (CLOSE_AFTER_COOL_CHECKS,
-  // GDACS_STALE_MIN are env knobs — no redeploy needed to tune).
   await Promise.all([
     putMetric('SituationsOpen', openCount), putMetric('ChecksRun', 1), putMetric('Changes', changes.length),
     putMetric('Opened', counts.opened || 0), putMetric('Raised', counts.raised || 0), putMetric('Spread', counts.spread || 0),

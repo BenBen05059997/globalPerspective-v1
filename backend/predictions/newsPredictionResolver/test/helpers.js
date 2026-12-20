@@ -1,6 +1,5 @@
 'use strict';
 
-// In-memory store with the same interface and the same conditional-put semantics as store.js.
 function fakeStore(preds = []) {
   const rows = new Map();
   const key = (PK, SK) => `${PK}\u0000${SK}`;
@@ -24,7 +23,6 @@ function fakeStore(preds = []) {
   return s;
 }
 
-// A PRED row with N question triggers, all `lead` days out.
 function predRow(topic, sk, n, { lead = 30, thread } = {}) {
   const addDays = (d, k) => new Date(Date.parse(d + 'T00:00:00Z') + k * 86400000).toISOString().slice(0, 10);
   return {
@@ -40,10 +38,6 @@ function predRow(topic, sk, n, { lead = 30, thread } = {}) {
   };
 }
 
-
-
-// An injected record/facts reader: files = { 'YYYY-MM-DD': [fact, ...] }.
-// runs = { 'YYYY-MM-DD': runObject|null|Error } for record/runs; omitted = every day has a healthy Run.
 const okRun = (extra = {}) => ({ status: 'ok', inputs: { archiveDay: 'present', todayArchive: 'present', rawDay: 'present' }, ...extra });
 function fakeFacts(files = {}, runs) {
   return {
@@ -51,16 +45,14 @@ function fakeFacts(files = {}, runs) {
       const m = /record\/runs\/(\d{4}-\d{2}-\d{2})\.json$/.exec(key);
       const r = runs === undefined ? okRun() : runs[m && m[1]];
       if (r instanceof Error) throw r;
-      return r || null; // like the real s3json.getJson: the parsed object, or null on 404
+      return r || null;
     },
     async getLines(key) { const m = /record\/facts\/(\d{4}-\d{2}-\d{2})\.jsonl$/.exec(key); return { lines: (m && files[m[1]]) || [], etag: null }; },
   };
 }
 let evN = 0;
-// `at` is the publish time of the entry's earliest source (precision exact), 08:00 UTC unless given.
 const entryFact = (threadId, date, extra = {}) => ({ kind: 'entry', threadId, date, eventId: `ev${threadId}${date}${++evN}`, at: `${date}T08:00:00.000Z`, precision: 'exact', payload: { title: `Update ${threadId}`, summary: `New development for ${threadId}` }, sources: [{ outlet: 'ex.com', url: `https://ex.com/${threadId}`, title: `Update ${threadId}` }], ...extra });
 
-// The real s3json helper over an in-memory S3 client (offline). objects: Map(key -> text).
 function fakeS3() {
   const { makeS3Json } = require('../src/_shared/s3json');
   const objects = new Map();
@@ -84,7 +76,6 @@ function fakeS3() {
   return { s3json, objects, lines };
 }
 
-// An `article` fact of some feed (threadId null: not on any story), published at `at`.
 const articleFact = (id, at, title, snippet = null, extra = {}) => ({ kind: 'article', eventId: id, threadId: null, date: at.slice(0, 10), at, precision: 'exact', payload: { title, snippet, url: `https://feed.example/${id}`, outlet: 'Feed', recoveredAt: null, recoveredFrom: null }, ...extra });
 
 module.exports = { okRun, fakeStore, predRow, fakeFacts, entryFact, articleFact, fakeS3 };

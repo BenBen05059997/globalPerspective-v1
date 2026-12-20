@@ -1,9 +1,3 @@
-// webIndexLinks — derives one story's links and state from the whole `web_index` object. The link
-// rows keep the shape storyLinks.js (the pre-index derivation) produced, so FedIntoList and the
-// slides did not change, and add `cited` (dated, titled headlines) when the web stored them.
-// Each web keeps its OWN confidence: two webs that link the same pair give two rows, never the max.
-// Freshness: amber after 7 days, hidden after 30 (client-side, the
-// table's TTL is off).
 import { analysisTextState } from '@/features/threads/lib/storyMode.js';
 
 const CONF_RANK = { strong: 3, medium: 2, weak: 1 };
@@ -25,11 +19,6 @@ function row(l, otherKey, otherId, titles, now) {
   };
 }
 
-// shared actors (web_index.shared[] = { a, b, actors[], weight, country, generatedAt }): the named actors
-// two stories' analyses both list. The backend already drops ambient actors (the country itself and any
-// actor present in most stories). Merged per OTHER story: the actors are unioned across analyses
-// (case-insensitive, first spelling kept), every contributing analysis keeps its own country and date,
-// and `weight` is the number of distinct shared actors. Analyses older than 30 days are not used.
 function mergeShared(rows, threadId, titles, now) {
   const byOther = new Map();
   for (const r of rows) {
@@ -50,7 +39,6 @@ function mergeShared(rows, threadId, titles, now) {
     .sort((x, y) => y.weight - x.weight || String(x.otherTitle).localeCompare(String(y.otherTitle)));
 }
 
-// "From analyses of <countries>, as of <newest date>": the analyses whose rows this story's page uses.
 function provenanceOf(webLists) {
   const byCountry = new Map();
   for (const w of webLists.flat()) {
@@ -66,14 +54,6 @@ function provenanceOf(webLists) {
   return { countries, asOf: new Date(Math.max(...byCountry.values())).toISOString() };
 }
 
-/**
- * @returns {{ fedInto:Array, fedFrom:Array, shared:Array, hiddenOlder:number, provenance:object|null,
- *             state:string|null, meta:object|null, hasIndex:boolean }}
- *   shared       "shares actors with" rows (see mergeShared), usable analyses only
- *   hiddenOlder  distinct (kind, other story) links dropped because their analysis is over 30 days old
- *   provenance   { countries[], asOf } of the analyses behind the rows shown, or null
- *   state: linked | analysed_no_links | single_update | country_not_analysed | null (unknown story) | 'no_index'
- */
 export function deriveFromIndex(index, threadId, now = Date.now()) {
   if (!index) return { fedInto: [], fedFrom: [], shared: [], hiddenOlder: 0, provenance: null, state: 'no_index', meta: null, hasIndex: false };
   const meta = index.threads?.[threadId] || null;
@@ -94,12 +74,10 @@ export function deriveFromIndex(index, threadId, now = Date.now()) {
     links.filter((l) => (l.from === threadId || l.to === threadId) && usable(l)),
     sharedUsable,
   ]);
-  // a story whose only links are older than 30 days is, for the reader, not linked
   const state = meta ? ((fedInto.length || fedFrom.length) ? 'linked' : (meta.state === 'linked' ? 'analysed_no_links' : meta.state)) : null;
   return { fedInto, fedFrom, shared, hiddenOlder: hidden.size, provenance, state, meta, hasIndex: true };
 }
 
-/** distinct linked stories in a row list (two webs can link the same target) */
 export function distinctTargets(rows, key = 'targetThreadId') {
   return new Set((rows || []).map((r) => r[key])).size;
 }

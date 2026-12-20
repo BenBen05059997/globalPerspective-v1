@@ -40,9 +40,9 @@ describe('StoryLinkLine', () => {
     expect(sign.textContent).toBe('This story: Yemen, Saudi Arabia→The other story: Egypt');
     const sw = sign.querySelectorAll('.gp-sign__sw');
     expect(sw[0]).toHaveClass('gp-sign__sw--solid');
-    expect(sw[0].style.getPropertyValue('--h')).toBe('#ee7754'); // conflict
+    expect(sw[0].style.getPropertyValue('--h')).toBe('#ee7754');
     expect(sw[1]).toHaveClass('gp-sign__sw--stripe');
-    expect(sw[1].style.getPropertyValue('--h')).toBe('#8fd46a'); // economic
+    expect(sw[1].style.getPropertyValue('--h')).toBe('#8fd46a');
     expect([...sw].every((e) => e.getAttribute('aria-hidden') === 'true')).toBe(true);
     expect(sign.querySelector('.gp-sign__arr')).toHaveAttribute('aria-hidden', 'true');
   });

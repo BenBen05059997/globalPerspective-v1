@@ -24,7 +24,7 @@ test('settle-correct: due = sampled, past deadline, no verdict; settled = latest
   const l = cli.listing(cli.group(rows), '2026-11-20');
   assert.deepEqual(l.due.map((g) => g.qid), ['b', 'a']);
   assert.deepEqual(l.settled.map((x) => x.g.qid), ['c']);
-  assert.equal(l.settled[0].v.SK, 'VERDICT#10'); // highest n wins, numerically
+  assert.equal(l.settled[0].v.SK, 'VERDICT#10');
 });
 
 test('settle-correct builds the Lambda payload and rejects bad input', () => {

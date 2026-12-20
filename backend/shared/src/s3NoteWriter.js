@@ -1,10 +1,5 @@
 'use strict';
 
-// s3NoteWriter(prefix): the note writer (notes.js makeNoteWriter) over the world bucket, built the one way every note-writing
-// Lambda builds it: bucket env WORLD_BUCKET (default the world store), region env AWS_REGION (default ap-northeast-1), the S3
-// client required on first use so a Lambda that never writes loads without the SDK. `prefix` is where the notes live
-// ('record/' or 'record/shadow/'); the caller decides whether to write at all (NOTES_PREFIX gating stays in each caller).
-// Used by briefNotes.js and the recordNotes.js of the five analysis Lambdas.
 const notes = require('./notes');
 const {makeS3Json} = require('./s3json');
 

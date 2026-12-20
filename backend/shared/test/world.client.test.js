@@ -31,7 +31,7 @@ test('query paginates, uses begins_with only when a prefix is given', async () =
   assert.deepStrictEqual(d.sent[1].input.ExclusiveStartKey, { PK: 'p', SK: 'a' });
   const all = dynamo(() => ({ Items: [] }));
   await all.client.query('t', 'PRED#x');
-  assert.strictEqual(all.sent[0].input.KeyConditionExpression, '#pk = :pk'); // an empty begins_with would be rejected by DynamoDB
+  assert.strictEqual(all.sent[0].input.KeyConditionExpression, '#pk = :pk');
   assert.deepStrictEqual(all.sent[0].input.ExpressionAttributeValues, { ':pk': 'PRED#x' });
 });
 

@@ -1,7 +1,3 @@
-// useSavedItems: the signed-in reader's saved list. Saved items require sign-in (unlike the public
-// data hooks): signed out means no request at all. Save/unsave are NOT optimistic: the list changes
-// only after the server confirms, and a failure leaves it untouched and rejects to the caller.
-// The hook keeps a module-level cache per user, so each test loads a fresh module copy.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 
@@ -23,7 +19,6 @@ const THREAD = { itemType: 'thread', itemId: 't1', savedAt: '2026-09-20T00:00:00
 const COUNTRY = { itemType: 'country', itemId: 'Iran', savedAt: '2026-09-21T00:00:00.000Z', metadata: { name: 'Iran' } };
 
 let useSavedItems;
-// A stable user object per render (the hook's effect depends on the object identity).
 let currentUser;
 
 beforeEach(async () => {
@@ -65,7 +60,6 @@ describe('useSavedItems — signed out', () => {
     currentUser = null;
     rerender();
     await waitFor(() => expect(result.current.savedItems).toEqual([]));
-    // signing back in as the same user must fetch again, not resurrect the old cache
     currentUser = { ...USER_A };
     rerender();
     await waitFor(() => expect(fetchSavedItems).toHaveBeenCalledTimes(2));

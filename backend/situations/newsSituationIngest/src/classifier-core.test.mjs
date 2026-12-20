@@ -23,9 +23,9 @@ t('parseClassification strips fences + extracts object', () => {
 t('normalizeClassified validates axis/latlon/iso3/severity', () => {
   const art = { title: 'Strikes in region', url: 'https://reuters.com/x/y', source: 'reuters.com' };
   const c = normalizeClassified({ iso3: ['irn', 'XX', 'ISR'], latlon: [32, 53], axis: 'conflict', severity: 9, kind: 'event', entities: ['IRGC'] }, art);
-  assert.deepStrictEqual(c.iso3, ['IRN', 'ISR']); // XX dropped
+  assert.deepStrictEqual(c.iso3, ['IRN', 'ISR']);
   assert.deepStrictEqual(c.latlon, { lat: 32, lon: 53 });
-  assert.strictEqual(c.severity, 5); // clamped
+  assert.strictEqual(c.severity, 5);
   assert.strictEqual(c.domain, 'reuters.com');
   assert.strictEqual(c.axis, 'conflict');
 });
@@ -60,7 +60,6 @@ t('a brand-new story has no spread: its countries are where it started (live 202
 });
 
 t('a story country needs 2 outlets tagging it (all of them below 2 outlets); the story\'s own country always counts', () => {
-  // live 2026-12-14: CNA's roundup tagged SGP and SCMP's Xi article tagged USA, so the China earthquake listed CHN, SGP, USA
   const mk = (domain, iso3, ent = 'Xi Jinping') => ({ title: `Quake ${domain}`, url: `https://${domain}/x`, domain, iso3, latlon: { lat: 36, lon: 103 }, axis: 'humanitarian', category: 'disaster', severity: 4, kind: 'event', entities: [ent] });
   const quake = clusterStories([mk('scmp.com', ['CHN', 'USA']), mk('channelnewsasia.com', ['CHN', 'SGP']), mk('lemonde.fr', ['CHN'])], '2026-12-14T04:50:00Z', {})[0];
   assert.deepStrictEqual(quake.iso3, ['CHN']);
@@ -89,9 +88,9 @@ t('clusterStories groups by axis+iso3+entity, computes outlets/velocity/spread',
   assert.ok(s, 'iran story exists');
   assert.strictEqual(s.outlets, 3);
   assert.strictEqual(s.max_severity, 4);
-  assert.deepStrictEqual(s.spread_new_iso3, []); // ISR is new vs prev [IRN] but only ONE outlet tags it: not evidence of spread
-  assert.strictEqual(s.velocity, 3); // 3 outlets / prev 1
-  assert.strictEqual(s.first_seen, '2026-09-07T00:00:00Z'); // preserved
+  assert.deepStrictEqual(s.spread_new_iso3, []);
+  assert.strictEqual(s.velocity, 3);
+  assert.strictEqual(s.first_seen, '2026-09-07T00:00:00Z');
   assert.strictEqual(stories.some((x) => x.axis === 'economic'), true);
 });
 
@@ -143,7 +142,6 @@ t('B1 snippet: kept, truncated to 200, omitted when empty; headlines carry it', 
   assert.strictEqual('snippet' in s.headlines[1], false);
 });
 
-// ---- story pin (storyCentroid) ----
 const { storyCentroid } = core;
 const boxes = require('./countryBoxes.json');
 const inBox = (p, iso) => boxes[iso].b.some(([s, w, n, e]) => p.lat >= s && p.lat <= n && p.lon >= w && p.lon <= e);
@@ -156,7 +154,7 @@ t('storyCentroid: Qeshm case drops the Washington article, pin lands in Iran', (
   assert.ok(c.lon > 50 && c.lon < 57);
 });
 t('storyCentroid: clustered result outside every listed country -> first country centre', () => {
-  const c = storyCentroid([art(10, -30), art(11, -31)], ['IRN', 'USA']); // mid-Atlantic
+  const c = storyCentroid([art(10, -30), art(11, -31)], ['IRN', 'USA']);
   assert.deepStrictEqual(c, { lat: boxes.IRN.c[0], lon: boxes.IRN.c[1] });
   assert.ok(inBox(c, 'IRN'));
 });
@@ -169,7 +167,7 @@ t('storyCentroid: no positions -> null; no iso3 -> plain cluster mean', () => {
 });
 t('storyCentroid: biggest group wins; equal groups go to the higher severity', () => {
   const c = storyCentroid([art(48.85, 2.35, 2), art(51.5, -0.12, 2), art(35.7, 51.42, 4)], ['FRA', 'GBR']);
-  assert.ok(c.lon < 5); // two European articles beat one Tehran article
+  assert.ok(c.lon < 5);
   const tie = storyCentroid([art(48.85, 2.35, 2), art(35.7, 51.42, 4)], ['IRN']);
   assert.ok(inBox(tie, 'IRN') && tie.lon > 50);
 });
@@ -178,8 +176,8 @@ t('storyCentroid: antimeridian group averages across 180; country boxes never sp
   assert.ok(Math.abs(Math.abs(c.lon) - 180) < 1);
   assert.ok(inBox(c, 'FJI'));
   for (const iso of ['USA', 'RUS', 'FJI']) for (const [, w, , e] of boxes[iso].b) assert.ok(e - w < 160, `${iso} box spans ${e - w} deg lon`);
-  assert.ok(inBox({ lat: 21.3, lon: -157.8 }, 'USA')); // Hawaii
-  assert.ok(inBox({ lat: 64.8, lon: -147.7 }, 'USA')); // Alaska
+  assert.ok(inBox({ lat: 21.3, lon: -157.8 }, 'USA'));
+  assert.ok(inBox({ lat: 64.8, lon: -147.7 }, 'USA'));
   assert.ok(!inBox({ lat: 40, lon: 100 }, 'USA'));
   for (const iso of ['USA', 'IRN']) assert.ok(inBox({ lat: boxes[iso].c[0], lon: boxes[iso].c[1] }, iso));
 });
@@ -193,13 +191,13 @@ t('slug folds accents and non-decomposing Latin letters instead of dropping them
   };
   for (const [input, want] of Object.entries(cases)) assert.strictEqual(slug(input), want, input);
   assert.strictEqual(slug('Óscar Puente'), slug('Oscar Puente'));
-  assert.strictEqual(slug('x'.repeat(60)).length, 40); // length cap unchanged
+  assert.strictEqual(slug('x'.repeat(60)).length, 40);
 });
 
 t('slug leaves non-Latin scripts as they were (no a-z form, so empty)', () => {
   const { slug } = core;
   for (const name of ['محمد بن سلمان', 'مُحَمَّد', 'Владимир Путин', 'Йосип Броз', '习近平']) assert.strictEqual(slug(name), '', name);
-  assert.strictEqual(slug('Путин Putin'), 'putin'); // Latin part survives as before
+  assert.strictEqual(slug('Путин Putin'), 'putin');
 });
 
 console.log(`\n${pass} tests passed`);

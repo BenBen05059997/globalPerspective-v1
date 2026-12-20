@@ -1,5 +1,3 @@
-// FED INTO reads the story-web index in ONE call shared with every other surface; it falls back to the
-// old per-region reads only when the web_index request itself fails; empty states carry the real reason.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 
@@ -24,7 +22,7 @@ const index = {
 
 beforeEach(() => {
   clearMemoryCache(); api.fetchWebIndex.mockReset(); api.fetchSystemsAnalysis.mockReset(); sink.reportFetchError.mockReset();
-  rv.fetchLinksView.mockReset(); rv.fetchLinksView.mockResolvedValue(null); // no links view yet: the web_index tests below
+  rv.fetchLinksView.mockReset(); rv.fetchLinksView.mockResolvedValue(null);
 });
 
 describe('useStoryLinks', () => {
@@ -79,7 +77,7 @@ describe('useStoryLinks', () => {
       await waitFor(() => expect(result.current.loading).toBe(false));
       expect(result.current.state).toBe('linked');
       expect(result.current.fedInto[0]).toMatchObject({ targetThreadId: 'B', targetTitle: 'View B', confidence: 'strong' });
-      expect(result.current.index.threads.B.places[0].name).toBe('Israel'); // the map arcs read the neighbours' places from it
+      expect(result.current.index.threads.B.places[0].name).toBe('Israel');
       expect(api.fetchWebIndex).not.toHaveBeenCalled();
     });
 

@@ -1,22 +1,11 @@
 'use strict';
 
-// s3json — JSON objects in S3: the one implementation the record writers, readers, the board and the record CLIs use.
-// Rule (architecture/DATA_STRATEGY.md §3.4, snapshot + pointer): a snapshot key is written once and never changed
-// (putOnce, If-None-Match: *, so a second writer gets false instead of overwriting); the "latest" pointer is the
-// only key that is overwritten (putLatest, no-cache so readers see the new pointer at once).
-// JSONL (the timeline's daily files): getLines reads one JSON object per line with its ETag; appendLines adds events
-// by id with a conditional write. S3 supports If-Match on PutObject (conditional writes, 2024+), so two writers
-// cannot silently overwrite each other: the loser gets 412, re-reads and retries. Tests use a fake client that
-// models ETags and answers 412 to a stale If-Match / If-None-Match.
-// The client and command constructors are injected, so this file needs no AWS SDK and tests use a fake client.
-
 const status = (e) => (e && e.$metadata && e.$metadata.httpStatusCode) || 0;
 const named = (e, ...names) => e && (names.includes(e.name) || names.includes(e.Code) || names.includes(e.code));
 
 function makeS3Json({ client, GetObjectCommand, PutObjectCommand, bucket }) {
   const body = (obj) => `${JSON.stringify(obj)}\n`;
 
-  /** The parsed object at key, or null when there is none. */
   async function getJson(key) {
     try {
       const res = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
@@ -28,7 +17,6 @@ function makeS3Json({ client, GetObjectCommand, PutObjectCommand, bucket }) {
     }
   }
 
-  /** The parsed object at key with its ETag -> { obj, etag }; { obj: null, etag: null } when there is none. */
   async function getJsonEtag(key) {
     try {
       const res = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
@@ -40,8 +28,6 @@ function makeS3Json({ client, GetObjectCommand, PutObjectCommand, bucket }) {
     }
   }
 
-  /** Overwrite key only if it still has `etag` (If-Match), or only if it does not exist when etag is null (If-None-Match: *).
-   *  true when written, false on 412 (re-read with getJsonEtag and retry). */
   async function putJsonIf(key, obj, etag) {
     try {
       await client.send(new PutObjectCommand({
@@ -55,7 +41,6 @@ function makeS3Json({ client, GetObjectCommand, PutObjectCommand, bucket }) {
     }
   }
 
-  /** Write a snapshot only if the key is free. true when written, false when it already exists (412). */
   async function putOnce(key, obj) {
     try {
       await client.send(new PutObjectCommand({
@@ -68,7 +53,6 @@ function makeS3Json({ client, GetObjectCommand, PutObjectCommand, bucket }) {
     }
   }
 
-  /** Overwrite a "latest" pointer key. */
   async function putLatest(key, obj) {
     await client.send(new PutObjectCommand({
       Bucket: bucket, Key: key, Body: body(obj), ContentType: 'application/json', CacheControl: 'no-cache',
@@ -77,7 +61,6 @@ function makeS3Json({ client, GetObjectCommand, PutObjectCommand, bucket }) {
 
   const lineBody = (events) => events.map((e) => `${JSON.stringify(e)}\n`).join('');
 
-  /** The JSONL object at key -> { lines: [parsed object per non-empty line] ([] when missing), etag (null when missing) }. */
   async function getLines(key) {
     let res;
     try {
@@ -93,13 +76,6 @@ function makeS3Json({ client, GetObjectCommand, PutObjectCommand, bucket }) {
     return { lines, etag: res.ETag || null };
   }
 
-  /**
-   * Append events (objects with a unique opts.idKey, default 'eventId') to the JSONL object at key, creating it when
-   * missing. An incoming event whose id is already stored (or repeated in `events`) is skipped and the stored payload
-   * kept; the rest are appended in order. The write is conditional (If-Match: etag, or If-None-Match: * for a new
-   * object); on 412 the object is re-read and the append retried, up to opts.retries times (default 3) after the
-   * first attempt, then it throws. -> { stored: every event now in the object, appended: n, skipped: n }.
-   */
   async function appendLines(key, events, { idKey = 'eventId', retries = 3 } = {}) {
     const incoming = Array.isArray(events) ? events : [];
     incoming.forEach((e) => { if (!e || e[idKey] === undefined || e[idKey] === null || e[idKey] === '') throw new Error(`s3json: appendLines needs a ${idKey} on every event`); });

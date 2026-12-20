@@ -1,6 +1,4 @@
 'use strict';
-// A day with stories written after their slot is a record gap for the resolver (decisions 0061, 0055): the late stories may support a `yes`,
-// they never let a `no` stand. A day without the marker is judged exactly as before.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const gather = require('../src/gather');
@@ -9,7 +7,6 @@ const { fakeFacts, okRun } = require('./helpers');
 
 const TODAY = '2026-11-20';
 const NOW = '2026-11-20T10:30:00.000Z';
-// drawn 2026-11-12, due 2026-11-16: coverage days 11-12 .. 11-16, the grace days after (to 11-19) feed the bundle
 const Q = { qid: 'q', threadId: 'tA', issuedAt: '2026-11-12T05:00:00.000Z', deadline: '2026-11-16', storyTitle: 's', question: 'x' };
 const LATE = { entries: 12, slots: ['2026-11-14T20:15:00.000Z'] };
 const healthy = () => Object.fromEntries(['2026-11-12', '2026-11-13', '2026-11-14', '2026-11-15', '2026-11-16'].map((d) => [d, okRun()]));

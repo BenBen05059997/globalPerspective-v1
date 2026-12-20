@@ -23,5 +23,5 @@ test('planQuestionDraws: every line becomes a fact; an incomplete row is skipped
   const plan = planQuestionDraws([commit('2026-W43'), draw('2026-W43'), commit('2026-W44', { commitHash: undefined }), draw('2026-W42', { picked: undefined })]);
   assert.deepEqual(plan.skipped.map((s) => s.weekId).sort(), ['2026-W42', '2026-W44']);
   assert.deepEqual(plan.lines.map((l) => F.inboxDrawFact(l.line, 'r').kind), ['question_commit', 'question_draw']);
-  assert.equal(plan.lines[1].line.seedHex, null); // no REVEAL row: seed unknown, the draw is still recorded
+  assert.equal(plan.lines[1].line.seedHex, null);
 });

@@ -17,8 +17,8 @@ describe('tierFromScore — canonical 25/50/75 bands', () => {
   });
 
   it('fixes the old divergent boundaries (72 is elevated, not high; 45 is moderate, not elevated)', () => {
-    expect(tierFromScore(72)).toBe('elevated'); // RiskScoreBadge used to call this "high"
-    expect(tierFromScore(45)).toBe('moderate');  // used to be "elevated"
+    expect(tierFromScore(72)).toBe('elevated');
+    expect(tierFromScore(45)).toBe('moderate');
   });
 
   it('returns null for null / non-numeric', () => {
@@ -66,10 +66,9 @@ describe('TIER_ORDER + tierLabel', () => {
 
 describe('headlineFromDimensions — worst axis + breadth (scoring v2)', () => {
   it('headline is the max axis, not an average', () => {
-    // Japan from the Phase-0 spike: economy is the story, not conflict.
     const h = headlineFromDimensions({ conflict: 50, political: 25, economic: 75, humanitarian: null });
     expect(h.score).toBe(75);
-    expect(h.tier).toBe('high');       // an average (50) would read "elevated" — max preserves the signal
+    expect(h.tier).toBe('high');
     expect(h.leadAxis).toBe('economic');
     expect(h.leadLabel).toBe('Economic');
   });
@@ -78,7 +77,7 @@ describe('headlineFromDimensions — worst axis + breadth (scoring v2)', () => {
     const h = headlineFromDimensions({ conflict: 85, political: 60, economic: 55, humanitarian: null });
     expect(h.breadth).toBe(3);
     expect(h.elevated).toEqual(expect.arrayContaining(['conflict', 'political', 'economic']));
-    expect(h.axes).toHaveLength(3); // null humanitarian is dropped from the breakdown
+    expect(h.axes).toHaveLength(3);
   });
 
   it('accepts { score, why } axis objects and keeps the why', () => {
@@ -94,7 +93,7 @@ describe('headlineFromDimensions — worst axis + breadth (scoring v2)', () => {
 
   it('treats {score:null} as no-signal (sparsity), not 0', () => {
     const h = headlineFromDimensions({ conflict: { score: null, why: 'x' }, economic: 60 });
-    expect(h.axes.map((a) => a.axis)).toEqual(['economic']); // conflict dropped, not scored 0
+    expect(h.axes.map((a) => a.axis)).toEqual(['economic']);
     expect(h.leadAxis).toBe('economic');
   });
 
@@ -124,7 +123,7 @@ describe('deriveHeadline — one call for vector OR legacy scalar (back-compat)'
     const h = deriveHeadline({ riskScore: 62, riskLevel: 'elevated' });
     expect(h.score).toBe(62);
     expect(h.tier).toBe('elevated');
-    expect(h.leadAxis).toBeNull(); // no per-axis breakdown for scalar-only rows
+    expect(h.leadAxis).toBeNull();
     expect(h.axes).toEqual([]);
   });
 

@@ -29,11 +29,8 @@ const ENTERPRISE_MAX_DAYS = 90;
 
 const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID;
 
-// ── Firebase JWT verification (lightweight, no firebase-admin; one copy in _shared/firebaseAuth.js; silent on failure) ──
 const verifyFirebaseToken = makeFirebaseVerifier({ projectId: FIREBASE_PROJECT_ID });
 
-// Country and story rows (decision 0053): NOTES_READS=ddb (default) reads SummarizeAndPredict, notes reads the record's notes,
-// compare answers from DynamoDB and logs [notes-compare] differences. Notes are cached NOTES_CACHE_SECONDS (default 300) per warm Lambda.
 let _notes;
 let _records;
 const getRecords = () => _records || (_records = makeRecords({
@@ -53,15 +50,8 @@ const getDynamoClient = () => {
   return dynamoDocClient;
 };
 
-// Membership tier for the *self-correction depth* gate (MEMBER_GATING_PLAN.md). The users
-// table (written by newsPolarBilling on payment) holds tier='member'|'free'. This Lambda's
-// role already has DynamoDBFullAccess, so no IAM change — only USERS_DDB_TABLE.
 const USERS_DDB_TABLE = process.env.USERS_DDB_TABLE || 'GlobalPerspectiveUserTable';
 
-// Best-effort tier from the request's Firebase JWT → 'member' | 'free'. NEVER throws and
-// NEVER blocks: no/invalid token or any DDB hiccup ⇒ 'free', so anonymous/free callers always
-// still get a 200 with capped (not withheld) data. This is a depth cap, not an auth gate —
-// deliberately avoids the 2026-04-22 anon-guard regression (feedback_auth_guard_hooks).
 async function resolveTier(event) {
   try {
     const authHeader = event?.headers?.authorization || event?.headers?.Authorization;
@@ -111,7 +101,6 @@ exports.handler = async (event) => {
     };
   }
 
-  // Support GET query params (for RSS readers) and POST body
   const qs = event.queryStringParameters || {};
   const headers = {
     'Access-Control-Allow-Origin': corsOrigin,
@@ -232,8 +221,6 @@ exports.handler = async (event) => {
     }
 
     if (action === 'latest_daily_brief') {
-      // Newest published daily brief in one round trip (replaces the client's day-by-day lookback).
-      // BatchGetItem over the last `lookbackDays` DAILY_BRIEF# keys; the newest existing one wins.
       try {
         const keys = briefKeys(Date.now(), payload?.lookbackDays).map((d) => ({ PK: `DAILY_BRIEF#${d}`, SK: 'DAILY_BRIEF' }));
         const client = getDynamoClient();
@@ -256,8 +243,6 @@ exports.handler = async (event) => {
     }
 
     if (action === 'weekly_brief') {
-      // Latest PUBLISHED weekly intelligence brief (human-approved via weekly/review.js), or the published
-      // brief of one past week with {week: 'YYYY-MM-DD'} (its weekOf, the WEEKLY_BRIEF#<weekOf> key).
       try {
         const week = payload?.week || qs?.week;
         if (week !== undefined) {
@@ -270,8 +255,6 @@ exports.handler = async (event) => {
           const { PK, SK, ttl, ...rest } = Item;
           return { statusCode: 200, headers, body: JSON.stringify({ success: true, data: weeklyWithIso3(rest) }) };
         }
-        // Paginate — the table outgrew the 1MB scan page, so a single-page scan
-        // misses published briefs that sit past the first page (bit us 2026-07-03).
         const Items = [];
         let ExclusiveStartKey;
         let pages = 0;
@@ -338,7 +321,7 @@ exports.handler = async (event) => {
       const data = {};
       await Promise.all(threadIds.map(async (tid) => {
         try {
-          const analysis = await getRecords().threadAnalysis(tid); // the analysis plus its latest "what changed" note, or null
+          const analysis = await getRecords().threadAnalysis(tid);
           if (analysis) data[tid] = analysis;
         } catch {}
       }));
@@ -372,8 +355,6 @@ exports.handler = async (event) => {
     }
 
     if (action === 'country_facts') {
-      // Public read of the stored country facts (leader / capital / population), each with its
-      // source and as-of date; rows or parts without both are omitted (never an undated value).
       const countryNames = Array.isArray(payload?.countryNames) ? payload.countryNames.slice(0, 15).map(String) : [];
       const data = {};
       await Promise.all(countryNames.map(async (name) => {
@@ -393,10 +374,6 @@ exports.handler = async (event) => {
       }
       try {
         const { snapshots, driftNotes: allDriftNotes } = await getRecords().countryHistory(countryName);
-        // Correction-history DEPTH is the member perk (MEMBER_GATING_PLAN.md): non-members get the
-        // latest note free + an honest count of how many more; members get the full chain. The
-        // snapshots (the analysis itself) are always fully public — only the drift depth caps.
-        // The cap is applied here, on the full list, whatever the source: gated depth never goes into a view.
         const tier = await resolveTier(event);
         const capped = capForTier(allDriftNotes, tier, 1);
         return { statusCode: 200, headers, body: JSON.stringify({ success: true, countryName, snapshots,
@@ -407,17 +384,11 @@ exports.handler = async (event) => {
       }
     }
 
-    // Site-wide corrections ledger — the living-analysis loop's aggregate view. Recent grounded
-    // drift notes across ALL countries + threads ("<name>: elevated → high · Because: <event>"),
-    // within the 60-day window the live DRIFT# rows had. Cached 30min on the client.
     if (action === 'corrections_feed') {
       try {
         const limit = Math.min(Number(payload?.limit || qs?.limit || 40), 100);
         const notes = (await getRecords().driftRows()).map(correctionOf).filter(n => n.asOf && n.scope !== 'other');
         notes.sort((a, b) => String(b.asOf).localeCompare(String(a.asOf)));
-        // Ledger DEPTH is the member perk: non-members see the newest few + the honest total;
-        // members see the full history. The total is always the real full count (feeds the
-        // "Showing n of N — members see all" affordance). See MEMBER_GATING_PLAN.md.
         const tier = await resolveTier(event);
         const CORRECTIONS_TEASER = 5;
         const visible = tier === 'member' ? notes.slice(0, limit) : notes.slice(0, CORRECTIONS_TEASER);
@@ -436,7 +407,7 @@ exports.handler = async (event) => {
       const client = getDynamoClient();
       try {
         let Item;
-        for (const key of countryKeys(countryName)) { // canonical record first, then the requested spelling
+        for (const key of countryKeys(countryName)) {
           ({ Item } = await client.send(new GetCommand({
             TableName: SUMMARIZE_PREDICT_TABLE,
             Key: { PK: `SYSTEMS#${key}`, SK: 'SYSTEMS_ANALYSIS' },
@@ -454,11 +425,6 @@ exports.handler = async (event) => {
       }
     }
 
-    // Batch 4 / E: the story web in one read. {} -> the whole index (links, shared-actor links, per-story state,
-    // coverage, which countries were analysed). {threadId} -> that story's record (only if it belongs to the
-    // CURRENT run, so a story that dropped out of the webs never shows old links) plus its state; the page
-    // words the empty state from `state` + `targets`. Public, no auth guard. TTL is disabled on the table,
-    // so freshness is judged by the client from each link's `generatedAt`.
     if (action === 'web_index') {
       const client = getDynamoClient();
       try {
@@ -482,7 +448,6 @@ exports.handler = async (event) => {
       }
     }
 
-    // ── Public preview endpoints (no auth, limited fields for SEO) ──
     if (action === 'country_preview') {
       const name = payload?.countryName;
       if (!name) return { statusCode: 400, headers, body: JSON.stringify({ success: false, error: 'Missing countryName' }) };
@@ -522,7 +487,6 @@ exports.handler = async (event) => {
       } catch { return { statusCode: 200, headers, body: JSON.stringify({ success: true, data: null }) }; }
     }
 
-    // The operator's money panel: the one gated action (Firebase uid listed in OPS_OPERATOR_UIDS); see ops.js.
     if (action === 'ops') {
       const response = await opsReply({
         authHeader: event?.headers?.authorization || event?.headers?.Authorization,
@@ -797,16 +761,12 @@ async function readArchiveRange(days) {
     const now = new Date();
     const result = {};
 
-    // Day 0: serve from "latest", labelled with the date `latest` really belongs to (its own
-    // updatedAt), NOT today — a stalled pipeline used to re-date an old generation as today.
     const { Item: latestItem } = await client.send(new GetCommand({
       TableName: TOPICS_TABLE,
       Key: { id: TOPICS_ITEM_ID },
     }));
     const latestLabel = latestDayLabel(latestItem);
     const latestEntries = latestLabel && latestItem && Array.isArray(latestItem.topics) ? latestItem.topics.map(lightEntry) : [];
-    // `latest` is only the NEWEST generation; today's archive row holds every run of the day, so a story from an
-    // earlier run today is served too (union by topicId, `latest` first).
     const todayDate = formatDateLabel(now);
     const { Item: todayRow } = await client.send(new GetCommand({ TableName: TOPICS_TABLE, Key: { id: archiveRowKey(now) } }));
     const todayEntries = Array.isArray(todayRow?.entries) ? todayRow.entries.map(lightEntry) : [];
@@ -815,11 +775,9 @@ async function readArchiveRange(days) {
       result[latestLabel] = { entries: merged, source: 'latest', updatedAt: latestItem.updatedAt || latestItem.activatedAt || null };
     }
     if (todayEntries.length && !result[todayDate]) {
-      // `latest` is stale (or absent): today's entries still come from today's own row, under today's date
       result[todayDate] = { entries: todayEntries, source: 'archive', updatedAt: todayRow.updatedAt || null };
     }
 
-    // Days 1..N: serve from archive#YYYY-MM-DD
     for (let i = 1; i < days; i++) {
       const date = new Date(now);
       date.setUTCDate(date.getUTCDate() - i);
@@ -832,7 +790,6 @@ async function readArchiveRange(days) {
       }));
 
       if (Item && Array.isArray(Item.entries) && Item.entries.length > 0) {
-        // Strip heavy AI fields to keep response under 6MB Lambda payload limit
         result[dateLabel] = {
           entries: Item.entries.map(lightEntry),
           source: 'archive',
@@ -874,23 +831,17 @@ async function readNarrativeThread(threadId, days) {
       const dateLabel = formatDateLabel(date);
 
       if (i === 0) {
-        // Today: read from latest topics
         const { Item } = await client.send(new GetCommand({
           TableName: TOPICS_TABLE,
           Key: { id: TOPICS_ITEM_ID },
         }));
-        // Label with the date `latest` really belongs to (not today); the archive row of that date
-        // holds the same entries, so de-duplicate by topicId + date after the loop.
         const latestLabel = latestDayLabel(Item);
         const matched = latestLabel ? (Item?.topics || []).filter(t => t.threadId === threadId) : [];
         entries.push(...matched.map(t => ({ ...t, date: latestLabel, source: 'latest' })));
-        // Today's archive row holds EVERY run of today (`latest` only the newest generation), so a story
-        // from an earlier run today stays reachable until midnight (post-deploy fix, 2026-09-30).
         const { Item: todayRow } = await client.send(new GetCommand({ TableName: TOPICS_TABLE, Key: { id: archiveRowKey(date) } }));
         const fromToday = (todayRow?.entries || []).filter(e => e.threadId === threadId);
         entries.push(...fromToday.map(e => ({ ...e, date: dateLabel, source: 'archive' })));
       } else {
-        // Past days: read from archive#YYYY-MM-DD
         const archiveKey = archiveRowKey(date);
         const { Item } = await client.send(new GetCommand({
           TableName: TOPICS_TABLE,
@@ -901,7 +852,6 @@ async function readNarrativeThread(threadId, days) {
       }
     }
 
-    // Sort chronologically (oldest first — narrative flows forward in time)
     const unique = dedupeTopicDate(entries);
     unique.sort((a, b) => a.date.localeCompare(b.date));
 
@@ -914,8 +864,6 @@ async function readNarrativeThread(threadId, days) {
     return { statusCode: 500, body: { success: false, error: 'Failed to read narrative thread' } };
   }
 }
-
-// ── RSS Feed Generator ───────────────────────────────────────────────────────
 
 const SITE_URL = 'https://globalperspective.net';
 const RSS_TITLE = 'Global Perspectives — AI-Powered World News Intelligence';
@@ -964,10 +912,7 @@ function buildItemDescription(entry) {
   return parts.join('<br/>') || escapeXml(entry.title);
 }
 
-// Where the feed's entries come from: DynamoDB (NewsCache `today-archive`, then `latest`) or the record's today view (decision 0054,
-// RECORD_READS). One builder, two item getters; the feed is byte-for-byte the same XML when the two sources hold the same entries.
 async function buildRssFeed(event, { getToday, getLatest }) {
-  // Read today-archive (has AI summaries) with fallback to latest
   let entries = [];
   let lastUpdated = new Date().toISOString();
 
@@ -982,7 +927,6 @@ async function buildRssFeed(event, { getToday, getLatest }) {
     console.warn('RSS: today-archive read failed:', err.message);
   }
 
-  // Fallback to latest if no archive entries
   if (entries.length === 0) {
     try {
       const Item = await getLatest();
@@ -1021,9 +965,9 @@ async function generateRssFeed(event) {
     label: 'rss',
     ddb: async () => (await buildRssFeed(event, { getToday: ddbItem('today-archive'), getLatest: ddbItem(TOPICS_ITEM_ID) })).xml,
     record: async () => {
-      const reads = liveRecordReads(); // per call: its memo shares the manifest and the today view inside one request only
+      const reads = liveRecordReads();
       const feed = await buildRssFeed(event, { getToday: reads.todayArchiveItem, getLatest: reads.latestItem });
-      return feed.count ? feed.xml : null; // the views hold nothing yet: DynamoDB answers
+      return feed.count ? feed.xml : null;
     },
     same: (a, b) => (a === b ? [] : firstDifference(a, b)),
   });
@@ -1034,12 +978,9 @@ function renderRss(entries, lastUpdated) {
     const category = CATEGORY_LABEL[(entry.category || '').toLowerCase()] || 'World';
     const pubDate = toRfc2822(entry.archivedAt || lastUpdated);
     const description = buildItemDescription(entry);
-    // An item of a story with its own page links to that page; an item with no story keeps its publisher link.
-    // The guid is the topic id for every item (unique per item; the story page is shared by several topics of one story).
     const threadId = typeof entry.threadId === 'string' ? entry.threadId.trim() : '';
     const publisherUrl = Array.isArray(entry.sources) && entry.sources[0]?.url ? entry.sources[0].url : null;
     const link = (threadId && absoluteUrl(storyHref(threadId), SITE_URL)) || publisherUrl || SITE_URL;
-    // No topic id: the title, as before (the one other stable field every entry has).
     const guid = entry.topicId || entry.title;
 
     return `    <item>
@@ -1071,4 +1012,4 @@ ${items}
 </rss>`;
 }
 
-module.exports.buildRssFeed = buildRssFeed; // for the compare CLI (backend/record/cli/compare-record-reads.mjs)
+module.exports.buildRssFeed = buildRssFeed;

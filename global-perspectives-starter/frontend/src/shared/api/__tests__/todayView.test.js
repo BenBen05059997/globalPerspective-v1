@@ -1,6 +1,3 @@
-// The today view (decision 0051): the mappers answer what the five actions answered, on a live capture of 2026-10-31 09:47 UTC (fixtures:
-// todayActions.json = the actions' answers, todayView.json = index/today.json built by newsStoryRecord from the same archive rows, the same
-// `latest` item and the record's entry notes). Every difference is asserted here by name, so a new one fails the test.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import view from './fixtures/todayView.json';
 import actions from './fixtures/todayActions.json';
@@ -99,15 +96,13 @@ describe('today', () => {
 describe('summary, prediction, trace_cause', () => {
   const kinds = ['summary', 'prediction', 'trace_cause'];
   const ids = actions.topics.data.topics.map((t) => t.id);
-  // The one named difference: the action returns the text as stored; for json notes the record keeps the parsed object, so the mapper writes it
-  // back with JSON.stringify (the same value, different whitespace). The pages parse it.
   const same = (a, b, json) => (json ? JSON.parse(a) : a);
   for (const kind of kinds) {
     it(`${kind}: the text, model, time and identity match the action for all ${ids.length} topics of the latest run (a kind the action has none of is null here too)`, () => {
       for (const id of ids) {
         const answer = actions.notes[kind][id];
         const got = notePayload(view, id, kind);
-        if (!answer.success) { expect(got, `${id}: the action has no ${kind} either (cache miss)`).toBeNull(); continue; } // asked again, the action answers its cache miss as before
+        if (!answer.success) { expect(got, `${id}: the action has no ${kind} either (cache miss)`).toBeNull(); continue; }
         const want = answer.data;
         expect(got, id).not.toBeNull();
         const json = want.contentFormat === 'json';

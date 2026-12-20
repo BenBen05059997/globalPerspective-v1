@@ -1,14 +1,3 @@
-// Backfill link notes (decision 0042): every causal edge of the country webs becomes a `link` note about its story pair, through
-// the same planner the Lambda uses (newsSystemsAnalysis recordNotes.js). Sources, read-only:
-//  - the current SYSTEMS# / SYSTEMS_ANALYSIS rows (the webs WEB#INDEX/LATEST is built from; they carry the model),
-//  - the dated S3 web history web/YYYY/MM/DD.json (`webs`, from 2026-10-19): a web there that is not also a current row has no
-//    recorded model, so its notes are copies (model null, payload.source 'web-history').
-// Cites: eventIds of the cited entries, found in the NewsCache archive rows of the cited days (a cite not found is left out).
-// Each web (current and history) is also one `web` note (its nodes and shared-actor backbone), so a web with no edge is in the record.
-// A re-run appends nothing (same noteId). WEB#INDEX/LATEST is read only to compare its link count with the planned notes.
-//
-//   node backfill-link-notes.mjs [--live] [--dry] [--no-history] [--bucket B]
-//   default writes under record/shadow/; --live writes record/. SDK: see sdk.mjs (RECORD_SDK_DIR).
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -25,10 +14,6 @@ const LAMBDA = 'record/cli/backfill-link-notes';
 
 const rowKey = (r) => `${r.countryName}|${r.generatedAt}`;
 
-/**
- * Pure: current webs (with model), dated history files [{date, webs}] and archive entries -> {notes, webNotes, skipped, counts}.
- * A history web already covered by a current row (same country and generatedAt) is not planned again.
- */
 export function planBackfillLinks({ current, history = [], entries = [], runId }) {
   const have = new Set(current.map(rowKey));
   const copies = new Map();
@@ -41,7 +26,6 @@ export function planBackfillLinks({ current, history = [], entries = [], runId }
   return { notes: once([...a.notes, ...b.notes]), webNotes: once([...wa.notes, ...wb.notes]), skipped: [...a.skipped, ...b.skipped], counts: { current: a.notes.length, history: b.notes.length, historyWebs: copies.size } };
 }
 
-/** The (date, topicId) cites of the webs, as the archive days they live in. */
 export const citedDays = (rows) => [...new Set(rows.flatMap((r) => (r.edges || []).flatMap((e) => (e.cited || []).map((c) => c.date)).filter(Boolean)))].sort();
 
 async function main() {

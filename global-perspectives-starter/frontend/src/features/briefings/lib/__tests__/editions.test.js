@@ -42,7 +42,7 @@ describe('editions.js', () => {
     it('steps to the nearest existing earlier or later edition, skipping empty weeks', () => {
       expect(nearestWeek(weeks, '2026-10-04', -1)).toBe('2026-09-06');
       expect(nearestWeek(weeks, '2026-10-04', 1)).toBe('2026-10-25');
-      expect(nearestWeek(weeks, '2026-09-27', -1)).toBe('2026-09-06'); // a week with no edition
+      expect(nearestWeek(weeks, '2026-09-27', -1)).toBe('2026-09-06');
     });
     it('null at either end and with no index', () => {
       expect(nearestWeek(weeks, '2026-09-06', -1)).toBeNull();
@@ -55,16 +55,16 @@ describe('editions.js', () => {
     it('always labels the first, last, and current mark', () => {
       const keys = ['2026-09-01', '2026-09-05', '2026-09-10', '2026-09-12'];
       const labelled = labelledDateKeys(keys, '2026-09-05');
-      expect(labelled.has('2026-09-01')).toBe(true); // first
-      expect(labelled.has('2026-09-12')).toBe(true); // last
-      expect(labelled.has('2026-09-05')).toBe(true); // current
+      expect(labelled.has('2026-09-01')).toBe(true);
+      expect(labelled.has('2026-09-12')).toBe(true);
+      expect(labelled.has('2026-09-05')).toBe(true);
     });
 
     it('labels the first mark of a new month', () => {
       const keys = ['2026-08-30', '2026-08-31', '2026-09-01', '2026-09-02'];
       const labelled = labelledDateKeys(keys, null);
-      expect(labelled.has('2026-09-01')).toBe(true); // month boundary
-      expect(labelled.has('2026-08-31')).toBe(false); // not first/last/current/boundary
+      expect(labelled.has('2026-09-01')).toBe(true);
+      expect(labelled.has('2026-08-31')).toBe(false);
     });
   });
 });

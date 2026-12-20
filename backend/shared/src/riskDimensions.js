@@ -1,17 +1,5 @@
-// Scoring model v2 — derive the legacy scalar (riskScore/riskLevel) + lead axis
-// from a multi-dimensional risk vector.
-//
-// One copy, used by the generators (newsCountryIntelligence,
-// newsThreadAnalysis) through src/_shared; mirrors the frontend adapter in
-// global-perspectives-starter/frontend/src/shared/lib/riskTiers.js
-// (headlineFromDimensions): the headline is the WORST axis, NEVER a weighted average.
-
 const AXES = ['conflict', 'political', 'economic', 'humanitarian'];
 
-// Coerce a bare number OR a { score } object into a clamped 0-100 integer, else
-// null. CRITICAL: null / undefined / '' → null (NOT 0) so an unscored axis stays
-// sparse — `Number(null)` is 0, which would silently fill every empty axis.
-// An explicit 0 is preserved (assessed "no risk" ≠ "no signal").
 function clampScore(v) {
   const raw = v && typeof v === 'object' ? v.score : v;
   if (raw == null || raw === '') return null;
@@ -19,7 +7,6 @@ function clampScore(v) {
   return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : null;
 }
 
-// 0-100 → canonical tier (25/50/75 bands). null → null.
 function tierFromScore(s) {
   if (s == null) return null;
   if (s >= 75) return 'high';
@@ -28,9 +15,6 @@ function tierFromScore(s) {
   return 'low';
 }
 
-// Coerce the LLM's raw dimensions into { axis: { score, why } | null } for all
-// four axes. Sparsity is honored: a missing / unscoreable axis stays null
-// (never a filler number). `why` is trimmed to a short grounding string.
 function normalizeDimensions(raw) {
   const out = {};
   for (const axis of AXES) {
@@ -43,8 +27,6 @@ function normalizeDimensions(raw) {
   return out;
 }
 
-// dimensions → { riskScore, riskLevel, lead } via the WORST axis (max).
-// All null when no axis is scored.
 function deriveRisk(dimensions) {
   const scored = AXES
     .map((axis) => ({ axis, score: dimensions && dimensions[axis] ? dimensions[axis].score : null }))

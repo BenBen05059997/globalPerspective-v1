@@ -1,10 +1,4 @@
 #!/usr/bin/env node
-// Honesty check for the "Today's lede" band — runs the REAL compose function
-// (src/features/home/lib/composeTopicsLede.js) against inline cases and proves it never
-// fabricates: the headline is a verbatim input title, every count is a real
-// tally, and the reason traces to a real signal on the chosen topic.
-//
-// Run: node quality/briefing/verify_lede.mjs
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,11 +35,9 @@ function check(name, input, out) {
 
   if (out.empty) { failures.push('non-empty input yielded empty:true'); return failures; }
 
-  // 1. headline is a verbatim input title
   const titles = new Set(titled.map((t) => t.title));
   if (!out.lede || !titles.has(out.lede.title)) failures.push(`lede.title "${out.lede && out.lede.title}" is not a verbatim input title`);
 
-  // 2. counts are real tallies
   if (out.topicCount !== titled.length) failures.push(`topicCount ${out.topicCount} != ${titled.length}`);
   const countries = new Set();
   const threads = new Set();
@@ -56,7 +48,6 @@ function check(name, input, out) {
   if (out.countryCount !== countries.size) failures.push(`countryCount ${out.countryCount} != ${countries.size}`);
   if (out.threadCount !== threads.size) failures.push(`threadCount ${out.threadCount} != ${threads.size}`);
 
-  // 3. reason traces to a real signal on the chosen topic
   const chosen = titled.find((t) => t.title === out.lede.title);
   const r = out.lede.reason;
   if (r) {
@@ -72,7 +63,6 @@ function check(name, input, out) {
     }
   }
 
-  // 4. text contains the headline
   if (!out.text.includes(out.lede.title)) failures.push('text does not include the lede title');
 
   return failures;

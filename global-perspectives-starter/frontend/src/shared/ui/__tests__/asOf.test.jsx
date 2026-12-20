@@ -1,5 +1,3 @@
-// AsOf — "as of <relative> (<absolute date>)" from the object's own timestamp, an optional source label,
-// nothing at all without a real timestamp. asOfParts is the pure part.
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import AsOf from '@/shared/ui/AsOf.jsx';

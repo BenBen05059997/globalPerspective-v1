@@ -1,7 +1,3 @@
-// F2.21 (map-console review R1): the SavedPanel filter chips (including "All") used to disappear
-// once savedItems.length dropped to 1 or fewer, even while a non-"all" filter was still selected —
-// a reader who filtered to one type then unsaved items down to a mismatched single item had no
-// visible way back to "All" (a dead end).
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -29,8 +25,6 @@ describe('SavedPanel — filter chips', () => {
     fireEvent.click(screen.getByRole('button', { name: /^country/i }));
     expect(screen.getByRole('button', { name: /^all/i })).toBeInTheDocument();
 
-    // Simulate the country item having been unsaved — only the (non-matching) thread item is left,
-    // but the "country" filter is still selected.
     rerender(
       <MemoryRouter>
         <SavedPanel savedItems={[THREAD_ITEM]} savedLoading={false} onUnsave={vi.fn()} />

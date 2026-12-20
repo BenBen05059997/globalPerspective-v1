@@ -1,10 +1,5 @@
 'use strict';
 
-// Link notes (decision 0042): every story-to-story edge of the country webs written in this run is also written to
-// <NOTES_PREFIX>notes/link/DAY.jsonl through shared notes.js, one note per edge and country web; record/shadow/ until the
-// switch is checked. Each web is also one `web` note about its country (its nodes, with or without an edge, and the deterministic
-// shared-actor `backbone`, no model): a web with no edge has no link note, and the story page reads coverage and shared actors
-// from it. The node summaries stay in SYSTEMS#. Best-effort while DynamoDB stays the primary copy: a failure logs [notes] and never fails the run.
 const notes = require('./_shared/notes');
 const { s3NoteWriter } = require('./_shared/s3NoteWriter');
 const { resolveIso3 } = require('./_shared/resolveIso3');
@@ -14,14 +9,9 @@ const LAMBDA = 'newsSystemsAnalysis';
 
 const CONF_RANK = { strong: 3, medium: 2, weak: 1 };
 
-/**
- * A web can hold both directions of one pair (a -> b and b -> a). A note is keyed by pair, country and time, so one note holds the
- * stronger edge (the first on a tie) and carries the other direction as `reverse` (the story page shows both, as the web index
- * does). Anything else dropped (a second edge in the same direction) stays in SYSTEMS#; `dropped` lists it.
- */
 function oneEdgePerPair(edges, dropped = []) {
   const best = new Map();
-  const bad = []; // self-loops and edges without ends go on to the builder, which refuses them and reports
+  const bad = [];
   const pair = (win, lose) => {
     if (lose.from === win.to && lose.to === win.from && !win.reverse) return { ...win, reverse: lose };
     dropped.push(lose);
@@ -37,10 +27,6 @@ function oneEdgePerPair(edges, dropped = []) {
   return [...best.values(), ...bad];
 }
 
-/**
- * Pure: country webs {countryName, edges, generatedAt} written in this run + the archive entries (topicId, date, title, sources)
- * -> {notes, skipped}. A web whose country has no ISO3, or an edge the builder refuses, is skipped (reported, never thrown).
- */
 function planLinkNotes({ rows, entries, model, runId, lambda = LAMBDA }) {
   const eventIds = notes.entryEventIdIndex(entries);
   const out = [];
@@ -63,7 +49,6 @@ function planLinkNotes({ rows, entries, model, runId, lambda = LAMBDA }) {
   return { notes: out, skipped };
 }
 
-/** Pure: the webs of a run -> one web note each (a web whose country has no ISO3, or that the builder refuses, is skipped and reported). */
 function planWebNotes({ rows, model, runId, lambda = LAMBDA }) {
   const out = [];
   const skipped = [];
@@ -80,7 +65,6 @@ function planWebNotes({ rows, model, runId, lambda = LAMBDA }) {
   return { notes: out, skipped };
 }
 
-/** `rows` are the webs just written (a run's countries), `entries` the archive entries the run read. `writer` is injectable for tests. */
 async function writeLinkNotes({ rows, entries, model, runId, writer }) {
   try {
     const plan = planLinkNotes({ rows, entries, model, runId });
@@ -88,7 +72,6 @@ async function writeLinkNotes({ rows, entries, model, runId, writer }) {
     const webs = planWebNotes({ rows, model, runId });
     for (const s of webs.skipped) console.warn(`[notes] web skipped: ${JSON.stringify(s)}`);
     const w = writer || s3NoteWriter(NOTES_PREFIX);
-    // the web notes go first: a reader that finds a web's links can then find the web
     if (webs.notes.length) {
       const r = await w.write('web', webs.notes);
       console.log(`[notes] web: ${webs.notes.length} webs, ${r.appended} appended, ${r.skipped} already stored (${NOTES_PREFIX})`);

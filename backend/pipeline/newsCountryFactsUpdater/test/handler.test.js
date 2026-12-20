@@ -1,6 +1,4 @@
 'use strict';
-// Smoke test of the whole handler with the AWS SDK and https stubbed (no network): proves a run
-// writes a FACTS# record carrying leadership + capital + population, each with source + as-of.
 const test = require('node:test');
 const assert = require('node:assert');
 const Module = require('node:module');
@@ -21,7 +19,6 @@ const respond = (url) => {
   if (/P1082/.test(q)) return { results: { bindings: [{ c: { value: WD + 'Q17' }, pop: { value: '123802000' }, time: { value: '2024-10-01T00:00:00Z' } }] } };
   return { results: { bindings: [{ role: { value: 'head_of_government' }, officeholder: { value: WD + 'Q1' }, startTime: { value: '2025-10-21T00:00:00Z' } }] } };
 };
-// Answers on the next tick (before any timer, so a call's time limit never ends a call here) and, as Node does, emits 'close' when the answer is complete.
 const fakeHttps = { get: (opts, cb) => { const req = new EventEmitter(); const res = new EventEmitter(); res.statusCode = 200; res.headers = {};
   process.nextTick(() => { cb(res); res.emit('data', JSON.stringify(respond(opts.hostname + opts.path))); res.emit('end'); req.emit('close'); }); return req; } };
 

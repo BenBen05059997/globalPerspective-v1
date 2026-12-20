@@ -1,16 +1,11 @@
 'use strict';
 
-// connect {a, b}: the cheap, no-LLM test of whether two pins are linked (record.js cheapGrounds), with the data
-// read from the world tables. Nothing is written (record/pairs/ caching comes with newsConnect).
-
 const { cheapGrounds, normalizeActor, pairKey } = require('./_shared/record');
 const { resolveIso3 } = require('./_shared/resolveIso3');
 const world = require('./world');
 
 const KINDS = ['thread', 'country', 'actor'];
 
-/** A pin from the request -> { kind, refId, key } or an error string. key is what pairKey uses: threadId, ISO3,
- *  or the normalised actor name. */
 function parsePin(pin, label) {
   if (!pin || typeof pin !== 'object' || !KINDS.includes(pin.kind) || typeof pin.refId !== 'string' || !pin.refId.trim()) {
     return { error: `${label} must be {kind: thread|country|actor, refId}` };
@@ -39,14 +34,14 @@ async function connect(store, env, nowMs, rawA, rawB) {
   for (const t of topics) if (t.threadId && !topicOf.has(t.threadId)) topicOf.set(t.threadId, t);
   const rows = await world.analyses(store, env, threadIds, nowMs);
 
-  const data = new Map(); // pin.key -> { actors, places, outlets, scores }
+  const data = new Map();
   const limits = [];
   for (const [i, p] of pins.entries()) {
     if (p.kind === 'thread') {
       const an = rows.get(p.refId);
       const topic = topicOf.get(p.refId);
       const outlets = world.threadOutlets(topic);
-      const name = topic?.title || (i === 0 ? 'the first story' : 'the second story'); // never the thread id
+      const name = topic?.title || (i === 0 ? 'the first story' : 'the second story');
       if (!topic) limits.push(`Outlets are unavailable for ${name} (it is not in the latest stories).`);
       if (!an) limits.push(`There is no analysis yet for ${name}.`);
       data.set(p.key, {

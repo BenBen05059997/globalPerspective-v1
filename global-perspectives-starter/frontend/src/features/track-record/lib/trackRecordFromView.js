@@ -1,7 +1,3 @@
-// trackRecordFromView — the record view (`views/track-record.json`, decision 0044) as the data shape the page reads
-// (the pilot-era fields flat, plus `questions`). Pure.
-//   - `legacy` (the frozen pilot era) is spread flat; its provenance note (`source`, `asOf`) is not a page field.
-//   - a week carries its `draw` ({K, pool, picked}) when the view could reproduce it from the forecast facts (0052); otherwise that week has no verify control.
 export function trackRecordFromView(view) {
   const { source: _source, asOf: _asOf, ...pilot } = view.legacy;
   return { ...pilot, questions: view.questions };

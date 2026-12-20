@@ -1,7 +1,3 @@
-// The countries index gives the countries list and the map's risk layer what `country_intelligence` gave. Fixture captured
-// live on 2026-10-31 (curl, outside the tests): the action's briefings for 12 countries (long text the readers never touch
-// dropped) and the record's index/countries.json built from a copy of the live record. Compared through the functions the
-// readers run: countryTier, compareByRisk, trajectoryOf, buildCountryRiskLayer and the list's own field reads.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { briefingsFromIndex, countriesIndexUsable, loadCountriesIndex, clearCountriesIndexCache } from '@/shared/api/countryBriefingsIndex.js';
 import { countryTier, compareByRisk } from '@/features/countries/lib/countryTier.js';

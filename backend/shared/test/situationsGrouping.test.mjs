@@ -1,4 +1,3 @@
-// Unit tests for the news grouping rules in situations-core (no AWS). Run: node --test (from backend/shared)
 import assert from 'node:assert';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -17,7 +16,6 @@ const story = (storyId, over = {}) => ({
 const heads = (...urls) => urls.map((url) => ({ title: `h ${url}`, url, domain: 'x.com' }));
 const group = (st, threadId = null) => ({ id: `news#${st.storyId}`, threadId, stories: [st], aliases: [], prev: null });
 
-// One tracker sweep without I/O: a group per story, strict grouping, build, fold into the next prior map.
 function sweep(stories, prior, hour, { threads = {} } = {}) {
   const groups = stories.map((st) => group(st, threads[st.storyId] || null));
   for (const g of groups) g.prev = prior[g.id] || null;
@@ -42,7 +40,6 @@ t('URL rule across sweeps: a URL a situation held earlier joins a different stor
   const a = story('conflict#UKR#russia', { title: 'Strike on Zaporizhzhia', outlets: 4, headlines: heads('https://a.com/1', 'https://a2.com/2', 'https://a3.com/3') });
   const r1 = sweep([a], {}, 1);
   assert.deepStrictEqual(r1.merges, []);
-  // sweep 2: the story key changed, its headline list now includes an old URL (with query + slash noise)
   const b = story('political#UKR#zelensky', { title: 'Zelensky reacts', outlets: 2, headlines: heads('https://A2.com/2/?ref=x', 'https://a3.com/3', 'https://b.com/9') });
   const r2 = sweep([b], r1.next, 2);
   assert.strictEqual(r2.groups.length, 1);
@@ -75,7 +72,6 @@ t('look-alikes are NOT merged: same countries different titles; same title no sh
   const r = sweep([c, d], {}, 1);
   assert.strictEqual(r.groups.length, 2);
   assert.deepStrictEqual(r.merges, []);
-  // shared words in titles never merge
   const e = story('conflict#IRN#e', { title: 'Iran US talks stall', iso3: ['IRN', 'USA'] });
   const f = story('conflict#IRN#f', { title: 'Iran US talks resume', iso3: ['IRN', 'USA'] });
   assert.strictEqual(sweep([e, f], {}, 1).groups.length, 2);
@@ -87,13 +83,11 @@ t('grouped for life: the member story/URL still joins the survivor when it comes
   const r1 = sweep([a, b], {}, 1);
   assert.strictEqual(r1.groups.length, 1);
   const id = r1.groups[0].id;
-  // sweep 2: only b, new title, no shared URL: its story id alone keeps it in the group
   const b2 = story('political#IRN#b', { title: 'Different now', iso3: ['IRN'], headlines: heads('https://c.com/1') });
   const r2 = sweep([b2], r1.next, 2);
   assert.deepStrictEqual(r2.groups.map((g) => g.id), [id]);
   assert.strictEqual(r2.merges[0].rule, 'member');
   assert.strictEqual(r2.merges[0].isNew, false, 'a standing group is not reported as a new merge');
-  // sweep 3: a brand new story id carrying a URL b ever held joins by URL
   const z = story('conflict#IRN#z', { title: 'Another', iso3: ['IRN'], headlines: heads('https://b.com/1', 'https://b2.com/2') });
   const r3 = sweep([z], r2.next, 3);
   assert.deepStrictEqual(r3.groups.map((g) => g.id), [id]);
@@ -106,12 +100,12 @@ t('survivor = oldest existing situation; absorbed prior is archived by the calle
   const b = story('conflict#RUS#b', { title: 'Beta', iso3: ['RUS'], headlines: heads('https://b.com/1', 'https://b2.com/2') });
   let r = sweep([a], {}, 1, { threads: { 'conflict#UKR#a': 'thread-1' } });
   r = sweep([a, b], r.next, 2, { threads: { 'conflict#UKR#a': 'thread-1', 'conflict#RUS#b': 'thread-2' } });
-  assert.deepStrictEqual(Object.keys(r.next).sort(), ['news#conflict#RUS#b', 'news#conflict#UKR#a']); // two separate so far
-  const a3 = story('conflict#UKR#a', { title: 'Alpha', headlines: heads('https://a.com/1', 'https://b.com/1', 'https://b2.com/2') }); // now shares two of b's URLs
+  assert.deepStrictEqual(Object.keys(r.next).sort(), ['news#conflict#RUS#b', 'news#conflict#UKR#a']);
+  const a3 = story('conflict#UKR#a', { title: 'Alpha', headlines: heads('https://a.com/1', 'https://b.com/1', 'https://b2.com/2') });
   const r3 = sweep([a3, b], r.next, 3, { threads: { 'conflict#UKR#a': 'thread-1', 'conflict#RUS#b': 'thread-2' } });
   assert.strictEqual(r3.groups.length, 1);
   const g = r3.groups[0];
-  assert.strictEqual(g.id, 'news#conflict#UKR#a'); // opened first
+  assert.strictEqual(g.id, 'news#conflict#UKR#a');
   assert.deepStrictEqual(r3.absorbed, ['news#conflict#RUS#b']);
   const s = r3.next[g.id];
   assert.deepStrictEqual(s.threadIds.sort(), ['thread-1', 'thread-2']);
@@ -142,7 +136,6 @@ t('live-blog URLs are recognised and ignored by the URL rule', () => {
     'https://www.npr.org/2026/11/02/nx-s1-6022261/hundreds-evacuate-city-during-temporary-ceasefire-between-russia-and-ukraine',
     'https://x.com/news/alive-and-well', 'https://x.com/deliver/lives',
   ]) assert.ok(!isLiveUrl(u), u);
-  // two live URLs shared + one article: still only one usable shared URL, so no join
   const live = ['https://x.com/live/1', 'https://x.com/live/2'];
   const a = story('conflict#UKR#a', { headlines: heads(...live, 'https://a.com/1') });
   const b = story('political#UKR#b', { title: 'Other', headlines: heads(...live, 'https://a.com/1') });
@@ -185,8 +178,6 @@ t('2 shared articles from the SAME outlet do not join (France 24 + France 24); f
 });
 
 t('no chaining: a strike story sharing two articles with a talks story that leads another group does not join the strike group', () => {
-  // talks (heaviest) leads; look-alike talks2 joins talks by title; strike shares two articles with talks2
-  // only (a member), not with the lead talks, so it must NOT join the talks group.
   const talks = story('political#IRN#talks', { title: 'Iran US talks progress', iso3: ['IRN', 'USA'], outlets: 8, max_severity: 4, headlines: heads('https://t.com/1', 'https://t2.com/2') });
   const talks2 = story('conflict#IRN#talks2', { title: 'iran us talks progress', iso3: ['IRN'], outlets: 2, max_severity: 3, headlines: heads('https://q.com/1', 'https://q2.com/2') });
   const strike = story('conflict#IRN#qeshm', { title: 'US strikes Qeshm island', iso3: ['IRN', 'USA'], outlets: 3, max_severity: 4, headlines: heads('https://q.com/1', 'https://q2.com/2') });
@@ -195,7 +186,6 @@ t('no chaining: a strike story sharing two articles with a talks story that lead
   const strikeGroup = r.groups.find((g) => g.id === 'news#conflict#IRN#qeshm');
   assert.ok(strikeGroup, 'the strike is its own situation');
   assert.deepStrictEqual(r.merges.map((m) => m.absorbed.id), ['news#conflict#IRN#talks2']);
-  // and the strike story IS joined to the talks2 story's group when talks2 is the lead
   const heavy = { ...talks2, outlets: 9 };
   assert.strictEqual(sweep([{ ...talks, outlets: 1 }, heavy, strike], {}, 1).groups.length, 1);
 });
@@ -204,7 +194,6 @@ t('a lone situation does not hold its story id as a join key (only merged ones d
   const a = story('political#USA#trump', { title: 'One', headlines: heads('https://a.com/1') });
   const r1 = sweep([a], {}, 1);
   assert.deepStrictEqual(r1.next['news#political#USA#trump'].member_story_ids, []);
-  // the same story id comes back under another thread-keyed group id, with no shared URL or title
   const again = { ...group(story('political#USA#trump', { title: 'Two', headlines: heads('https://b.com/1') })), id: 'news#USA#thread-x', threadId: 'thread-x' };
   const r2 = planNewsGrouping([again], r1.next);
   assert.deepStrictEqual(r2.merges, []);
@@ -244,9 +233,7 @@ t('grouping off: buildStorySituation output has none of the new fields', () => {
   for (const k of ['member_story_ids', 'member_urls', 'threadIds', 'also_reported_as']) assert.ok(!(k in item), k);
 });
 
-// ── title-similarity rule (opts.titleSim; trial from 2026-11-04) ─────────────
 const SIM = { titleSim: true };
-// A prior open situation, opened `ageH` hours before T(12).
 const priorSit = (id, title, iso3, ageH, over = {}) => ({
   situationId: id, source: 'news', state: 'peak', title, iso3_affected: iso3, opened_at: new Date(Date.parse(T(12)) - ageH * 3600e3).toISOString(),
   evidence: { headlines: [], outlets: 1, max_severity: 2 }, ...over,
@@ -296,7 +283,6 @@ t('titleSim: Gaza "kill four" vs "kill eight" 16-20 h apart does not join (the g
     assert.deepStrictEqual(r.merges, [], `${ageH} h`);
     assert.strictEqual(r.groups.length, 1);
   }
-  // exactly at the limit still joins; just past it does not
   assert.strictEqual(plan([g8()], { 'news#g': priorSit('news#g', four, ['ISR', 'PSE'], 12) }, SIM).merges.length, 1);
   assert.strictEqual(plan([g8()], { 'news#g': priorSit('news#g', four, ['ISR', 'PSE'], 12.2) }, SIM).merges.length, 0);
 });
@@ -311,13 +297,12 @@ t('titleSim: different iso3 sets do not join (a subset or a superset is not equa
 
 t('titleSim: a score just below 0.40 does not join, one at or above does', () => {
   const A = 'alpha bravo foxtrot golf hotel';
-  const above = 'alpha bravo foxtrot lima mike';            // 3 shared of 7 = 0.4286
-  const below = 'alpha bravo foxtrot lima mike nov oscar';  // 3 shared of 9 = 0.333
+  const above = 'alpha bravo foxtrot lima mike';
+  const below = 'alpha bravo foxtrot lima mike nov oscar';
   assert.ok(core.titleJaccard(A, above) >= 0.4 && core.titleJaccard(A, below) < 0.4);
   const prior = { 'news#a': priorSit('news#a', A, ['USA'], 1) };
   assert.strictEqual(plan([story('conflict#USA#b', { title: above, iso3: ['USA'] })], prior, SIM).merges.length, 1);
   assert.deepStrictEqual(plan([story('conflict#USA#c', { title: below, iso3: ['USA'] })], prior, SIM).merges, []);
-  // exactly 0.40 (2 shared, 5 distinct) joins: the threshold is inclusive
   assert.strictEqual(core.titleJaccard('alpha bravo charlie delta', 'alpha bravo echo'), 0.4);
 });
 
@@ -335,7 +320,6 @@ t('titleSim off (default): no title-sim joins, and the plan is identical to one 
   assert.deepStrictEqual(off.merges, []);
   assert.deepStrictEqual(plan([b], prior, { titleSim: false }), off);
   assert.deepStrictEqual(plan([b], prior, { titleSim: 'true' }), off, 'only boolean true enables it');
-  // existing fixture: the URL rule gives the same plan with and without the flag
   const a = story('conflict#UKR#russia', { title: 'Strike', headlines: heads('https://a.com/1', 'https://a2.com/2'), outlets: 5 });
   const c = story('political#UKR#zelensky', { title: 'Reacts', headlines: heads('https://a.com/1', 'https://a2.com/2') });
   assert.strictEqual(JSON.stringify(plan([a, c], {}, SIM)), JSON.stringify(plan([a, c], {}, {})));
@@ -352,7 +336,6 @@ t('titleSim: existing rules take precedence (rule stays "url" / "title+country")
 });
 
 t('titleSim: no chaining (a join must match the group LEAD directly)', () => {
-  // lead L; B resembles L; C resembles B but not L -> C stays alone even though B joined
   const L = story('conflict#USA#l', { title: 'alpha bravo charlie delta echo', iso3: ['USA'], outlets: 9 });
   const B = story('conflict#USA#b', { title: 'alpha bravo charlie foxtrot golf', iso3: ['USA'], outlets: 5 });
   const C = story('conflict#USA#c', { title: 'charlie foxtrot golf hotel india', iso3: ['USA'], outlets: 2 });
@@ -368,7 +351,6 @@ t('leadThreadId: a merged situation keeps the oldest threadId (the latch) but na
   const r1 = sweep([aid], {}, 1, { threads: { 'political#USA#aid': 'thread-aid' } });
   const lone = r1.next['news#political#USA#aid'];
   assert.deepStrictEqual([lone.threadId, lone.leadThreadId], ['thread-aid', 'thread-aid'], 'a lone situation: the same thread');
-  // a later, heavier story of another thread shares two URLs with it: it joins the older situation and becomes its label
   const meet = story('political#USA#trump', { title: 'Trump to hold three-way meeting', outlets: 9, headlines: heads('https://a.com/1', 'https://b.com/2', 'https://c.com/3') });
   const r2 = sweep([meet], r1.next, 5, { threads: { 'political#USA#trump': 'thread-meet' } });
   assert.strictEqual(r2.groups.length, 1);

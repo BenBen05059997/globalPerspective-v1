@@ -11,19 +11,6 @@ import { pairPlaces, signEligible } from '@/shared/lib/linkLine.js';
 import { useWebIndex } from '@/features/threads/hooks/useWebIndex.js';
 import '@/features/threads/components/FedIntoList.css';
 
-// FedIntoList — the one rendering of a story-link row, shared by
-// StoryMode's FED INTO slide, the Read-in-full Timeline "Show linked news" toggle, and the
-// Read-in-full "Why" section, so the wording and fields never drift between the three surfaces.
-// `direction`: 'into' (this story feeds the target — FedIntoSlide) or 'from' (the source story
-// fed into this one — "← fed by"). Every field is read straight off the
-// derived link record (webIndexLinks.js); nothing here invents a date, a headline or a confidence. The words are the board's:
-// "→ feeds into" / "← fed by", the strength as the board's bars and word, the MODEL JUDGMENT tag. A lag below zero is a wrong
-// value (an effect dated before its cause) and is not shown; a lag of zero or more stays as it was.
-//
-// The link sign (LinkSign) heads a row when the caller passes `story` ({ id, category }: the story this list belongs to) and the
-// row's link is medium or strong: this story = solid square, the other = striped, the arrow by `direction`. A weak or unrated
-// row keeps its words and gets no sign. Places: the story's own links view (the one the page already reads, no new request);
-// the other story's colour: the story-web index (one shared read). Without `story` no sign is drawn.
 export default function FedIntoList({ links, direction = 'into', story = null }) {
   const view = useLinksView(story?.id || null).data;
   const { index } = useWebIndex(Boolean(story?.id));

@@ -1,8 +1,3 @@
-// MapLegend — the "Key" panel (L2: collapsed by default, toggled by the Key button). R4a: it now
-// describes exactly the approved token channels the globe and radar draw (shared/map/legend.js)
-// and nothing else — shape = kind, hue = crisis type, size + double ring = HIGH,
-// brightness = freshness, motion budget, GDACS level as text. Items with nothing on
-// the map right now are dimmed with "none now" rather than hidden, so the key never changes shape.
 import { CRISIS_HUE } from '@/shared/lib/crisisHue.js';
 import { TOKENS } from '@/shared/styles/tokens.js';
 import { TIER_LABEL } from '@/shared/lib/situationLabels.js';
@@ -13,7 +8,7 @@ import { MOTION_BUDGET } from '@/shared/map/pulse.js';
 import Button from '@/shared/ui/Button.jsx';
 import KindKey from '@/shared/ui/KindKey.jsx';
 
-const SW = 22; // swatch box (px)
+const SW = 22;
 const C = SW / 2;
 const GREY = TOKENS['text-muted'];
 
@@ -33,8 +28,6 @@ function SoftDotMark({ color = CRISIS_HUE.political }) {
     </Swatch>
   );
 }
-// A country wash; `strength` ('strong' | 'faint') draws it with the maps' own multipliers (legend.shadeStrength), so the key and
-// the lit lead story agree.
 function WashMark({ color = CRISIS_HUE.political, strength = null }) {
   const k = shadeStrength(strength);
   return (
@@ -54,7 +47,6 @@ function BracketsMark() {
 }
 function TierMark({ tier }) {
   const { r, ringR } = tierSize(tier);
-  // Scaled to fit the swatch while keeping the real steps' proportions.
   const k = 0.62;
   return (
     <Swatch>
@@ -91,15 +83,6 @@ function OutlineMark({ width, double }) {
   );
 }
 
-/**
- * lead: { hue, on } — the lead story's crisis hue and whether the map lights it now (nothing selected); null: the row is dimmed.
- * controls: on a phone, the map's Globe | Radar and layer switches, drawn at the top of the key (they do not float on the map).
- * present: { kinds:Set('alert'|'situation'|'story'), tiers:Set, fresh:Set(state),
- *            axes:Set, neutral:boolean }
- * layer: 'situations' (default) | 'risk' — in COUNTRY RISK mode the Key describes exactly that
- * layer's channels (hue = worst axis, weight = tier, brightness = briefing age) and nothing else;
- * it never mixes in the situations-layer tokens the map isn't drawing right now.
- */
 export default function MapLegend({
   id = 'sh-legend-panel', present, hiddenCount = 0, storiesOlderLabel = null, onClose,
   layer = 'situations', riskHiddenOld = 0, linksNow = 0, kinds = false, lead = null, controls = null,
@@ -147,7 +130,6 @@ export default function MapLegend({
     <div id={id} className="sh-legend sh-legend-open" role="region" aria-label="How to read the map">
       <Button variant="icon" className="sh-legend-close" onClick={onClose} label="Close">×</Button>
       {controls ? <div className="sh-legend-controls">{controls}</div> : null}
-      {/* `kinds`: on a phone the Map box is the sentence only, so the kind chips are read here (design round 8). */}
       {kinds ? <div className="sh-legrow"><b>Story kinds</b><KindKey /></div> : null}
       <div className="sh-legrow">
         <b>Shape = what it is</b>

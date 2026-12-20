@@ -1,15 +1,5 @@
 'use strict';
 
-// newsRecommend — content-based recommendation engine (no ML).
-//
-// One job: rank the current topic pool for a user. Personalized when a valid Firebase
-// JWT is supplied (interest profile derived from the user's saved items); otherwise
-// returns a "Trending" ranking (popularity × recency). The scoring lives in scoring.js.
-//
-// Invocation: HTTP (Function URL or proxy passthrough) with optional
-// `Authorization: Bearer <token>`; body `{ limit? }`. Also callable directly with
-// `{ uid?, limit? }` (no schedule or Lambda invokes it that way today).
-
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
 const { DynamoDBDocumentClient, GetCommand, QueryCommand, UpdateCommand, ScanCommand } = require('@aws-sdk/lib-dynamodb');
 const { buildInterestProfile, isColdStart, rankRecommendations } = require('./scoring');
@@ -24,10 +14,9 @@ const SAVED_ITEMS_TABLE = process.env.SAVED_ITEMS_TABLE;
 const USER_PREFS_TABLE = process.env.USER_PREFS_TABLE;
 const BREAKING_ALERTS_TABLE = process.env.BREAKING_ALERTS_TABLE || 'GlobalPerspectiveBreakingAlerts';
 const USERS_DDB_TABLE = process.env.USERS_DDB_TABLE || 'GlobalPerspectiveUserTable';
-const SITE_URL = process.env.SITE_URL; // optional origin override; _shared/links.js holds the default
+const SITE_URL = process.env.SITE_URL;
 const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID;
 
-// RECORD_READS=ddb|record|compare (decision 0054): where the topic pool (NewsCache `latest`) comes from
 const RECORD_READS = readMode();
 const records = lazyRecordReads();
 
@@ -44,10 +33,8 @@ function ddb() {
   return _ddb;
 }
 
-// ── Firebase JWT verify (lightweight; one copy in _shared/firebaseAuth.js) ──────
 const verifyFirebaseToken = makeFirebaseVerifier({ projectId: FIREBASE_PROJECT_ID, logLabel: 'verifyFirebaseToken failed' });
 
-// ── Data loaders ─────────────────────────────────────────────────────────────
 async function loadTopics() {
   const Item = await readBy({
     mode: RECORD_READS, label: 'recommend latest', same: SAME.latest,
@@ -67,8 +54,6 @@ async function loadSavedItems(uid) {
   return out.Items || [];
 }
 
-// Map threadId → { category, regions } from the current topic pool, so a saved thread
-// contributes its tags to the interest profile.
 function buildThreadTagIndex(topics) {
   const idx = {};
   for (const t of topics) {
@@ -77,8 +62,6 @@ function buildThreadTagIndex(topics) {
   return idx;
 }
 
-// Best-effort cache of the freshly computed profile (the digest cron reads this instead
-// of re-scanning every user's saves at send time). Never blocks the response.
 async function cacheProfile(uid, email, profile) {
   if (!USER_PREFS_TABLE) return;
   try {
@@ -110,7 +93,6 @@ function trim(topic, score, personalized) {
   };
 }
 
-// ── Core ─────────────────────────────────────────────────────────────────────
 async function recommend({ uid, email, limit }) {
   const lim = Math.min(MAX_LIMIT, Math.max(1, Number(limit) || DEFAULT_LIMIT));
   const topics = await loadTopics();
@@ -119,7 +101,7 @@ async function recommend({ uid, email, limit }) {
   if (uid) {
     const saved = await loadSavedItems(uid);
     profile = buildInterestProfile(saved, buildThreadTagIndex(topics));
-    cacheProfile(uid, email, profile); // fire-and-forget
+    cacheProfile(uid, email, profile);
   }
 
   const ranked = rankRecommendations(topics, profile, { limit: lim });
@@ -131,16 +113,8 @@ async function recommend({ uid, email, limit }) {
   };
 }
 
-// ── Notification preferences (per-user, JWT-gated) ─────────────────────────────
-// Read/write the user's email-notification opt-ins on the same GlobalPerspectiveUserPrefs
-// row that already caches their interestProfile. Defaults are OFF (opt-in, GDPR). The
-// *Verified / unsubToken / consentAt fields are written here but only enforced once email
-// delivery is live (the sender checks breakingOptIn && breakingVerified).
 const DEFAULT_PREFS = Object.freeze({ breakingOptIn: false, digestOptIn: false, digestCadence: 'weekly', driftOptIn: false, followedCountries: [] });
 
-// Membership tier — the drift-alert "follow a country" feature is a MEMBER perk
-// (MEMBER_GATING_PLAN.md P5). Reads the tier authority written by newsPolarBilling.
-// Fail-CLOSED (any miss/error → 'free'): a paid gate must not open on a lookup failure.
 async function getTier(uid) {
   if (!uid || !USERS_DDB_TABLE) return 'free';
   try {
@@ -160,7 +134,6 @@ async function getPrefs(uid) {
     digestOptIn: !!it.digestOptIn,
     digestCadence: it.digestCadence === 'daily' ? 'daily' : 'weekly',
     driftOptIn: !!it.driftOptIn,
-    // DocumentClient unmarshals a DynamoDB String Set to a JS Set; normalize to a sorted array.
     followedCountries: it.followedCountries ? Array.from(it.followedCountries).sort() : [],
   };
 }
@@ -176,7 +149,6 @@ async function setPrefs(uid, email, patch = {}) {
   if (patch.digestCadence === 'daily' || patch.digestCadence === 'weekly') { sets.push('digestCadence = :c'); vals[':c'] = patch.digestCadence; }
   if (email) { sets.push('email = if_not_exists(email, :e)'); vals[':e'] = email; }
 
-  // First time the user turns anything on, stamp consent + mint a stable unsubscribe token.
   if (patch.breakingOptIn === true || patch.digestOptIn === true || patch.driftOptIn === true) {
     sets.push('consentAt = if_not_exists(consentAt, :now)');
     sets.push('unsubToken = if_not_exists(unsubToken, :tok)');
@@ -192,18 +164,12 @@ async function setPrefs(uid, email, patch = {}) {
   return getPrefs(uid);
 }
 
-// Follow / unfollow a country's living analysis (the drift-alert perk, MEMBER_GATING_PLAN.md P5).
-// followedCountries is a DynamoDB String Set — ADD/DELETE are atomic + idempotent (re-follow or
-// unfollow-when-absent are no-ops, no read-modify-write race). Following also opts the user into
-// drift email (unless they've explicitly muted it before) and stamps consent + unsub token, so a
-// follow is a complete, sendable subscription on its own.
 async function followCountry(uid, email, country, follow) {
   if (!USER_PREFS_TABLE) throw new Error('USER_PREFS_TABLE not configured');
   const name = String(country || '').trim();
   if (!name) throw new Error('country required');
   const vals = { ':now': new Date().toISOString(), ':c': new Set([name]) };
   if (follow) {
-    // ADD to the set + default-on the opt-in/consent/token/email without clobbering existing values.
     const sets = [
       'updatedAt = :now',
       'driftOptIn = if_not_exists(driftOptIn, :true)',
@@ -228,19 +194,10 @@ async function followCountry(uid, email, country, follow) {
   return getPrefs(uid);
 }
 
-// An alert's story page, only when it has a real thread with an arc (else the page is a thin shell).
 function alertStoryUrl(it) {
   return it.hasArc && it.threadId ? absoluteUrl(storyHref(it.threadId), SITE_URL) : null;
 }
 
-// ── In-app notification feed (the bell) ────────────────────────────────────────
-// PUBLIC, no auth — the breaking-alert feed is a broadcast (the same global, already-
-// public stories for everyone). Returns ONLY operator-confirmed alerts (status `confirmed`,
-// set by cli/breaking/review.js), newest first; `proposed`, `sent` (operator emailed, not yet
-// confirmed) and `rejected` rows are never public. Read-state
-// (unread badge) is client-side (localStorage), so no per-user write is needed here.
-// Returns [] honestly if the table is absent/empty (it stays empty until the breaking
-// operator has confirmed an alert).
 async function listAlerts() {
   try {
     const out = await ddb().send(new ScanCommand({
@@ -252,10 +209,8 @@ async function listAlerts() {
     return (out.Items || [])
       .map((it) => ({
         id: it.alertKey,
-        threadId: it.alertKey, // legacy name (bell) — kept for back-compat
+        threadId: it.alertKey,
         title: it.title || 'Breaking story',
-        // Where an alert lives now: its story when it has one, else the map (the retired /breaking/:id
-        // redirect sends readers to the same two places).
         url: alertStoryUrl(it) || absoluteUrl(mapHref(), SITE_URL),
         category: it.category || null,
         regions: Array.isArray(it.regions) ? it.regions : [],
@@ -269,15 +224,11 @@ async function listAlerts() {
       .sort((a, b) => String(b.at).localeCompare(String(a.at)))
       .slice(0, 30);
   } catch (err) {
-    // Missing table / access issue → honest empty feed, never an error in the UI.
     console.warn('listAlerts failed (returning empty):', err.message);
     return [];
   }
 }
 
-// Full single alert for the native detail page (/breaking/:id). Returns the
-// structured story when present (new records), falling back to the rendered
-// email body for older records written before structured fields existed.
 async function getAlert(alertKey) {
   if (!alertKey) return null;
   try {
@@ -286,7 +237,6 @@ async function getAlert(alertKey) {
       Key: { alertKey },
     }));
     const it = out.Item;
-    // Only operator-confirmed alerts are public — never proposed, sent-but-unconfirmed or rejected rows.
     if (!it || it.status !== 'confirmed') return null;
     return {
       id: it.alertKey,
@@ -300,8 +250,8 @@ async function getAlert(alertKey) {
       threadUrl: alertStoryUrl(it),
       outletCount: Number(it.outletCount) || 0,
       sourceCount: Number(it.sourceCount) || 0,
-      story: it.story || null,        // { summary, prediction, traceCause, economic, sources }
-      fallbackText: it.story ? null : (it.draft?.text || null), // legacy records
+      story: it.story || null,
+      fallbackText: it.story ? null : (it.draft?.text || null),
       at: it.confirmedAt || it.alertedAt || it.cycle || null,
     };
   } catch (err) {
@@ -310,7 +260,6 @@ async function getAlert(alertKey) {
   }
 }
 
-// ── Public one-click unsubscribe (the token IS the auth; no sign-in) ──────────
 function htmlPage(title, msg) {
   return {
     statusCode: 200,
@@ -325,7 +274,6 @@ function htmlPage(title, msg) {
 
 async function handleUnsubscribe(uid, token, kind = 'all') {
   if (!uid || !token) return htmlPage('Invalid link', 'This unsubscribe link is missing its parameters.');
-  // GetItem by uid (the table key) — no Scan needed; the token proves the link is genuine.
   const out = await ddb().send(new GetCommand({ TableName: USER_PREFS_TABLE, Key: { uid } }));
   const user = out.Item;
   if (!user || user.unsubToken !== token) {
@@ -350,7 +298,6 @@ async function handleUnsubscribe(uid, token, kind = 'all') {
 }
 
 exports.handler = async (event = {}) => {
-  // Direct invoke (e.g. digest cron): { uid?, limit? }
   const isHttp = typeof event.body === 'string' || event.requestContext || event.headers;
   if (!isHttp) {
     return recommend({ uid: event.uid, email: event.email, limit: event.limit });
@@ -368,12 +315,9 @@ exports.handler = async (event = {}) => {
     if (claims) { uid = claims.user_id || claims.sub; email = claims.email || null; }
   }
 
-  // Query params carry the action for email-link GETs (no body).
   const qs = event.queryStringParameters || {};
   const action = qs.action || body.action || 'recommend';
 
-  // Public one-click unsubscribe from an email — the token IS the auth (no sign-in).
-  // GET (clicked link) + POST (RFC 8058 List-Unsubscribe-Post) both land here.
   if (action === 'unsubscribe') {
     const p = body.payload || {};
     const unsubUid = qs.uid || p.uid || body.uid;
@@ -382,18 +326,15 @@ exports.handler = async (event = {}) => {
     return handleUnsubscribe(unsubUid, token, kind);
   }
 
-  // Public in-app notification feed (the bell) — no auth.
   if (action === 'list_alerts') {
     return httpReply(200, { ok: true, alerts: await listAlerts() });
   }
 
-  // Public single breaking alert for the /breaking/:id detail page — no auth.
   if (action === 'get_alert') {
     const alert = await getAlert((body.payload && body.payload.id) || body.id);
     return httpReply(200, { ok: true, alert });
   }
 
-  // Notification-preference actions require a signed-in user.
   if (action === 'get_prefs' || action === 'set_prefs') {
     if (!uid) return httpReply(401, { ok: false, error: 'sign_in_required' });
     try {
@@ -407,8 +348,6 @@ exports.handler = async (event = {}) => {
     }
   }
 
-  // Follow / unfollow a country's living analysis → member-only drift email alerts (P5).
-  // Signed-in AND member-tier (paid perk); fail-closed on the tier check.
   if (action === 'follow_country' || action === 'unfollow_country') {
     if (!uid) return httpReply(401, { ok: false, error: 'sign_in_required' });
     if ((await getTier(uid)) !== 'member') return httpReply(403, { ok: false, error: 'members_only' });
@@ -430,6 +369,6 @@ exports.handler = async (event = {}) => {
     return httpReply(500, { ok: false, error: 'internal_error' });
   }
 };
-module.exports.listAlerts = listAlerts; // for tests
-module.exports.loadTopics = loadTopics; // for tests
-module.exports.getAlert = getAlert; // for tests
+module.exports.listAlerts = listAlerts;
+module.exports.loadTopics = loadTopics;
+module.exports.getAlert = getAlert;

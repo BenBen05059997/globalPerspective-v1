@@ -1,12 +1,7 @@
 'use strict';
 
-// Where a forecast question stands in the weekly sample and in its outcome (decision 0043). The one implementation the record
-// views use; pure, no I/O. Tested in backend/shared/test/questionState.test.js.
-
-// the eligibility window of the snapshot (days from the issue day to the deadline) and the day arithmetic are questionPool's
 const { LEAD_MIN, LEAD_MAX, ms, daysBetween } = require('./questionPool');
 
-/** ISO week id of a YYYY-MM-DD day, e.g. 2026-10-05 -> "2026-W41" (the resolver's lib.weekOf is this function). */
 function isoWeekOfDay(d) {
   const t = new Date(ms(d));
   t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
@@ -14,7 +9,6 @@ function isoWeekOfDay(d) {
   return `${t.getUTCFullYear()}-W${String(Math.ceil(((t.getTime() - y0) / 86400000 + 1) / 7)).padStart(2, '0')}`;
 }
 
-/** sampled | not_eligible | warm_up | awaiting_draw | not_sampled. `commitExists` / `drawExists`: the issue week's commit and draw are on record. */
 function sampleState({issueDay, deadline, sampled, commitExists, drawExists}) {
   if (sampled) return 'sampled';
   const lead = daysBetween(issueDay, deadline);
@@ -24,7 +18,6 @@ function sampleState({issueDay, deadline, sampled, commitExists, drawExists}) {
   return 'not_sampled';
 }
 
-/** yes | no | void once decided (`result` = the latest verdict's result, or null); else awaiting | past_deadline_unchecked. null for a question that was not sampled. */
 function outcomeState({sampled, result, deadline, today}) {
   if (!sampled) return null;
   if (result) return result === 'yes' ? 'yes' : result === 'no' ? 'no' : 'void';

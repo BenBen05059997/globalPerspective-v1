@@ -1,6 +1,4 @@
 'use strict';
-// The time limit of a feed fetch covers the whole call. A feed that answers its headers and then never sends its body ends at the limit:
-// it gives no articles, and the run goes on with the other feeds. Before, the limit stopped at the headers and such a feed held the run.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { runHandler } = require('./fakes');

@@ -4,7 +4,6 @@ const assert = require('node:assert/strict');
 const {readFileSync, readdirSync} = require('node:fs');
 const {resolve} = require('node:path');
 const {createRequire} = require('node:module');
-// The frontend's Ajv; an isolated worktree points FRONTEND_NODE_MODULES at the main checkout's node_modules.
 const requireFrontend = createRequire(resolve(process.env.FRONTEND_NODE_MODULES || 'global-perspectives-starter/frontend/node_modules', 'ajv/package.json'));
 const Ajv = requireFrontend('ajv');
 const load = (...p) => JSON.parse(readFileSync(resolve(__dirname, '../schema', ...p), 'utf8'));

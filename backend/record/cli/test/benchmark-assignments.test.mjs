@@ -62,6 +62,6 @@ test('main writes the JSONL file, expands T1-s*.json, and each line is a valid i
   try { main(['--t1', path.join(dir, 'T1-s*.json'), '--inbox-dir', path.join(dir, 'inbox'), '--merges', path.join(dir, 'merges.jsonl'), '--at', AT, '--out', out]); } finally { console.log = log; }
   const lines = fs.readFileSync(out, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   assert.equal(lines.length, 2);
-  assert.equal(lines[1].threadId, 'thread-new'); // thread-old -> thread-mid -> thread-new
+  assert.equal(lines[1].threadId, 'thread-new');
   for (const l of lines) assert.equal(inboxAssignmentFact(l, 'r').kind, 'assignment');
 });

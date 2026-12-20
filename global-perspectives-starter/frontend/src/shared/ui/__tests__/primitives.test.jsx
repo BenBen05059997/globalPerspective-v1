@@ -1,5 +1,3 @@
-// Shared primitives (2026-10-19): Button, Tabs, Card, Chip, Tooltip — behaviour, a11y and the CSS rules
-// (tokens only, one accent-outline "selected" style, 44px tap targets).
 import { describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';

@@ -16,8 +16,8 @@ const pred = (topic, day, hour, extra = {}) => ({
 });
 const rows = [
   pred('T-1', '2026-10-09', '04'),
-  pred('T-2', '2026-10-10', '12', { threadId: 'thread-final', drawnThreadId: 'thread-a' }), // moved by the reconcile
-  pred('T-3', '2026-10-10', '04', { threadId: 'thread-final', drawnThreadId: 'none' }), // had no thread when drawn
+  pred('T-2', '2026-10-10', '12', { threadId: 'thread-final', drawnThreadId: 'thread-a' }),
+  pred('T-3', '2026-10-10', '04', { threadId: 'thread-final', drawnThreadId: 'none' }),
   pred('T-4', '2026-10-10', '20', { threadId: undefined }),
 ];
 const entriesByDay = new Map([['2026-10-10', [{ topicId: 'T-4', threadId: 'thread-e', iso3: ['FRA'], actors: ['Macron'], sources: [] }]]]);

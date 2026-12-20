@@ -1,8 +1,5 @@
 'use strict';
 
-// 2026-10-17 grounded-forecast tests (G13 grounded-date gate, thread-day reuse, token-usage parsing).
-// G13 cases are the REAL invented calendar facts found in that day's research briefings; run with `node --test`.
-
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const lib = require('../src/lib');
@@ -37,7 +34,7 @@ test('G13 demotes the invented UNSCR 2231 / Dec 2026 expiry', () => {
 });
 
 test('G13 demotes the invented WHO Executive Board Oct 20-24 session', () => {
-  const input = 'Kenya confirms Ebola cases. The WHO says it is monitoring the outbreak.'; // "WHO" is in the input, the Board session is not
+  const input = 'Kenya confirms Ebola cases. The WHO says it is monitoring the outbreak.';
   const out = run([{ label: 'Most Likely', probability_range: '60%', rationale: 'x', triggers: [
     trig('WHO Executive Board special session Oct 20-24 declares a public health emergency', '2026-11-10'),
   ] }], input);
@@ -75,8 +72,7 @@ test('G13 strips ungrounded-date sentences from the rationale once, and reports 
   assert.equal(g.removed[0].gate, 'G13');
   assert.equal(g.removed[0].field, 'rationale');
   assert.match(g.removed[0].text, /G20 Summit/);
-  assert.match(parsed.scenarios[0].rationale, /G20/); // input not mutated
-  // buildGatedScenarios does not strip again: it receives the grounded copy
+  assert.match(parsed.scenarios[0].rationale, /G20/);
   assert.equal(run(g.parsed.scenarios, HORMUZ_INPUT).scenarios[0].rationale, g.parsed.scenarios[0].rationale);
 });
 
@@ -102,7 +98,6 @@ test('G13 does not gate past-dated precedent references or an organisation name 
   ] }], HORMUZ_INPUT);
   assert.deepEqual(out.capture.dropped, []);
   assert.match(out.scenarios[0].rationale, /August 2020/);
-  // but a bare future-looking month/day, or a future year, is still checked
   assert.equal(lib.ungroundedClaims('Talks resume in December 2026.', lib.buildGroundIndex(HORMUZ_INPUT, TODAY)).length, 1);
 });
 
@@ -127,7 +122,7 @@ test('P3 + PRED gap: a forecast stored today (original or copy) is reused once p
   assert.equal(lib.forecastedOn({ generatedAt: '2026-10-16T23:59:00.000Z' }, TODAY), false);
   assert.equal(lib.forecastedOn(null, TODAY), false);
   const copy = lib.restampFields({ contentFormat: 'json', sourceFingerprint: 'old', generatedAt: '2026-10-17T03:10:00.000Z' }, 'gen-2', 100, 1);
-  assert.equal(lib.forecastedOn(copy, TODAY), true); // copies keep generatedAt
+  assert.equal(lib.forecastedOn(copy, TODAY), true);
   assert.deepEqual(lib.decideReuse({ kind: 'prediction', existing: copy, fingerprint: 'new', predictionLoggedToday: lib.forecastedOn(copy, TODAY) }), { reuse: true, reason: 'once-per-day' });
 });
 

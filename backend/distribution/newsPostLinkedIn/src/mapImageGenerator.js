@@ -6,7 +6,6 @@ const sharp = require('sharp');
 
 const { setupFonts } = require('./fontSetup');
 
-// Fonts for librsvg: installed to /tmp and fontconfig pointed at them (see fontSetup.js) before sharp renders anything.
 setupFonts('mapImageGenerator');
 
 const SVG_PATH = path.join(__dirname, 'world-map-template.svg');
@@ -95,11 +94,6 @@ function escapeXml(str) {
   return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-/**
- * Generate a PNG map image for a topic.
- * @param {object} topic - { title, category, regions[], sources[] }
- * @returns {Promise<Buffer|null>} PNG buffer (1200x630) or null on failure
- */
 async function generateTopicMapImage(topic) {
   if (!SVG_TEMPLATE) {
     console.warn('mapImageGenerator: SVG template not found');
@@ -114,7 +108,6 @@ async function generateTopicMapImage(topic) {
   const date = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   const sourceCount = (topic.sources || []).length;
 
-  // ── Highlight countries ──
   for (const iso of isoCodes) {
     const fillRegex = new RegExp(`(id="${iso}"[^>]*?)fill="[^"]*"`, 'g');
     svg = svg.replace(fillRegex, `$1fill="${color}" filter="url(#countryGlow)"`);
@@ -122,7 +115,6 @@ async function generateTopicMapImage(topic) {
     svg = svg.replace(strokeRegex, `$1stroke="${color}"`);
   }
 
-  // ── Connection lines ──
   const centroids = isoCodes.map(iso => ({ iso, pos: COUNTRY_CENTROIDS[iso] })).filter(c => c.pos);
   let connectionLines = '';
   if (centroids.length >= 2) {
@@ -135,14 +127,12 @@ async function generateTopicMapImage(topic) {
         connectionLines += `  <path d="M${x1},${y1} Q${midX},${midY} ${x2},${y2}" fill="none" stroke="${color}" stroke-width="1.5" stroke-opacity="0.45" stroke-dasharray="6,4"/>\n`;
       }
     }
-    // Endpoint dots on connection lines
     for (const { pos } of centroids) {
       connectionLines += `  <circle cx="${pos[0]}" cy="${pos[1]}" r="5" fill="${color}" fill-opacity="0.6" stroke="${color}" stroke-width="1" stroke-opacity="0.8"/>\n`;
       connectionLines += `  <circle cx="${pos[0]}" cy="${pos[1]}" r="2" fill="#ffffff"/>\n`;
     }
   }
 
-  // ── Country labels ──
   let countryLabels = '';
   for (const { iso, pos } of centroids) {
     const [cx, cy] = pos;
@@ -154,19 +144,16 @@ async function generateTopicMapImage(topic) {
     countryLabels += `  <circle cx="${cx}" cy="${cy}" r="4" fill="${color}" stroke="#ffffff" stroke-width="1"/>\n`;
   }
 
-  // ── Text elements ──
   const titleText = (topic.title || '').length > 65 ? topic.title.substring(0, 62) + '...' : (topic.title || '');
   const categoryLabel = category.charAt(0).toUpperCase() + category.slice(1);
   const regionText = regions.slice(0, 4).join(' \u00B7 ');
   const sourceLabel = sourceCount > 0 ? `${sourceCount} source${sourceCount !== 1 ? 's' : ''}` : '';
   const metaParts = [regionText, sourceLabel, date].filter(Boolean).join('  \u00B7  ');
 
-  // ── Logo ──
   const logoElement = LOGO_BASE64
     ? `<image x="1105" y="555" width="28" height="28" href="data:image/png;base64,${LOGO_BASE64}"/>`
     : '';
 
-  // ── Compose overlay ──
   const overlay = `
   <defs>
     <filter id="countryGlow" x="-20%" y="-20%" width="140%" height="140%">
@@ -196,7 +183,6 @@ ${countryLabels}
 
   svg = svg.replace('</svg>', `${overlay}\n</svg>`);
 
-  // ── Convert SVG → PNG via sharp ──
   const pngBuffer = await sharp(Buffer.from(svg))
     .resize(1200, 630)
     .png({ quality: 90 })

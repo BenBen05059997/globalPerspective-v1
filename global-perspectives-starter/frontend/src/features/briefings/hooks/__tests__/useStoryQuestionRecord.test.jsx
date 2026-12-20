@@ -10,7 +10,7 @@ const { useStoryQuestion } = await import('@/features/briefings/hooks/useStoryQu
 const future = new Date(Date.now() + 20 * 86400000).toISOString().slice(0, 10);
 const snapshot = { scenarios: [{ label: 'A', triggers: [{ id: '0-0', text: 'Will it', deadline: future, question: true, qid: 'q', p: 50, state: 'awaiting' }] }] };
 let n = 0;
-const thread = () => `th-${(n += 1)}`; // the hook caches per thread for the tab
+const thread = () => `th-${(n += 1)}`;
 
 describe('useStoryQuestion reads the record only (decision 0052)', () => {
   beforeEach(() => { recordForecast.mockReset(); });

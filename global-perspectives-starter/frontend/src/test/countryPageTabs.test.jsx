@@ -1,7 +1,3 @@
-// The country page's views are Situation / Story Arcs / Coverage. The country-scoped
-// "Causal Web" tab was removed (2026-09-25): the web is story-based now, and a country
-// systems view belongs in the Analysis Studio as an on-demand lens.
-
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';

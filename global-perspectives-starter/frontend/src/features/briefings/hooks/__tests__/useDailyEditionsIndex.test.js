@@ -1,8 +1,3 @@
-// useDailyEditionsIndex — the /briefings editions strip must never fire one request per day for
-// 30 days. These tests cover: the probe
-// window is capped at LOOKBACK_DAYS, a second mount for the same anchor makes zero new requests
-// (sessionStorage cache), and a probe failure is reported but never rendered as a false "no
-// edition" claim.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 
@@ -22,11 +17,11 @@ async function freshModule() {
 }
 
 describe('useDailyEditionsIndex', () => {
-  beforeEach(() => { vi.resetAllMocks(); sessionStorage.clear(); localStorage.clear(); rv.fetchBriefsIndex.mockResolvedValue(null); rv.fetchManifest.mockResolvedValue(null); }); // the record is not generated unless a test says so
+  beforeEach(() => { vi.resetAllMocks(); sessionStorage.clear(); localStorage.clear(); rv.fetchBriefsIndex.mockResolvedValue(null); rv.fetchManifest.mockResolvedValue(null); });
 
   it('probes at most LOOKBACK_DAYS dates for one anchor', async () => {
     const { useDailyEditionsIndex, fetchDailyBrief, fetchLatestDailyBrief, LOOKBACK_DAYS } = await freshModule();
-    fetchLatestDailyBrief.mockRejectedValue(new Error('unavailable')); // exercise the probe fallback
+    fetchLatestDailyBrief.mockRejectedValue(new Error('unavailable'));
     fetchDailyBrief.mockImplementation(async (dk) => ({ data: dk === '2026-09-12' ? { dateKey: dk } : null }));
 
     const { result } = renderHook(() => useDailyEditionsIndex('2026-09-12'));
@@ -93,13 +88,13 @@ describe('useDailyEditionsIndex', () => {
       const { result } = renderHook(() => useDailyEditionsIndex('2026-10-31'));
       await waitFor(() => expect(result.current.loading).toBe(false));
       expect(result.current.index['2026-10-30']).toBe(true);
-      expect(result.current.index['2026-10-31']).toBe(false); // no brief yet today: the record says so
+      expect(result.current.index['2026-10-31']).toBe(false);
       expect(fetchDailyBrief).not.toHaveBeenCalled();
     } finally { vi.useRealTimers(); }
   });
 
   it('stale views: the record\'s briefs index answers every date before today, so a failed latest lookup costs one probe (today), not 14', async () => {
-    rv.fetchBriefsIndex.mockResolvedValue(fx.index); // live index of 2026-10-31: briefs on 10-30, 10-29, ... 10-25, none 10-20 to 10-24
+    rv.fetchBriefsIndex.mockResolvedValue(fx.index);
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-10-31T08:00:00Z'));
     try {
@@ -112,7 +107,7 @@ describe('useDailyEditionsIndex', () => {
       expect(result.current.index['2026-10-30']).toBe(true);
       expect(result.current.index['2026-10-25']).toBe(true);
       expect(result.current.index['2026-10-24']).toBe(false);
-      expect(result.current.index['2026-10-31']).toBe(false); // today, probed
+      expect(result.current.index['2026-10-31']).toBe(false);
       expect(fetchDailyBrief.mock.calls).toEqual([['2026-10-31']]);
     } finally { vi.useRealTimers(); }
   });
@@ -128,18 +123,18 @@ describe('useDailyEditionsIndex', () => {
       const a = renderHook(() => useDailyEditionsIndex('2026-09-12'));
       await waitFor(() => expect(a.result.current.loading).toBe(false));
       expect(fetchDailyBrief).toHaveBeenCalledTimes(LOOKBACK_DAYS);
-      expect(Object.values(JSON.parse(sessionStorage.getItem('gp_briefings_daily_editions_v1'))).includes(false)).toBe(false); // misses are not in the session cache
+      expect(Object.values(JSON.parse(sessionStorage.getItem('gp_briefings_daily_editions_v1'))).includes(false)).toBe(false);
       a.unmount();
 
       fetchDailyBrief.mockClear();
-      const b = renderHook(() => useDailyEditionsIndex('2026-09-12')); // inside the TTL: no new asks
+      const b = renderHook(() => useDailyEditionsIndex('2026-09-12'));
       await waitFor(() => expect(b.result.current.loading).toBe(false));
       expect(fetchDailyBrief).not.toHaveBeenCalled();
       expect(b.result.current.index['2026-09-11']).toBe(false);
       b.unmount();
 
       vi.setSystemTime(new Date(Date.now() + MISS_TTL_MS + 1000));
-      const c = renderHook(() => useDailyEditionsIndex('2026-09-12')); // past the TTL: the 13 misses are asked again, the found one is not
+      const c = renderHook(() => useDailyEditionsIndex('2026-09-12'));
       await waitFor(() => expect(c.result.current.loading).toBe(false));
       expect(fetchDailyBrief).toHaveBeenCalledTimes(LOOKBACK_DAYS - 1);
       expect(fetchDailyBrief).not.toHaveBeenCalledWith('2026-09-12');

@@ -1,5 +1,4 @@
 'use strict';
-// Batch 4 / E: web_index serves the index, or one story's record (only from the current run).
 const test = require('node:test');
 const assert = require('node:assert');
 const Module = require('node:module');
@@ -59,7 +58,7 @@ test('a story with no record: state from the index, record null (single update)'
 test('a record from an OLDER run is never served (the story dropped out of the webs)', async () => {
   const b = await call({ threadId: 'old' });
   assert.strictEqual(b.data.record, null);
-  assert.strictEqual(b.data.state, 'linked'); // the index still says linked only if the current run linked it; here the index entry decides
+  assert.strictEqual(b.data.state, 'linked');
 });
 
 test('a story the index has never heard of: state null, record null', async () => {

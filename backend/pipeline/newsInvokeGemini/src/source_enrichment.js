@@ -1,14 +1,3 @@
-// Post-LLM source enrichment.
-//
-// After the LLM clusters articles into topics, this module re-scans the
-// FULL article pool and attaches additional matching articles (above a
-// Jaccard similarity threshold) to each topic. The LLM-picked sources
-// are kept as tier='primary'; enriched ones are tier='secondary'.
-//
-// Rationale: the LLM is told to pick the best few sources per topic and
-// to keep article-to-topic exclusivity. Both rules cause it to drop
-// matching articles. Deterministic post-pass re-attaches them.
-
 const { normalizeOutlet, getOutletMeta } = require('./_shared/outlets');
 
 const STOPWORDS = new Set([
@@ -46,7 +35,6 @@ function scoreMatch(topic, article) {
   ]);
   const jac = jaccard(topicTokens, articleTokens);
 
-  // Bonus: any topic keyword token appearing in the article title.
   const articleTitleTokens = new Set(tokenize(article.title));
   let keywordHits = 0;
   for (const kw of (topic.search_keywords || [])) {
@@ -59,20 +47,6 @@ function scoreMatch(topic, article) {
   return jac + keywordBoost;
 }
 
-/**
- * Enrich a single topic's sources from the full article pool.
- *
- * @param {object} topic                Topic with title, search_keywords, regions, sources
- * @param {Array}  allArticles          Full article pool (every article that the LLM saw)
- * @param {Set}    alreadyPrimaryUrls   URLs already attached as primary (any topic)
- * @param {object} opts
- * @param {number} opts.threshold       Min Jaccard+boost score to attach (default 0.20)
- * @param {number} opts.maxEnriched     Max enriched sources per topic (default 12)
- * @param {boolean} opts.allowCrossTopic If true, an article already attached to another topic
- *                                       can still be enriched into this one as secondary.
- *                                       Default false (preserves exclusivity for sanity).
- * @returns {Array} array of new source objects (tier='secondary')
- */
 function enrichSourcesForTopic(topic, allArticles, alreadyPrimaryUrls, opts = {}) {
   const threshold = typeof opts.threshold === 'number' ? opts.threshold : 0.20;
   const maxEnriched = typeof opts.maxEnriched === 'number' ? opts.maxEnriched : 12;
@@ -83,7 +57,6 @@ function enrichSourcesForTopic(topic, allArticles, alreadyPrimaryUrls, opts = {}
     (topic.sources || []).map(s => normalizeOutlet(s.source))
   );
 
-  // Score candidates
   const candidates = [];
   for (const a of allArticles) {
     if (!a?.url) continue;
@@ -95,7 +68,6 @@ function enrichSourcesForTopic(topic, allArticles, alreadyPrimaryUrls, opts = {}
     }
   }
 
-  // Sort by score desc, then prefer outlet diversity
   candidates.sort((x, y) => {
     if (Math.abs(x.score - y.score) > 0.02) return y.score - x.score;
     const xNew = !existingOutlets.has(normalizeOutlet(x.article.source));
@@ -104,7 +76,6 @@ function enrichSourcesForTopic(topic, allArticles, alreadyPrimaryUrls, opts = {}
     return y.score - x.score;
   });
 
-  // Cap, return as source objects. Never produce undefined values — DDB v3 marshaller refuses them.
   return candidates.slice(0, maxEnriched).map(c => {
     const obj = {
       title: c.article.title || '',
@@ -120,15 +91,9 @@ function enrichSourcesForTopic(topic, allArticles, alreadyPrimaryUrls, opts = {}
   });
 }
 
-/**
- * Apply enrichment across all topics. Mutates each topic's `sources` array.
- *
- * @returns {object} stats — {before, after, gainedSources, gainedOutlets}
- */
 function applyEnrichment(topics, allArticles, opts = {}) {
   const allowCrossTopic = Boolean(opts.allowCrossTopic);
 
-  // Collect primary URLs across all topics (LLM-assigned)
   const primaryUrls = new Set();
   for (const t of topics) {
     for (const s of (t.sources || [])) {
@@ -170,10 +135,6 @@ function applyEnrichment(topics, allArticles, opts = {}) {
   };
 }
 
-/**
- * Annotate each source with outlet metadata (country, type) so the
- * frontend can display flags without a second lookup.
- */
 function annotateSourcesWithMetadata(topics) {
   for (const t of topics) {
     if (!Array.isArray(t.sources)) continue;
@@ -188,7 +149,6 @@ function annotateSourcesWithMetadata(topics) {
   }
 }
 
-// Bind provenance to a fetched URL; model-provided dates are never trusted.
 function sourceWithPublication(source, articles) {
   const article = articles.find(a => a.url === source.url);
   return { ...source, source: article?.source || source.source || '', publishedAt: article?.publishedAt || null };

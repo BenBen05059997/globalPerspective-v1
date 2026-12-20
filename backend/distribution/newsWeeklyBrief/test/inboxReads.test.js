@@ -1,5 +1,4 @@
 'use strict';
-// ARCHIVE_READS=inbox (decision 0035 step 5d): the week's archive comes from the entries inbox, with no NewsCache read.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');

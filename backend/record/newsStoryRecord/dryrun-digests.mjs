@@ -1,10 +1,3 @@
-// Would the digest skip make sense on live data? Read-only.
-// 1. `aws s3 sync s3://<world bucket>/record/ <liveDir>/record/ --exclude 'shadow/*' --exclude 'shadow-history/*' --exclude 'legacy/*' --exclude 'inbox/*'`
-//    and sync inbox/entries for the last two UTC days (the views read them).
-// 2. node dryrun-digests.mjs <liveDir> [--sample N]
-// The live view files stand in for the digest file (md5 of their bodies without builtFrom, as src/digests.js; --sample N keeps only N random
-// stories' stories/ and links/ files, the rest in full). The real publisher then builds the views from the downloaded facts over a filesystem stand-in and reports what it would write.
-// Nothing is written anywhere. Not exact for a refresh: its provisional entries come from DynamoDB, so views that show today's entries differ.
 import {createRequire} from 'node:module';
 import {readFileSync, existsSync, readdirSync, statSync} from 'node:fs';
 import {join} from 'node:path';

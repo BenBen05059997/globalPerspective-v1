@@ -7,7 +7,7 @@ describe('GlobeHorizon', () => {
     expect(inject['vs:#main-end']).toBe(HORIZON_GLSL);
     expect(HORIZON_GLSL).toContain('project.cameraPosition');
     expect(HORIZON_GLSL).toContain('geometry.position');
-    expect(HORIZON_GLSL).toContain('instancePixelOffset'); // the sprite centre, not just its anchor, must be on the disc
+    expect(HORIZON_GLSL).toContain('instancePixelOffset');
     expect(GLOBE_HORIZON).toHaveLength(1);
   });
 });

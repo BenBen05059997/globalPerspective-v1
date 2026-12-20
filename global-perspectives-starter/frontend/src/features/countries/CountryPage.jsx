@@ -17,9 +17,6 @@ import RiskScorecard from '@/shared/ui/risk/RiskScorecard';
 import DirectionArrow from '@/shared/ui/DirectionArrow';
 import { formatDateLabel } from '@/shared/lib/dateUtils';
 import { getBroadRegionsForCountry } from '@/shared/lib/countryMapping';
-// Lazy — matches WeeklyPage.jsx's existing split. A static import here previously defeated
-// that split: both files share the same module graph, so bundlers resolved WeeklyMap into the
-// main chunk regardless of WeeklyPage's own lazy() wrapper.
 const WeeklyMap = lazy(() => import('@/features/threads/components/WeeklyMap'));
 import ShareButtons from '@/shared/ui/ShareButtons';
 import CopyBriefing, { formatCountryBriefing } from '@/shared/ui/CopyBriefing';
@@ -56,7 +53,6 @@ import { whatWeDontKnow } from '@/features/countries/lib/countryUnknowns.js';
 import { formatCountrySheet } from '@/features/countries/lib/countryText.js';
 import { HowItConnects, WhatWeDontKnow, YourView, CopyAsText, PrintButton, SheetFooter } from '@/features/countries/components/CountrySheet.jsx';
 
-// The three AI read-outs on a coverage item. The kind is the button label, never a colour.
 const AI_VIEWS = [
   { key: 'summary', field: 'summary', label: 'Summarize' },
   { key: 'prediction', field: 'prediction', label: 'Likely outcomes' },
@@ -228,7 +224,6 @@ function CoverageList({ entries, country }) {
   );
 }
 
-// The line is neutral ink: the tier is the chip's word, never the line's colour.
 function RiskSparkline({ snapshots }) {
   if (!snapshots || snapshots.length < 2) return null;
   const scores = snapshots.map(s => s.riskScore ?? null).filter(v => v != null);
@@ -261,21 +256,12 @@ export default function CountryPage() {
   const signInHref = !authLoading && (!user || user.isAnonymous)
     ? `/signin?returnTo=${encodeURIComponent(pathname + search + hash)}`
     : null;
-  // Phone P1: READ (the card + everything below) / MAP (the country on the map). The map is only
-  // mounted while MAP is open; desktop keeps the map band above the card.
   const isPhone = useIsPhone();
   const peek = usePeek();
   const [phoneTab, setPhoneTab] = useState('read');
-  // React Router v6 useParams() already URL-decodes path params — decoding again
-  // double-decodes and throws URIError on any name containing a literal '%'.
-  // The URL may carry any name for the country (USA, United Arab Emirates, an ISO3 code, West Bank):
-  // the page reads everything under the canonical display name and redirects there (countryHref).
-  // A name that is not a country (an old Strait of Hormuz link) keeps its own coverage, without the
-  // country-only controls (map, follow, save).
   const country = parentCountry(countryName);
   const decodedName = country?.name || countryName;
   const navigate = useNavigate();
-  // The hero's header bar overlaps the top of the map strip; the map frames the country in what remains.
   const [overlayEl, setOverlayEl] = useState(null);
   const [overlayInset, setOverlayInset] = useState(null);
   useEffect(() => {
@@ -309,8 +295,6 @@ export default function CountryPage() {
     const map = {};
     for (const date of sortedDates) {
       for (const entry of (dayMap[date]?.entries || [])) {
-        // Keyed by the canonical country name (USA / United States / US are one row; West Bank counts for
-        // Palestine); a region that is not a country keeps its own text (the broad-region coverage below).
         const keys = new Set((entry.regions || []).map((r) => parentCountry(r)?.name || r));
         for (const region of keys) {
           if (!map[region]) map[region] = { name: region, articles: 0, entries: [] };
@@ -322,7 +306,6 @@ export default function CountryPage() {
 
     const allCountries = Object.values(map)
       .filter(c => c.articles >= 2 || c.name === decodedName)
-      // The country picker lists real countries only (regions stay in `map` for the broad-region coverage below)
       .filter(c => parentCountry(c.name) || c.name === decodedName)
       .sort((a, b) => b.articles - a.articles);
 
@@ -401,19 +384,15 @@ export default function CountryPage() {
   const { snapshots: riskHistory, driftNotes, driftNotesTotal, driftNotesGated } = useCountryHistory(decodedName);
 
   useEffect(() => {
-    // a name that is not a country gets a neutral title, never "<name> Intelligence Briefing"
     document.title = country ? `${decodedName} Intelligence Briefing — Global Perspectives` : 'Country — Global Perspectives';
   }, [decodedName, country]);
 
   if (country && country.name !== countryName) return <Navigate replace to={countryHref(country.iso3)} />;
   if (loading) return <BootLoader variant="inline" label="Loading country" text="Loading country" />;
 
-  // Canonical tier for this country — score-first, level fallback — so the pill,
-  // stat tile and sparkline all agree (and "moderate" no longer reads as elevated).
   const riskTier = countryTier(intel);
   const trajectory = trajectoryOf(intel?.trajectory);
 
-  // Facet counts
   const allArcs = countryData?.arcs || [];
   const anchorCount = allArcs.filter(a => a.isAnchor).length;
   const linkedCount = allArcs.filter(a => !a.isAnchor).length;
@@ -428,7 +407,6 @@ export default function CountryPage() {
     return Object.entries(m).sort((a, b) => b[1] - a[1]);
   })();
 
-  // Filtered arcs for arcs tab
   const filteredArcs = allArcs.filter(a => {
     if (arcTypeFilter === 'anchor' && !a.isAnchor) return false;
     if (arcTypeFilter === 'linked' && a.isAnchor) return false;
@@ -437,10 +415,8 @@ export default function CountryPage() {
     return true;
   });
 
-  // Sibling countries (top 6 excluding current)
   const siblings = countries.filter(c => c.name !== decodedName).slice(0, 6);
 
-  // The sheet: everything below is assembled from data this page already read (no model call, no new fetch).
   const now = Date.now();
   const builtOn = new Date(now).toISOString().slice(0, 10);
   const connections = connectionRows(webIndex, allArcs, { now });
@@ -459,7 +435,6 @@ export default function CountryPage() {
     unknowns,
   });
 
-  // Status strip
   const statusStats = [
     anchorCount > 0 && { value: anchorCount, unit: 'anchor' },
     linkedCount > 0 && { value: linkedCount, unit: 'linked' },
@@ -467,7 +442,6 @@ export default function CountryPage() {
     intel?.riskScore != null && { value: tierLabel(riskTier), unit: 'risk' },
   ].filter(Boolean);
 
-  // Left rail
   const leftRail = (
     <div className="cpg-left">
       <div className="cpg-left-crumbs">
@@ -495,10 +469,8 @@ export default function CountryPage() {
     </div>
   );
 
-  // Right rail
   const rightRail = (
     <div className="cpg-right">
-      {/* Key actors */}
       {intel?.keyActors?.length > 0 && (
         <div className="cpg-rail-section">
           <SectionHeader label="Key Actors" hint={<ClaimTag kind="judgment" />} />
@@ -517,7 +489,6 @@ export default function CountryPage() {
         </div>
       )}
 
-      {/* Live web evidence */}
       {intel?.groundingSources?.length > 0 && (
         <div className="cpg-rail-section">
           <SectionHeader label="Live Web Evidence" />
@@ -539,8 +510,6 @@ export default function CountryPage() {
     </div>
   );
 
-  // The hero's header bar (back link, country picker, risk + direction pills). Desktop: over the map
-  // band. Phone READ: the same bar as a flat row (no map is loaded); phone MAP: over the map.
   const heroBar = (
         <div className={`cpg-map-overlay${!country || (isPhone && phoneTab === 'read') ?' cpg-map-overlay--flat' : ''}`} ref={setOverlayEl}>
           <div className="cpg-map-overlay-left">
@@ -577,10 +546,6 @@ export default function CountryPage() {
   );
   const readBody = (
     <>
-      {/* S4: the same one-screen card the /map console shows (no watch flag here — this page
-          doesn't fetch the world's live situations, to avoid a second world.json load on a
-          page that already loads the weekly archive + map). The rest of the page (coverage,
-          background timeline, share) stays reachable underneath. */}
       <div className="cpg-card-v2-wrap">
         <CountryCardV2 name={decodedName} linkName={false} archive={{ dayMap, loading }} />
       </div>
@@ -609,7 +574,6 @@ export default function CountryPage() {
           right={rightRail}
           className="cpg-shell"
         >
-          {/* Country header */}
           <div className="cpg-hd">
             <div>
               <div className="cpg-hd-kicker">
@@ -634,7 +598,6 @@ export default function CountryPage() {
             </div>
           </div>
 
-          {/* Stats strip */}
           <div className="cpg-stats">
             <div className="cpg-stat">
               <div className="cpg-stat-k">Articles</div>
@@ -667,17 +630,13 @@ export default function CountryPage() {
             </div>
           </div>
 
-          {/* Risk profile — scoring-model-v2 dimension breakdown (renders only when the
-              record carries a dimensions vector; scalar-only records show nothing here) */}
           {intel?.riskScore != null && (
             <p className="cpg-mark-note"><ClaimTag kind="judgment" /> Risk score and the four dimensions: model score, not a measurement.</p>
           )}
           <RiskScorecard record={intel} />
 
-          {/* What changed — living-analysis Phase 1a (deterministic, honest-empty if no material move) */}
           <CountryWhatChanged snapshots={riskHistory} driftNotes={driftNotes} driftNotesTotal={driftNotesTotal} driftNotesGated={driftNotesGated} signInHref={signInHref} />
 
-          {/* Tabs */}
           <Tabs
             idBase="country"
             label="Country views"
@@ -691,7 +650,6 @@ export default function CountryPage() {
             onChange={setMainTab}
           />
 
-          {/* Situation tab */}
           {mainTab === 'situation' && (
             <div className="cpg-view" {...tabPanelProps('country', 'situation')}>
               {intel?.bluf && (
@@ -765,7 +723,6 @@ export default function CountryPage() {
             </div>
           )}
 
-          {/* Story arcs tab */}
           {mainTab === 'arcs' && (
             <div className="cpg-view" {...tabPanelProps('country', 'arcs')}>
               <SectionHeader label="Stories" count={filteredArcs.length} hint={<><ClaimTag kind="fact" /> titles and counts <ClaimTag kind="judgment" /> one-line summaries</>}>
@@ -776,7 +733,6 @@ export default function CountryPage() {
                 )}
               </SectionHeader>
 
-              {/* Filters for the arcs list, kept next to it. */}
               {allArcs.length > 0 && (
                 <div className="cpg-arc-filters" role="group" aria-label="Filter stories">
                   <div className="cpg-fgroup">
@@ -845,7 +801,6 @@ export default function CountryPage() {
             </div>
           )}
 
-          {/* Coverage tab */}
           {mainTab === 'coverage' && (
             <div className="cpg-view" {...tabPanelProps('country', 'coverage')}>
               <CoverageList entries={countryData.entries} country={decodedName} />

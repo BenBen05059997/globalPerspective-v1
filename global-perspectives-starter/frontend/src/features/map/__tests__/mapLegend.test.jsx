@@ -1,6 +1,3 @@
-// M6 · L2: the "Key" legend is a compact, collapsed-by-default toggle (aria-expanded), remembered
-// per viewer in localStorage — it used to be an always-open block covering the map's bottom-left
-// corner. Must also survive a throwing localStorage (private window / blocked storage).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -42,7 +39,6 @@ async function renderHome() {
 }
 
 describe('map console — Key legend (M6, L2)', () => {
-  // R4a: fixture timestamps are fixed; pin "now" so the 30-day freshness rule never hides them.
   beforeEach(() => {
     localStorage.clear(); vi.resetModules();
     vi.useFakeTimers({ toFake: ['Date'] });

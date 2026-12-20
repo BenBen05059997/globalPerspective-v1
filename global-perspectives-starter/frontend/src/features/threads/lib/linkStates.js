@@ -1,5 +1,3 @@
-// linkStates — the honest "no links" wording for a story, chosen from the index's own `state`
-// (never guessed). Every empty state ends with the refresh line: the real date of the last run.
 import { fmtDay } from '@/shared/lib/trFormatDate.js';
 
 const DAY = 86400000;
@@ -12,10 +10,6 @@ function refreshLine(index) {
     : 'Links are refreshed by a daily job. A new link can only appear after the next one.';
 }
 
-/**
- * @param {{index:object|null, state:string|null, meta:object|null, now?:number}} a
- * @returns {{lines:string[], key:string}|null}  null while nothing is known yet (no empty state is shown)
- */
 export function linkNote({ index, state, meta, now = Date.now() }) {
   if (state === 'linked') return null;
   const lead = 'No linked stories found yet for this story.';

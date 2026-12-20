@@ -84,7 +84,6 @@ test('verdict fact accepts yes, no, void only', () => {
   assert.throws(() => F.inboxVerdictFact(row('not_yet'), {threadId: 't', branchId: 'b'}, 'r'));
 });
 
-// X1: the article kind
 const {inboxArticleFact} = require('../src/facts');
 const rawArticle = (o = {}) => ({schemaVersion: 1, rawId: 'r1', url: 'https://www.bbc.co.uk/news/a1?utm_source=rss', canonicalUrl: 'https://bbc.co.uk/news/a1', title: 'T', outlet: 'BBC', feed: 'bbc-world', publishedAt: '2026-10-20T03:58:12.000Z', fetchedAt: '2026-10-20T04:10:00.000Z', snippet: null, lang: null, ...o});
 test('X1: article id is sha1("article"+canonicalUrl): a live and a recovered copy are one fact, and the url spelling does not matter', () => {

@@ -1,6 +1,4 @@
 'use strict';
-// RECORD_READS (decision 0054): the topic pool that decides what is posted comes from NewsCache `latest` (ddb, the default), from the record's today view
-// (record) or from DynamoDB with a logged comparison (compare). The same topics reach the posting code in every mode.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');

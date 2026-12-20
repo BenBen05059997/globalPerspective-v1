@@ -61,8 +61,6 @@ test('captureRawArticles: no articles is a no-op', async () => {
   assert.equal(r.ok, true);
 });
 
-// ---- the whole handler -------------------------------------------------------------------------------------
-
 test('handler: raw lines are written before the model call', async () => {
   const { events, s3, result } = await runHandler();
   const firstPut = events.findIndex((e) => e.startsWith('s3 put record/inbox/articles/'));
@@ -95,8 +93,6 @@ test('handler: RAW_CAPTURE_SHADOW=1 writes the shadow prefix only', async () => 
   assert.ok(s3.keys().some((k) => k.startsWith('record/shadow/inbox/articles/')));
   assert.ok(!s3.keys().some((k) => k.startsWith('record/inbox/articles/')));
 });
-
-// ---- W3 in the handler ----------------------------------------------------------------------------------------
 
 test('handler (W3): a topic repeating an entry of yesterday is dropped; one with a new number stays', async () => {
   const topics = (urls) => [

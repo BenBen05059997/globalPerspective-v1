@@ -7,8 +7,6 @@ import patched from './worker.mjs';
 const env = { S3_ACCESS_KEY_ID: 'AKIATEST', S3_SECRET_ACCESS_KEY: 'secret' };
 const GOOGLEBOT = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
 
-// Stub origin: records every outbound call; behaviour keyed on URL. `api(action, payload)` answers
-// the proxy's POST actions (default: no data).
 function makeFetch(log, api = () => null, views = null) {
   return async (input, init) => {
     const req = input instanceof Request ? input : new Request(String(input), init);
@@ -45,7 +43,6 @@ async function run(worker, url, { method = 'GET', ua, api, views } = {}) {
     const headers = ua ? { 'User-Agent': ua } : {};
     const res = await worker.fetch(new Request(url, { method, headers, redirect: 'manual' }), env, {});
     const body = await res.text();
-    // no answer in this file may print an object as text (the bot country page did, once per key development)
     assert.ok(!body.includes('[object Object]'), `${url} prints [object Object]`);
     return { status: res.status, body, headers: Object.fromEntries([...res.headers].filter(([k]) => k !== 'date')), log };
   } finally { globalThis.fetch = orig; }
@@ -107,11 +104,9 @@ test('shell fallback for /, /weekly, /weekly/thread/x is unchanged', async () =>
   }
 });
 
-// A path that is no client route, redirect, file or blog page gets the shell with a real 404; client routes keep 200.
 const FRONTEND = new URL('../../../global-perspectives-starter/frontend/src/', import.meta.url);
 const read = (rel) => readFileSync(new URL(rel, FRONTEND), 'utf8');
 
-// the route patterns App.jsx declares, with the ROUTE.* / OPS_ROUTE constants it uses resolved from their sources
 function appJsxRoutes() {
   const ROUTE = Object.fromEntries([...read('shared/lib/links.js').matchAll(/^\s+(\w+): '([^']*)',?\s*$/gm)].map((m) => [m[1], m[2]]));
   const OPS_ROUTE = read('features/ops/index.js').match(/OPS_ROUTE = '([^']+)'/)[1];
@@ -127,10 +122,8 @@ test('the Worker answers 200 for exactly the routes App.jsx declares (a drifted 
   for (const pattern of declared) {
     const path = pattern.replace(/:\w+/g, 'x1');
     const r = await run(patched, `${H}${path}`);
-    // a redirect (retired address) or the shell: never the 404
     assert.notEqual(r.status, 404, `${pattern} (${path}) must not be a 404`);
   }
-  // and the other way: near-misses of the declared routes are 404
   for (const p of ['/nonexistent-xyz', '/a/b/c', '/weekly/thread', '/weekly/thread/x/y', '/today/extra', '/weekly/country', '/analyze/s', '/board/a/b', '/_boom', '/Today']) {
     assert.equal((await run(patched, `${H}${p}`)).status, 404, p);
   }
@@ -149,7 +142,6 @@ test('unknown paths get the shell with status 404; client routes (static, dynami
     assert.equal(r.status, 200, p);
     assert.equal(r.body, '<title>SHELL</title>');
   }
-  // HEAD agrees; a bot still gets the pre-render on the routes it is rendered for
   assert.equal((await run(patched, `${H}/nonexistent-xyz`, { method: 'HEAD' })).status, 404);
   assert.equal((await run(patched, `${H}/nonexistent-xyz`, { ua: GOOGLEBOT })).status, 404);
   const bot = await run(patched, `${H}/today/`, { ua: GOOGLEBOT, api: (a) => (a === 'topics' ? { topics: [{ title: 'T1' }] } : null) });
@@ -161,13 +153,11 @@ test('files, redirects and blog pages are not turned into shell 404s', async () 
   const file = await run(patched, `${H}/app.js`);
   assert.equal(file.status, 200);
   assert.equal(file.body, 'js');
-  assert.equal((await run(patched, `${H}/nope.png`)).body, 'origin 404'); // a missing file is the origin's own 404
+  assert.equal((await run(patched, `${H}/nope.png`)).body, 'origin 404');
   assert.equal((await run(patched, `${H}/daily`)).status, 301);
   assert.equal((await run(patched, `${H}/blog/`)).status, 200);
 });
 
-// Baseline vs patched must be identical for everything outside /blog, the retired-route 301s, the root
-// page directory and the /briefings + /today pre-renders (each tested below).
 const SAME = [
   ['GET', '/'], ['GET', '/weekly'], ['GET', '/weekly/thread/x'], ['GET', '/weekly/countries'], ['GET', '/analyze/s/abc'],
   ['GET', '/rss'], ['GET', '/rss/'], ['GET', '/app.js'], ['GET', '/nope.png'],
@@ -179,15 +169,12 @@ test(`baseline vs patched identical for ${SAME.length} non-blog requests`, async
   for (const [method, path, ua] of SAME) {
     const a = await run(baseline, `${H}${path}`, { method, ua });
     const b = await run(patched, `${H}${path}`, { method, ua });
-    // the patched pre-render first looks for a record view (a manifest read, 0054); the origin and API calls and the page must be the baseline's
     b.log = b.log.filter((l) => !l.includes('.amazonaws.com/record/views/'));
-    // the one deliberate difference: public /data bundles carry a browser max-age (see the /data test below)
     if (b.headers['cache-control']?.startsWith('public, max-age=60, ')) b.headers['cache-control'] = b.headers['cache-control'].replace('max-age=60, ', '');
     assert.deepEqual(b, a, `${method} ${path} ${ua ? '(bot)' : ''}`);
   }
 });
 
-// HEAD is GET without the body: same status and headers for every kind of path the Worker handles.
 test('HEAD answers exactly as GET does, minus the body', async () => {
   const paths = ['/', '/today', '/weekly/thread/x', '/blog/', '/blog', '/app.js', '/nope.png', '/rss', '/daily', '/data/world/latest.json', '/data/world/missing.json', '/data/evil/x.json'];
   for (const ua of [undefined, GOOGLEBOT]) {
@@ -202,7 +189,6 @@ test('HEAD answers exactly as GET does, minus the body', async () => {
   assert.equal((await run(patched, `${H}/today`, { method: 'HEAD' })).status, 200);
 });
 
-// Only content-hashed /assets/* files get the long immutable cache; everything else keeps the origin's headers.
 test('hashed /assets/* files are cached for a year, immutable; nothing else changes', async () => {
   const IMMUTABLE = 'public, max-age=31536000, immutable';
   for (const method of ['GET', 'HEAD']) {
@@ -213,18 +199,15 @@ test('hashed /assets/* files are cached for a year, immutable; nothing else chan
   assert.equal((await run(patched, `${H}/assets/index-z7F9oR-P.js`)).body, 'js');
   assert.equal((await run(patched, `${H}/config.js`)).headers['cache-control'], 'max-age=14400');
   assert.equal((await run(patched, `${H}/assets/unhashed.js`)).headers['cache-control'], undefined);
-  // a missing hashed file is the origin's 404, never cached as immutable
   const missing = await run(patched, `${H}/assets/Gone-AAAAAAAA.js`);
   assert.equal(missing.status, 404);
   assert.equal(missing.headers['cache-control'], undefined);
 });
 
-// Record views (0037) are public through /data/*; facts, runs, readings and shadow views are not.
 test('/data/record/views/* is served with the shared cache rule; other record prefixes are 404 without an S3 call', async () => {
   for (const key of ['index/active.json', 'stories/story-a.json', 'links/story-a.json', 'counts/2026-10-21.json', 'manifest.json']) {
     const r = await run(patched, `${H}/data/record/views/${key}`);
     assert.equal(r.status, 200, key);
-    // max-age is what keeps the browser from serving a stale copy and revalidating at once (two requests per read)
     assert.equal(r.headers['cache-control'], 'public, max-age=60, s-maxage=300, stale-while-revalidate=600', key);
     assert.equal(r.headers.etag, '"e1"', key);
     assert.equal(r.log.filter((l) => l.includes('amazonaws.com')).length, 1, key);
@@ -244,7 +227,6 @@ test('baseline really did shadow /blog/ (regression proof)', async () => {
   assert.equal(a.body, '<title>SHELL</title>');
 });
 
-// ── Retired addresses: real 301s, query strings kept ────────────────────────────────────────────
 const REDIRECTS = [
   ['/daily', '/briefings?mode=read'],
   ['/daily/', '/briefings?mode=read'],
@@ -292,7 +274,6 @@ test('/weekly without section=countries is not redirected', async () => {
   assert.equal(r.headers['x-rendered-by'], 'cf-worker-spa-fallback');
 });
 
-// ── Bot pre-render: /briefings modes and /today ─────────────────────────────────────────────────
 const daily = (dateKey) => ({
   dateKey, displayDate: dateKey, headline: `Headline ${dateKey}`, summary: '**Bold** summary.',
   stats: { totalArticles: 10, countriesCovered: 3, sourceOutlets: 4 },
@@ -355,7 +336,6 @@ test('bot root page directory links the briefings modes, not the retired address
   assert.doesNotMatch(r.body, /\/daily"|\/weekly-brief"|\/analyze"/);
 });
 
-// ── Bot pre-render from the record's views (0054): the view answers, the action is the fallback ───────────────────
 const fresh = () => ({ 'manifest.json': { builtAt: new Date(Date.now() - 3600000).toISOString() } });
 const stale = () => ({ 'manifest.json': { builtAt: new Date(Date.now() - 30 * 3600000).toISOString() } });
 const apiCalls = (r) => r.log.filter((l) => l.includes('execute-api'));
@@ -447,8 +427,6 @@ test('bot country page: the countries index finds the ISO3, the country view hol
   assert.match(b.body, /<h1>Action headline<\/h1>/);
 });
 
-// The shape the country view serves (two entries of record/views/countries/ISR.json as read on 2026-12-07): a key development is
-// { date, text }, never a string. The same array comes back from the country_preview action (it passes the stored field on).
 const KEY_DEVELOPMENTS = [
   { date: '2026-11-25', text: 'Jerusalem District Court judges recommended that prosecutors drop several charges against Prime Minister Netanyahu, saying conviction was unlikely in at least one of the three cases.' },
   { date: '2026-11-19', text: "Israeli tanks crossed the Yellow Line in Gaza as the Board of Peace warned the 2025 ceasefire was nearing collapse, and Gaza's health ministry said at least 300 children died awaiting Israeli medical evacuation permission." },
@@ -468,8 +446,6 @@ test('bot country page prints each key development as its date and text, from th
   }
 });
 
-// ── Bot pre-render: /track-record from views/track-record.json (the page's only source, decision 0044) ──────────────
-// The view as served on 2026-12-07, without `weeks`, `sampled` and the pilot's `recent` rows (the robot page reads none of them).
 const trackRecordView = (questions = {}) => ({
   schemaVersion: 1, asOf: '2026-12-07', builtFrom: { factsThrough: '2026-12-06' },
   questions: {
@@ -480,7 +456,6 @@ const trackRecordView = (questions = {}) => ({
   },
   legacy: { source: 's', asOf: '2026-10-31', eraCutFrom: '2026-07-04', totalDatedTriggers: 20963, resolvedTriggers: 122, legacyPredictionsExcluded: 2418, recent: [] },
 });
-// the block backend/shared/src/questionScoring.js computeScoring writes once 150 questions are resolved (numbers made up for the test)
 const SCORING = { n: 150, brier: 0.21, baseRate: 0.4, brierRef: 0.24, skill: 0.125, ci: { lo: 0.02, hi: 0.21, method: 'cluster bootstrap by story' }, voidRate: 0.202, reliability: [] };
 const scoredCounts = { locked: 400, yes: 60, no: 90, void: 38, awaiting: 210, pastDeadlineUnchecked: 2, resolved: 150 };
 const trackRecord = (view, opts = {}) => run(patched, `${H}/track-record`, { ua: GOOGLEBOT, views: { ...fresh(), 'track-record.json': view }, ...opts });
@@ -502,7 +477,6 @@ test('bot /track-record: own title, description, canonical and Open Graph, the v
   assert.match(r.body, /<h2>Forecast record<\/h2><ul><li>Questions locked in samples: 176<\/li><li>Resolved \(7 happened, 1 not reported\): 8<\/li><li>Could not be checked \(void\): 38<\/li><li>Void — gap in our record: 34<\/li><li>Open, deadline still ahead: 128<\/li><li>Awaiting check, deadline passed: 2<\/li><\/ul>/);
   assert.doesNotMatch(r.body, /Brier|Skill|interval/);
   assert.deepEqual(apiCalls(r), []);
-  // a trailing slash and HEAD answer the same; the text twin and an ordinary browser get the app
   assert.equal((await run(patched, `${H}/track-record/`, { ua: GOOGLEBOT, views: { ...fresh(), 'track-record.json': trackRecordView() } })).body, r.body);
   const head = await trackRecord(trackRecordView(), { method: 'HEAD' });
   assert.deepEqual([head.status, head.headers, head.body], [200, r.headers, '']);
@@ -541,17 +515,14 @@ test('bot /track-record prints a score only where the page does: 150 resolved an
   assert.doesNotMatch(scored.body, /not ready yet|needed|Void — gap/);
   const noInterval = await trackRecord(trackRecordView({ counts: scoredCounts, scoring: { ...SCORING, ci: null } }));
   assert.match(noInterval.body, /every time scores 0\.24\. Skill 0\.125\. Voided: 20\.2%\./);
-  // one short of the threshold: no score, whatever the view carries
   const early = await trackRecord(trackRecordView({ counts: { ...scoredCounts, resolved: 149 }, scoring: SCORING }));
   assert.match(early.body, /149 resolved of 150 needed\./);
   assert.doesNotMatch(early.body, /Brier|Skill|interval/);
-  // the threshold reached but no score block in the view: the counts only, as on the page
   const bare = await trackRecord(trackRecordView({ counts: scoredCounts, scoring: null }));
   assert.doesNotMatch(bare.body, /Accuracy<|Brier|not ready yet/);
   assert.match(bare.body, /<li>Resolved \(60 happened, 90 not reported\): 150<\/li>/);
 });
 
-// The robot page may only repeat the track record page. Each phrase below is printed by the Worker and stands in the named frontend file.
 test("bot /track-record uses the page's own words and its 150 threshold (a change in the frontend sources fails here)", async () => {
   const locked = pageText((await trackRecord(trackRecordView())).body);
   const scored = pageText((await trackRecord(trackRecordView({ counts: scoredCounts, scoring: SCORING }))).body);
@@ -565,7 +536,6 @@ test("bot /track-record uses the page's own words and its 150 threshold (a chang
     ['lib/trackRecordView.js', locked, ['Questions locked in samples', 'Resolved (', ' happened, ', ' not reported)', 'Could not be checked (void)', 'Void — gap in our record', 'Open, deadline still ahead', 'Awaiting check, deadline passed']],
     ['TrackRecordText.jsx', scored, ['Brier score ', ' resolved questions; guessing the base rate', '% yes) every time scores ', '. Skill ', ' (95% interval ', ', resampled by story)', 'Voided: ']],
   ];
-  // how a phrase of the source shows in the robot page: a section label as its heading, the count row as "label: number"
   const printed = (phrase) => phrase.replace(/^label="(.*)"$/, '<h2>$1</h2>').replace('{label}: {num}', 'Questions locked in samples: 176').replace(' needed. ', ' needed.');
   for (const [file, body, phrases] of PHRASES) {
     for (const phrase of phrases) {
@@ -577,9 +547,6 @@ test("bot /track-record uses the page's own words and its 150 threshold (a chang
   assert.equal(unlockAt(readFileSync(new URL('./worker.mjs', import.meta.url), 'utf8')), unlockAt(read('features/track-record/lib/accuracyLock.js')));
 });
 
-// ── The robot list (BOT_PATTERNS) ───────────────────────────────────────────────────────────────────────────────────
-// The robots added on 2026-12-07, each as its vendor's documentation page gives it (the pages are listed in ../README.md).
-// Anthropic's page gives names only; the Amazon strings carry Chrome/W.X.Y.Z as printed there.
 const LISTED_ROBOTS = [
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36; compatible; OAI-SearchBot/1.4; +https://openai.com/searchbot',
   'Claude-User',
@@ -602,9 +569,6 @@ const LISTED_ROBOTS = [
   'GoogleMessages',
   'Snap URL Preview Service; bot; snapchat; https://developers.snap.com/robots',
 ];
-// Ordinary browsers. The first four are the browser strings some robots above wrap their name in (OpenAI, Apple, Google), with the
-// robot's own part taken off; then Firefox and Edge; the rest are typical in-app and vendor browsers (Facebook, Instagram, Snapchat,
-// the Slack desktop app, DuckDuckGo, Amazon Silk, the Google app) whose makers also run a listed robot.
 const BROWSERS = [
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15',
@@ -654,11 +618,9 @@ test('the robot list is lower-case (the User-Agent is lower-cased before the mat
   }
 });
 
-// --- POST /api/errors: client-error reports go through the Worker; data-centre networks are dropped ---------------
 const LAMBDA_URL = 'https://ooi55v2xlsgwyphl4bpyc7gwpu0lhhcq.lambda-url.ap-northeast-1.on.aws/';
 const REPORT = JSON.stringify({ kind: 'fetch', message: 'Request timed out after 15000ms', url: `${H}/`, userAgent: 'UA-in-body' });
 
-// `cf` is set by Cloudflare on the incoming request; a plain Request has none, so it is attached here.
 async function postError({ asn, method = 'POST', body = REPORT, upstream = () => new Response('{"ok":true}', { status: 202, headers: { 'content-type': 'application/json' } }) } = {}) {
   const calls = [];
   const orig = globalThis.fetch;

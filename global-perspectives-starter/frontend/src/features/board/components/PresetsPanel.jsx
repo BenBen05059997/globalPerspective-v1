@@ -5,8 +5,6 @@ import { layoutPins } from '@/features/board/lib/boardOps.js';
 import '@/features/board/presets.css';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-// '{n} stories · {j} links' from the preset's judged links (newsBoard since the board look); with none judged, says so.
-// A preset from before then has no `links`: only the story count.
 function presetCount(p) {
   const n = plural(p.pins.length, 'story', 'stories');
   if (!Array.isArray(p.links)) return n;
@@ -15,9 +13,8 @@ function presetCount(p) {
 const W = 96;
 const H = 56;
 
-// A small picture of the preset: its pins on the board's circle, its strings between them.
 function MiniGraph({ pins, strings }) {
-  const at = layoutPins(pins, W, H, strings, { x: 4, y: 4 }); // inset by a dot (r 3) so no pin is cut at the edge
+  const at = layoutPins(pins, W, H, strings, { x: 4, y: 4 });
   return (
     <svg className="preset-card__mini" viewBox={`0 0 ${W} ${H}`} aria-hidden="true" focusable="false">
       {strings.filter((s) => at[s.a] && at[s.b]).map((s) => <line key={`${s.a}-${s.b}`} x1={at[s.a].x} y1={at[s.a].y} x2={at[s.b].x} y2={at[s.b].y} className="preset-card__line" />)}
@@ -26,10 +23,8 @@ function MiniGraph({ pins, strings }) {
   );
 }
 
-// Region presets: a starting board of the region's highest-risk stories with the strings we infer between
-// them. Listing is public; forking needs a member. Only region presets exist, so there is one group.
 export default function PresetsPanel({ presets, loading, canFork, onFork }) {
-  if (loading && !presets.length) return null; // no placeholder while the list loads
+  if (loading && !presets.length) return null;
   if (!presets.length) return <p className="board-line">No region presets are available right now.</p>;
   return (
     <div className="presets">

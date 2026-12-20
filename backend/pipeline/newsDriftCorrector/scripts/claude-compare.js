@@ -1,8 +1,4 @@
 'use strict';
-// Claude comparison of the drift-note step (2026-11-16). Real drift notes (2026-11-08..13) from the public country views give the prior/current
-// snapshots and the stored DeepSeek note (baseline); the event list is rebuilt from the public story views (entries of stories on the country, in
-// the window). The prompt, parse and direction check are the Lambda's own (lib.js, directionCheck.js); the model call is made as index.js callLLM
-// does it (chat, maxTokens 500, plain text). Same one retry on a direction mismatch as explainMove. Public GET data only; writes nothing to AWS.
 const fs = require('node:fs');
 const path = require('node:path');
 const L = require('../../../shared/scripts/claude-compare-lib');
@@ -14,7 +10,7 @@ fs.mkdirSync(path.join(dir, 'inputs'), {recursive: true});
 const V = 'https://globalperspective.net/data/record/views';
 const get = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u} ${r.status}`); return r.json(); };
 const COUNTRIES = ['UKR', 'USA', 'COD', 'DEU', 'CHN'];
-const MAX_EVENTS = 25; // the Lambda's DRIFT_MAX_EVENTS default
+const MAX_EVENTS = 25;
 
 async function explain(which, subject, drift, events, tag) {
   const ctx = {axisMovesArr: lib.axisMoves(drift.prior, drift.current), changeDimensions: lib.changeDimensionsFrom(drift.moved)};
@@ -45,10 +41,9 @@ async function explain(which, subject, drift, events, tag) {
     const n = cv.drift[0];
     const cur = {dateKey: n.asOf, riskLevel: n.currentRiskLevel, riskScore: n.changeScore.to, headline: n.currentHeadline, dimensions: n.currentDimensions, lead: n.currentLead};
     const priorDims = {};
-    for (const [axis, m] of Object.entries(n.changeDimensions || {})) priorDims[axis] = m.from; // only moved axes are stored; the prompt uses only those
+    for (const [axis, m] of Object.entries(n.changeDimensions || {})) priorDims[axis] = m.from;
     const prior = {dateKey: n.since, riskLevel: n.changeLevel ? n.changeLevel.from : n.currentRiskLevel, riskScore: n.changeScore.from, headline: n.priorHeadline, dimensions: priorDims};
     const drift = {prior, current: cur, moved: lib.conclusionMoved(prior, cur)};
-    // events: entries of stories on this country dated since..asOf, one per title, oldest first, last 25
     const stories = active.filter((s) => (s.iso3 || []).includes(iso) && String(s.lastEntryAt || '').slice(0, 10) >= n.since);
     const events = [];
     const seen = new Set();

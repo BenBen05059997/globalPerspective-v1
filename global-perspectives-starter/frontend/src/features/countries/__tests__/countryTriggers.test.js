@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { futureDatedTriggers } from '@/features/countries/lib/countryTriggers.js';
 
-const now = Date.UTC(2026, 8, 27); // 2026-09-27
+const now = Date.UTC(2026, 8, 27);
 
 describe('futureDatedTriggers', () => {
   it('drops passed triggers and keeps future ones, soonest first', () => {

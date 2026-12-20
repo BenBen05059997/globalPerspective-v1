@@ -1,33 +1,16 @@
 #!/usr/bin/env node
-// Sample COUNTRY_INTELLIGENCE + THREAD_ANALYSIS records from production DDB to build a
-// severity-labeling gold set. Freezes narrative AND model dimensions/riskScore in one live
-// read per record (these items are overwritten daily — a second read could silently swap in a
-// different record's data under the same id).
-//
-// The spec this script implements (ONE_TRUTH_EXECUTION_PLAN.md Phase 3 Step 3.2) was deleted
-// 2026-10-19; git history keeps it. quality/SEVERITY_CODEBOOK.md is the rubric the
-// operator will use to label the output.
-//
-// Usage:
-//   node quality/pick_severity_sample.js [--n 28] [--out quality/severity_gold_set.json]
-//
-// Reads DDB via the AWS CLI — assumes the CLI is configured. No npm deps. Read-only: this script
-// never writes to DynamoDB.
 
 const { execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const { AXES, tierFromScore: band } = require('../backend/shared/src/riskDimensions'); // the generators' axes and 25/50/75 bands
+const { AXES, tierFromScore: band } = require('../backend/shared/src/riskDimensions');
 
 const TABLE = 'SummarizeAndPredict';
 const REGION = 'ap-northeast-1';
 
-// The DeepSeek-outage window (Step 3.2 constraint #2) — records generated in this window are
-// excluded as unrepresentative of normal generator behavior.
 const OUTAGE_START = Date.parse('2026-09-13T00:00:00.000Z');
 const OUTAGE_END = Date.parse('2026-09-15T12:00:00.000Z');
 
-// ─── args ─────────────────────────────────────────────────────────────────────
 function arg(name, def) {
   const a = process.argv.slice(2);
   const i = a.indexOf(`--${name}`);
@@ -37,7 +20,6 @@ function arg(name, def) {
 const TARGET_N = parseInt(arg('n', '28'), 10);
 const outPath = arg('out', path.join('quality', 'severity_gold_set.json'));
 
-// ─── DDB helpers (shell out to aws cli; unmarshal types) — modeled on a script no longer in the repo ──
 function awsJson(cmd) {
   const raw = execSync(cmd, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
   return JSON.parse(raw);
@@ -83,7 +65,6 @@ function scanBySk(sk) {
   return items;
 }
 
-// ─── shuffle (Fisher-Yates) ────────────────────
 function shuffle(arr) {
   for (let i = arr.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -92,7 +73,6 @@ function shuffle(arr) {
   return arr;
 }
 
-// ─── severity helpers ───────────────────────────────────────────────────────────
 function axisScore(dimensions, axis) {
   if (!dimensions || !(axis in dimensions)) return null;
   const v = dimensions[axis];
@@ -116,7 +96,6 @@ function inOutageWindow(generatedAt) {
   return t >= OUTAGE_START && t < OUTAGE_END;
 }
 
-// ─── narrative extraction (frozen at read time) ────────────────────────────────
 function countryNarrative(rec) {
   return {
     countryName: rec.countryName ?? null,
@@ -156,13 +135,10 @@ function toGoldEntry(rec, type) {
     narrative,
     gold: { conflict: null, political: null, economic: null, humanitarian: null },
     gold_why: {},
-    // model_dimensions is placed last deliberately (SEVERITY_CODEBOOK.md §5) so the operator
-    // doesn't see it while scrolling past narrative/gold fields during labeling.
     model_dimensions,
   };
 }
 
-// ─── null-rate reporting ────────────────────────────────────────────────────────
 function printNullRateReport(label, records, hasDimensionsPredicate, dimsOf) {
   console.log(`\n--- ${label}: ${records.length} candidates (post outage-exclusion) ---`);
   const withDims = records.filter(hasDimensionsPredicate);
@@ -190,7 +166,6 @@ function pct(n, d) {
   return `${((n / d) * 100).toFixed(0)}%`;
 }
 
-// ─── main ─────────────────────────────────────────────────────────────────────
 function main() {
   console.log(`Scanning ${TABLE} for COUNTRY_INTELLIGENCE and THREAD_ANALYSIS records…`);
   const countryAll = scanBySk('COUNTRY_INTELLIGENCE');
@@ -209,16 +184,9 @@ function main() {
     console.log('No candidates fell inside the outage window.');
   }
 
-  // ── null-rate report BEFORE selecting anything ────────────────────────────
   const countryScored = printNullRateReport('Country candidates', countryCand, r => !!r.dimensions, r => r.dimensions);
   const threadScored = printNullRateReport('Thread candidates', threadCand, r => !!r.dimensions, r => r.dimensions);
 
-  // ── stratification decision ────────────────────────────────────────────────
-  // Only records with a 'dimensions' field are usable for the gold set — a record the generator
-  // never scored has nothing to compare an operator label against (it predates the dimensions
-  // rollout, it isn't a considered null). See SEVERITY_CODEBOOK.md and the plan's null-rate
-  // constraint: this restriction is itself the stratification response to the finding that most
-  // raw candidates (unscored, pre-rollout records) are null on every axis.
   console.log(`\nDecision: sampling pool = records with a 'dimensions' field present only ` +
     `(country ${countryScored.length}, thread ${threadScored.length}, total ${countryScored.length + threadScored.length}). ` +
     `Unscored records are excluded from the pool rather than included as "null" — an absent field ` +
@@ -237,7 +205,6 @@ function main() {
       `elevated/high-risk stories, as expected for a news-selection pipeline). Reported here rather than silently sampled around.`);
   }
 
-  // Proportional split by type, capped by pool size, target TARGET_N total.
   const totalPool = countryScored.length + threadScored.length;
   const wantCountry = Math.round(TARGET_N * (countryScored.length / totalPool));
   const wantThread = TARGET_N - wantCountry;
@@ -247,7 +214,6 @@ function main() {
   const pickedCountry = countryScored.slice(0, Math.min(wantCountry, countryScored.length));
   const pickedThread = threadScored.slice(0, Math.min(wantThread, threadScored.length));
 
-  // Top up from whichever pool has leftovers if the other fell short.
   let picked = [...pickedCountry, ...pickedThread];
   if (picked.length < TARGET_N) {
     const leftoverCountry = countryScored.slice(pickedCountry.length);

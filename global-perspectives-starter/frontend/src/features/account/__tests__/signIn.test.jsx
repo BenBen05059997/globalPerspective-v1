@@ -1,6 +1,3 @@
-// Sign-in screen (A6): calm console restyle. Verifies the claims list matches the signed-out
-// account desk's list (shared module, not copy-pasted) and that every existing control still
-// renders and calls its handler — restyling must never touch auth behavior.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -71,9 +68,6 @@ beforeEach(() => {
 
 describe('SignIn — console restyle (A6)', () => {
   it('shows the calm console title and the same account claims as the signed-out desk', async () => {
-    // Render the signed-out account screen (uses the real, unmocked AuthContext via a fresh
-    // instance) is out of scope here — instead assert both consumers import the same constant.
-    // This is the render-level check: SignIn's rendered list text equals ACCOUNT_CLAIMS/NOTE.
     renderSignIn();
     expect(screen.getByRole('heading', { name: 'Sign in to Global Perspectives' })).toBeInTheDocument();
     for (const claim of ACCOUNT_CLAIMS) {

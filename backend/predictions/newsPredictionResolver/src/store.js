@@ -1,9 +1,5 @@
 'use strict';
 
-// DynamoDB record IO for the settle flow. Every write is a conditional put that refuses to
-// overwrite (immutable rows). All record families live in GlobalPerspectivePredictionLog; none of
-// them carries `methodologyVersion`, so the legacy aggregators and resolve-v1-*.js ignore them.
-
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
 const { DynamoDBDocumentClient, GetCommand, PutCommand, ScanCommand, QueryCommand } = require('@aws-sdk/lib-dynamodb');
 
@@ -35,22 +31,18 @@ function makeStore(table, region) {
       const r = await ddb.send(new GetCommand({ TableName: table, Key: { PK, SK } }));
       return r.Item || null;
     },
-    // COMMIT rows of every week (small).
     listCommits() {
       return scan({ FilterExpression: 'begins_with(PK, :p) AND SK = :s', ExpressionAttributeValues: { ':p': 'SEED#', ':s': 'COMMIT' } });
     },
-    // PRED rows issued in [fromDay, toDay] that use the question schema.
     predRows(fromDay, toDay) {
       return scan({
         FilterExpression: 'begins_with(PK, :p) AND SK BETWEEN :a AND :b AND attribute_exists(questionSchema)',
         ExpressionAttributeValues: { ':p': 'PRED#', ':a': fromDay, ':b': toDay },
       });
     },
-    // every PRED# row that uses the question schema (the open question branches live in these)
     allQuestionPreds() {
       return scan({ FilterExpression: 'begins_with(PK, :p) AND attribute_exists(questionSchema)', ExpressionAttributeValues: { ':p': 'PRED#' } });
     },
-    // every Q# row (SAMPLED / DRAFT# / VERDICT), grouped by the caller
     listQuestionRows() {
       return scan({ FilterExpression: 'begins_with(PK, :p)', ExpressionAttributeValues: { ':p': 'Q#' } });
     },

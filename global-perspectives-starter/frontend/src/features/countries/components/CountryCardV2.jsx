@@ -1,13 +1,3 @@
-// CountryCardV2 — the S4 one-screen country card (decision 0010):
-// state line -> verified facts only -> one-sentence summary -> RISK + DIRECTION -> 4 risk bars
-// (WHY on click) -> latest change (only with a cited event) -> <=3 stories -> <=2 future dated
-// triggers. Stored data only — no AI run on view.
-//
-// Mounted from two places: the /map console (SituationHome, passed `situations` for the watch
-// flag) and the public /weekly/country/:name page (CountryPage, no `situations` — watch flag
-// omitted there rather than duplicating the map's world fetch; `linkName={false}` there, since the name would
-// link to the page it is on). Role tokens only; risk is a
-// TierChip + neutral bars, direction a DirectionArrow (no tier colour on text, fills or arrows).
 import { useMemo, useState } from 'react';
 import EntityLink from '@/shared/ui/EntityLink.jsx';
 import Button from '@/shared/ui/Button.jsx';
@@ -52,8 +42,6 @@ export default function CountryCardV2({ name, situations = null, onBack = null, 
   const ageDays = intel?.generatedAt ? (now - new Date(intel.generatedAt).getTime()) / 86400000 : null;
   const fresh = intel && ageDays != null ? freshnessState(ageDays, COUNTRY_OLDER_AFTER_DAYS) : null;
 
-  // State, one of five:
-  // briefed (<14d, weekly cadence) / briefed-older (14-30d) / too-old (>30d, scores hidden) / never-briefed / quiet.
   let state;
   if (intel && fresh !== 'hidden') state = fresh === 'older' ? 'older' : 'briefed';
   else if (intel && fresh === 'hidden') state = 'too_old';
@@ -86,7 +74,6 @@ export default function CountryCardV2({ name, situations = null, onBack = null, 
         {onClose ? <Button variant="icon" label="Close" onClick={onClose}>✕</Button> : null}
       </div>
 
-      {/* 1. State line — always a real date, never a placeholder. */}
       <div className={`ccv2-state ccv2-state-${state}`}>
         {state === 'briefed' && intel?.generatedAt && `Briefed ${fmtShort(intel.generatedAt)}`}
         {state === 'older' && intel?.generatedAt && `Briefed ${fmtShort(intel.generatedAt)} · older`}
@@ -96,9 +83,6 @@ export default function CountryCardV2({ name, situations = null, onBack = null, 
         {loading && !intel ? ' · loading…' : null}
       </div>
 
-      {/* 2. Verified facts only. Leader / capital / population come from the stored Wikidata facts
-          (country_facts) and are shown ONLY with their source and the date we last checked them
-          (factRows drops anything undated, unsourced or stale); nothing is guessed. */}
       {facts.length ? (
         <div className="ccv2-facts">
           <ClaimTag kind="fact" />
@@ -113,12 +97,10 @@ export default function CountryCardV2({ name, situations = null, onBack = null, 
         </div>
       ) : null}
 
-      {/* 3. One-sentence summary */}
       {intel?.bluf && (state === 'briefed' || state === 'older') ? (
         <p className="ccv2-summary">{intel.bluf}</p>
       ) : null}
 
-      {/* 4. RISK + DIRECTION */}
       {(state === 'briefed' || state === 'older') && headline.score != null ? (
         <div className="ccv2-triad">
           <span className="ccv2-risk">
@@ -134,7 +116,6 @@ export default function CountryCardV2({ name, situations = null, onBack = null, 
         </div>
       ) : null}
 
-      {/* 5. Four risk bars — WHY on click */}
       {(state === 'briefed' || state === 'older') && headline.axes.length > 0 ? (
         <ul className="ccv2-bars">
           {AXES.map((axis) => {
@@ -159,12 +140,9 @@ export default function CountryCardV2({ name, situations = null, onBack = null, 
         </ul>
       ) : null}
 
-      {/* 6. Latest change — only with a cited event */}
       {latestChange ? (
         <div className="ccv2-change">
           <span className="ccv2-change-date">{fmtShort(latestChange.asOf)}</span>{' '}
-          {/* Drift explanations are model text and can contradict the score move (D9, not built):
-              label them, never present them as fact. */}
           <ClaimTag kind="judgment" />
           {latestChange.why}{' '}
           {latestChange.threadId ? (
@@ -175,7 +153,6 @@ export default function CountryCardV2({ name, situations = null, onBack = null, 
         </div>
       ) : null}
 
-      {/* 7. Stories */}
       {stories.length > 0 ? (
         <div>
         <div className="ccv2-note"><ClaimTag kind="fact" /> dated headlines</div>
@@ -194,7 +171,6 @@ export default function CountryCardV2({ name, situations = null, onBack = null, 
         </div>
       ) : null}
 
-      {/* 8. Future dated triggers */}
       {triggers.length > 0 ? (
         <div>
         <div className="ccv2-note"><ClaimTag kind="judgment" /> our forecast, not reported fact</div>

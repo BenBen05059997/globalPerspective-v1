@@ -1,6 +1,4 @@
 'use strict';
-// Run: npm test (in ../src) or node --test backend/monitoring/newsErrorDigest/test/
-// Offline: the @aws-sdk/* packages are stubbed (the Lambda runtime provides them), DynamoDB and SNS are fakes that log every command.
 const { test, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
@@ -15,11 +13,6 @@ const realConsole = { info: console.info, warn: console.warn, error: console.err
 let origLoad;
 let fake;
 
-/**
- * A fresh Lambda module against a fake world. `pages` = the pages the Scan returns (array of arrays; a page other than
- * the last carries LastEvaluatedKey), `state` = the stored DIGEST#STATE item (undefined = first ever run).
- * `fail` = { scan, get, put, publish } -> Error to throw from that call.
- */
 function load({ pages = [[]], state, fail = {}, env = {} } = {}) {
   if (origLoad) Module._load = origLoad;
   fake = { calls: [], published: [] };
@@ -73,8 +66,6 @@ const baseline = (counts) => ({ errKey: STATE_KEY, counts });
 const puts = () => fake.calls.filter((c) => c.name === 'PutCommand');
 const scans = () => fake.calls.filter((c) => c.name === 'ScanCommand');
 
-// ── configuration ─────────────────────────────────────────────────────────────
-
 test('missing CLIENT_ERRORS_TABLE or SNS_TOPIC_ARN returns misconfigured and touches nothing', async () => {
   for (const env of [{ CLIENT_ERRORS_TABLE: undefined }, { SNS_TOPIC_ARN: undefined }]) {
     const handler = load({ env });
@@ -82,8 +73,6 @@ test('missing CLIENT_ERRORS_TABLE or SNS_TOPIC_ARN returns misconfigured and tou
     assert.equal(fake.calls.length, 0, JSON.stringify(Object.keys(env)));
   }
 });
-
-// ── the scan ──────────────────────────────────────────────────────────────────
 
 test('scans the whole table, following LastEvaluatedKey page by page', async () => {
   const handler = load({
@@ -98,8 +87,6 @@ test('scans the whole table, following LastEvaluatedKey page by page', async () 
   assert.deepEqual(scans()[2].input.ExclusiveStartKey, { errKey: 'page2' });
   assert.equal(res.new, 3, 'rows from every page are folded');
 });
-
-// ── grouping ──────────────────────────────────────────────────────────────────
 
 test('day rows of one fingerprint are summed; the freshest row supplies message and url', async () => {
   const handler = load({
@@ -116,7 +103,6 @@ test('day rows of one fingerprint are summed; the freshest row supplies message 
   assert.match(pub.Message, /\[9× total, \+9\] newest text/);
   assert.match(pub.Message, /last seen 2026-10-31T09:00:00Z · https:\/\/x\/new/);
   assert.doesNotMatch(pub.Message, /old text|middle text/);
-  // the persisted baseline holds the folded total
   assert.deepEqual(puts()[0].input.Item.counts, { fp1: 9 });
 });
 
@@ -134,8 +120,6 @@ test('fingerprint falls back to the errKey suffix; the DIGEST# state row and row
   await handler();
   assert.deepEqual(puts()[0].input.Item.counts, { 'abc#def': 2 });
 });
-
-// ── baseline / quiet / threshold ──────────────────────────────────────────────
 
 test('first ever run writes the baseline and never alerts, however many errors exist', async () => {
   const handler = load({ pages: [[row('2026-10-31', 'a', { count: 50 }), row('2026-10-31', 'b', { count: 80 })]], state: undefined });
@@ -203,8 +187,6 @@ test('a decrease never alerts; a fingerprint present in the baseline at 0 is not
   assert.equal(fake.published.length, 0);
 });
 
-// ── the alert ─────────────────────────────────────────────────────────────────
-
 test('publishes ONE message for new + spiking: topic, subject, sections, ordering, trailer', async () => {
   const handler = load({
     pages: [[
@@ -271,8 +253,6 @@ test('a row with no message, url or lastSeen still renders (placeholders, no "un
   assert.doesNotMatch(msg, /undefined|null/);
 });
 
-// ── failures ──────────────────────────────────────────────────────────────────
-
 test('a failing scan rejects and writes/publishes nothing', async () => {
   const handler = load({ fail: { scan: new Error('ProvisionedThroughputExceeded') } });
   await assert.rejects(handler(), /ProvisionedThroughputExceeded/);
@@ -296,7 +276,6 @@ test('a failing baseline write rejects without publishing (so the next run sees 
 test('a failing SNS publish rejects (the run is visibly failed, not silently successful)', async () => {
   const handler = load({ pages: [[row('2026-10-31', 'a')]], state: baseline({}), fail: { publish: new Error('TopicNotFound') } });
   await assert.rejects(handler(), /TopicNotFound/);
-  // Current behaviour, pinned: the baseline was already advanced before the publish, so a retry of the same data is quiet.
   assert.equal(puts().length, 1);
   assert.deepEqual(puts()[0].input.Item.counts, { a: 1 });
 });

@@ -1,21 +1,14 @@
 'use strict';
 
-// Pure helpers for newsCountryFactsUpdater (no AWS, no network): Wikidata result parsing for the
-// capital / population facts (Batch 3 / D2). Unit-tested in ../test/facts.test.js.
-// Rules (never invent, never show undated): a population is kept ONLY with its own point-in-time
-// (P585) year; a capital is kept only if its statement has no end time (P582); a value that cannot
-// be parsed is dropped, not guessed.
-
 const qidOf = (uri) => String(uri || '').split('/').pop();
 
-// SPARQL JSON bindings -> Map<qid, { names:[..] }> (current capitals only, de-duplicated, stable order)
 function parseCapitals(bindings) {
   const byQ = new Map();
   for (const b of Array.isArray(bindings) ? bindings : []) {
     const q = qidOf(b.c && b.c.value);
     const name = b.capLabel && b.capLabel.value;
-    if (!q || !name || /^Q\d+$/.test(name)) continue; // an unlabeled entity comes back as its QID: not a name
-    if (b.end && b.end.value) continue;               // a former capital
+    if (!q || !name || /^Q\d+$/.test(name)) continue;
+    if (b.end && b.end.value) continue;
     const cur = byQ.get(q) || { names: [] };
     if (!cur.names.includes(name)) cur.names.push(name);
     byQ.set(q, cur);
@@ -23,8 +16,6 @@ function parseCapitals(bindings) {
   return byQ;
 }
 
-// SPARQL JSON bindings -> Map<qid, { value, year, time }> latest DATED population per country.
-// Statements without a point in time are ignored (undated = not shown). Non-positive / non-finite dropped.
 function parsePopulations(bindings) {
   const byQ = new Map();
   for (const b of Array.isArray(bindings) ? bindings : []) {
@@ -40,8 +31,6 @@ function parsePopulations(bindings) {
   return byQ;
 }
 
-// The record fragments to store. `existing` is the previous FACTS# item: a failed sub-query keeps
-// the previous value (with its own old checkedAt) instead of erasing it or inventing one.
 function buildCapPop({ qid, capitals, populations, existing, nowIso }) {
   const out = {};
   const cap = capitals && capitals.get(qid);
@@ -53,7 +42,6 @@ function buildCapPop({ qid, capitals, populations, existing, nowIso }) {
   return out;
 }
 
-// SPARQL for a batch of QIDs (one query each for capitals and populations, not one per country).
 const values = (qids) => qids.map((q) => `wd:${q}`).join(' ');
 const CAPITALS_QUERY = (qids) => `
 SELECT ?c ?capLabel ?end WHERE {
@@ -69,7 +57,6 @@ SELECT ?c ?pop ?time WHERE {
   ?st pq:P585 ?time.
   FILTER NOT EXISTS { ?st wikibase:rank wikibase:DeprecatedRank }
 }`;
-// qid lookup by ISO 3166-1 alpha-3 (P298) for the countries whose QID is not hard-coded.
 const QID_BY_ISO3_QUERY = (iso3s) => `
 SELECT ?c ?iso WHERE {
   VALUES ?iso { ${iso3s.map((i) => `"${i}"`).join(' ')} }

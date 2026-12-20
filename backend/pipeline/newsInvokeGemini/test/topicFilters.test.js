@@ -32,12 +32,11 @@ test('a salvaged truncated reply goes through the same filters and the limit as 
   const kept = capTopics(filterTopics(parsed.topics), 13);
   assert.equal(kept.length, 13);
   assert.ok(kept.every((t) => ['politics', 'conflict'].includes(t.category)));
-  assert.equal(kept[0].category, 'politics'); // T0 was diplomacy
+  assert.equal(kept[0].category, 'politics');
   assert.ok(!kept.some((t) => t.title === 'T7'), 'sports topic dropped');
   assert.equal(capTopics([1, 2], 13).length, 2);
 });
 
-// ---- the whole handler ---------------------------------------------------------------------------------------
 const { runHandler } = require('./fakes');
 const stagingTopics = (written) => written.find((i) => i.id === 'staging').topics;
 

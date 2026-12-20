@@ -1,5 +1,4 @@
 'use strict';
-// Entries from the inbox (decision 0051): ENTRIES_SOURCE=archive|inbox|compare in the store, the handler and the refresh.
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {fakeS3} = require('./fake-s3');
@@ -18,7 +17,6 @@ const entry = (n, hour, gen, extra = {}) => ({
   topicId: `Topic ${n}-${n}`, threadId: `thread-${n % 3}`, title: `Title ${n}`, category: 'conflict', regions: ['France'], search_keywords: ['k'], iso3: ['FRA'], actors: ['Emmanuel Macron'],
   event_type: 'unrest', sources: [src(n), src(n + 100)], archivedAt: `${DAY}T${String(hour).padStart(2, '0')}:00:00.${String(n).padStart(3, '0')}Z`, generationId: gen, ai: {summary: `s${n}`}, ...extra,
 });
-// three runs of the day: run 2 sees topic 1 again under another thread, run 3 sees topic 2 again
 const runs = [
   {batch: `${DAY}T04:00:00.000Z`, gen: 'gen-1', entries: [entry(1, 4, 'gen-1'), entry(2, 4, 'gen-1'), entry(3, 4, 'gen-1')]},
   {batch: `${DAY}T12:00:00.000Z`, gen: 'gen-2', entries: [entry(4, 12, 'gen-2'), entry(1, 12, 'gen-2', {threadId: 'thread-9'})]},
@@ -27,7 +25,6 @@ const runs = [
 function rowAfter(rs) { let row = []; for (const r of rs) row = inbox.mergeArchiveDay(row, r.entries); return row; }
 function linesOf(rs) { return rs.flatMap((r) => inbox.inboxLines(r.entries, {batch: r.batch})); }
 function put(f, date, lines) { f.objs.set(`${P}inbox/entries/${date}.jsonl`, {body: lines.map((l) => `${JSON.stringify(l)}\n`).join(''), etag: `"i${date}"`}); }
-// the archive: the row the agent's merge leaves, plus an older day
 function seed(c) {
   c.put('NewsCache', {id: `archive#${DAY}`, entries: rowAfter(runs)});
   const old = {...entry(7, 5, 'gen-0'), archivedAt: `${PREV}T05:00:00.000Z`};
@@ -52,7 +49,6 @@ test('inbox mode reads the same window as the archive: the facts of a nightly ru
   }
   assert.equal(JSON.stringify(out.inbox), JSON.stringify(out.archive));
   assert.ok(out.archive.filter((x) => x.kind === 'entry').length === 5 && out.archive.some((x) => x.kind === 'story_born'));
-  // the replaced topic is the second run's, on its thread, once
   const one = out.inbox.filter((x) => x.kind === 'entry' && x.payload.topicId === 'Topic 1-1');
   assert.deepEqual(one.map((x) => x.threadId), ['thread-9']);
 });
@@ -87,7 +83,6 @@ test('compare mode names the difference (a topic only in the archive, a changed 
   const c = fakeClient();
   seed(c);
   const f = fakeS3();
-  // the inbox lacks run 3 and has run 2's topic 1 on another thread
   const lines = linesOf(runs.slice(0, 2)).map((l) => (l.topicId === 'Topic 1-1' && l.generationId === 'gen-2' ? {...l, threadId: 'thread-x'} : l));
   put(f, DAY, lines);
   const log = noWarn();
@@ -110,7 +105,7 @@ test('compare mode writes no inbox-derived fact: the facts equal an archive-mode
   seed(c);
   const a = fakeS3();
   const b = fakeS3();
-  put(b, DAY, linesOf(runs.slice(0, 1))); // an inbox that disagrees
+  put(b, DAY, linesOf(runs.slice(0, 1)));
   const ha = makeHandler({store: makeStore(c, {env: {}, s3json: a.s3json}), s3json: a.s3json, manifest: a.manifest, now: () => `${DAY}T23:45:00.000Z`});
   const hb = makeHandler({store: makeStore(c, {env: {ENTRIES_SOURCE: 'compare'}, s3json: b.s3json, log: quiet}), s3json: b.s3json, manifest: b.manifest, now: () => `${DAY}T23:45:00.000Z`});
   await ha({date: DAY});

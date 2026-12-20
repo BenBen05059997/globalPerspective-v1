@@ -1,9 +1,3 @@
-// useCountryStories — the country card's "<=3 stories" + "<=2 future dated triggers" data.
-// Deliberately does NOT use useWeeklyArchive() (which calls useAuth() and throws outside an
-// AuthProvider) — this hook is mounted from the map console's CountryCardV2, and the map's own
-// tests render SituationHome standalone (see useCountryRiskLayer.js's identical note). It reads
-// the shared public archive (useArchiveDayMap, one cached read per tab) so re-selecting a country
-// doesn't re-fetch the 30-day archive every time.
 import { useEffect, useMemo, useState } from 'react';
 import { recordForecast } from '@/shared/api/forecastViews.js';
 import { reportFetchError } from '@/shared/api/errorSink.js';
@@ -15,16 +9,7 @@ import { once } from '@/features/countries/lib/countryViews.js';
 
 const forecastReads = new Map();
 
-/**
- * useCountryStories(countryName, archive?) -> { stories, deadlines, loading }
- *   stories:   up to 3 { threadId, title, date, category } — most recent thread per story,
- *              newest first. Never invented: a country with no archive entries gets [].
- *   deadlines: this country's stories' future dated forecast triggers (see countryTriggers.js
- *              for the "future only" filter — this hook returns the raw, unfiltered deadlines).
- */
 export function useCountryStories(countryName, archive = null) {
-  // the country page already holds the archive (useWeeklyArchive): it passes { dayMap, loading } and this hook asks for nothing,
-  // so the page loads the weekly index once; the map's card passes nothing and reads the shared public archive
   const shared = useArchiveDayMap(!archive);
   const { dayMap, loading } = archive || shared;
   const [snapshot, setSnapshot] = useState(null);
@@ -64,8 +49,6 @@ export function useCountryStories(countryName, archive = null) {
   useEffect(() => {
     let cancelled = false;
     if (!topicKey) { setSnapshot(null); return undefined; }
-    // the record's forecasts views while they are fresh (decision 0052); no forecast when it cannot
-    // the page and its card both mount this hook for the same country: one forecast read per topic set
     once(forecastReads, topicKey, () => countryForecast({ topicIds, topicIdToThreadId }, { recordForecast }))
       .then((snap) => { if (!cancelled) setSnapshot(snap); })
       .catch((err) => { if (!cancelled) { reportFetchError('country-card-forecast', err); setSnapshot(null); } });

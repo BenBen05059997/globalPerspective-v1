@@ -1,6 +1,4 @@
 'use strict';
-// The refresh carries today's forecasts (0052 follow-up of 0050): today's forecasts-inbox lines become provisional forecast_drawn facts in memory,
-// placed as forecastFactsFor places them, and the nightly fact of the same row replaces them. The inbox only: never a PredictionLog Scan.
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {fakeS3} = require('./fake-s3');
@@ -20,10 +18,10 @@ const pred = (topicId, extra = {}) => ({
 });
 const entry = (n) => ({topicId: `T ${n}-${n}`, threadId: 'thread-x', title: `Title ${n}`, sources: [{source: 'bbc.com', url: `https://bbc.com/${n}`}], archivedAt: `${DAY}T03:00:00.000Z`, generationId: 'g'});
 const rows = [
-  pred('T 1-1', {threadId: 'thread-a'}), // drawn under thread-a, moved to today's archive thread by the reconcile (a thread line)
-  pred('Own-1', {threadId: 'thread-own'}), // a topic the archive never kept: placed by its own thread
-  pred('T 2-2'), // no thread of its own: today's entry of its topic places it
-  pred('Nowhere-1'), // no thread and no entry today: no fact
+  pred('T 1-1', {threadId: 'thread-a'}),
+  pred('Own-1', {threadId: 'thread-own'}),
+  pred('T 2-2'),
+  pred('Nowhere-1'),
 ];
 const lines = () => [
   ...rows.map((r) => forecasts.drawnLine(r)),
@@ -32,7 +30,6 @@ const lines = () => [
 function seed() {
   const c = fakeClient();
   c.put('NewsCache', {id: `archive#${DAY}`, entries: [entry(1), entry(2)]});
-  // the same rows in the PredictionLog (with the reconcile applied): a refresh must not read them
   for (const r of rows) c.put('GlobalPerspectivePredictionLog', r.topicId === 'T 1-1' ? {...r, threadId: 'thread-x', drawnThreadId: 'thread-a'} : r);
   return c;
 }
@@ -89,13 +86,11 @@ test('the nightly fact of the same row replaces the provisional one: same eventI
   const f = fakeS3();
   putLines(f, P, lines());
   await make(c, f)({refresh: true});
-  // the nightly run (FORECASTS_SOURCE=log here: the PredictionLog row) appends the facts
   const night = await make(c, f, {at: `${DAY}T23:45:00.000Z`})({date: DAY});
   assert.equal(night.status, 'ok');
   const drawn = f.lines(`${P}facts/${DAY}.jsonl`).filter((x) => x.kind === 'forecast_drawn');
   assert.equal(drawn.length, 3);
   assert.ok(drawn.every((x) => !x.provisional));
-  // a refresh after the nightly run adds nothing: every provisional forecast is already a fact
   const r = await make(c, f, {at: `${DAY}T23:55:00.000Z`})({refresh: true});
   assert.equal(r.provisionalForecasts, 0);
   const story = f.json(`${P}views/stories/thread-x.json`);
@@ -103,7 +98,6 @@ test('the nightly fact of the same row replaces the provisional one: same eventI
   assert.ok(story.forks.every((k) => !k.provisional));
   assert.equal(f.json(`${P}views/manifest.json`).provisionalForecasts, undefined);
 
-  // pure: a provisional fact made before the reconcile (thread-a) and the nightly fact (thread-x) share the eventId; only the nightly one shows
   const before = forecastFactsFor({snapshots: require('../src/inboxForecasts').snapshotsOfDays(new Map([[DAY, [forecasts.drawnLine(rows[0])]]]), {from: DAY, to: DAY}).snapshots, entries: []}, 'refresh-x')
     .map((x) => ({...x, provisional: true}));
   assert.equal(before[0].threadId, 'thread-a');

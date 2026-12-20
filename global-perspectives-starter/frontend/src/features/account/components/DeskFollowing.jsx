@@ -4,9 +4,6 @@ import { WIDTH, HEIGHT, WORLD_PATH, centroidForCountry } from '@/features/accoun
 import Card from '@/shared/ui/Card.jsx';
 import SectionHeader from '@/shared/ui/SectionHeader.jsx';
 
-// FOLLOWING (K1 board, right column top) — a small honest-geography map (real coastlines,
-// see lib/deskMap.js) plus a chip per followed country. Unfollowing stays on the country page
-// (no new follow control here). Hue is fixed cyan: it never encodes risk (that's the chip text).
 export default function DeskFollowing({ isMember, followedCountries, countryResults }) {
   if (!isMember) {
     return (

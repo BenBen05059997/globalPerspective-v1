@@ -1,6 +1,3 @@
-// CountrySheet — the sheet blocks under the country page's tabs: How it connects, What we don't know, Your view,
-// the copy / print actions and the footer line. Everything is assembled from data the page already holds; no model
-// runs and nothing is fetched here. "Your view" stays in this browser (localStorage) and is never sent.
 import { useEffect, useRef, useState } from 'react';
 import ClaimTag from '@/shared/ui/ClaimTag.jsx';
 import SectionHeader from '@/shared/ui/SectionHeader.jsx';
@@ -12,9 +9,6 @@ import { pairPlaces, signEligible } from '@/shared/lib/linkLine.js';
 import { emptyRow, loadView, saveView, ROWS_MAX, VIEW_MAX } from '@/features/countries/lib/countryYourView.js';
 import '@/features/countries/components/CountrySheet.css';
 
-// "How it connects": each row is "from feeds into to". The sign (the one LinkSign: from = solid square, to = striped) shows only on a
-// medium or strong row; a weak row keeps its words alone. Places come from the links views of the rows' `from` stories (at most six
-// small cached reads, the same ones the story pages use).
 export function HowItConnects({ rows, country }) {
   const signed = (rows || []).filter((r) => signEligible(r.confidence));
   const views = useLinksViews(signed.map((r) => r.fromId)).data;
@@ -87,10 +81,8 @@ export function YourView({ country }) {
   );
 }
 
-// Copy as text: the clipboard write runs inside the click; if the browser refuses, the text is shown in a
-// textarea, selected, ready for the reader's own copy.
 export function CopyAsText({ getText }) {
-  const [state, setState] = useState(null); // 'copied' | { fallback: text }
+  const [state, setState] = useState(null);
   const area = useRef(null);
   useEffect(() => { if (state?.fallback) area.current?.select(); }, [state]);
   useEffect(() => {

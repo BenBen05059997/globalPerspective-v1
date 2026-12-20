@@ -1,18 +1,11 @@
 'use strict';
 
-// The real ports for health.js / ops.js: S3, the resolver invoke, CloudWatch metrics, Logs Insights, Cost Explorer.
-// The SDK v3 clients ship with the Lambda runtime and are required lazily, so the pure modules and the tests need none.
 const { CONFIG, BUCKET, REGION, READERS, QUALITY, HEAL } = require('./config');
 const { dayStart, dayOf } = require('./days');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const named = (e, ...names) => e && (names.includes(e.name) || names.includes(e.Code));
 
-/**
- * Run one Logs Insights query over the groups and return its rows as plain objects. Polls GetQueryResults every
- * `pollMs` and gives up after `maxWaitMs` (the query keeps running on AWS's side; nothing to clean up).
- * Groups beyond 50 (the API limit per query) are run as further queries and their rows concatenated.
- */
 async function insights(logs, { groups, queryString, startMs, endMs, maxWaitMs = CONFIG.queryMaxWaitMs, pollMs = CONFIG.queryPollMs, wait = sleep }) {
   if (!groups.length) return [];
   const chunks = [];
@@ -32,7 +25,6 @@ async function insights(logs, { groups, queryString, startMs, endMs, maxWaitMs =
   return out;
 }
 
-// Tokens per hour, function, step and model, from the "[usage] {json}" lines every model call logs (shared/src/llm.js).
 const USAGE_QUERY = String.raw`filter @message like /\[usage\]/
 | parse @message /"fn":"(?<fn>[^"]*)"/
 | parse @message /"step":"(?<step>[^"]*)"/
@@ -42,15 +34,12 @@ const USAGE_QUERY = String.raw`filter @message like /\[usage\]/
 | parse @message /"prompt_cache_hit_tokens":(?<hit>\d+)/
 | stats count() as calls, sum(pt) as ptok, sum(ct) as ctok, sum(hit) as hitok by bin(1h) as hr, fn, step, model`;
 
-// newsSourceAudit's per-topic verdict lines: "[audit] corroborated | DRIFT | <title>" (one per audited topic, Mon/Wed/Fri runs).
 const AUDIT_QUERY = String.raw`filter @message like /\[audit\]/ | fields @timestamp, @message | sort @timestamp asc | limit 1000`;
 
 const DIFFER_QUERY = 'filter @message like /DIFFER/ | stats count() as n by bin(1d) as day, @log';
 
-// Insights prints a bin as "2026-11-03 05:00:00.000" (UTC).
 const toIso = (insightsTime) => `${insightsTime.replace(' ', 'T')}Z`;
 
-/** Parse the usage query rows into {hourIso, fn, step, model, calls, promptTokens, completionTokens, cacheHitTokens}. */
 function parseUsageRows(rows) {
   return rows.filter((r) => r.hr && r.model).map((r) => ({
     hourIso: toIso(r.hr), fn: r.fn || 'unknown', step: r.step || 'unknown', model: r.model,
@@ -58,7 +47,6 @@ function parseUsageRows(rows) {
   }));
 }
 
-/** DIFFER rows -> { [fn]: { [day]: n } }. */
 function parseDifferRows(rows) {
   const out = {};
   for (const r of rows) {
@@ -71,7 +59,6 @@ function parseDifferRows(rows) {
   return out;
 }
 
-/** CloudWatch GetMetricData Errors daily sums -> { [fn]: { [day]: n } }. */
 function parseErrorSeries(results) {
   const out = {};
   for (const r of results) {
@@ -89,9 +76,8 @@ function makeAws({ s3Client, lambdaClient, cwClient, logsClient, ceClient, ddbCl
   const cw = lazy(() => cwClient || new (require('@aws-sdk/client-cloudwatch').CloudWatchClient)({ region: REGION }));
   const logsC = lazy(() => logsClient || new (require('@aws-sdk/client-cloudwatch-logs').CloudWatchLogsClient)({ region: REGION }));
   const ddb = lazy(() => ddbClient || new (require('@aws-sdk/client-dynamodb').DynamoDBClient)({ region: REGION }));
-  const ce = lazy(() => ceClient || new (require('@aws-sdk/client-cost-explorer').CostExplorerClient)({ region: 'us-east-1' })); // Cost Explorer's one endpoint
+  const ce = lazy(() => ceClient || new (require('@aws-sdk/client-cost-explorer').CostExplorerClient)({ region: 'us-east-1' }));
 
-  // The logs port: thin wrappers so insights() stays testable with a fake.
   const logs = {
     startQuery: (input) => { const { StartQueryCommand } = require('@aws-sdk/client-cloudwatch-logs'); return logsC().send(new StartQueryCommand(input)); },
     getQueryResults: (input) => { const { GetQueryResultsCommand } = require('@aws-sdk/client-cloudwatch-logs'); return logsC().send(new GetQueryResultsCommand(input)); },
@@ -110,7 +96,6 @@ function makeAws({ s3Client, lambdaClient, cwClient, logsClient, ceClient, ddbCl
     return (groupsCache = names);
   }
 
-  // One attribute of every row of a table (Scan with a projection: no uid, email or other field is read). Pages until done.
   async function scanAttr(table, attr) {
     const { ScanCommand } = require('@aws-sdk/client-dynamodb');
     const out = []; let start;
@@ -122,7 +107,6 @@ function makeAws({ s3Client, lambdaClient, cwClient, logsClient, ceClient, ddbCl
     return out;
   }
 
-  // The error sink's rows, three attributes only (no message, stack, user agent, uid or email): [{ day, count, url }].
   async function clientErrorRows() {
     const { ScanCommand } = require('@aws-sdk/client-dynamodb');
     const out = []; let start;
@@ -148,7 +132,6 @@ function makeAws({ s3Client, lambdaClient, cwClient, logsClient, ceClient, ddbCl
       } while (token);
       return keys;
     },
-    /** newsSourceAudit's [audit] lines in [startMs, endMs] as [{ '@timestamp', '@message' }]; null when its log group does not exist. */
     async auditLog(startMs, endMs) {
       if (!(await logGroups()).includes(QUALITY.auditGroup)) return null;
       return insights(logs, { groups: [QUALITY.auditGroup], queryString: AUDIT_QUERY, startMs, endMs, maxWaitMs: QUALITY.auditMaxWaitMs });
@@ -173,13 +156,11 @@ function makeAws({ s3Client, lambdaClient, cwClient, logsClient, ceClient, ddbCl
       const { PutObjectCommand } = require('@aws-sdk/client-s3');
       await s3().send(new PutObjectCommand({ Bucket: BUCKET, Key: key, Body: `${JSON.stringify(obj)}\n`, ContentType: 'application/json', CacheControl: cacheControl }));
     },
-    /** Start a Lambda without waiting (InvocationType Event): the self-healing steps. Throws unless AWS accepted it (202). */
     async invoke(functionName, payload) {
       const { InvokeCommand } = require('@aws-sdk/client-lambda');
       const r = await lambda().send(new InvokeCommand({ FunctionName: functionName, InvocationType: 'Event', Payload: Buffer.from(JSON.stringify(payload || {})) }));
       if (r.StatusCode !== 202) throw new Error(`invoke ${functionName}: status ${r.StatusCode}`);
     },
-    /** The ingest's staging item (read only, three attributes): { generationId, updatedAt, agentProcessedAt } or null. */
     async staging() {
       const { GetItemCommand } = require('@aws-sdk/client-dynamodb');
       const r = await ddb().send(new GetItemCommand({

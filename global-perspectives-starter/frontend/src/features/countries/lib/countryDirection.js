@@ -1,18 +1,3 @@
-// countryDirection — the S4 "RISK + DIRECTION" arrow (decision 0010).
-// Pure, deterministic, no LLM: computed from the
-// country's own HISTORY# snapshots (see useCountryHistory.js), never from a prompt.
-//
-// Rule (revised 2026-09-29: country briefings are now WEEKLY + early refreshes, so
-// the old "3 readings within 5 days" buckets can never fill):
-//   - "Now" = the latest reading (the median of the readings within 3 days of it when there are
-//     two or more). "Before" = the reading nearest 7 days earlier (accepted 4-10 days earlier).
-//   - An arrow needs |delta| >= 15 on the worst-axis score. One reading is noisier than a median of
-//     three: in the live history a 10-point day-to-day jump happens in 13% of pairs, 15 in 6%.
-//     Name an axis only if its own delta >= 15.
-//   - If both are >=95, show "at top of scale" with no arrow.
-//   - Compute only if the latest reading is <14 days old (COUNTRY_OLDER_AFTER_DAYS); 14-30 days
-//     amber "as of"; over 30 days hidden.
-//   - Otherwise "not enough readings (...)".
 import { deriveHeadline, AXES, AXIS_LABELS } from '@/shared/lib/riskTiers.js';
 import { COUNTRY_OLDER_AFTER_DAYS } from '@/shared/lib/freshness.js';
 
@@ -53,21 +38,6 @@ function notEnough(extra = {}) {
   return { state: 'not_enough', arrow: null, ...extra };
 }
 
-/**
- * computeCountryDirection(snapshots, now) -> {
- *   state: 'hidden' | 'not_enough' | 'top' | 'arrow' | 'unchanged',
- *   freshness: 'full' | 'amber' | null,   // full <14d, amber 14-30d
- *   asOf: dateKey | null,
- *   ageDays: number | null,
- *   arrow: 'up' | 'down' | null,
- *   delta: number | null,                  // scoreA - scoreB (positive = worsening)
- *   scoreA: number | null,                 // the latest reading (median of readings within 3 days of it)
- *   scoreB: number | null,                 // the reading nearest 7 days earlier
- *   priorAsOf: dateKey | null,             // the date of that earlier reading
- *   axis: { key, label, delta } | null,    // only when its own |delta| >= 15
- *   reason: string | null,                 // for not_enough: what's missing
- * }
- */
 export function computeCountryDirection(snapshots, now = Date.now()) {
   if (!Array.isArray(snapshots) || !snapshots.length) {
     return notEnough({ reason: 'no readings' });
@@ -88,12 +58,10 @@ export function computeCountryDirection(snapshots, now = Date.now()) {
   const freshness = ageDays > COUNTRY_OLDER_AFTER_DAYS ? 'amber' : 'full';
 
   const DAY = 86400000;
-  // "Now": the latest reading, or the median of the readings within 3 days of it.
   const nowGroup = sorted.filter((s) => latestDay - parseDay(s.dateKey) <= NOW_WINDOW_DAYS * DAY);
   const nowKeys = new Set(nowGroup.map((s) => s.dateKey));
   const oldestNow = Math.min(...nowGroup.map((s) => parseDay(s.dateKey)));
 
-  // "Before": the reading nearest 7 days earlier (4-10 days before the latest), never one already in "now".
   const target = latestDay - PRIOR_TARGET_DAYS * DAY;
   const candidates = sorted
     .filter((s) => {
@@ -124,7 +92,6 @@ export function computeCountryDirection(snapshots, now = Date.now()) {
   return { state: 'arrow', arrow: delta > 0 ? 'up' : 'down', axis: namedAxis(nowGroup, [prior]), reason: null, ...base };
 }
 
-// The single named axis (only when its own |delta| >= 15), worst-mover-first.
 function namedAxis(bucketA, bucketB) {
   let best = null;
   for (const axis of AXES) {
@@ -139,13 +106,10 @@ function namedAxis(bucketA, bucketB) {
   return best;
 }
 
-// What the briefing's AI-assessed trajectory (hero chip, risk tile) is called, so it cannot read as the same
-// measure as the card's score change below ("Risk score unchanged since Oct 26").
 export function outlookLabel(trajectory) {
   return trajectory ? `Outlook: ${trajectory.label.toLowerCase()} (AI-assessed)` : null;
 }
 
-// A short, honest label for the direction line — used by CountryCardV2 and the country page.
 export function directionLabel(direction) {
   if (!direction) return null;
   switch (direction.state) {

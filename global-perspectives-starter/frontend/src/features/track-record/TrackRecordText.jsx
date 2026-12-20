@@ -16,9 +16,6 @@ import { ROUTE, forecastAnchorId } from '@/shared/lib/links.js';
 import ForecastLinks from '@/features/track-record/components/ForecastLinks.jsx';
 import '@/features/track-record/TrackRecordText.css';
 
-// TrackRecordText — E1, the plain, printable, screen-reader-first text rendering of the same
-// service record shown on /track-record (E2's map/board/console). Same numbers, same sources,
-// same wording (both build from lib/trackRecordView.js), no map chrome, semantic headings.
 export default function TrackRecordText() {
   useEffect(() => { document.title = 'Track Record (text) | Global Perspectives'; }, []);
   const { data, loading, error, refetch } = useTrackRecord();

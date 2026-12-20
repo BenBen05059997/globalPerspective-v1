@@ -1,14 +1,3 @@
-// Minimal, dependency-free Markdown → React renderer for our own LLM-generated briefs.
-// Handles: ## / ### headings, - / * bullet lists, **bold**, *italic*, `code`, and
-// paragraphs (soft line-breaks joined). React escapes all text nodes, so this is XSS-safe.
-// Not a general Markdown engine — just the subset our prompt produces.
-//
-// Optional `links` prop (shared runs, D3): a { marker: href } map, e.g.
-// { W1: 'https://example.com' }, turning a literal "[W1]" in the text into a real
-// link to that URL. Only markers present in the map are ever linked — any other
-// bracket text (including our own [n] story citations, which link separately in the
-// sources list) renders as plain text, unchanged.
-
 const INLINE_RE = /(\*\*([^*]+)\*\*|\*([^*]+)\*|`([^`]+)`|\[(W\d{1,3})\])/;
 
 function inline(text, kp, links) {
@@ -58,8 +47,6 @@ export default function Markdown({ text, className = 'gp-md', links }) {
     }
   };
 
-  // A heading marker followed by a long sentence is a model formatting slip, not a real
-  // heading — render it as a paragraph (strip the marker) so we never show a giant heading.
   const isRealHeading = (txt) => txt.length <= 80 && !/[.!?]$/.test(txt);
 
   for (const raw of lines) {
@@ -74,7 +61,7 @@ export default function Markdown({ text, className = 'gp-md', links }) {
       flushPara(); list.push(t.replace(/^[-*]\s+/, ''));
     } else {
       flushList();
-      para.push(h !== null ? h : t); // strip a stray heading marker off a long line
+      para.push(h !== null ? h : t);
     }
   }
   flushPara();

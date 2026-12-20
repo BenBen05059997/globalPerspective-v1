@@ -1,17 +1,5 @@
-// Single source of truth for risk + category colors across the app.
-//
-// Band SEMANTICS (score → tier) live in shared/lib/riskTiers.js; this file is paint.
-//
-// Consolidates what were four divergent risk representations (pastel badge
-// pairs, solid editorial hex, canvas RGB arrays, score→CSS-var) and three
-// category maps, previously copy-pasted across ~10 components.
-//
-
 import { tierFromScore } from '@/shared/lib/riskTiers';
 
-// ── Role tokens (JS mirror of tokens.css :root) ─────────────────────────────
-// For canvas / deck.gl / inline-style code that cannot read CSS variables. Same values as the
-// `--<name>` custom properties in tokens.css; __tests__/tokensParity.test.js fails if they drift.
 export const TOKENS = {
   'bg': '#070d15',
   'panel': 'rgba(6, 12, 20, 0.95)',
@@ -46,10 +34,6 @@ export const TOKENS = {
   'tier-high': '#eef5f9',
 };
 
-// ── Risk ──────────────────────────────────────────────────────────────────
-
-// Badge palette ({ bg, text-color }) for risk pills/chips: neutral, heavier with the tier (DS1: risk is
-// a number + a tier word + ring weight, never a traffic-light colour).
 export const RISK_COLORS = {
   low:      { bg: 'rgba(201, 214, 223, 0.05)', color: TOKENS['tier-low'] },
   moderate: { bg: 'rgba(201, 214, 223, 0.08)', color: TOKENS['tier-moderate'] },
@@ -57,8 +41,6 @@ export const RISK_COLORS = {
   high:     { bg: 'rgba(201, 214, 223, 0.16)', color: TOKENS['tier-high'] },
 };
 
-// Solid tier palette (single hex per level) — the neutral --tier-* role tokens (the --risk-* aliases
-// point at the same values), legible on the dark surfaces.
 export const RISK_SOLID = {
   low:      TOKENS['tier-low'],
   moderate: TOKENS['tier-moderate'],
@@ -66,8 +48,6 @@ export const RISK_SOLID = {
   high:     TOKENS['tier-high'],
 };
 
-// Canvas/gradient RGB-array palette: the same neutral ramp as the tier tokens. The 'critical' alias is
-// BriefingCard's gradient (no badge/solid equivalent) and is the top of the ramp.
 export const RISK_RGB = {
   critical: [238, 245, 249],
   elevated: [201, 214, 223],
@@ -75,8 +55,6 @@ export const RISK_RGB = {
   low:      [125, 139, 150],
 };
 
-// riskScore (0–100) → editorial CSS var. Bands come from the shared tier util
-// (25/50/75, incl. "moderate"); this just maps tier → the --risk-* ramp.
 const TIER_VAR = {
   high:     'var(--tier-high)',
   elevated: 'var(--tier-elevated)',
@@ -88,8 +66,3 @@ export const riskScoreToVar = (score) => {
   return tier ? TIER_VAR[tier] : 'var(--text-head)';
 };
 
-// ── Category ────────────────────────────────────────────────────────────────
-
-
-// Topic dots use the crisis hue only (shared/lib/crisisHue.js crisisDotVar); the old 12-colour
-// CATEGORY_DOT palette was retired 2026-10-02 (P7a).

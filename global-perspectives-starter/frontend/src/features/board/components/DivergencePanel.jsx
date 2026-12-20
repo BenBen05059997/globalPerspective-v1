@@ -3,12 +3,6 @@ import { dayMonth } from '@/shared/lib/branchWording.js';
 import { cutByYou, writtenByYou, forkWeights, weightGap } from '@/features/board/lib/divergence.js';
 import '@/features/board/presets.css';
 
-// "Where you differ from us": the reader's own board against ours. Private to the reader.
-//   board     the reader's board
-//   stories   record story views by thread id (for our branch percentages)
-//   labelOf   pinId -> readable name
-//   onRestore (a, b) clears a cut      onWeight (forkId, branchId, percent|null) sets the reader's weight
-// A part with nothing to show is absent; with no differences at all the panel is absent.
 export default function DivergencePanel({ board, stories, labelOf, onRestore, onWeight }) {
   const cuts = cutByYou(board);
   const lines = writtenByYou(board);

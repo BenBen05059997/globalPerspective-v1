@@ -1,10 +1,3 @@
-// newsSharedAnalysis — Analysis Studio share links (Batch 4 phase G).
-//   POST   /            (Firebase JWT) share a run: re-fetch + freeze the sources, re-run the checks, refuse on any error, store an unlisted share
-//   GET    /?id=<id>    (public) the frozen share, no owner id; `owner:true` only if a valid token of the owner is sent
-//   DELETE /?id=<id>    (JWT, owner only) hard delete
-//   OPTIONS             CORS preflight
-// CORS is emitted in code (Function-URL CORS config stays EMPTY, like newsAnalyze). Every response carries
-// `X-Robots-Tag: noindex, nofollow`. No LLM, no secret: the JWT certs are public and the proxy actions are public.
 import { randomBytes } from 'node:crypto';
 import { corsHeaders, DEFAULT_ORIGINS } from './cors.js';
 import { verifyFirebaseToken } from './auth.js';
@@ -22,7 +15,6 @@ function lowerHeaders(h) {
   return out;
 }
 
-// What a reader may see of a stored share (never the owner's uid).
 export function publicView(item, owner = false) {
   const { uid: _uid, ...rest } = item; // eslint-disable-line no-unused-vars
   return { ...rest, owner };
@@ -61,7 +53,6 @@ export async function handleRequest(event, deps) {
   const id = event.queryStringParameters && event.queryStringParameters.id;
   const authOpts = { projectId: cfg.projectId, getCerts: deps.getCerts, now: deps.now };
 
-  // ---- public read ----
   if (method === 'GET') {
     if (!id || !ID_RE.test(id)) return respond(404, { error: 'not_found' });
     const item = await deps.store.get(id);
@@ -74,7 +65,6 @@ export async function handleRequest(event, deps) {
     return respond(200, { share: publicView(item, owner) }, { 'Cache-Control': owner ? 'no-store' : 'private, max-age=60' });
   }
 
-  // ---- everything else needs a signed-in user ----
   const who = await verifyFirebaseToken(headers.authorization, authOpts);
   if (!who) return respond(401, { error: 'sign_in_required' });
 
@@ -89,7 +79,6 @@ export async function handleRequest(event, deps) {
 
   if (method !== 'POST') return respond(405, { error: 'method_not_allowed' });
 
-  // ---- POST: share a run ----
   let raw = event.body || '';
   if (event.isBase64Encoded) raw = Buffer.from(raw, 'base64').toString('utf8');
   if (Buffer.byteLength(raw, 'utf8') > MAX_BODY_BYTES) return respond(413, { error: 'too_large', message: 'The request is too large.' });
@@ -140,7 +129,6 @@ export async function handleRequest(event, deps) {
   return respond(201, { id: item.id });
 }
 
-// ---- real wiring (only built inside Lambda) ----
 let realDeps = null;
 async function buildRealDeps() {
   const { DynamoDBClient } = await import('@aws-sdk/client-dynamodb');
@@ -159,7 +147,7 @@ async function buildRealDeps() {
     newId: () => randomBytes(16).toString('base64url'),
     log: (label, err) => console.warn('share upstream', label, String(err && err.message || err)),
     store: makeStore({ client, table: process.env.SHARES_TABLE, commands: { GetCommand: lib.GetCommand, PutCommand: lib.PutCommand, DeleteCommand: lib.DeleteCommand, QueryCommand: lib.QueryCommand } }),
-    makeFetchers: (token) => makeProxyFetchers({ proxyUrl, token, recordViewsUrl: process.env.RECORD_VIEWS_URL || null }), // RECORD_VIEWS_URL = <site>/data/record/views: the forecast from the record first (0052)
+    makeFetchers: (token) => makeProxyFetchers({ proxyUrl, token, recordViewsUrl: process.env.RECORD_VIEWS_URL || null }),
   };
 }
 

@@ -1,6 +1,3 @@
-// StoryLinkCard: one story on a public board (SPEC §3.1): its crisis-hue edge, category, link count and change mark;
-// the title as a link to the story page; the facts line; then what it feeds, what feeds it, and the names it only
-// shares with another story (a note, never a line). Facts a story view did not supply are left out, never dashed.
 import Card from '@/shared/ui/Card.jsx';
 import CategoryTag from '@/shared/ui/CategoryTag.jsx';
 import ClaimTag from '@/shared/ui/ClaimTag.jsx';
@@ -16,11 +13,8 @@ import StrengthBars from '@/shared/ui/StrengthBars.jsx';
 import { linkCountText, markText, stripEvidence } from '@/features/board/lib/linkedBoard.js';
 
 export const cardDomId = (id) => `bl-${id}`;
-export const cardHref = (id) => `#bl-${id}`; // the in-page link to a card
+export const cardHref = (id) => `#bl-${id}`;
 
-// The board row's sign: the other story's striped square and its places not already this card's (the card is this story). The
-// places are the story page's (`placesOf` reads the same links views); none known: "places not given". As on every other page, only
-// a medium or strong link carries the sign (`signEligible`); a weak link keeps its row, wording and bars.
 function RowSign({ other, places, strength }) {
   return signEligible(strength) ? <LinkSign showMine={false} otherCategory={other.category} places={places} /> : null;
 }

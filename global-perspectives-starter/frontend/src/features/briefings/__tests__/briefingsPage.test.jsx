@@ -1,8 +1,3 @@
-// /briefings modes. Read (the daily long-form, ex-/daily): the heading names the edition by its date
-// ("Latest Brief · <date>" for the newest), never "Today's" (UTC keys, R3-1); a plain, true "no new brief" line instead of
-// "publishes at the end of the day" during an outage; "AI-generated" only; an error state that is
-// not an empty state. Weekly (ex-/weekly-brief): KPIs, signals with sources, the week= archive.
-// The mode switch writes ?mode=.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
@@ -119,7 +114,7 @@ describe('read mode — heading and the edition shown', () => {
     expect(document.querySelector('.daily-fallback-note')).toBeNull();
     expect(document.body.textContent).not.toMatch(/not published yet|nearest earlier|paused|real gap/i);
     expect(screen.queryByText('No brief available')).toBeNull();
-    expect(dailyArgs).not.toContain('2999-01-01'); // asked for the latest edition, not for the impossible day
+    expect(dailyArgs).not.toContain('2999-01-01');
   });
 
   it('a past date with no edition shows the nearest earlier one under its own date, with no note', () => {
@@ -158,7 +153,7 @@ describe('read mode — sections', () => {
         ...fresh.brief,
         headline: 'Lead',
         summary: 'One. Two. Three.\n\nSecond paragraph.',
-        categoryBreakdown: { conflict: 9, economy: 9 }, // the model's tally: not what is plotted
+        categoryBreakdown: { conflict: 9, economy: 9 },
         risingThread: { title: 'Rising arc', threadId: 'thread-abc', oneLiner: 'It grows', trajectory: 'escalating' },
         topStories: [{ title: 'Story A', category: 'conflict', regions: ['France'], threadId: 'thread-a' }],
       },

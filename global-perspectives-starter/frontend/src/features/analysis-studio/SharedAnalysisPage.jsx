@@ -10,8 +10,6 @@ import EntityLink from '@/shared/ui/EntityLink.jsx';
 import Button from '@/shared/ui/Button.jsx';
 import { ROUTE } from '@/shared/lib/links.js';
 
-// /analyze/s/:id — a read-only, unlisted (noindex) debrief of one shared run from the retired Analysis Studio. States, all honest:
-// loading, endpoint not configured, deleted / never existed, could not be loaded, ready.
 export default function SharedAnalysisPage() {
   const { id } = useParams();
   const navigate = useNavigate();

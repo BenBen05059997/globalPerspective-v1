@@ -1,4 +1,3 @@
-// Validates the board schema against its examples. Run: node --test backend/board/schema/validate.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -8,7 +7,6 @@ import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../../..');
-// ajv is not a dependency of backend/; borrow the frontend's copy.
 const require = createRequire(path.join(root, 'global-perspectives-starter/frontend/package.json'));
 const Ajv = require('ajv');
 const addFormats = (() => { try { return require('ajv-formats'); } catch { return null; } })();

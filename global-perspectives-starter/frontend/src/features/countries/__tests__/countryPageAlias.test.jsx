@@ -1,6 +1,3 @@
-// CountryPage resolves the URL name through the one country table: an alias, an ISO3 code or a place inside
-// one country redirects (replace) to the canonical display-name URL, and the coverage of every alias is read
-// under that one name (the alias COUNTRY# records are being merged away, so nothing may depend on them).
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router';

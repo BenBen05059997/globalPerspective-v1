@@ -1,14 +1,3 @@
-// Hold a weekly brief back from the web path, or publish it again (decision 0048). Setting `status: draft` on the DynamoDB row
-// WEEKLY_BRIEF#<weekOf> holds back only the weekly_brief action and the email; the record's views are built from append-only
-// weekly_brief notes, so they keep serving it until a LATER note says otherwise. This appends that later note: the newest note of
-// the week with the same content, `status` 'draft' (hold) or 'published' (--publish), `at` after the newest note so
-// newsStoryRecord's latest-`at` rule picks it up. With the next views rebuild (after every ingest and brief, and nightly) a held
-// week leaves index/briefs.json and its briefs/weekly/<weekOf>.json becomes a tombstone ({held: true, brief: null}).
-// Needs the newsStoryRecord that writes the tombstone deployed: before that the old file stays in S3 (the index drops it either way).
-//
-//   node hold-weekly-brief.mjs --week YYYY-MM-DD [--publish] [--row] [--write] [--prefix record/] [--bucket B]
-// Dry run by default: prints the note (and the row update with --row) and writes nothing. --write appends the note; --row also
-// sets the DynamoDB row's status so the action and the email agree (conditional on the row existing). SDK: see sdk.mjs.
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -21,7 +10,6 @@ const { makeS3Json } = require('../../shared/src/s3json.js');
 const NOTE_TABLE = 'SummarizeAndPredict';
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** The newest note of the week by the view builder's rule (`at`, then noteId), or null. */
 export function newestWeekNote(noteLines, weekOf) {
   let newest = null;
   for (const n of noteLines) {
@@ -31,10 +19,6 @@ export function newestWeekNote(noteLines, weekOf) {
   return newest;
 }
 
-/**
- * -> {noop: true, reason} when the newest note already has `status`, else {note}: that note's content with the new status and an `at`
- * strictly after it (now, or 1 ms past the newest note when the clock is behind it), so it is the one the views choose.
- */
 export function planHold({ noteLines, weekOf, status, now = new Date(), producer }) {
   if (!DAY.test(weekOf || '')) throw new Error('--week must be a weekOf, YYYY-MM-DD');
   if (!['draft', 'published'].includes(status)) throw new Error(`status ${status}`);
@@ -49,7 +33,6 @@ export function planHold({ noteLines, weekOf, status, now = new Date(), producer
   return { note, newest };
 }
 
-/** All weekly_brief notes dated on or after the week's own day (a brief is written on its weekOf; the manifest lists the days). */
 export async function readWeekNotes(s3json, prefix, weekOf) {
   const manifest = await s3json.getJson(`${prefix}notes/weekly_brief/manifest.json`);
   const days = ((manifest && manifest.days) || []).filter((d) => d >= weekOf);
@@ -57,7 +40,6 @@ export async function readWeekNotes(s3json, prefix, weekOf) {
   return parts.flatMap((p) => p.lines);
 }
 
-/** The core, with the S3 and DynamoDB sides injected. -> the report object it prints. */
 export async function run({ weekOf, status, write, row, prefix, s3json, setRowStatus, now, producer }) {
   const plan = planHold({ noteLines: await readWeekNotes(s3json, prefix, weekOf), weekOf, status, now, producer });
   const report = { mode: write ? 'write' : 'dry-run', weekOf, status, prefix };

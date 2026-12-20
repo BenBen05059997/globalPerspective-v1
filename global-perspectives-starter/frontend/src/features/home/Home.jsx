@@ -36,7 +36,6 @@ import { useIsPhone } from '@/shared/hooks/useIsPhone.js';
 import { SITE_TITLE } from '@/shared/lib/siteTitle.js';
 import { plusMore } from '@/shared/lib/plusMore.js';
 
-// SVG icons
 const SumIcon = () => (
   <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
     <path d="M3 4h10M3 8h10M3 12h6"/>
@@ -53,7 +52,6 @@ const TraIcon = () => (
   </svg>
 );
 
-// ISO 3166-1 alpha-2 → flag emoji via regional indicator symbols.
 function countryToFlag(cc) {
   if (!cc || cc.length !== 2) return '';
   const A = 0x1F1E6;
@@ -75,22 +73,15 @@ function Home() {
     return archiveEntries.filter(e => !activeIds.has(e.topicId));
   }, [archiveEntries, topics]);
 
-
   const lede = React.useMemo(
     () => composeTopicsLede({ topics }),
     [topics],
   );
 
-  // Trust strip — the "why this is different" proof, built ONLY from real returned
-  // data (each card omitted when its number is absent; never a placeholder — see
-  // the no-misinformation-fallback rule). Sits above SubscribeCard as its motivation.
   const { data: trackRecord } = useTrackRecord();
-  // The ledger itself is member-gated (anon sees the newest 5), but the COUNT is public —
-  // use the server's honest `total`, never notes.length, or Home undersells its own number.
   const { notes: corrections, total: correctionsTotal } = useCorrectionsFeed(100);
   const trustStats = React.useMemo(() => {
     const cards = [];
-    // Only the questions drawn into a weekly sample count toward the score (the track record page's own rule), so only they are counted.
     const sampledN = Number(trackRecord?.questions?.sampledTotal) || 0;
     const accuracy = accuracyProgress(trackRecord?.questions?.counts?.resolved);
     const correctionsN = Number(correctionsTotal) || (Array.isArray(corrections) ? corrections.length : 0);
@@ -104,12 +95,6 @@ function Home() {
     if (correctionsN > 0) cards.push({
       to: ROUTE.trackRecord, n: correctionsN,
       label: 'revised conclusions logged, each with the event that changed our read',
-      // Contextual perk tease (P6a). Copy promises only what is live: members read the full correction
-      // history; the country change-alert emails are OFF (drift cron disabled), so they are not named.
-      // The hint sentence is its own link to /membership
-      // (Stage-0 item (e) — it previously inherited the card's /track-record destination
-      // since it rendered inside the same <Link>, which was wrong: it's advertising the
-      // membership perk, not the corrections ledger).
       hint: 'Members see the full history of every revised conclusion',
       hintTo: '/membership',
     });
@@ -120,24 +105,17 @@ function Home() {
     return cards;
   }, [trackRecord, corrections, correctionsTotal, topics]);
 
-  // The lead story is still picked here (composeTopicsLede, CONTRACT "lead story": not stamped); its card carries the flag.
   const leadIdx = lede.lede ? topics.findIndex((t) => t.title === lede.lede.title) : -1;
-  // Edition order with the lead first.
   const ordered = React.useMemo(
     () => (leadIdx > 0 ? [topics[leadIdx], ...topics.filter((_, i) => i !== leadIdx)] : topics),
     [topics, leadIdx],
   );
   const storyOf = React.useCallback((t) => (stories && t?.storyId ? stories[t.storyId] || null : null), [stories]);
-  // A card's kind (SPEC R1): the story's stamped `editionRole`; until that stamp ships, its newest step's role; an item with no
-  // story card, its own `role`. Never derived from the edition's entries.
   const cardKind = React.useCallback((t) => {
     const st = storyOf(t);
     if (st && 'editionRole' in st) return st.editionRole ?? null;
     return st?.newestStep?.role ?? t.role ?? null;
   }, [storyOf]);
-  // One card per story (R1): the story's first item in edition order holds its place; the card shows the item that is the
-  // story's newest step (the card title), so its sources and AI buttons are that step's. Items with no kind stay one card each
-  // (the "other items" count is of items).
   const cards = React.useMemo(() => {
     const at = new Map();
     const out = [];
@@ -149,9 +127,7 @@ function Home() {
     }
     return out;
   }, [ordered, storyOf, cardKind]);
-  // The region rail lists the cards, one row per story (R1).
   const categorizedTopics = React.useMemo(() => categorizeTopicsByRegion(cards), [cards]);
-  // Groups by the card's kind; null until the builder stamps `latest.roles` (live today: one list in edition order).
   const groups = React.useMemo(() => {
     if (!roles) return null;
     const g = { move: [], start: [], measure: [], none: [] };
@@ -180,7 +156,6 @@ function Home() {
 
   const summaryAttemptsRef = useRef({});
   const predictionAttemptsRef = useRef({});
-  // Pending retry timers by 'summary:<id>' / 'prediction:<id>': cleared on Close and on unmount.
   const retryTimersRef = useRef({});
   useEffect(() => () => { Object.values(retryTimersRef.current).forEach(clearTimeout); }, []);
   const cancelRetry = (key) => { clearTimeout(retryTimersRef.current[key]); delete retryTimersRef.current[key]; };
@@ -188,20 +163,16 @@ function Home() {
   const MAX_RETRIES = 6;
   const RETRY_DELAY_MS = 10000;
 
-  // A failed topics load is shown in place (the "Couldn't load today's topics" panel below) and
-  // reported to the passive client-error sink; there is no modal and no reader-facing error text.
   useEffect(() => {
     if (error) reportFetchError('today-topics', new Error(error));
   }, [error]);
 
-  // The archive rail fails in place too (see leftRail) and goes to the sink.
   useEffect(() => {
     if (archiveError) reportFetchError('today-archive', new Error(archiveError));
   }, [archiveError]);
 
   useEffect(() => { document.title = SITE_TITLE; }, []);
 
-  // ── Summary ──────────────────────────────────────────────
   const scheduleSummaryRetry = (topic, idx, attempt) => {
     retryTimersRef.current[`summary:${getTopicId(topic, idx)}`] = setTimeout(() => {
       summaryAttemptsRef.current[getTopicId(topic, idx)] = attempt;
@@ -259,7 +230,6 @@ function Home() {
     setSummaryCollapsed(prev => ({ ...prev, [id]: !prev[id] }));
   };
 
-  // ── Prediction ───────────────────────────────────────────
   const schedulePredictionRetry = (topic, idx, attempt) => {
     retryTimersRef.current[`prediction:${getTopicId(topic, idx)}`] = setTimeout(() => {
       predictionAttemptsRef.current[getTopicId(topic, idx)] = attempt;
@@ -278,7 +248,6 @@ function Home() {
     setPredictionErrors(prev => ({ ...prev, [id]: null }));
     const start = Date.now();
     try {
-      // A topic the latest run wrote without a forecast never gets one: say so now, no request and no retry loop.
       if (await topicHasNoForecast(id)) {
         setNoForecast(prev => ({ ...prev, [id]: true }));
         setPredictionLoading(prev => ({ ...prev, [id]: false }));
@@ -324,7 +293,6 @@ function Home() {
     setPredictionCollapsed(prev => ({ ...prev, [id]: !prev[id] }));
   };
 
-  // ── Trace Cause ──────────────────────────────────────────
   const handleGenerateTraceCause = async (t, idx) => {
     const id = getTopicId(t, idx);
     setActiveTimestamps(prev => ({ ...prev, [`${id}_trace`]: Date.now() }));
@@ -366,12 +334,11 @@ function Home() {
     setSourcesExpanded(prev => ({ ...prev, [id]: !prev[id] }));
   };
 
-  // ── Render ───────────────────────────────────────────────
   const totalTopics = topics?.length ?? 0;
 
   const trendingCount = topics.filter(t => t.x_trending).length;
   const statusStats = [
-    cards.length > 0 && { value: cards.length, unit: cards.length === 1 ? 'story' : 'stories' }, // one per card (R1)
+    cards.length > 0 && { value: cards.length, unit: cards.length === 1 ? 'story' : 'stories' },
     trendingCount > 0 && { value: trendingCount, unit: 'trending on X' },
     filteredArchiveEntries.length > 0 && { value: filteredArchiveEntries.length, unit: 'earlier today' },
   ].filter(Boolean);
@@ -404,8 +371,6 @@ function Home() {
     <TopicNav topics={cards} categorizedTopics={categorizedTopics} kindOf={cardKind} />
   );
 
-  // One story card (SPEC §0). The story facts are the builder's stamp (`stories[storyId]`); without it the card shows
-  // this item as before, with no since line, no steps and no watch box.
   const renderCard = (t) => {
     const globalIdx = topics.indexOf(t);
     const id = getTopicId(t, globalIdx);
@@ -446,7 +411,6 @@ function Home() {
         <StorySteps role={kind} story={story} newest={name ? { date: story?.newestStep?.date, title: headline } : null} />
         {sid && story ? <StoryLinkLine id={sid} aliasIds={story?.mergedFrom} category={story?.category || t.category} /> : null}
         <WatchNext questions={story?.watch} />
-        {/* Phone: the item's own description moves under the box, so What we watch next is in the first screen (SPEC §0 order). */}
         {isPhone && context}
 
         <div className="home-topic-meta">
@@ -519,9 +483,7 @@ function Home() {
           )}
         </div>
 
-        {/* Sources panel */}
         {Array.isArray(t.sources) && t.sources.length > 0 && sourcesExpanded[id] && (() => {
-          // Sort: primary tier first, then maximize outlet-country diversity at top.
           const seenCountries = new Set();
           const primary = t.sources.filter(s => s.tier !== 'secondary');
           const secondary = t.sources.filter(s => s.tier === 'secondary');
@@ -559,7 +521,6 @@ function Home() {
           );
         })()}
 
-        {/* AI results */}
         <div className="home-ai-result">
           <SummaryDisplay
             summary={summaries[id]}
@@ -609,7 +570,6 @@ function Home() {
     );
   };
 
-  // The old tagline and the two figure boxes: same words, moved below the first group (3-centre §3), then the subscribe card.
   const taglineAndFigures = (
     <div className="home-later">
       <p className="home-masthead-sub">
@@ -631,9 +591,6 @@ function Home() {
                 {c.to
                   ? <Link to={c.to} className="home-trust-card-link">{body}</Link>
                   : body}
-                {/* Own destination, not nested inside the card's <Link> (invalid HTML +
-                    Stage-0 item (e): the perk hint must go to /membership, not the card's own
-                    /track-record target). */}
                 {c.hint && (
                   <Link to={c.hintTo || '/membership'} className="home-trust-hint">{c.hint}</Link>
                 )}
@@ -647,11 +604,9 @@ function Home() {
   );
 
   const ready = !loading && totalTopics > 0;
-  // A story moved or began (stamped counts). With neither, only the "{k} more in this edition" group shows (SPEC §3).
   const anyKind = !!roles && (Number(roles.move) || 0) + (Number(roles.start) || 0) + (Number(roles.measure) || 0) > 0;
   const moreCount = Number(roles?.none) || 0;
   const measureCount = Number(roles?.measure) || 0;
-  // Measured cards under their own heading (R3); items with no kind last, under "{k} other items in this edition".
   const measureGroup = groups?.measure.length ? (
     <>
       {measureCount ? <h2 className="home-kind-hd home-kind-hd--more">{measureCount} measured {measureCount === 1 ? 'change' : 'changes'}</h2> : null}
@@ -675,7 +630,6 @@ function Home() {
     >
       <div className="home-masthead">
         {kicker && <div className="home-masthead-kicker">{kicker}</div>}
-        {/* The promise sentence (decision 0064) is this page's title; Today repeats the Map's first line. */}
         <ReaderPromise as="h1" className="home-promise" />
         <PageLine>
           {isPhone
@@ -683,7 +637,6 @@ function Home() {
             : 'Today holds the news of the latest edition, each item shown inside the story it starts or moves.'}
         </PageLine>
         {ready && roles && <p className="home-count" data-testid="today-count">{countLine(roles, lede.countryCount)}</p>}
-        {/* With the stamped count line this tally would be a second, page-made count of stories (R1); it shows only without it. */}
         {ready && !roles && !lede.empty && <p className="home-count-meta">{ledeMeta(lede).join(' · ')}</p>}
         <p className="home-leaveout">News that starts or moves no story is left out. A measured change is an official figure or a major study.</p>
 
@@ -701,10 +654,8 @@ function Home() {
         )}
       </div>
 
-      {/* Loading */}
       {loading && <BootLoader variant="inline" label="Loading stories" text="Loading stories" />}
 
-      {/* Honest empty state: the topics call failed and there is nothing cached to show */}
       {!loading && error && totalTopics === 0 && (
         <div className="home-unavailable" role="status" data-testid="today-unavailable">
           <p>Couldn't load today's stories.</p>
@@ -712,7 +663,6 @@ function Home() {
         </div>
       )}
 
-      {/* Honest empty state: the call worked and the latest run holds no topics */}
       {!loading && !error && totalTopics === 0 && (
         <div className="home-unavailable" role="status" data-testid="today-empty">
           <p>No stories are published yet.</p>
@@ -720,7 +670,6 @@ function Home() {
         </div>
       )}
 
-      {/* By kind (SPEC §3) once the builder stamps `role`; until then one list in edition order, lead first. */}
       {ready && groups && (
         <div className="home-kinds">
           {anyKind && (
@@ -761,8 +710,6 @@ function Home() {
   );
 }
 
-// "{WEEKDAY, MONTH D, YYYY} · EDITION {hh:mm} UTC" from the edition's own time; nothing when the time is missing. Phone: the
-// short form ("Thu, Nov 19, 2026 · …") so it stays on one line.
 function editionLine(updatedAt, short = false) {
   const d = updatedAt ? new Date(updatedAt) : null;
   if (!d || !Number.isFinite(d.getTime())) return null;
@@ -773,8 +720,6 @@ function editionLine(updatedAt, short = false) {
 
 const storiesWord = (n) => (n === 1 ? 'story' : 'stories');
 
-// The count line (SPEC §3 line 4) from the builder's `latest.roles` (stories by card kind; `none` items), never counted here. It ends with the
-// page's live countries count (as live; not a stamp).
 function countLine(roles, countries = 0) {
   const m = Number(roles.move) || 0;
   const s = Number(roles.start) || 0;

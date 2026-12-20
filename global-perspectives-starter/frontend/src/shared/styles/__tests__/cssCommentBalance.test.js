@@ -1,5 +1,3 @@
-// Guards against a CSS comment closed early by a stray "*/" (e.g. writing "--sh-*/--hue-*"
-// inside a comment), which silently drops the declarations after it. Found in M1 review.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';

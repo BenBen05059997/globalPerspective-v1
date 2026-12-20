@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { isNoteFlagged, noteNumbersText, safeWhy, safeTriggerEvent } from '@/shared/lib/driftNote.js';
 
-// The real Iran 2026-08-19 note (stored DRIFTLOG#), as the API returns it.
 const iran = {
   asOf: '2026-08-19',
   changeScore: { from: 90, to: 90, delta: 0 },

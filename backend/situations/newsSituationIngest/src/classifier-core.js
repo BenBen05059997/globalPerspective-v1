@@ -1,14 +1,5 @@
 'use strict';
 
-// classifier-core — pure helpers for newsSituationIngest (S3). NO AWS, NO network.
-//   buildMessages(articles)      — batch of articles → chat messages for the classifier model
-//   parseClassification(text)    — robust JSON extraction → array of per-article classifications
-//   normalizeClassified(raw,art) — merge a classification with its source article + validate
-//   clusterStories(classified, nowIso, prevIndex) — deterministic clustering → stories[]
-//
-// Axis is constrained to the 4 map hues; category is finer-grained. latlon is model-provided; a story's
-// centroid is checked against countryBoxes.json (iso3 → centre + boxes) and falls back to the country centre.
-
 const { getOutletMeta } = require('./_shared/outlets');
 
 const { resolveIso3, iso3List } = require('./_shared/resolveIso3');
@@ -47,7 +38,6 @@ function buildMessages(articles) {
 function parseClassification(text) {
   if (!text) return [];
   let t = String(text).trim().replace(/^```(?:json)?/i, '').replace(/```$/i, '').trim();
-  // Find the JSON object.
   const start = t.indexOf('{');
   const end = t.lastIndexOf('}');
   if (start >= 0 && end > start) t = t.slice(start, end + 1);
@@ -61,7 +51,6 @@ function parseClassification(text) {
 
 function toNum(v) { const n = Number(v); return Number.isFinite(n) ? n : null; }
 
-// Merge one raw classification with its source article; drop invalid.
 function normalizeClassified(raw, article) {
   if (!raw || !article) return null;
   const axis = AXES.has(raw.axis) ? raw.axis : null;
@@ -74,7 +63,7 @@ function normalizeClassified(raw, article) {
   const severity = Math.min(5, Math.max(1, Math.round(toNum(raw.severity) || 1)));
   const entities = Array.isArray(raw.entities) ? raw.entities.map((e) => String(e).trim()).filter(Boolean).slice(0, 4) : [];
   const enTitle = String(raw.en_title || article.title || '').trim().slice(0, 140) || article.title;
-  const snippet = String(article.description || '').trim().slice(0, 200); // B1: grounding snippet (omitted when empty)
+  const snippet = String(article.description || '').trim().slice(0, 200);
   return {
     title: article.title, en_title: enTitle, url: article.url, domain: domainOf(article.url), source: article.source || domainOf(article.url),
     publishedAt: article.publishedAt || null,
@@ -89,9 +78,6 @@ function domainOf(url) {
   return String(url || '').replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0].toLowerCase();
 }
 
-// Accents fold to their base letter ("Óscar" -> "oscar") so one actor is one key. NFKD splits most accented
-// letters into base + combining mark (marks removed); SLUG_FOLD covers Latin letters NFKD leaves whole.
-// Letters outside Latin (Arabic, Cyrillic, CJK) still have no a-z form and still act as separators.
 const SLUG_FOLD = { 'ß': 'ss', 'ø': 'o', 'æ': 'ae', 'œ': 'oe', 'đ': 'd', 'ð': 'd', 'ł': 'l', 'þ': 'th', 'ħ': 'h', 'ı': 'i' };
 function slug(s) {
   return String(s || '').toLowerCase().normalize('NFKD').replace(/\p{M}+/gu, '')
@@ -99,20 +85,8 @@ function slug(s) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 }
 
-// Conservative entity-key normalization (audit F1 — storyId fragmentation). Folds obvious lexical
-// variants of the SAME actor onto one cluster key (e.g. "President Trump", "Trump administration",
-// "the Trump Administration" → "trump") WITHOUT fuzzy/similarity merging — merging two DISTINCT
-// actors would hide a real situation, which is worse than fragmenting one. Strips a small set of
-// leading honorifics/titles and trailing generic org words only; leaves everything else intact.
 const ENTITY_TITLE_PREFIX = /^(the\s+)?(president|vice[- ]president|prime minister|pm|mr|mrs|ms|dr|sir|king|queen|general|senator|governor|secretary|foreign minister|defense minister|defence minister|minister|chancellor|ambassador|pope)\s+/i;
 const ENTITY_ORG_SUFFIX = /\s+(administration|government|govt|regime|cabinet|ministry|authorities|officials?)$/i;
-// Actor-alias fold (identity pass 2, S5.5·T3b) — the dominant fragmentation pass 1 couldn't safely
-// catch: given-name/full-name variants of ONE recurring world figure ("donald trump" & "trump" →
-// "trump"). This is NAME-variant normalization, not a claim about who currently holds office (a fold
-// stays correct regardless of office), so it carries no leader-accuracy risk. Curated + bounded
-// (editorial-fact-layer pattern); every canonical is an UNAMBIGUOUS surname — where a surname is
-// shared or too short, the full name is kept as its own canonical (e.g. 'xi jinping', 'kim jong un').
-// A missing/misspelled key is a harmless no-op (just no fold). Extend as new figures recur.
 const ACTOR_ALIASES = {
   'donald trump': 'trump', 'donald j trump': 'trump',
   'joe biden': 'biden', 'joseph biden': 'biden',
@@ -135,44 +109,26 @@ const ACTOR_ALIASES = {
 };
 function normalizeEntity(s) {
   let e = String(s || '').toLowerCase().trim();
-  e = e.replace(/^the\s+/, '');       // leading article ("the Trump administration")
+  e = e.replace(/^the\s+/, '');
   e = e.replace(ENTITY_ORG_SUFFIX, '');
   e = e.replace(ENTITY_TITLE_PREFIX, '');
   e = e.trim();
-  return ACTOR_ALIASES[e] || e;       // fold full-name/variant → canonical surname
+  return ACTOR_ALIASES[e] || e;
 }
 
-// A story's countries need evidence: the model tags each article with up to 4 countries, and one stray
-// tag (a Singapore outlet's roundup tagged SGP, a Xi article tagged USA) must not put a country on the
-// story. A country is in the story when at least COUNTRY_MIN_OUTLETS distinct outlets tag it (all of
-// them when the story has fewer outlets than that); the story's own country, the first tag of every
-// article, always is.
 const COUNTRY_MIN_OUTLETS = 2;
 const outletsTagging = (items, c) => new Set(items.filter((i) => i.iso3.includes(c)).map((i) => i.domain).filter(Boolean)).size;
 function storyCountries(items, outlets) {
   const need = Math.min(COUNTRY_MIN_OUTLETS, outlets);
   return [...new Set(items.flatMap((i) => i.iso3))].filter((c, k) => k === 0 || outletsTagging(items, c) >= need);
 }
-// "Spreading to X" is a claim, so it needs evidence: a country is NEW to a story only when it was
-// absent from the previous run's story AND at least COUNTRY_MIN_OUTLETS distinct outlets tag it in
-// this run's articles. One model-tagged `iso3` entry on one article (or one outlet repeating itself)
-// is not spread, nor is a country that merely re-enters after its older articles aged out of the window.
-// A story with no previous run has nothing to spread from: every country of it is where it started.
 function spreadCountries(items, isoSet, prev) {
   if (!prev) return [];
   const prevIso = prev.iso3 || [];
   return isoSet.filter((c) => !prevIso.includes(c) && outletsTagging(items, c) >= COUNTRY_MIN_OUTLETS);
 }
 
-// Story pin (map position). A plain average of article positions lets one far-off article (a story datelined
-// Washington about an Iranian island) drag the pin into the sea. Rule: average only the BIGGEST group of article
-// positions that sit close together, then require the pin to be inside one of the story's countries, else use
-// the first listed country's centre.
-// CLUSTER_KM: two positions are "close" within 1500 km great-circle. 1000 km was too tight: Qeshm and Tehran
-// are 1076 km apart and must group, while Tehran to Washington is ~10,000 km.
 const CLUSTER_KM = 1500;
-// ISO3 -> { c: [lat, lon], b: [[south, west, north, east], ...] }, generated by scripts/gen-country-boxes.mjs.
-// Bounding boxes, one per polygon: a point near a border can fall in a neighbour's box.
 const COUNTRY_BOXES = require('./countryBoxes.json');
 
 function distKm(a, b) {
@@ -186,7 +142,6 @@ function insideCountry(p, iso) {
   return !!rec && rec.b.some(([s, w, n, e]) => p.lat >= s && p.lat <= n && p.lon >= w && p.lon <= e);
 }
 
-// Mean of positions as unit vectors, so a group straddling the antimeridian averages correctly.
 function meanLatLon(pts) {
   const r = Math.PI / 180;
   let x = 0, y = 0, z = 0;
@@ -194,12 +149,9 @@ function meanLatLon(pts) {
   return { lat: Math.atan2(z, Math.hypot(x, y)) / r, lon: Math.atan2(y, x) / r };
 }
 
-// items: classified articles with .latlon {lat,lon} and .severity; iso3: the story's country list. Null when no positions.
 function storyCentroid(items, iso3) {
   const pos = items.filter((i) => i.latlon);
   if (!pos.length) return null;
-  // Group for each article = every article within CLUSTER_KM of it. Biggest group wins; a tie goes to the group
-  // holding the highest-severity article, then to the earliest article.
   let best = null;
   for (const seed of pos) {
     const group = pos.filter((o) => distKm(seed.latlon, o.latlon) <= CLUSTER_KM);
@@ -216,8 +168,6 @@ function storyCentroid(items, iso3) {
   return out;
 }
 
-// Deterministic clustering: group classifiable EVENTS by (axis, primary iso3, shared entity) →
-// one story. storyId is stable across runs so velocity/spread accumulate. prevIndex: {storyId: prevStory}.
 function clusterStories(classified, nowIso, prevIndex = {}) {
   const events = classified.filter((c) => c && c.axis && c.severity >= 2 && c.iso3.length && c.latlon);
   const groups = new Map();
@@ -253,15 +203,10 @@ function clusterStories(classified, nowIso, prevIndex = {}) {
       headlines: items.slice(0, 5).map((i) => ({ title: i.title, url: i.url, domain: i.domain, ...(i.snippet ? { snippet: i.snippet } : {}) })),
     });
   }
-  // Most significant first.
   stories.sort((a, b) => (b.outlets * b.max_severity) - (a.outlets * a.max_severity));
   return stories;
 }
 
-// Classification memory (cost fix 2026-10-05). Each hourly run sees every article from the last
-// 36h, so without memory the same article went to the model ~24–36 times with the same prompt.
-// Key = url + title, so a re-headlined article is classified again. Entries keep their first
-// classification time; one not seen in a run is kept for keepHours (a feed can drop an item for a run).
 const cacheKey = (a) => `${a.url}\u0000${a.title}`;
 
 function splitByCache(articles, cache) {

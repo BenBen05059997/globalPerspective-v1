@@ -42,18 +42,17 @@ test('AA1: generic entries keep their id, are never given a wd: id, and map thei
   const g = Rd.actorAliases(opFile({canonical: 'name:protesters', variants: ['name:demonstrators'], generic: true, wikidataId: 'Q1'}), []);
   assert.equal(g.canon('name:demonstrators'), 'name:protesters');
   assert.equal(g.isGeneric('name:protesters'), true);
-  assert.equal(g.isGeneric('name:demonstrators'), false); // asked by canonical id, as the views do
+  assert.equal(g.isGeneric('name:demonstrators'), false);
   assert.equal(g.isGeneric('name:putin'), false);
 });
 
 test('AA1: a generic actor is still shown on entries and stories but is never a link ground', () => {
   const f = [X.entry('me', AT, 'x', {actorIds: ['name:protesters', 'name:demonstrators']}), X.entry('you', AT, 'x', {actorIds: ['name:protesters']}), ...pad()];
-  assert.deepEqual(build(f).links.get('me').links.map((l) => l.otherThreadId), ['you']); // specific when not marked
+  assert.deepEqual(build(f).links.get('me').links.map((l) => l.otherThreadId), ['you']);
   const v = build(f, {operatorAliases: opFile({canonical: 'name:protesters', variants: ['name:demonstrators'], generic: true})});
   assert.deepEqual(v.links.get('me').links, []);
   assert.deepEqual(v.stories.get('me').actorIds, ['name:protesters']);
   assert.deepEqual(v.all.stories.find((r) => r.threadId === 'me').actorIds, ['name:protesters']);
-  // a named actor shared alongside it still links, and only the named one is listed
   const g = [X.entry('me', AT, 'x', {actorIds: ['name:protesters', 'name:putin']}), X.entry('you', AT, 'x', {actorIds: ['name:protesters', 'name:putin']}), ...pad()];
   assert.deepEqual(build(g, {operatorAliases: opFile({canonical: 'name:protesters', generic: true})}).links.get('me').links.map((l) => l.sharedActorIds), [['name:putin']]);
 });

@@ -1,6 +1,4 @@
 'use strict';
-// Stories written after their slot (decision 0061): the marker {writtenAt, slot} on an entries-inbox line reaches the entry fact, the story view
-// rows, the today view and the Run; a day without the marker behaves exactly as before.
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {fakeS3} = require('./fake-s3');
@@ -22,7 +20,7 @@ const entry = (n, archivedAt, extra = {}) => ({
   event_type: 'unrest', sources: [src(n, `${DAY}T10:00:00.000Z`)], archivedAt, generationId: 'gen-x', ai: {summary: `s${n}`}, ...extra,
 });
 const live = [entry(1, `${DAY}T04:26:00.000Z`), entry(2, `${DAY}T04:26:00.001Z`)];
-const late = [entry(3, WRITTEN, {writtenLate: MARK}), entry(4, WRITTEN, {writtenLate: MARK, sources: [src(4, null)]})]; // 4 has no publish time
+const late = [entry(3, WRITTEN, {writtenLate: MARK}), entry(4, WRITTEN, {writtenLate: MARK, sources: [src(4, null)]})];
 const put = (f, lines) => f.objs.set(`${P}inbox/entries/${DAY}.jsonl`, {body: lines.map((l) => `${JSON.stringify(l)}\n`).join(''), etag: '"i"'});
 const linesOf = (batches) => batches.flatMap(([entries, batch]) => inbox.inboxLines(entries, {batch}));
 
@@ -95,7 +93,6 @@ test('a malformed marker on an inbox line makes no Run gap and no marker on the 
   assert.equal(facts.filter((x) => x.kind === 'entry').every((x) => !('writtenLate' in x.payload)), true);
 });
 
-// ---- the schemas know the marker ----------------------------------------------------------------------------
 const {readFileSync} = require('node:fs');
 const {resolve} = require('node:path');
 const {createRequire} = require('node:module');

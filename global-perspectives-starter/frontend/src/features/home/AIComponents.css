@@ -1,8 +1,3 @@
-/* AIComponents.css — the /today AI result cards (AiResultCard: Summary / Prediction / Trace).
-   Frame = SectionHeader + Button + Tabs + Card + BootLoader (shared/ui); this file only lays out
-   the result bodies. Neutral throughout: an AI result's kind is its label, not a colour, and no
-   tier / status colour marks position, direction or impact. */
-
 .ai-result-card {
   margin-top: var(--space-4);
   background: var(--panel-2);
@@ -27,7 +22,6 @@
   font-size: var(--text-sm); color: var(--text-dim);
 }
 
-/* ── shared body text ── */
 .ai-body { margin: 0 0 var(--space-2); font-size: var(--text-base); line-height: var(--leading-normal); color: var(--text-body); }
 .ai-body--strong { font-weight: var(--weight-medium); }
 .ai-note { margin: var(--space-1) 0 0; font-size: var(--text-ui); line-height: var(--leading-normal); color: var(--text-muted); }
@@ -38,13 +32,11 @@
 }
 .ai-empty { margin: 0; padding: var(--space-5); text-align: center; font-style: italic; color: var(--text-muted); }
 
-/* ── Summary ── */
 .ai-summary-p { margin: 0 0 var(--space-3); }
 .ai-summary-list { margin: 0; padding-left: var(--space-5); }
 .ai-summary-list li { margin-bottom: var(--space-2); }
 .ai-summary-list li::marker { color: var(--text-dim); }
 
-/* ── Prediction ── */
 .ai-scenario { margin-bottom: var(--space-3); }
 .ai-scenario-head { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-2); }
 .ai-scenario-label {
@@ -61,7 +53,6 @@
 .ai-outcomes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
 .ai-outcomes .ai-glyph-list li { font-size: var(--text-base); }
 
-/* ── Trace cause ── */
 .ai-verdict {
   display: flex; align-items: center; gap: var(--space-2);
   padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--hairline-strong); background: var(--panel-3);
@@ -88,7 +79,6 @@
 .ai-impact-fill { height: 100%; background: var(--text-muted); border-radius: var(--r-xs); transition: width var(--slow) var(--ease); }
 .ai-counter { margin-bottom: var(--space-4); }
 
-/* ── Honest "unavailable" state (Summary / Prediction / Trace failed to load) ── */
 .ai-unavailable { border-style: dashed; border-color: var(--hairline-strong); }
 .ai-unavailable-row {
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap;

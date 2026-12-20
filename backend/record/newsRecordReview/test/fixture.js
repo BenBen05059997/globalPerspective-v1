@@ -1,5 +1,4 @@
 'use strict';
-// A tiny record for the week 2026-W42 (2026-10-12..2026-10-18), shadow prefix. Not a test file.
 const {fakeS3} = require('./fake-s3');
 
 const P = 'record/shadow/';
@@ -20,7 +19,6 @@ const row = (threadId, over = {}) => ({
   liveBranchCount: 0, latestVerdictAt: null, aliasOf: null, aliases: [], title: `Title ${threadId}`, ...over,
 });
 
-/** 45 filler stories (so a shared actor of two stories stays under the 5% share) + thread-a, thread-b, thread-c. */
 function world(over = {}) {
   const f = fakeS3();
   const filler = Array.from({length: 45}, (_, i) => row(`filler-${i}`, {iso3: ['USA'], actorIds: ['name:filler'], lastFactAt: '2026-10-01T00:00:00.000Z'}));

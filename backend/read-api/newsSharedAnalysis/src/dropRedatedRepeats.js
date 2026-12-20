@@ -1,7 +1,3 @@
-// dropRedatedRepeats — the archive re-writes an old story's headline under a later date (see
-// useNarrativeThread's note): keep only a headline's EARLIEST appearance so a story's span never
-// claims news that didn't happen. Pure and import-free: a byte-identical copy lives in the
-// newsSharedAnalysis Lambda (guarded by scripts/check-shared-sync.mjs).
 export function dropRedatedRepeats(entries) {
   if (!Array.isArray(entries)) return entries;
   const earliest = new Map();

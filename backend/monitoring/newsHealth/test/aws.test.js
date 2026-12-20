@@ -9,7 +9,6 @@ const fields = (o) => Object.entries(o).map(([field, value]) => ({ field, value 
 test('the usage query reads the logged fields and groups by hour, fn, step and model', () => {
   for (const f of ['fn', 'step', 'model', 'prompt_tokens', 'completion_tokens', 'prompt_cache_hit_tokens']) assert.ok(USAGE_QUERY.includes(`"${f}"`), f);
   assert.match(USAGE_QUERY, /by bin\(1h\) as hr, fn, step, model/);
-  // the regexes find the fields in a real [usage] line
   const line = '2026-11-04T10:50:29.166Z\tid\tINFO\t[usage] {"fn":"newsSituationIngest","step":"classify_batch","model":"deepseek-flash","prompt_tokens":1788,"completion_tokens":2424,"total_tokens":4212,"prompt_tokens_details":{"cached_tokens":256},"prompt_cache_hit_tokens":256,"prompt_cache_miss_tokens":1532}';
   assert.equal(/"prompt_tokens":(\d+)/.exec(line)[1], '1788');
   assert.equal(/"prompt_cache_hit_tokens":(\d+)/.exec(line)[1], '256');
@@ -18,7 +17,6 @@ test('the usage query reads the logged fields and groups by hour, fn, step and m
 
 test('the usage query still reads every field from a line that ends with latencyMs (llm.js since 2026-12-14)', () => {
   const line = '2026-12-14T10:50:29.166Z\tid\tINFO\t[usage] {"fn":"newsRecordReview","step":"review","model":"claude-sonnet-5-5","prompt_tokens":3613,"completion_tokens":50,"prompt_cache_hit_tokens":0,"latencyMs":9812}';
-  // each `parse @message /.../` of the query, run as a JS regex on the line
   const parsed = Object.assign({}, ...[...USAGE_QUERY.matchAll(/parse @message \/(.+)\/\n/g)].map(([, re]) => new RegExp(re).exec(line)?.groups || {}));
   assert.deepEqual(parsed, { fn: 'newsRecordReview', step: 'review', model: 'claude-sonnet-5-5', pt: '3613', ct: '50', hit: '0' });
 });
@@ -48,7 +46,6 @@ test('insights fails loudly on Failed and on a wait that runs out', async () => 
   assert.deepEqual(await insights(mk('Complete'), { groups: [], queryString: 'q', startMs: 0, endMs: 1 }), []);
 });
 
-// The whole run on a fake world.
 const NOW = Date.parse('2026-11-04T12:00:00Z');
 function fakeAws(files, over = {}) {
   const puts = [];

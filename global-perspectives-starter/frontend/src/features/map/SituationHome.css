@@ -1,9 +1,3 @@
-/* SituationHome (/) — the map console. Tokens only (shared/styles/tokens.css): surfaces from the
-   panel ladder (--bg page · --panel over the map · --panel-2 card · --panel-3 hover), text from the
-   text ladder, --accent = link / selected / focus, --warn = stale / paused / escalating, crisis hue
-   (--hue-*) = crisis TYPE only (dot, stripe, type label). Shared blocks (Button, Tabs, Card,
-   TierChip, SectionHeader, StoryRow, CategoryTag, Tooltip, BootLoader) draw their own look; this
-   file only lays them out. */
 .sh-root {
   background: var(--bg);
   color: var(--text-head);
@@ -13,21 +7,17 @@
 }
 .sh-root.sh-stale { filter: saturate(0.3) brightness(0.85); }
 
-/* F2.12: visually-hidden polite live region — the single "Selected: …" / "Selection cleared"
-   announcement, replacing aria-live on the whole rail. */
 .sh-sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
   clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
 
-/* shared small words: "older" / "paused" (stale = --warn), "◇ new" (accent), ▲ escalating (--warn) */
 .sh-older, .sh-paused { font-family: var(--mono); font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.05em; color: var(--warn); }
 .sh-new { font-size: var(--text-xs); color: var(--accent); }
 .sh-esc { font-size: var(--text-xs); color: var(--warn); }
 .sh-muted { color: var(--text-muted); font-size: var(--text-ui); }
 .sh-dim { color: var(--text-dim); }
 
-/* ---- header (phone): lede + freshness ---- */
 .sh-lede { font-size: var(--text-lg); font-weight: var(--weight-semibold); letter-spacing: -0.015em; color: var(--text-head); }
 .sh-sub { font-size: var(--text-ui); color: var(--text-muted); margin-top: var(--space-1); }
 .sh-live { font-size: var(--text-sm); color: var(--text-muted); display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; padding-top: var(--space-1); }
@@ -36,20 +26,14 @@
 .sh-next { color: var(--text-dim); }
 .sh-banner { background: var(--warn-wash); border: 1px solid var(--warn); color: var(--text-head); padding: var(--space-2) var(--space-3); border-radius: var(--r-md); margin: var(--space-3) 0 0; font-size: var(--text-ui); }
 
-/* ---- HUD: honesty status line — styles live in components/HudStatusLine.css (shared by every page) ---- */
-
-/* ---- HUD panels: a Card (level "hud") with the console's two corner brackets ---- */
 .hud-panel { position: relative; z-index: 4; backdrop-filter: blur(4px); }
 .hud-panel-corner { position: absolute; width: 10px; height: 10px; pointer-events: none; }
 .hud-panel-corner-tl { top: -1px; left: -1px; border-top: 1.5px solid var(--hairline-3); border-left: 1.5px solid var(--hairline-3); }
 .hud-panel-corner-br { bottom: -1px; right: -1px; border-bottom: 1.5px solid var(--hairline-3); border-right: 1.5px solid var(--hairline-3); }
 
-/* M6: the slim row above the map (phone, inside the compact HUD line): brief + sensor status side
-   by side, wrapping on narrow widths. */
 .sh-hud-row { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
 .sh-hud-row .hud-panel { flex: 1 1 100%; min-width: 220px; font-size: var(--text-xs); }
 
-/* situation brief — lede, lead line + "open story →", tier counts */
 .hud-brief-lede { margin: 0 0 var(--space-2); font-size: var(--text-ui); line-height: 1.4; color: var(--text-head); }
 .hud-brief-lead { margin: 0 0 var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--hairline); }
 .hud-brief-kicker { font-family: var(--mono); font-size: var(--text-xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
@@ -64,13 +48,11 @@ a.hud-brief-title { display: flex; align-items: center; min-height: var(--tap-mi
 .hud-brief-open:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .hud-brief-counts { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .hud-brief-count { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-xs); color: var(--text-muted); }
-/* F2.13: a colour token, not opacity, keeps the "zero" row legible (≥4.5:1) while de-emphasised. */
 .hud-brief-count-zero { color: var(--text-dim); }
 .hud-brief-count-n { font-weight: var(--weight-bold); color: var(--text-head); }
 .hud-brief-count-zero .hud-brief-count-n { color: var(--text-dim); }
 .hud-brief-count-label { text-transform: uppercase; letter-spacing: 0.04em; font-size: var(--text-2xs); }
 
-/* sensor status: --ok = the source checked fine, --warn = it did not */
 .hud-sensor-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .hud-sensor-row { display: flex; align-items: baseline; gap: var(--space-2); font-size: var(--text-sm); }
 .hud-sensor-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); align-self: center; }
@@ -78,49 +60,37 @@ a.hud-brief-title { display: flex; align-items: center; min-height: var(--tap-mi
 .hud-sensor-name { color: var(--text-muted); white-space: nowrap; }
 .hud-sensor-text { color: var(--text-head); }
 
-/* tier pin glyphs (brief counts) — SIZE steps = severity, a double ring for HIGH only. */
 .sh-leg-pin { --pin: var(--text-muted); width: 12px; height: 12px; border-radius: 50%; flex: none; background: var(--pin); position: relative; }
 .sh-pin-low { width: 5px; height: 5px; }
 .sh-pin-moderate { width: 8px; height: 8px; }
 .sh-pin-elevated { width: 11px; height: 11px; }
 .sh-pin-high { width: 11px; height: 11px; margin: 0 var(--space-1); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.3px var(--pin); }
 
-/* ---- country-risk feed (rail): rows are the shared StoryRow ---- */
 .hud-feed .hud-feed-head { position: sticky; top: 0; z-index: 1; background: var(--bg); }
 .hud-feed-list { max-height: 588px; overflow-y: auto; list-style: none; margin: 0; padding: 0 2px 0 0; scrollbar-width: thin; scrollbar-color: var(--hairline-strong) transparent; }
 .hud-stories-hidden { padding: var(--space-2); }
-/* Radar mode (M4): a subtle, non-flashing mark that the sweep just passed this row. Fades in/out
-   only via opacity — never scrolls the list or moves focus (WCAG 2.3). */
 .hud-scanned { font-size: var(--text-xs); color: var(--accent); transition: opacity 0.3s ease; }
 @media (prefers-reduced-motion: reduce) { .hud-scanned { transition: none; } }
 
-/* GDACS alert level (L1): the level as TEXT in a neutral chip — never a colour; marker hue stays
-   crisis type. Used in the feed row, the alert card and the situation detail. */
 .sh-gdacs-badge {
   font-family: var(--mono); font-size: var(--text-xs); font-weight: var(--weight-bold); text-transform: uppercase;
   letter-spacing: 0.04em; color: var(--text-body); border: 1px solid var(--hairline-strong);
   border-radius: var(--r-xs); padding: 1px var(--space-1); white-space: nowrap;
 }
 
-/* ---- the map ---- */
 .sh-mapwrap { position: relative; }
 .sh-mapinner { position: relative; }
 .sh-maploading { display: flex; align-items: center; justify-content: center; color: var(--text-muted); font-size: var(--text-ui); }
-/* Controls over the map (Tabs segmented, Buttons): the shared blocks on a HUD surface so they read
-   over land and sea. One rule for phone and desktop. */
 .sh-onmap { background: var(--panel); backdrop-filter: blur(4px); }
 .sh-key { gap: var(--space-1); }
 .sh-key-dot { width: 7px; height: 7px; border-radius: 50%; }
 
-/* phone: only Map key floats over the map, a 44 px square of four dots in its top-right corner (the Equal Earth outline leaves
-   it empty); Globe | Radar, the layer switch and "Scan again" open at the top of its sheet (SPEC §11.4) */
 .sh-controls { position: absolute; top: var(--space-1); right: var(--space-1); z-index: 8; display: flex; }
 .sh-controls .sh-key { width: var(--tap-min); min-width: var(--tap-min); height: var(--tap-min); padding: 0; justify-content: center; flex-wrap: wrap; align-content: center; gap: var(--space-1); }
 .sh-controls .sh-key-word { display: none; }
 .sh-legend-controls { display: flex; flex-wrap: wrap; gap: var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--hairline); }
 .sh-quiet { position: absolute; bottom: var(--space-3); left: var(--space-3); right: 68px; z-index: 6; background: var(--panel); border: 1px solid var(--hairline); border-radius: var(--r-md); padding: var(--space-2) var(--space-3); font-size: var(--text-sm); color: var(--text-muted); }
 
-/* legend (the "Key"; only rendered while open) */
 .sh-legend {
   position: absolute; left: var(--space-3); bottom: var(--space-3); z-index: 9; display: flex; flex-direction: column; gap: var(--space-2);
   background: var(--panel); border: 1px solid var(--hairline-strong); border-radius: var(--r-sm);
@@ -131,14 +101,12 @@ a.hud-brief-title { display: flex; align-items: center; min-height: var(--tap-mi
 .sh-legrow > b { color: var(--text-dim); font-weight: var(--weight-semibold); font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.04em; }
 .sh-leg { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text-head); }
 .sh-leg i { color: var(--text-dim); font-style: normal; }
-/* F2.13: dim the non-text pin only; the label keeps a token colour that reaches ≥4.5:1. */
 .sh-leg-off { color: var(--text-dim); }
 .sh-leg-off .sh-leg-pin { opacity: 0.4; }
 .sh-leg-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
 .lg-sw { flex: none; }
 .sh-coverage { margin: var(--space-2) 2px 0; font-size: var(--text-ui); color: var(--text-muted); }
 
-/* ---- rail: detail (a situation, a story card, the "no longer tracked" note) ---- */
 .sh-rail { min-width: 0; }
 .sh-detail { max-height: 624px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--hairline-strong) transparent; background: var(--panel-2); border: 1px solid var(--hairline); border-radius: var(--r-lg); }
 .sh-back { width: 100%; min-height: var(--tap-min); text-align: left; background: var(--panel-2); border: 0; border-bottom: 1px solid var(--hairline); color: var(--text-muted); padding: var(--space-2) var(--space-3); font-size: var(--text-sm); cursor: pointer; position: sticky; top: 0; z-index: 2; }
@@ -191,8 +159,6 @@ a.hud-brief-title { display: flex; align-items: center; min-height: var(--tap-mi
 .sh-detail-foot a { display: inline-flex; align-items: center; min-height: var(--tap-min); color: var(--accent); text-decoration: none; font-size: var(--text-ui); }
 .sh-detail-foot a:hover { text-decoration: underline; }
 
-/* ---- story card (M5b): header -> WHAT IS HAPPENING -> WHAT IT MEANS -> WHY -> footer links.
-   Reuses .sh-detail / .sh-back / .sh-detail-foot from the situation detail above. ---- */
 .sc-head { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--hairline); }
 .sc-head-row { min-width: 0; overflow-wrap: anywhere; display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-2); font-size: var(--text-xs); color: var(--text-muted); }
 .sc-country { color: var(--text-head); }
@@ -201,7 +167,6 @@ a.hud-brief-title { display: flex; align-items: center; min-height: var(--tap-mi
 .sc-section { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--hairline); }
 .sc-text { overflow-wrap: anywhere; font-size: var(--text-ui); line-height: 1.55; color: var(--text-head); margin: 0 0 var(--space-1); }
 .sc-model-tag { font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-dim); margin: var(--space-1) 0 0; }
-/* fact / inference basis tag (same vocabulary as the story page: INFERENCE = model judgment) */
 .sc-basis {
   display: inline-block; font-family: var(--mono); font-size: var(--text-2xs); letter-spacing: 0.05em; font-weight: var(--weight-bold);
   border-radius: var(--r-xs); padding: 1px var(--space-1); margin-right: var(--space-2); vertical-align: 1px;
@@ -214,7 +179,6 @@ a.hud-brief-title { display: flex; align-items: center; min-height: var(--tap-mi
 .sc-foot { display: flex; flex-direction: column; gap: var(--space-1); }
 .sc-facts { margin: var(--space-1) 0 0; padding-left: var(--space-4); display: flex; flex-direction: column; gap: var(--space-1); }
 
-/* ---- today's stories (first screen): the list header, the lead's card, the rows with their pins, the other alerts ---- */
 .sh-list { display: flex; flex-direction: column; gap: var(--space-2); }
 .sh-list:focus { outline: none; }
 .sh-list-head { position: sticky; top: 0; z-index: 2; background: var(--bg); margin: 0; }
@@ -229,7 +193,6 @@ a.hud-brief-title { display: flex; align-items: center; min-height: var(--tap-mi
 .lc-where { margin: 0; font-size: var(--text-ui); line-height: 1.45; overflow-wrap: anywhere; }
 .lc-where-first { color: var(--text-head); font-weight: var(--weight-semibold); }
 .lc-where-rest { color: var(--text-muted); }
-/* "+N more": a text button on the line, no height of its own (the tap area is .gp-hit) */
 .lc-where-more { display: inline; padding: 0; border: 0; background: none; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
 .lc-where-more:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .sh-lead .gp-watch { margin: 0; }
@@ -252,7 +215,6 @@ a.hud-brief-title { display: flex; align-items: center; min-height: var(--tap-mi
 .sh-redline:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 .sh-redline-label { min-width: 0; overflow-wrap: anywhere; }
 .sh-allstories { width: 100%; margin-top: var(--space-2); }
-/* "Next: … ↓" at the foot of the column's scroll area while the card fills it (SPEC §11.1) */
 .sh-nextbar {
   position: sticky; bottom: 0; z-index: 2; width: 100%; min-height: var(--tap-min); padding: 0 var(--space-3); text-align: left;
   background: linear-gradient(var(--panel), var(--panel)), var(--bg); border: 0; border-top: 1px solid var(--hairline);
@@ -266,7 +228,6 @@ a.hud-brief-title { display: flex; align-items: center; min-height: var(--tap-mi
 .lc-watch-toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .lc-watch [hidden] { display: none; }
 
-/* ---- below the fold (phone) / "About this map" drawer (desktop) ---- */
 .sh-fold { margin-top: var(--space-8); padding-top: var(--space-6); border-top: 1px solid var(--hairline); display: flex; flex-direction: column; gap: var(--space-8); }
 .sh-teasers { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-2); margin-top: var(--space-1); }
 .sh-teasers a { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-4); background: var(--panel-2); border: 1px solid var(--hairline); border-radius: var(--r-md); text-decoration: none; }
@@ -282,7 +243,6 @@ a.hud-brief-title { display: flex; align-items: center; min-height: var(--tap-mi
 .sh-idx-link:hover { color: var(--accent); text-decoration: underline; }
 .sh-idx-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
-/* ---- orientation banner (H1, M5b) — replaces the guided tour ---- */
 .sh-orient {
   display: flex; align-items: flex-start; gap: var(--space-2); margin-top: var(--space-2); padding: var(--space-2) 0 var(--space-2) var(--space-3);
   min-height: var(--tap-min); background: var(--panel-2); border: 1px solid var(--hairline);
@@ -292,25 +252,18 @@ a.hud-brief-title { display: flex; align-items: center; min-height: var(--tap-mi
 .sh-orient .gp-promise.sh-orient-promise { margin: 0; padding: 0; border: 0; background: none; }
 .sh-orient-close { flex: none; font-size: var(--text-xl); }
 
-/* ---- M7 phone pattern (P1): one tab switch (MAP · LIST · ALERTS) under the status line, then one
-   full-width panel per tab. Only rendered below 900px (useIsPhone). ---- */
 .sh-phone-panel { margin-top: var(--space-3); }
 .sh-phone-panel .hud-feed { padding: var(--space-2) var(--space-3); }
 .sh-phone-panel .hud-feed-list { max-height: none; }
 
-/* phone MAP tab: the lead's card under the map, then "All N stories", then the "Map summary" fold (old header lines, the brief
-   and the sensors). */
 .sh-phone-panel > .sh-redlines, .sh-phone-panel > .sh-lead, .sh-phone-panel > .sh-nolead, .sh-phone-panel > .sh-list-failed { margin-top: var(--space-2); }
 .sh-phone-panel .sh-fold-brief { margin: var(--space-2) 0; }
-.sh-phone-panel .sh-list-head { position: static; } /* the page scrolls under a fixed nav on phones */
+.sh-phone-panel .sh-list-head { position: static; }
 .sh-phone-panel > .sh-redlines + .sh-list, .sh-phone-panel > .sh-redlines + .sh-otheralerts-open { margin-top: var(--space-2); }
 .sh-phone-panel .sh-fold-brief .sh-live { white-space: normal; flex-wrap: wrap; }
 
-/* bottom sheet: base in shared/ui/BottomSheet.css; the detail fills the sheet body edge to edge */
 .sheet-body .sh-detail { border: 0; border-radius: 0; max-height: none; }
 
-/* ---- alert rows (pins of no listed story): the "Other alerts on the map" fold and the phone ALERTS tab. Each card carries the
-   StoryRow stripe (crisis hue, --pin) on its left edge; selected = the one accent outline. ---- */
 .al-list { list-style: none; margin: 0; padding: 0 2px 0 0; display: flex; flex-direction: column; gap: var(--space-2); min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--hairline-strong) transparent; }
 .al-card {
   width: 100%; min-height: var(--tap-min); display: flex; align-items: flex-start; gap: var(--space-2); text-align: left;
@@ -320,7 +273,6 @@ a.hud-brief-title { display: flex; align-items: center; min-height: var(--tap-mi
 .al-card:hover { background: var(--panel-3); }
 .al-card:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 .al-item-on .al-card { border-color: var(--accent); border-left-color: var(--pin); }
-/* The card's mark repeats the map's shape token: ◆ alert / soft dot = approximate place. */
 .al-mark { flex: none; width: 9px; height: 9px; margin: var(--space-1) 2px 0; background: var(--pin); }
 .al-mark-alert { transform: rotate(45deg); }
 .al-mark-situation { border-radius: 50%; box-shadow: 0 0 0 3px var(--hairline), 0 0 0 5px var(--accent-wash); }
@@ -337,8 +289,6 @@ a.hud-brief-title { display: flex; align-items: center; min-height: var(--tap-mi
 .al-empty, .al-note { margin: var(--space-1) 0 0; font-size: var(--text-sm); line-height: 1.45; color: var(--text-muted); }
 .al-note { flex: none; padding-top: var(--space-2); border-top: 1px solid var(--hairline); margin-top: var(--space-2); }
 
-/* ---- R4a · desktop full-bleed console (≥900px): the map is the page. The globe/radar fills the
-   band right of the one HUD column (first screen SPEC §1); panels float over it. No page scroll (Layout.css). ---- */
 .sh-console {
   --sh-col-l: 372px; --sh-gut: var(--space-4); --sh-gap: var(--space-3);
   --sh-band-l: calc(var(--sh-gut) + var(--sh-col-l) + var(--sh-gap));
@@ -346,7 +296,6 @@ a.hud-brief-title { display: flex; align-items: center; min-height: var(--tap-mi
   position: relative; height: 100%; min-height: 0; padding: 0; overflow: hidden;
 }
 @media (max-width: 1360px) { .sh-console { --sh-col-l: 330px; } }
-/* the faint 48px console grid behind everything (a hairline, faded) */
 .sh-console::before {
   content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0.2;
   background-image: linear-gradient(var(--hairline) 1px, transparent 1px), linear-gradient(90deg, var(--hairline) 1px, transparent 1px);
@@ -359,28 +308,21 @@ a.hud-brief-title { display: flex; align-items: center; min-height: var(--tap-mi
 .sh-console .sh-col { position: absolute; top: var(--space-3); bottom: var(--space-3); z-index: 5; display: flex; flex-direction: column; gap: var(--sh-gap); min-height: 0; }
 .sh-console .sh-col-left { left: var(--sh-gut); width: var(--sh-col-l); }
 .sh-console .sh-col > .sh-redlines, .sh-console .sh-col > .gp-fold { flex: none; }
-/* an open fold scrolls inside, so the scroll area above never shrinks to nothing */
 .sh-console .sh-col > .gp-fold .gp-fold__body { max-height: 40vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--hairline-strong) transparent; }
 .sh-console .sh-rail {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--hairline-strong) transparent;
   background: var(--panel); border: 1px solid var(--hairline); border-radius: var(--r-sm);
 }
 .sh-console .sh-rail .hud-feed, .sh-console .sh-rail .sh-list { padding: var(--space-2) var(--space-3); }
-/* the sticky header is --panel laid on --bg, so it stays opaque: rows scrolled under it do not show through (--panel is 95%) */
 .sh-console .sh-rail .hud-feed-head, .sh-console .sh-rail .sh-list-head { background: linear-gradient(var(--panel), var(--panel)), var(--bg); }
 .sh-console .sh-rail > .gp-boot, .sh-console .sh-rail > .sh-list-failed { padding: var(--space-3); }
 .sh-console .sh-rail .hud-feed-list { max-height: none; overflow: visible; }
 .sh-console .sh-rail .sh-detail { max-height: none; border: 0; border-radius: 0; background: none; overflow: visible; }
 
-/* orientation line: a slim strip at the top of the map band, never pushing it down */
 .sh-console .sh-topline { position: absolute; top: var(--space-3); left: var(--sh-band-l); right: var(--sh-band-r); z-index: 6; display: flex; flex-direction: column; gap: var(--space-2); }
 .sh-console .sh-orient { margin: 0; background: var(--panel); }
 .sh-console .sh-banner { margin: 0; }
 
-/* view bar: GLOBE | RADAR · layer · Key · About — along the bottom of the map band, one row at 1024 px and up. The map's own
-   foot (imagery credit, spin / scan button) and the open Map key panel sit above it, at the bar's measured height
-   (--sh-viewbar-h), so nothing overlaps however it wraps. The bar's empty part lets the globe be dragged through it. Under
-   1180 px the credit hides and Map key is the square of four dots. */
 .sh-console .sh-viewbar { position: absolute; bottom: var(--space-3); left: var(--sh-band-l); right: var(--sh-band-r); z-index: 7; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); pointer-events: none; }
 .sh-console .sh-viewbar > * { pointer-events: auto; }
 @media (max-width: 1180px) {
@@ -392,7 +334,6 @@ a.hud-brief-title { display: flex; align-items: center; min-height: var(--tap-mi
 .sh-console .sh-legend { left: 0; bottom: calc(var(--space-3) + var(--sh-viewbar-h, 38px) + var(--space-2)); max-height: calc(100% - var(--sh-viewbar-h, 38px) - 80px); overflow-y: auto; }
 .sh-console .sh-status-inline { position: absolute; top: 0; left: var(--sh-band-l); right: var(--sh-band-r); z-index: 6; }
 
-/* "About this map" drawer — the old below-the-fold content, over the right of the map band */
 .sh-about {
   position: absolute; top: var(--space-3); bottom: var(--space-3); right: var(--sh-gut); width: min(560px, calc(100% - 32px)); z-index: 20;
   overflow-y: auto; padding: var(--space-3) var(--space-4) var(--space-4); background: var(--panel-2);
@@ -407,10 +348,7 @@ a.hud-brief-title { display: flex; align-items: center; min-height: var(--tap-mi
 .sh-about-links a { display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap-min); min-width: var(--tap-min); color: var(--text-muted); font-size: var(--text-sm); text-decoration: none; }
 .sh-about-links a:hover { color: var(--text-head); text-decoration: underline; }
 
-/* ---- phone (<900px) ---- */
 @media (max-width: 899.98px) {
-  /* the open legend becomes a bottom sheet, lifted clear of the app-wide phone tab bar
-     (Layout.jsx `.gp-tabbar`, 58px + safe area) */
   .sh-legend {
     position: fixed; left: 0; right: 0; bottom: calc(58px + env(safe-area-inset-bottom, 0px)); top: auto; z-index: 40;
     max-width: none; border-radius: var(--r-xl) var(--r-xl) 0 0; padding: var(--space-4) var(--space-10) var(--space-5) var(--space-4); gap: var(--space-2);

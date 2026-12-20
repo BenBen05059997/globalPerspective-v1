@@ -90,10 +90,6 @@ describe('validateAnalysis — a structural / schema failure', () => {
   });
 });
 
-// D2 (S5b): citations are no longer one-per-story — they're flat, typed, dated
-// sources ({ n, kind, date, label, storyTitle, url }) numbered across the WHOLE
-// selection. The validator only ever cares about `.length` (maxN) and doesn't
-// interpret the shape further, so this must keep working unchanged.
 describe('validateAnalysis — with typed, multi-source-per-story citations (D2)', () => {
   const TYPED_CITATIONS = [
     { n: 1, kind: 'ANALYSIS', date: '2026-09-22', label: 'Stored thread analysis', storyTitle: 'Germany AfD thread', url: null },

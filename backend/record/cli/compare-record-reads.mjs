@@ -1,15 +1,3 @@
-// Equality of the record readers with the DynamoDB rows they replace (decision 0054), on LIVE data, READ ONLY: DynamoDB GetItem / BatchGetItem and
-// S3 GetObject, plus one GET of the public /rss. Nothing is written, no Lambda is invoked, nothing is sent.
-//
-//   RECORD_SDK_DIR=<sdk dir> NODE_PATH=<sdk dir>/node_modules node backend/record/cli/compare-record-reads.mjs [--only today,analyses,countries,weekly,rss] [--rss-url URL]
-//
-// today      NewsCache `latest` and `today-archive` against recordReads' latestItem / todayArchiveItem. The live index/today.json is used when it exists;
-//            until the agent writes the entries inbox it does not, so the view is built here from the live archive rows by the code newsStoryRecord uses
-//            (todayView.js over inbox lines made by shared entriesInbox.js, the last run ordered as the `latest` item orders it) and labelled `simulated`.
-// analyses   every THREAD_ANALYSIS row that has a story-view analysis, against threadAnalysisRow (the row keys PK/SK/ttl are derived, see recordReads.js).
-// countries  every COUNTRY_INTELLIGENCE row that has a country view, against countryIntelligenceRow.
-// weekly     every WEEKLY_BRIEF# row against its brief view, and the weekly email rendered from the row and from the view (text and html compared).
-// rss        the feed built from the DynamoDB items, from the record, and the public /rss as served now.
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -30,7 +18,6 @@ const pool = async (items, n, fn) => {
   return out;
 };
 
-/** Pure: tally diffValues lists -> {equal, differ, paths: {path: count}} (array indexes folded to []). */
 export function tally(results) {
   const paths = {};
   let equal = 0;
@@ -43,14 +30,12 @@ export function tally(results) {
   return { equal, differ, paths: Object.fromEntries(Object.entries(paths).sort((a, b) => b[1] - a[1]).slice(0, 12)) };
 }
 
-/** Pure: a diffValues list -> {path (indexes folded to []): {n, example: {a, b}}}. */
 export function byPath(diff) {
   const out = {};
   for (const x of diff) { const k = x.path.replace(/\[\d+\]/g, '[]'); out[k] = out[k] || { n: 0, example: { a: x.a, b: x.b } }; out[k].n += 1; }
   return out;
 }
 
-/** Pure: the inbox lines a run of the agent would have appended for `rows` ([{day, entries}], oldest first), the last run ordered as `latest` orders it. */
 export function simulateInbox(rows, latest) {
   const out = [];
   rows.forEach(({ day, entries }, di) => {
@@ -193,7 +178,7 @@ async function main() {
       const { PK, SK, ttl, ...stored } = row;
       const a = renderWeeklyEmail(row, { siteUrl: undefined, unsubUrl: 'https://u.example/?x=1' });
       const b = renderWeeklyEmail(view.brief, { siteUrl: undefined, unsubUrl: 'https://u.example/?x=1' });
-      per.push({ weekOf, status: row.status, briefDiff: R.diffValues(stored, view.brief, { ignore: ['iso3'] }), // the views add iso3 to signals and stories (briefs.js, 0048); the email does not read it
+      per.push({ weekOf, status: row.status, briefDiff: R.diffValues(stored, view.brief, { ignore: ['iso3'] }),
  subjectEqual: a.subject === b.subject, textEqual: a.text === b.text, htmlEqual: a.html === b.html, htmlBytes: a.html.length });
     }
     const latestRow = (await Promise.all(weeks.map((w) => getItem('SummarizeAndPredict', { PK: `WEEKLY_BRIEF#${w}`, SK: 'WEEKLY_BRIEF' })))).filter((r) => r && r.status === 'published').sort((x, y) => String(y.weekOf).localeCompare(String(x.weekOf)))[0];

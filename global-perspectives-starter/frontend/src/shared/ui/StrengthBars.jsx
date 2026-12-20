@@ -1,5 +1,3 @@
-// StrengthBars: a judged link's strength as three small bars, filled 1, 2 or 3, and always its word (SPEC §3.2).
-// Shared by the board cards and the story-link line (story page, Home). No lag, ever. A link with no stamped strength shows nothing here.
 import '@/shared/ui/blocks.css';
 
 const FILLED = { weak: 1, medium: 2, strong: 3 };

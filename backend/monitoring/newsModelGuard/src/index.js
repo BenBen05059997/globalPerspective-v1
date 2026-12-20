@@ -1,15 +1,3 @@
-// newsModelGuard — model-retirement dead-man's-switch (built 2026-07-28).
-//
-// The 2026-07-24 `deepseek-chat` retirement became a 36h silent outage because
-// nothing was watching the deadline.
-// This is the passive guard against a repeat: daily it scans EVERY Lambda's env for
-// DeepSeek model IDs and SNS-alerts if any is (a) a deprecated alias slated for
-// retirement, or (b) absent from DeepSeek's live /models list (already retired/invalid).
-//
-// Roll-your-own, no paid infra; mirrors newsFreshnessMonitor / newsErrorDigest.
-// Alerts route to SNS GlobalPerspectiveAlerts. Honest-empty: silent when all clear.
-// No bundled deps — @aws-sdk/* v3 + fetch come with the Lambda Node.js runtime (nodejs22.x live).
-
 const { LambdaClient, ListFunctionsCommand } = require('@aws-sdk/client-lambda');
 const { SNSClient, PublishCommand } = require('@aws-sdk/client-sns');
 
@@ -20,45 +8,33 @@ const sns = new SNSClient({ region: REGION });
 const SNS_TOPIC_ARN = process.env.SNS_TOPIC_ARN;
 const DEEPSEEK_KEY = process.env.DEEPSEEK_API_KEY;
 const MODELS_URL = process.env.DEEPSEEK_MODELS_URL || 'https://api.deepseek.com/models';
-// env var NAMES that hold a model id anywhere in the fleet
 const MODEL_VARS = (process.env.MODEL_VARS || 'GROK_MODEL,LLM_MODEL,MODEL,AUDIT_MODEL,JUDGE_MODEL,PPLX_MODEL,AI_MODEL')
   .split(',').map((s) => s.trim()).filter(Boolean);
-// aliases that still resolve today but are deprecated / at risk of being pulled
 const DEPRECATED = (process.env.DEPRECATED_ALIASES || 'deepseek-chat,deepseek-reasoner')
   .split(',').map((s) => s.trim()).filter(Boolean);
-// functions to skip: explicit names + anything ending in -sandbox (throwaway test envs,
-// legitimately frozen on old configs — flagging them daily is noise, not signal)
 const IGNORE = (process.env.IGNORE_FUNCTIONS || '')
   .split(',').map((s) => s.trim()).filter(Boolean);
 function ignored(name) {
   return name.endsWith('-sandbox') || IGNORE.includes(name);
 }
 
-// a DIRECT DeepSeek model id — NOT OpenRouter's namespaced "deepseek/..." form (different lifecycle)
 function isDeepSeekId(v) {
   return typeof v === 'string' && /^deepseek-/.test(v);
 }
 
-// Time limit of each of the two DeepSeek reads (model list, balance), reply body included: far longer than a healthy read takes, and both at
-// their limit still end below the function limit (60 s). A read past the limit fails like any failed read: the model list is reported unverified, the balance check is skipped.
 const DEEPSEEK_TIMEOUT_MS = 15000;
 
 async function liveDeepSeekModels() {
-  if (!DEEPSEEK_KEY) return null; // can't verify the /models list → skip the "missing" check
+  if (!DEEPSEEK_KEY) return null;
   const res = await fetch(MODELS_URL, { headers: { Authorization: `Bearer ${DEEPSEEK_KEY}` }, signal: AbortSignal.timeout(DEEPSEEK_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`deepseek /models ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const j = await res.json();
   return (j?.data || []).map((m) => m.id);
 }
 
-// DeepSeek balance guard (P5). GET /user/balance; every amount is a STRING.
-// Docs: https://api-docs.deepseek.com/api/get-user-balance
-//   { is_available: bool, balance_infos: [{ currency: 'CNY'|'USD', total_balance, granted_balance, topped_up_balance }] }
-// Alerts when the account is unavailable or USD total_balance < DEEPSEEK_BALANCE_ALERT_USD (default 3).
-// Burn figure is the approximate current rate, used only for the "~N days" line in the alert.
 const BALANCE_URL = 'https://api.deepseek.com/user/balance';
 const BALANCE_ALERT_USD = Number(process.env.DEEPSEEK_BALANCE_ALERT_USD) || 3;
-const DAILY_BURN_USD = 0.4; // measured from [usage] logs 2026-10-18 (~$0.33-0.38/day for the logged jobs)
+const DAILY_BURN_USD = 0.4;
 
 async function checkDeepSeekBalance({ fetchImpl = fetch, publish = defaultPublish } = {}) {
   if (!DEEPSEEK_KEY) { console.warn('newsModelGuard: no DEEPSEEK_API_KEY, balance check skipped'); return null; }

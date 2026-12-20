@@ -1,10 +1,5 @@
 'use strict';
 
-// The one ISO3 -> region table for the backend (decision 0058 rule 2). Coarse on purpose: a region is "this part
-// of the world" for board presets and story region lists. Countries not listed have no region. The codes past the
-// original 173 are a proposal (0058 "Open details" 1) the operator has not confirmed: change them here, one line
-// per region. ATF BVT HMD IOT SGS stay without a region on purpose.
-
 const REGIONS = {
   'Middle East': 'ARE BHR IRN IRQ ISR JOR KWT LBN OMN PSE QAT SAU SYR TUR YEM',
   'Europe': 'ALB AUT BEL BGR BIH BLR CHE CYP CZE DEU DNK ESP EST FIN FRA GBR GEO GRC HRV HUN IRL ISL ITA LTU LUX LVA MDA MKD MLT MNE NLD NOR POL PRT ROU RUS SRB SVK SVN SWE UKR XKX ARM AZE AND LIE MCO SMR VAT ALA FRO GGY GIB IMN JEY SJM',
@@ -21,14 +16,10 @@ const REGIONS = {
 const REGION_OF = new Map();
 for (const [region, codes] of Object.entries(REGIONS)) for (const c of codes.split(' ')) REGION_OF.set(c, region);
 
-/** regionOf('IRN') -> 'Middle East'; unknown -> null. */
 const regionOf = (iso3) => REGION_OF.get(iso3) || null;
 
-/** presetIdOf('Middle East') -> 'preset-middle-east'. */
 const presetIdOf = (region) => `preset-${region.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 
-/** regionsOfCountries(['IRN','USA','XXX']) -> ['Middle East', 'North America']: sorted, de-duplicated region names
- * of a story's countries (0058 rule 3). EUU counts as Europe; WLD, LAT, UNK and codes with no region give none. */
 const regionsOfCountries = (iso3List) => {
   const out = new Set();
   for (const code of iso3List || []) {

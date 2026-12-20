@@ -7,14 +7,6 @@ import { storyHref } from '@/shared/lib/links.js';
 import { crisisOf, tierOf, storySummary, watchingOf, listCounts, deriveBoardStatus } from '@/features/threads/lib/storyGroups';
 import { plusMore } from '@/shared/lib/plusMore.js';
 
-// StoryLine — one story as the shared StoryRow: crisis-hue bar, TierChip (word + ring weight, the
-// number only when the analysis has a score, "Not scored" otherwise), title (the thread analysis
-// title when present, else the latest entry title), place, last-change age. The whole row is the
-// link to the story page; StoryPeek opens on hover/focus. A dim one-line summary (first sentence of the
-// analysis story arc, else of the newest entry's summary) and a "Watching: <question>" line appear
-// only when the data has them. Coverage "rising" is a small text mark
-// computed from the archive's own counts; the row shows no tracker status because story threads
-// carry none (the StatusGlyph vocabulary is the situations' tracker states, not coverage volume).
 export function placeOf(thread) {
   const r = thread.regions || [];
   if (!r.length) return null;
@@ -23,10 +15,9 @@ export function placeOf(thread) {
 
 export default function StoryLine({ thread, analysis = null, now, peek = null, dim = false, showCount = true, showText = true, scope = 'feed' }) {
   const title = thread.latestTitle;
-  // Entries are newest day first, each day in the order we recorded them: the newest is the last of the first day.
   const newestDay = thread.entries?.[0]?.date;
   const newestEntry = (thread.entries || []).filter((e) => e.date === newestDay).at(-1) || null;
-  const name = storyName(analysis?.name, title); // SPEC §6b: the stamped name + tag, then the newest step under it
+  const name = storyName(analysis?.name, title);
   const { tier, score } = tierOf(analysis);
   const crisis = crisisOf(thread);
   const data = peekData(

@@ -1,28 +1,11 @@
 'use strict';
 
-// newsFreshnessMonitor — data-freshness dead-man's-switch.
-//
-// The content pipeline (newsIngest, then newsAgent) runs on a schedule every
-// eight hours. If it silently stalls, the site keeps serving the last
-// good topics and NOTHING tells the operator — the active smoke-test/link-crawl
-// checks only run on demand, so a scheduled stall is their blind spot. This
-// Lambda is the passive complement: a scheduled probe that fails loudly.
-//
-// It hits the PUBLIC proxy `?action=topics` (the same path a reader hits) and
-// reads `asOf` (= the latest topics `updatedAt`). If the content is older than
-// STALE_HOURS — or the proxy is unreachable / returns no timestamp — it raises
-// an SNS alert. Hitting the proxy (not DynamoDB directly) means this also
-// doubles as a lightweight uptime check on the read path, with no table coupling.
-//
-// HONEST-FAILURE policy: this only ALERTS — it never papers over a stall with a
-// fake-fresh signal. Matches the site-wide no-misinformation rule.
-
 const { SNSClient, PublishCommand } = require('@aws-sdk/client-sns');
 const { probe, notifyTransition, s3StateStore } = require('./freshness');
 const { evaluateSettle, settleFromRecord, shouldSendNow, buildMessage } = require('./settleCheck');
 
 const REGION = process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION || 'ap-northeast-1';
-const PROXY_URL = process.env.PROXY_URL;            // proxy base, e.g. https://…/default/proxy
+const PROXY_URL = process.env.PROXY_URL;
 const SNS_TOPIC_ARN = process.env.SNS_TOPIC_ARN;
 const STALE_HOURS = Number(process.env.STALE_HOURS || 9);
 const SITE_URL = process.env.SITE_URL || 'https://globalperspective.net';
@@ -47,11 +30,9 @@ async function alert(subject, lines) {
   }));
 }
 
-// The settle check reads the record's board (decision 0052): the track-record view, the manifest and the resolver's
-// heartbeat, three public JSON files under /data/record/views/ on SITE_URL (no table, no proxy). The heartbeat may not exist yet (404 = no tick seen); the view and the manifest must.
 async function fetchJson(url) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 8000); // the function's own timeout is 30 s: keep this step short
+  const timer = setTimeout(() => ctrl.abort(), 8000);
   try {
     const resp = await fetch(url, { signal: ctrl.signal });
     if (resp.status === 404) return { missing: true };
@@ -65,16 +46,11 @@ async function recordBoard(nowIso) {
   const [view, manifest, heartbeat] = await Promise.all(['track-record.json', 'manifest.json', 'health/settle-tick.json'].map((name) => fetchJson(`${base}/${name}`)));
   if (!view.json) return { skipped: `track-record view ${view.error || 'not generated'}` };
   if (!manifest.json) return { skipped: `manifest ${manifest.error || 'not generated'}` };
-  // No heartbeat yet means the resolver has not been switched on to write it (SETTLE_HEARTBEAT_KEY): without it "no tick for 3 days" cannot be told from "never written", so the check waits instead of alerting.
   if (!heartbeat.json) return { skipped: `settle heartbeat ${heartbeat.error || 'not written yet'}` };
   const questions = settleFromRecord({ view: view.json, manifest: manifest.json, heartbeat: heartbeat.json }, nowIso);
   return questions ? { questions } : { skipped: 'track-record view has no settleHealth yet' };
 }
 
-// Batch 4 / C: the settle dead-man's alarm. Runs first, in its own try/catch, and never blocks the
-// freshness check below. Sends at most once a day (only the 12:30 UTC run). `event.dryRun` never
-// sends; `event.fixture` previews the exact message for a made-up board; `event.settleCheckOnly`
-// returns right after this step.
 async function runSettleCheck(event = {}) {
   try {
     const nowIso = event.now || new Date().toISOString();

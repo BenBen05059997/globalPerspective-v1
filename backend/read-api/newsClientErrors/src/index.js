@@ -1,21 +1,5 @@
 'use strict';
 
-// newsClientErrors — passive client-error sink.
-//
-// A dedicated, PUBLIC Lambda Function URL that receives uncaught frontend
-// errors (window 'error' + 'unhandledrejection') and aggregates them in a
-// DynamoDB table keyed by day + a hash of the error, so a flood of identical
-// errors collapses into one counter row instead of N rows. Read them back with
-// `node scripts/errors.mjs`.
-//
-// Why a separate Lambda (not the content proxy): the proxy has a cold-start
-// concurrency limiter; error traffic is bursty and untrusted, so it stays off
-// the proxy entirely (same precedent as newsSavedItems).
-//
-// Auth: NONE — errors originate from anonymous visitors. Abuse is bounded by
-// (1) a hard body-size cap, (2) per-field length caps, and (3) the counter
-// design (identical errors increment one row; the 30-day TTL reaps old rows).
-
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
 const {
   DynamoDBDocumentClient,
@@ -28,7 +12,6 @@ const REGION = process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION || 'ap-n
 const ERRORS_TABLE = process.env.CLIENT_ERRORS_TABLE;
 const TTL_DAYS = Number(process.env.ERROR_TTL_DAYS || 30);
 
-// Abuse bounds — reject anything larger than these.
 const MAX_BODY_BYTES = 16 * 1024;
 const MAX_MESSAGE = 2000;
 const MAX_STACK = 8000;
@@ -52,14 +35,11 @@ function clamp(v, max) {
   return v.length > max ? v.slice(0, max) : v;
 }
 
-// Group errors that are "the same bug": hash the message + the first stack
-// frame, with volatile bits (line:col, numbers, blob/hashed URLs) normalized
-// out so the same error from different sessions collapses into one row.
 function fingerprint(message, stack) {
   const firstFrame = (stack || '').split('\n').find(l => /\bat\b|@/.test(l)) || '';
   const norm = `${message}\n${firstFrame}`
-    .replace(/:\d+:\d+/g, '')      // strip line:col
-    .replace(/\d+/g, '#')          // collapse numbers
+    .replace(/:\d+:\d+/g, '')
+    .replace(/\d+/g, '#')
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase();

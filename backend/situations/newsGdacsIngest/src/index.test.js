@@ -1,11 +1,9 @@
 'use strict';
-// Offline tests for newsGdacsIngest: fixture GeoJSON, fake fetch, fake S3. Run: node --test index.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
 const { hangingFetch, shortTimeouts } = require('../../../shared/test/hangingFetch');
 
-// ── fake @aws-sdk/client-s3 (works with or without the SDK installed) ────────
 const puts = [];
 let failKeys = new Set();
 class PutObjectCommand { constructor(input) { this.input = input; } }
@@ -34,7 +32,6 @@ function load(env = {}) {
   }
 }
 
-// ── fixture: a trimmed GDACS EVENTS4APP FeatureCollection ────────────────────
 const eq = {
   type: 'Feature',
   geometry: { type: 'Point', coordinates: [121.62, 17.31] },
@@ -95,7 +92,7 @@ test('buildEventItem maps a GDACS feature to the corpus item shape', () => {
   assert.equal(item.isCurrent, true);
   assert.equal(item.country, 'Philippines');
   assert.equal(item.iso3, 'PHL');
-  assert.deepEqual([item.lat, item.lon], [17.31, 121.62]); // GeoJSON [lon,lat] -> lat/lon
+  assert.deepEqual([item.lat, item.lon], [17.31, 121.62]);
   assert.equal(item.name, 'Earthquake in Philippines');
   assert.equal(item.description.length, 500);
   assert.equal(item.severity, 6.4);
@@ -120,7 +117,7 @@ test('buildEventItem reads nested polygon coordinates and defaults for sparse fe
   assert.equal(g.reportUrl, null);
   assert.equal(g.description, '');
   const bare = buildEventItem({ properties: { eventtype: 'DR', eventid: 9 } }, NOW_ISO, 1);
-  assert.equal(bare.alertLevel, 'Green'); // missing alertlevel is Green, not undefined
+  assert.equal(bare.alertLevel, 'Green');
   assert.equal(bare.alertScore, null);
 });
 
@@ -129,7 +126,7 @@ test('handler writes the corpus mirror and an Orange/Red-only inbox snapshot the
   const out = await load().handler();
 
   assert.equal(out.ok, true);
-  assert.equal(out.stored, 3); // eq, tc, flGreen; features without eventid/eventtype are skipped
+  assert.equal(out.stored, 3);
   assert.equal(out.withGeo, 2);
   assert.deepEqual(out.byLevel, { Green: 1, Orange: 1, Red: 1 });
   assert.equal(out.inbox.key, 'situations/inbox/gdacs-latest.json');
@@ -163,7 +160,6 @@ test('the inbox snapshot is what the tracker folds: Orange/Red events open gdacs
   await load().handler();
   const snap = keyed()['situations/inbox/gdacs-latest.json'];
   const { foldSweep } = require('../../newsSituationTracker/src/index.js')._internal;
-  // The tracker's readObservations uses snap.events and snap.observed_at.
   const { states, counts } = foldSweep({}, snap.events, snap.observed_at, 9999999999);
   assert.equal(counts.opened, 2);
   assert.equal(states['gdacs#EQ#1512345'].tier, 'elevated');
@@ -204,7 +200,6 @@ test('an empty or malformed event list is a failed run: no corpus or inbox write
   assert.equal(puts.length, 0);
 });
 
-// The [gdacs] lines the handler prints with console.error (Node's own warnings go the same way and are left out).
 function logged(t) {
   const lines = [];
   t.mock.method(console, 'error', (...a) => { if (String(a[0]).startsWith('[gdacs]')) lines.push(a.join(' ')); });
@@ -218,7 +213,6 @@ test('a refusal names the status and the first 200 characters of what GDACS repl
   const out = await load().handler();
   assert.deepEqual(out, { ok: false, error: `GDACS HTTP 400: ${reply.slice(0, 200)}` });
   assert.deepEqual(errors, [`[gdacs] fetch failed: GDACS HTTP 400: ${reply.slice(0, 200)}`]);
-  // a refusal whose body cannot be read still names the status
   fakeFetch(async () => ({ ok: false, status: 503, text: async () => { throw new Error('socket closed'); } }));
   assert.deepEqual(await load().handler(), { ok: false, error: 'GDACS HTTP 503: ' });
   assert.equal(puts.length, 0);
@@ -259,7 +253,7 @@ test('a failing corpus or inbox write is reported but never fails the run', asyn
   let out = await load().handler();
   assert.equal(out.ok, true);
   assert.match(out.corpus.error, /AccessDenied/);
-  assert.equal(out.inbox.count, 2); // inbox still written
+  assert.equal(out.inbox.count, 2);
 
   puts.length = 0; failKeys = new Set(['gdacs-latest.json']);
   out = await load().handler();

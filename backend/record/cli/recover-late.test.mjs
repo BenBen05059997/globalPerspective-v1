@@ -1,4 +1,3 @@
-// node --test backend/record/cli/recover-late.test.mjs   (no network, no AWS, no model: the chat function is a stub)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -19,7 +18,6 @@ const [S1, S2, S3, S4] = SLOTS;
 const iso = (ms) => new Date(ms).toISOString();
 const feedOf = (i) => ['BBC World', 'Al Jazeera', 'France24', 'SCMP'][i % 4];
 let n = 0;
-/** A raw article line: published `hoursBefore` before `fetched`, first seen at `fetched`. */
 const art = (word, fetched, hoursBefore = 2, extra = {}) => {
   n += 1;
   const f = Date.parse(fetched);
@@ -30,15 +28,13 @@ function fixtures() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'late-'));
   const articles = { '2026-11-14': [], '2026-11-15': [] };
   const put = (word, fetched) => { for (let i = 0; i < 6; i++) articles[fetched.slice(0, 10)].push(art(word, fetched, 1 + i)); };
-  put('Alpha', '2026-11-14T20:15:21.000Z'); // first seen by slot 1
+  put('Alpha', '2026-11-14T20:15:21.000Z');
   put('Bravo', '2026-11-15T04:15:20.000Z');
   put('Charlie', '2026-11-15T12:15:22.000Z');
   put('Delta', '2026-11-15T20:15:19.000Z');
-  // first seen after every slot, published 11-15: in the 11-15 file, never in a pool
   articles['2026-11-15'].push(...Array.from({ length: 6 }, (_, i) => art('Echo', '2026-11-16T04:15:19.000Z', 1 + i, { publishedAt: iso(Date.parse('2026-11-15T23:00:00Z') - i * 60000) })));
   articles['2026-11-14'] = articles['2026-11-14'].filter((l) => l.fetchedAt <= '2026-11-14T21:00:00.000Z');
   for (const [day, lines] of Object.entries(articles)) { fs.mkdirSync(path.join(dir, 'articles'), { recursive: true }); fs.writeFileSync(path.join(dir, 'articles', `${day}.jsonl`), lines.map((l) => JSON.stringify(l)).join('\n') + '\n'); }
-  // one live run on 11-14 at 12:25 and one old line, as the live agent wrote them
   const live = inbox.inboxLines([{
     topicId: 'Live topic-0', threadId: 'thread-live', title: 'Live story about Zulu', category: 'politics', regions: [], search_keywords: ['zulu'], iso3: [], actors: [], event_type: 'other',
     sources: [{ source: 'bbc.com', title: 'Zulu', url: 'https://live.example/zulu', publishedAt: '2026-11-14T10:00:00.000Z' }], archivedAt: '2026-11-14T12:25:36.000Z', generationId: 'gen-live', ai: { summary: 's', prediction: null, trace_cause: null },
@@ -48,8 +44,6 @@ function fixtures() {
   return dir;
 }
 
-// A stub of llm.js chat: the selection picks the first 3 prompt rows it has not picked in an earlier slot (a story line shows only its newest
-// and oldest titles, so the prompt alone cannot tell); summary and cause answer with fixed text. Prints [usage] as llm.js does.
 function stubChat(log = []) {
   let inFlight = 0;
   let peak = 0;
@@ -86,11 +80,11 @@ test('poolAsOf: first seen by the slot, age as of the slot, live age filter, fee
   const slotMs = Date.parse(S1);
   const lines = [
     art('A', '2026-11-14T20:15:21.000Z', 2), art('B', '2026-11-14T12:15:20.000Z', 30), art('C', '2026-11-14T12:15:20.000Z', 80),
-    art('D', '2026-11-14T21:15:00.000Z', 1), // first seen an hour after the slot
+    art('D', '2026-11-14T21:15:00.000Z', 1),
     art('E', '2026-11-14T12:15:20.000Z', 1, { feed: 'No Such Feed' }), art('F', '2026-11-14T12:15:20.000Z', 1, { publishedAt: null }),
     { ...art('G', '2026-11-14T12:15:20.000Z', 1), url: 'https://archive.org/x' },
   ];
-  const dupe = { ...lines[0], fetchedAt: '2026-11-14T20:15:40.000Z' }; // the same rawId in a second file
+  const dupe = { ...lines[0], fetchedAt: '2026-11-14T20:15:40.000Z' };
   const { articles, stats } = poolAsOf([...lines, dupe], slotMs);
   const titles = articles.map((a) => a.title.split(' ')[0]);
   assert.deepEqual(titles.sort(), ['A', 'B', 'F']);
@@ -149,13 +143,11 @@ test('generate: four slots, lines in the 11-14 and 11-15 files (never the clock\
   const chat = stubChat(calls);
   const { code, logs } = await quietRun(['--data-dir', dir, '--out', out, '--cap', '5'], { chat, resolveProvider, now: () => REAL_NOW });
   assert.equal(code, 0, logs.join('\n'));
-  // the steps are the three non-forecast ones, all on Anthropic, with the live caps
   assert.deepEqual([...new Set(calls.map((c) => c.step))].sort(), ['summary', 'topic_selection', 'trace_cause']);
   assert.ok(calls.every((c) => c.model === 'anthropic:claude-sonnet-5-5'));
   assert.deepEqual([...new Set(calls.filter((c) => c.step !== 'topic_selection').map((c) => c.maxTokens))], [1500]);
   assert.equal(calls.filter((c) => c.step === 'topic_selection').length, 4);
   assert.ok(chat.peak() <= 2, `calls in flight ${chat.peak()}`);
-  // the day files: slot 1 in 11-14 (after the live line), slots 2-4 in 11-15; nothing in 11-16 or 11-17
   const files = fs.readdirSync(path.join(out, 'entries')).sort();
   assert.deepEqual(files, ['2026-11-14.jsonl', '2026-11-15.jsonl']);
   const d14 = readLines(path.join(out, 'entries', '2026-11-14.jsonl'));
@@ -172,25 +164,20 @@ test('generate: four slots, lines in the 11-14 and 11-15 files (never the clock\
   assert.deepEqual([...new Set(d14.map((l) => l.writtenLate.slot))], [S1]);
   assert.deepEqual([...new Set(d15.map((l) => l.writtenLate.slot))], [S2, S3, S4]);
   assert.deepEqual(d15.map((l) => l.n), [0, 1, 2, 0, 1, 2, 0, 1, 2]);
-  // each slot sees the earlier ones: the earlier slot's stories are in its followed list
   assert.equal(new Set([...d14, ...d15].map((l) => l.title)).size, 12);
   const p2 = fs.readFileSync(path.join(out, 'slots', '2026-11-15T0415', 'selection-prompt.txt'), 'utf8');
   assert.match(p2, /^STORIES WE FOLLOW /m);
   assert.doesNotMatch(p2, /PREVIOUSLY COVERED TODAY|NARRATIVE CONTINUITY/);
-  // the stub's three slot-1 topics join one thread (same region and category), so that thread is one line: newest title, began with the oldest
   const followed2 = p2.split('STORIES WE FOLLOW (')[1].split('REGIONAL DIVERSITY')[0];
   assert.equal(new Set(d14.map((l) => l.threadId)).size, 1);
   assert.match(followed2, new RegExp(`^S\\d+ · 2026-11-14 · 3 · ${d14[2].title} \\(began: ${d14[0].title}\\)$`, 'm'));
   assert.match(fs.readFileSync(path.join(out, 'slots', '2026-11-14T2015', 'selection-prompt.txt'), 'utf8'), /^S\d+ · 2026-11-14 · 1 · Live story about Zulu$/m);
   assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'slots', '2026-11-15T0415', 'slot.json'), 'utf8')).window.followedStories, 2, 'the live Zulu story and the slot-1 thread');
-  // the pool never held a line first seen after its slot
   assert.doesNotMatch(fs.readFileSync(path.join(out, 'slots', '2026-11-15T2015', 'selection-prompt.txt'), 'utf8'), /Echo \d+x/);
-  // notes: a summary and a cause note per story, written at the real time, none for a forecast
   const notes = readLines(path.join(out, 'notes.jsonl'));
   assert.equal(notes.length, 24);
   assert.deepEqual([...new Set(notes.map((x) => x.part))].sort(), ['cause', 'summary']);
   assert.ok(notes.every((x) => x.at.startsWith('2026-11-17T02:00:0') && x.date === '2026-11-17' && x.model === 'claude-sonnet-5-5'));
-  // the manifest: spend and counts
   const m = JSON.parse(fs.readFileSync(path.join(out, 'manifest.json'), 'utf8'));
   assert.equal(m.usage.calls, 4 + 12 * 2);
   assert.equal(m.usage.requests, m.usage.calls);
@@ -259,7 +246,6 @@ test('generate: a summary cut off at the token limit, or a cause chain that is n
   assert.equal(warned.filter((l) => /^\[llm\] cut-off job=\S+ item=\S/.test(l)).length, 6);
 });
 
-// ---- the write mode --------------------------------------------------------------------------------------------------------------------
 function fakeS3() {
   const objs = new Map();
   class Get { constructor(input) { this.input = input; } }
@@ -290,7 +276,6 @@ test('write mode appends exactly the generated files under record/ (or record/sh
   const again = await quietRun(['--write', '--out', out, '--shadow'], { s3json: w.s3json, now: () => REAL_NOW });
   assert.equal(again.code, 0);
   assert.equal(lines('record/shadow/inbox/entries/2026-11-15.jsonl').length, 9, 'a second write appends nothing');
-  // refusals
   await assert.rejects(() => main(['--write', '--out', out], { s3json: w.s3json, now: () => '2026-11-15T10:00:00.000Z' }), /refusing to write into today's, yesterday's or a later file/);
   const f = path.join(out, 'entries', '2026-11-14.jsonl');
   const bad = readLines(f);
@@ -319,7 +304,6 @@ const generated = async (nowIso = REAL_NOW) => {
 test('write mode refuses the file of UTC yesterday (the Today view reads it) and says when it becomes possible', async () => {
   const { out } = await generated();
   const w = fakeS3();
-  // on 2026-11-16 UTC the 11-15 file is still read by index/today.json; the 11-14 file is not, but the whole write stops
   await assert.rejects(() => main(['--write', '--out', out], { s3json: w.s3json, now: () => '2026-11-16T20:00:00.000Z' }), /2026-11-15: refusing .*possible from 2026-11-17 00:00 UTC/);
   assert.equal(w.objs.size, 0, 'nothing appended');
   const ok = await quietRun(['--write', '--out', out], { s3json: w.s3json, now: () => '2026-11-17T00:00:00.000Z' });
@@ -331,7 +315,6 @@ test('write mode saves what an object holds before the first append, and stops w
   const w = fakeS3();
   const live = { inboxId: 'live|0', topicId: 'L-0', title: 'live', batch: '2026-11-14T12:26:00.000Z' };
   await w.s3json.appendLines('record/inbox/entries/2026-11-14.jsonl', [live], { idKey: 'inboxId' });
-  // the backup folder cannot be created: a file sits where it must go
   fs.writeFileSync(path.join(out, 'backup'), 'in the way');
   await assert.rejects(() => main(['--write', '--out', out], { s3json: w.s3json, now: () => REAL_NOW }), /backup of .* could not be written .*nothing was appended/);
   assert.equal(w.objs.get('record/inbox/entries/2026-11-14.jsonl').body.trim().split('\n').length, 1, 'nothing appended');
@@ -348,7 +331,6 @@ test('write mode refuses a second generate run for slots already written, and an
   const w = fakeS3();
   assert.equal((await quietRun(['--write', '--out', first.out], { s3json: w.s3json, now: () => '2026-11-18T00:00:00.000Z' })).code, 0);
   await assert.rejects(() => main(['--write', '--out', second.out], { s3json: w.s3json, now: () => '2026-11-18T00:00:00.000Z' }), /already holds \d+ late line\(s\) of the same slot with other inboxIds/);
-  // the same out dir again is still a no-op
   assert.equal((await quietRun(['--write', '--out', first.out], { s3json: w.s3json, now: () => '2026-11-18T00:00:00.000Z' })).code, 0);
   for (const bad of [{ scenarios: [{}] }, { forecast: 'x' }, { prediction: 'p' }, { ai: { forecast: 'x' } }, { ai: { scenarios: [1] } }]) {
     const { out } = await generated();
@@ -364,7 +346,6 @@ test('write mode with --day writes only that day and its notes, skips other days
   const { out } = await generated();
   const w = fakeS3();
   const lines = (k) => w.objs.get(k).body.trim().split('\n').map((l) => JSON.parse(l));
-  // on 2026-11-16 UTC, 2026-11-15 is still refused, but --day 2026-11-14 writes only 11-14 and its 6 notes
   await assert.rejects(() => main(['--write', '--out', out, '--day', '2026-11-15'], { s3json: w.s3json, now: () => '2026-11-16T20:00:00.000Z' }), /2026-11-15: refusing/);
   await assert.rejects(() => main(['--write', '--out', out, '--day', '2026-11-13'], { s3json: w.s3json, now: () => '2026-11-16T20:00:00.000Z' }), /no generated entries file/);
   const r14 = await quietRun(['--write', '--out', out, '--day', '2026-11-14'], { s3json: w.s3json, now: () => '2026-11-16T20:00:00.000Z' });
@@ -373,7 +354,6 @@ test('write mode with --day writes only that day and its notes, skips other days
   assert.equal(lines('record/inbox/entries/2026-11-14.jsonl').length, 3);
   assert.equal(lines('record/notes/entry/2026-11-17.jsonl').length, 6);
   assert.ok(lines('record/notes/entry/2026-11-17.jsonl').every((n) => n.producer.runId === `gen-late-${Date.parse(S1)}`));
-  // on 2026-11-17 UTC, --day 2026-11-15 writes 11-15 and appends its 18 notes (24 total)
   const r15 = await quietRun(['--write', '--out', out, '--day', '2026-11-15'], { s3json: w.s3json, now: () => '2026-11-17T00:00:00.000Z' });
   assert.equal(r15.code, 0);
   assert.equal(lines('record/inbox/entries/2026-11-15.jsonl').length, 9);

@@ -1,10 +1,6 @@
-// Firebase ID-token verification without firebase-admin: the same checks newsAnalyze makes (RS256 signature
-// against Google's public x509 certs, exp, aud, iss), plus: it FAILS CLOSED when the project id is not
-// configured, and it requires a subject. No secret is involved (the certs are public).
 import { createVerify } from 'node:crypto';
 
 const CERT_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
-// Time limit of the certs fetch, below the Lambda timeout (30 s). A fetch past it throws inside verifyFirebaseToken's try: the token is refused (null).
 const CERT_TIMEOUT_MS = 10000;
 let certCache = null;
 let certExpiry = 0;
@@ -21,13 +17,8 @@ async function defaultCerts(fetchImpl = fetch) {
   return certCache;
 }
 
-/**
- * @param {string|undefined} authHeader  "Bearer <jwt>"
- * @param {{projectId:string, getCerts?:()=>Promise<Object>, now?:()=>number}} opts
- * @returns {Promise<{uid:string, claims:object}|null>}
- */
 export async function verifyFirebaseToken(authHeader, { projectId, getCerts = defaultCerts, now = () => Date.now() } = {}) {
-  if (!projectId) return null; // fail closed
+  if (!projectId) return null;
   if (typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) return null;
   const token = authHeader.slice(7);
   const parts = token.split('.');

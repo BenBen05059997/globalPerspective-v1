@@ -9,21 +9,10 @@ const CACHE_KEY = 'gp_thread_analyses_v2';
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const views = makeRecordViews();
 
-// The record's analyses index (every story's analysis fields in ONE file), or null when it is not generated (404).
-// A failed read is reported and thrown (not cached), and the caller asks the action.
 function loadAnalysesIndex() {
   return views.fetchAnalysesIndex().catch((err) => { reportFetchError('analyses-index', err); throw err; });
 }
 
-/**
- * useThreadAnalyses(threadIds, { light }) — many stories' analyses at once. Returns { analyses, loading, failed }:
- *   `failed` is true when the action (the only source left) could not be read; it is reported, and `analyses` is then empty.
- *   light: the caller reads only threadTitle, storyArc, watchQuestions and the tier inputs (dimensions, riskScore,
- *          riskLevel) — the Stories page and the country page's arc list. It then reads the record's analyses
- *          index in one request (no 20-id cap), and falls back to the `thread_analysis` action when the index is
- *          missing or unreadable. Without it (the map's thread panel, which also reads trajectory, rootCauseChain
- *          and entryShortTitles) the action answers, as before.
- */
 export function useThreadAnalyses(threadIds, { light = false } = {}) {
   const [fromAction, setFromAction] = useState({});
   const [loading, setLoading] = useState(false);
@@ -73,7 +62,6 @@ export function useThreadAnalyses(threadIds, { light = false } = {}) {
         localStorage.setItem(CACHE_KEY, JSON.stringify({ data: merged, timestamp: Date.now() }));
       } catch { /* ignore */ }
     } catch (err) {
-      // No analysis is not the same as "not yet scored": the caller is told, so it can say "scores unavailable".
       reportFetchError('thread-analyses', err);
       setFromAction({});
       setFailed(true);

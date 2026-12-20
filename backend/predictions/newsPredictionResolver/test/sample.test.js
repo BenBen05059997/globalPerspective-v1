@@ -12,7 +12,6 @@ function pool(n, clusters) {
   return Array.from({ length: n }, (_, i) => ({ qid: `q${i}`, clusterKey: `c${i % clusters}` }));
 }
 
-// independent implementation for the golden check
 function golden(seed, p, K) {
   const h = (q) => crypto.createHash('sha256').update(seed + '|' + q).digest('hex');
   const best = {};
@@ -49,15 +48,15 @@ test('the commitment is sha256(seed)', () => {
 test('eligibility: question rows in the week, lead 7-90 days, no p is copied', () => {
   const rows = [
     predRow('a', '2026-10-06', 2, { lead: 30 }),
-    predRow('b', '2026-10-06', 1, { lead: 5 }),   // too short
-    predRow('c', '2026-10-06', 1, { lead: 120 }), // too long
-    predRow('d', '2026-10-13', 1, { lead: 30 }),  // next week
+    predRow('b', '2026-10-06', 1, { lead: 5 }),
+    predRow('c', '2026-10-06', 1, { lead: 120 }),
+    predRow('d', '2026-10-13', 1, { lead: 30 }),
   ];
   const el = lib.eligibleQuestions(rows, '2026-W41');
   assert.deepEqual(el.map((q) => q.qid), ['a-2026-10-06-0', 'a-2026-10-06-1']);
   assert.ok(el.every((q) => !('p' in q)));
   const edge = lib.eligibleQuestions([predRow('e', '2026-10-06', 1, { lead: 90 }), predRow('f', '2026-10-06', 1, { lead: 91 })], '2026-W41');
-  assert.deepEqual(edge.map((q) => q.qid), ['e-2026-10-06-0']); // 0038: due 7-90 days
+  assert.deepEqual(edge.map((q) => q.qid), ['e-2026-10-06-0']);
 });
 
 test('end to end: tick commits, then the Monday tick reveals and draws; SAMPLED rows carry no probability', async () => {
@@ -73,13 +72,11 @@ test('end to end: tick commits, then the Monday tick reveals and draws; SAMPLED 
   const reveal = await store.get('SEED#2026-W41', 'REVEAL');
   const commit = await store.get('SEED#2026-W41', 'COMMIT');
   assert.equal(lib.commitOf(reveal.seedHex), commit.commitHash);
-  // anyone can recompute from the published pool
   const again = lib.draw(reveal.seedHex, draw.pool.map((x) => ({ qid: x.q, clusterKey: x.c })), draw.K);
   assert.deepEqual(again.picked, draw.picked);
   const sampled = [...store.rows.values()].filter((r) => r.SK === 'SAMPLED');
   assert.equal(sampled.length, 22);
   for (const s of sampled) assert.ok(!('p' in s) && !('probability' in s), 'SAMPLED must not carry p');
-  // second draw attempt changes nothing (immutable)
   const n = store.rows.size;
   await run({ action: 'draw', weekId: '2026-W41' }, mk('2026-10-14T10:30:00.000Z'));
   assert.equal([...store.rows.values()].filter((r) => r.SK === 'SAMPLED').length, 22);
@@ -122,7 +119,6 @@ test('new sampled questions keep the PRED threadId, with legacy null and unchang
  assert.ok(sampled.every(r=>!('p' in r)&&!('probability' in r)));
 });
 
-// ---- record/inbox/draws (decision 0043) ----
 test('tick appends one commit line per new week to the draws inbox; the Monday draw appends the draw line with the revealed seed and the picks', async () => {
   const preds = [];
   for (let i = 0; i < 30; i++) preds.push(predRow(`t${i}`, `2026-10-0${5 + (i % 5)}`, 3));
@@ -137,7 +133,7 @@ test('tick appends one commit line per new week to the draws inbox; the Monday d
     schemaVersion: 1, type: 'commit', weekId: '2026-W41', weekStart: '2026-10-05', weekEnd: '2026-10-11', commitHash: commit.commitHash, rule: 'v1',
     committedAt: '2026-10-01T10:30:00.000Z', sourceKey: 'inbox:draws/2026-10-01#1',
   });
-  await run({ action: 'tick' }, mk('2026-10-01T11:30:00.000Z')); // known weeks again: no new line
+  await run({ action: 'tick' }, mk('2026-10-01T11:30:00.000Z'));
   assert.equal(s3.lines('record/inbox/draws/2026-10-01.jsonl').length, 2);
   await run({ action: 'tick' }, mk('2026-10-12T10:30:00.000Z'));
   const day = s3.lines('record/inbox/draws/2026-10-12.jsonl');
@@ -147,7 +143,7 @@ test('tick appends one commit line per new week to the draws inbox; the Monday d
   assert.deepEqual([draw.weekId, draw.rule, draw.K, draw.eligible, draw.clusters, draw.seedHex, draw.drawnAt], ['2026-W41', 'v1', 22, row.eligible, row.clusters, reveal.seedHex, row.drawnAt]);
   assert.deepEqual(draw.picked, row.picked.map((p) => ({ qid: p.qid, hash: p.h, clusterKey: p.clusterKey })));
   assert.equal(lib.commitOf(draw.seedHex), commit.commitHash);
-  await run({ action: 'draw', weekId: '2026-W41' }, mk('2026-10-13T10:30:00.000Z')); // already drawn: nothing new
+  await run({ action: 'draw', weekId: '2026-W41' }, mk('2026-10-13T10:30:00.000Z'));
   assert.equal(s3.lines('record/inbox/draws/2026-10-13.jsonl').length, 0);
 });
 

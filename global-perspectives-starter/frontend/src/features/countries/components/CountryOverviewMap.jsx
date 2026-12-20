@@ -3,9 +3,6 @@ import { Wrapper } from '@googlemaps/react-wrapper';
 import { COUNTRY_COORDINATES } from '@/shared/map/countryCoordinates';
 import { regionToCountryCode } from '@/shared/lib/countryMapping';
 
-// The Google map is painted from the site's role tokens (read from :root at call time, so the
-// map follows tokens.css instead of carrying its own palette). Dark base: water on --bg, land on
-// --panel-2, borders on a hairline tone.
 const rootVar = (name, fallbackName = 'text-dim') => {
   const cs = getComputedStyle(document.documentElement);
   return (cs.getPropertyValue('--' + name) || cs.getPropertyValue('--' + fallbackName)).trim();
@@ -23,8 +20,6 @@ function mapStyles() {
   ];
 }
 
-// Risk = ring weight on one neutral marker (the list legend draws the same), never a colour or
-// brightness scale (DS1). Marker size = coverage. `tier` is the list's score-first countryTier.
 const RING = {
   low: { color: 'bg', weight: 1, z: 40 },
   moderate: { color: 'text-body', weight: 1, z: 50 },
@@ -66,7 +61,6 @@ function InnerMap({ countries, onCountryClick }) {
         zoomControl: false,
       });
       infoRef.current = new window.google.maps.InfoWindow({ disableAutoPan: false, maxWidth: 320 });
-      // Hide close button and fix overflow
       const style = document.createElement('style');
       style.textContent = `
         .gm-style-iw button.gm-ui-hover-effect { display: none !important; }
@@ -93,7 +87,6 @@ function InnerMap({ countries, onCountryClick }) {
       const ring = RING[c.tier] || RING.low;
       const scale = Math.min(6 + Math.log2(c.articles || 1) * 1.5, 13);
       const tierText = c.tier ? ` · ${TIER_WORD[c.tier]} risk` : '';
-      // Styled by .clp-tip* in CountryListPage.css (the InfoWindow renders in the page DOM).
       const tooltipHtml = `<div class="clp-tip">
         <div class="clp-tip-name">${escapeHtml(c.name)}</div>
         <div class="clp-tip-meta">${c.articles} articles${tierText}</div>

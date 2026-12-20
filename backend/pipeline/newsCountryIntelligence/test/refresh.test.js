@@ -1,5 +1,4 @@
 'use strict';
-// Refresh-policy tests (Batch 1 / R1) — `cd src && npm test`.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const P = require('../src/refreshPolicy');
@@ -37,13 +36,11 @@ test('alert: refreshes only for an alert that opened / changed after the last br
 });
 
 test('coverage jump: >= 8 new stories AND >= 2x own pace', () => {
-  // 62 articles / 30 d = ~2.07 a day; 3 days old => expected ~6.2, need >= 12.4 and >= 8
   const dates = (n) => Array.from({ length: n }, () => '2026-10-04');
   assert.equal(dec(rec(72, 62), country('Iran', 75, dates(13))).reason, 'coverage-jump');
-  assert.equal(dec(rec(72, 62), country('Iran', 72, dates(10))).reason, 'not-due');   // 10 < 12.4
-  assert.equal(dec(rec(72, 4), country('Peru', 12, dates(7))).reason, 'not-due');     // 7 < jumpMin 8
+  assert.equal(dec(rec(72, 62), country('Iran', 72, dates(10))).reason, 'not-due');
+  assert.equal(dec(rec(72, 4), country('Peru', 12, dates(7))).reason, 'not-due');
   assert.equal(dec(rec(72, 4), country('Peru', 12, dates(8))).reason, 'coverage-jump');
-  // entries on or before the last briefing's day do not count
   assert.equal(dec(rec(72, 4), country('Peru', 12, Array(20).fill('2026-10-02'))).reason, 'not-due');
 });
 
@@ -53,13 +50,13 @@ test('hot set: GDACS Orange + Red and HIGH news via ISO3; cooling / closed / non
     { id: 'gdacs#TC#1', source: 'gdacs', tier: 'elevated', state: 'emerging', affected_names: ['Mexico'], opened_at: ago(10) },
     { id: 'gdacs#EQ#2', source: 'gdacs', tier: 'high', state: 'escalating', affected_names: ['Japan'], last_change_at: ago(2) },
     { id: 'news#3', source: 'news', tier: 'high', state: 'escalating', affected_names: [], iso3_affected: ['UKR', 'RUS'] },
-    { id: 'news#4', source: 'news', tier: 'elevated', state: 'escalating', iso3_affected: ['FRA'] },   // not HIGH, not GDACS
+    { id: 'news#4', source: 'news', tier: 'elevated', state: 'escalating', iso3_affected: ['FRA'] },
     { id: 'gdacs#FL#5', source: 'gdacs', tier: 'elevated', state: 'cooling', affected_names: ['India'] },
     { id: 'gdacs#FL#6', source: 'gdacs', tier: 'elevated', state: 'closed', affected_names: ['Peru'] },
   ]), ISO3);
   assert.deepEqual([...hot.keys()].sort(), ['japan', 'mexico', 'russia', 'ukraine']);
   assert.equal(hot.get('japan')[0].since, ago(2));
-  assert.equal(P.hotCountriesFromWorld(null, ISO3).size, 0);      // fetch failure => no alerts
+  assert.equal(P.hotCountriesFromWorld(null, ISO3).size, 0);
   assert.equal(P.hotCountriesFromWorld({}, ISO3).size, 0);
 });
 
@@ -92,7 +89,7 @@ test('planRun: top 20 kept, at most 5 alert extras, extras only for an alert, ot
   const extras = plan.filter((p) => p.tier === 'alert-extra');
   assert.equal(extras.filter((p) => p.refresh).length, 5);
   assert.deepEqual(extras.filter((p) => !p.refresh).map((p) => [p.country, p.reason]), [['C25', 'extras-cap'], ['C30', 'extras-cap']]);
-  assert.equal(by.C26.tier, 'outside');                 // no alert, outside the top 20: not briefed
+  assert.equal(by.C26.tier, 'outside');
   assert.equal(by.C26.refresh, false);
 });
 
@@ -109,7 +106,6 @@ test('unmatchedAlerts lists alert countries with no record', () => {
   assert.deepEqual(P.unmatchedAlerts(hot, [country('Japan', 5)]), ['fiji']);
 });
 
-// ---------- R1b: only real countries / territories are briefed ----------
 test('isCountryName keeps real places, including those without an ISO3 table entry', () => {
   for (const n of ['United States', 'USA', 'Iran', 'Palestine', 'Palestinian Territories', 'Kosovo', 'Taiwan', 'Hong Kong', 'Greenland',
     'Iceland', 'Jamaica', 'Costa Rica', 'Burundi', 'Gambia', 'DR Congo', 'Democratic Republic of Congo', 'Democratic Republic of the Congo',
@@ -134,6 +130,6 @@ test('after excluding aggregates the top 20 are all real countries', () => {
   const top = plan.filter((p) => p.tier === 'top20').map((p) => p.country);
   assert.equal(top.length, 20);
   assert.ok(top.every((n) => P.isCountryName(n)));
-  assert.ok(top.includes('Brazil') && top.includes('Palestine'));   // slots freed by the 6 aggregates
+  assert.ok(top.includes('Brazil') && top.includes('Palestine'));
   assert.equal(plan.some((p) => ['Europe', 'Asia', 'Global'].includes(p.country)), false);
 });

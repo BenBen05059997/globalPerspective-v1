@@ -1,10 +1,5 @@
 'use strict';
 
-// Pure helpers for newsDriftCorrector (no AWS SDK, no network) — unit-tested in
-// ../test/lib.test.js. The corrector is a GROUNDED EVENT-DETECTOR, not a self-reflection
-// loop: it only ever explains a *deterministically-detected* conclusion move by pointing at
-// a REAL, dated archive event (never invents a cause).
-
 const { jaccard } = require('./_shared/jaccard');
 
 const STOP = new Set(['the', 'a', 'an', 'of', 'in', 'on', 'and', 'to', 'as', 'at', 'for', 'amid', 'with']);
@@ -16,9 +11,6 @@ function tokens(s) {
 const SCORE_MOVE = 8;
 const TRAJ_SIM = 0.6;
 
-// scoring-model-v2: per-axis drift. Snapshots now carry a `dimensions` vector, so a
-// conflict spike masked by a falling economy (which barely moves the max scalar) still
-// registers as a material move — and we can say WHICH axis moved.
 const AXES = ['conflict', 'political', 'economic', 'humanitarian'];
 function axisScoreOf(dims, axis) {
   const v = dims && dims[axis];
@@ -26,9 +18,6 @@ function axisScoreOf(dims, axis) {
   const n = Number(typeof v === 'object' ? v.score : v);
   return Number.isFinite(n) ? n : null;
 }
-// Which axes moved >= SCORE_MOVE between two snapshots' `dimensions`. Empty when either
-// snapshot lacks a vector (pre-v2 history) — the scalar/level/traj tests still fire, so
-// old data degrades gracefully.
 function axisMoves(prior, current) {
   const out = [];
   for (const axis of AXES) {
@@ -40,7 +29,6 @@ function axisMoves(prior, current) {
   }
   return out;
 }
-// axisMoves[] → { axis: {from,to,delta} } for the drift note (undefined if none moved).
 function changeDimensionsFrom(moved) {
   const arr = moved && Array.isArray(moved.axisMoves) ? moved.axisMoves : [];
   if (!arr.length) return undefined;
@@ -49,8 +37,6 @@ function changeDimensionsFrom(moved) {
   return out;
 }
 
-// Did the CONCLUSION move between two country snapshots? (risk level / |Δscore|≥8 / any
-// axis |Δ|≥8 / trajectory)
 function conclusionMoved(prior, current) {
   const levelChg = !!(prior.riskLevel && current.riskLevel && prior.riskLevel !== current.riskLevel);
   const ps = Number(prior.riskScore); const cs = Number(current.riskScore);
@@ -62,10 +48,6 @@ function conclusionMoved(prior, current) {
   return { levelChg, scoreChg, trajChg, axisChg, axisMoves: moves, any: !!(levelChg || scoreChg || trajChg || axisChg) };
 }
 
-// EVERY consecutive material move (day-by-day chain), not just the latest. This is what keeps
-// the read "not drifted": the corrector grounds each move it hasn't grounded yet, so a missed
-// day (or pre-live history) self-heals on the next run instead of leaving a stale gap.
-// `moved(prev, cur)` is the conclusion-move test (country or thread variant).
 function findAllDrifts(snapshots, moved = conclusionMoved) {
   if (!Array.isArray(snapshots) || snapshots.length < 2) return [];
   const sorted = [...snapshots].sort((a, b) => String(a.dateKey || '').localeCompare(String(b.dateKey || '')));
@@ -77,9 +59,6 @@ function findAllDrifts(snapshots, moved = conclusionMoved) {
   return out;
 }
 
-// Thread conclusion move: threads have no riskLevel, but do have riskScore + threadTitle +
-// trajectory. A material move = big score shift, or the title (compressed conclusion) or
-// trajectory genuinely changed. Title change is the strongest single signal for a thread.
 const TITLE_SIM = 0.5;
 function threadConclusionMoved(prior, current) {
   const ps = Number(prior.riskScore); const cs = Number(current.riskScore);
@@ -93,23 +72,14 @@ function threadConclusionMoved(prior, current) {
   return { scoreChg, titleChg, trajChg, axisChg, axisMoves: moves, any: !!(scoreChg || titleChg || trajChg || axisChg) };
 }
 
-// The grounding prompt. Events = [{topicId, threadId, title, date}] within the change window; the
-// model must pick ONE real event id (or declare no single driver) — never invent.
 function buildDriftPrompt(subject, prior, current, events, correction) {
-  // Number the events — models cite a small [n] far more reliably than a long hash id.
   const evLines = events.map((e, i) => `  [${i + 1}] (${e.date || '?'}) ${e.title}`).join('\n');
-  // Works for both countries (riskLevel/score + headline) and threads (score + threadTitle).
   const riskStr = (s) => `${s.riskLevel ? `${s.riskLevel}/` : ''}${s.riskScore}`;
   const label = (s) => s.headline || s.threadTitle || '';
-  // Name the axis/axes that shifted so the model grounds its "why" on the RIGHT dimension
-  // (e.g. an economic move, not the conflict the country is generally known for).
   const moves = axisMoves(prior, current);
   const axisLine = moves.length
     ? `Axes that moved (0-100): ${moves.map((m) => `${m.axis} ${m.from}→${m.to} (${m.delta >= 0 ? '+' : ''}${m.delta})`).join(', ')}`
     : '';
-  // D9 (Batch 3 / E): say the DIRECTION in words. A higher score = more risk = conditions worse; the
-  // explanation must be an event that pushes that axis the same way (the 2026-08-19 Iran note explained a
-  // lower humanitarian score with "trade disruption worsens civilian conditions").
   const signLines = moves.length
     ? ['Direction of each moved axis (a HIGHER score means MORE risk = conditions WORSE; a LOWER score means conditions BETTER):',
       ...moves.map((m) => `  ${m.axis}: risk ${m.delta > 0 ? 'ROSE' : 'FELL'} ${m.from}→${m.to} (conditions on this axis got ${m.delta > 0 ? 'WORSE' : 'BETTER'})`)]
@@ -140,8 +110,6 @@ function buildDriftPrompt(subject, prior, current, events, correction) {
   ].join('\n');
 }
 
-// Parse + VALIDATE against the real event list (anti-hallucination): triggerEventNumber must
-// be an in-range 1-based index, else the note degrades to noSingleDriver. null on unparseable.
 function parseDriftResponse(text, events) {
   let obj;
   try {
@@ -153,7 +121,6 @@ function parseDriftResponse(text, events) {
   if (!why) return null;
   const n = Number(obj.triggerEventNumber);
   const cited = (!obj.noSingleDriver && Number.isInteger(n) && n >= 1 && n <= events.length) ? events[n - 1] : null;
-  // axisEffects: only the three allowed words, only for the four axes (anything else is dropped)
   const axisEffects = {};
   if (obj.axisEffects && typeof obj.axisEffects === 'object') {
     for (const a of AXES) {

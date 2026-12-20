@@ -1,9 +1,6 @@
 import { useState } from 'react';
 import { dayMonth } from '@/shared/lib/branchWording.js';
 
-// The week scrubber: drag back through the weeks the board has snapshots for. `weeks` is the list of week-ending
-// dates (oldest first, ISO); `onChange(weekEnd)` tells the page which week is chosen; `note` is an optional line
-// about the chosen week (for example a day with no archive). Fewer than two weeks kept -> absent.
 export default function WeekScrubber({ weeks, note, onChange }) {
   const [at, setAt] = useState(weeks.length - 1);
   if (weeks.length < 2) return null;

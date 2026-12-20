@@ -1,5 +1,3 @@
-/* Editions strip (daily marks + pause range) and the weekly edition nav — present mode and the
-   weekly read mode. Tokens only. */
 .bm-editions {
   flex: 0 0 auto;
   border-top: 1px solid var(--hairline-strong);
@@ -20,7 +18,6 @@
   font-family: var(--mono); font-size: var(--text-xs); letter-spacing: 0.02em; white-space: nowrap;
 }
 .bm-edition-solid { color: var(--text-muted); }
-/* the edition on screen: the one selected style (accent outline + accent text) */
 .bm-edition-solid.current { color: var(--accent); border-color: var(--accent); }
 .bm-edition-solid:disabled { cursor: default; }
 .bm-edition-dashed { color: var(--text-dim); }
@@ -36,7 +33,6 @@
 }
 .bm-edition-explain .gp-btn--icon { margin-left: auto; }
 
-/* Weekly archive steps (WeeklyEditionNav): plain links, 44px tap height. */
 .bm-edition-step {
   display: inline-flex; align-items: center; min-height: var(--tap-min); padding: 0 var(--space-2);
   font-size: var(--text-ui); color: var(--text-muted); text-decoration: none;

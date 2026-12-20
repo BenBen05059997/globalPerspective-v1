@@ -8,10 +8,6 @@ import { httpOnly } from '@/features/analysis-studio/lib/shareApi.js';
 import { fmtDay } from '@/shared/lib/trFormatDate.js';
 import SectionHeader from '@/shared/ui/SectionHeader.jsx';
 
-// SharedAnalysisView — the read-only debrief of a stored share: exactly what the reader's run wrote, the sources
-// the SERVER froze (with their verbatim text), and the checks it passed. No live fetch, no AI, no map: pictures
-// that need live data are not part of a shared copy (said on the page). All text goes through React (escaped)
-// or <Markdown> (no raw HTML); links exist only where the server kept an http(s) URL.
 const LENS_LABEL = { scenario: 'Scenario forecast', whatchanged: 'What changed', economic: 'Economic ripple', compare: 'Compare stories', freeform: 'Free-form' };
 
 export default function SharedAnalysisView({ share }) {

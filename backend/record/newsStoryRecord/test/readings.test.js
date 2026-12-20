@@ -39,9 +39,7 @@ test('T1: the latest week wins per (thread, subtype, key); a superseded reading 
   assert.deepEqual(a.chapters.map((c) => [c.title, c.from, c.to]), [['Early', '2026-10-01', '2026-10-07'], ['Mid v2', '2026-10-08', '2026-10-18']]);
   assert.deepEqual(a.chapters[1].cites, [C2]);
   assert.deepEqual(a.reading, {state: 'read', week: '2026-W43'});
-  // order of the input lines does not matter
   assert.deepEqual(build(X.golden(), [...rs].reverse()).stories.get('thread-a'), a);
-  // a re-run of the same week with the same key: later run id wins
   const rerun = [X.reading('2026-W43', 'thread-a', 'line', {text: 'first'}, {run: 'review-1', readingId: 'x1'}), X.reading('2026-W43', 'thread-a', 'line', {text: 'second'}, {run: 'review-2', readingId: 'x2'})];
   assert.equal(build(X.golden(), rerun).stories.get('thread-a').line.text, 'second');
   assert.equal(build(X.golden(), [rs[0]]).manifest.readingsThrough, '2026-W42');
@@ -68,12 +66,11 @@ test('name (0065): the standing name reading is stamped on the story view, the i
   const a = v.stories.get('thread-a');
   assert.deepEqual([a.name, a.line.text], ['French budget fight', 'Macron holds']);
   assert.deepEqual([rowOf(v, 'thread-a').name, v.active.stories.find((r) => r.threadId === 'thread-a').name], ['French budget fight', 'French budget fight']);
-  assert.equal(v.indexes['analyses.json'].analyses['thread-a'], undefined); // no analysis note in this build; the analyses rows carry the same stamp (index-views.test.js)
+  assert.equal(v.indexes['analyses.json'].analyses['thread-a'], undefined);
   assert.deepEqual([v.stories.get('thread-b').name, rowOf(v, 'thread-b').name], [null, null]);
   const {withStories} = require('../src/todayView');
   const today = withStories({latest: {topicIds: []}, entries: [{topicId: 't', eventId: a.entries[0].eventId}]}, v.stories);
   assert.equal(today.stories['thread-a'].name, 'French budget fight');
-  // a name never changes the title: pages show the name when there is one and the headline when there is none
   assert.equal(a.title, build(X.golden()).stories.get('thread-a').title);
 });
 
@@ -90,7 +87,6 @@ test('name (0065) on a merge: the survivor keeps its own name; the merged-away s
   const v = build(X.golden(), both);
   assert.equal(v.stories.get('thread-c').aliasOf, 'thread-b');
   assert.deepEqual([v.stories.get('thread-b').name, rowOf(v, 'thread-b').name, rowOf(v, 'thread-c').name], ['Budget strike', 'Budget strike', null]);
-  // a survivor without a name of its own stays without one (its headline shows) until the review names it; it does not take the merged story's
   const only = build(X.golden(), [both[1]]);
   assert.deepEqual([only.stories.get('thread-b').name, rowOf(only, 'thread-c').name], [null, null]);
 });
@@ -105,7 +101,6 @@ test('T1: confirmedLinks come from link readings of the story, point at the surv
     X.reading('2026-W43', 'me', 'link', {otherThreadId: 'me', mechanism: 'self', direction: 'drives'}, {key: 'me'}),
   ];
   const l = build(f, rs).links.get('me');
-  // 'old' resolves to 'you'; both readings are separate keys so both stay, sorted by week
   assert.deepEqual(l.confirmedLinks.map((c) => [c.otherThreadId, c.mechanism, c.direction, c.week]), [['you', 'earlier', 'shared_cause', '2026-W42'], ['you', 'sanctions', 'drives', '2026-W43']]);
   assert.deepEqual([l.confirmedLinks[1].cites, l.confirmedLinksReason], [[C1], null]);
   assert.deepEqual([build(f, rs).links.get('you').confirmedLinks, build(f, rs).links.get('you').confirmedLinksReason], [[], 'no reading yet']);
@@ -118,10 +113,8 @@ test('T2: a split cancels the matching merge only when it is at or after it; oth
   assert.equal(v.stories.get('thread-c').aliasOf, null);
   assert.deepEqual(v.stories.get('thread-b').merges, []);
   assert.equal(rowOf(v, 'thread-c').entryCount, 1);
-  // a split dated before the merge does not cancel it; a split of another pair does not either
   assert.equal(build([...base, split('2026-10-21T08:00:00.000Z')]).stories.get('thread-c').aliasOf, 'thread-b');
   assert.equal(build([...base, split('2026-10-21T10:00:00.000Z', 'thread-d')]).stories.get('thread-c').aliasOf, 'thread-b');
-  // facts order does not matter
   assert.deepEqual(build([split('2026-10-21T10:00:00.000Z'), ...base]).stories.get('thread-c'), v.stories.get('thread-c'));
 });
 
@@ -135,7 +128,6 @@ test('T3: the operator file maps actorIds in story views and index rows; facts k
   assert.deepEqual(rowOf(v, 'thread-a').actorIds, ['wd:Q3052772']);
   assert.deepEqual(v.stories.get('thread-b').actorIds, ['name:putin']);
   assert.equal(facts.find((f) => f.eventId === 'ea1').actorIds[0], 'name:macron');
-  // a missing or empty file is no aliases
   assert.deepEqual(build(facts, [], {operatorAliases: null}).stories.get('thread-a').actorIds, ['name:macron']);
   assert.deepEqual(build(facts, [], {operatorAliases: {schemaVersion: 1, aliases: []}}).stories.get('thread-a').actorIds, ['name:macron']);
 });
@@ -150,18 +142,14 @@ test('T3: an alias reading applies only with a Wikidata Q-number; without one it
 
 test('T3: when a reading conflicts with the operator file the operator wins; a non-conflicting one still applies; two readings that disagree keep the older', () => {
   const op = opFile({canonical: 'name:macron', variants: ['name:emmanuel macron'], wikidataId: 'Q3052772'});
-  // the reading would map the operator's canonical away: rejected as a whole
   const flip = alias('name:emmanuel macron', ['name:macron'], 'Q99');
   assert.deepEqual(build(X.golden(), [flip], {operatorAliases: op}).stories.get('thread-a').actorIds, ['wd:Q3052772']);
-  // the reading maps an operator variant to a different canonical: rejected
   const other = alias('name:e. macron', ['name:emmanuel macron'], 'Q98');
   const rowsV = build([...X.golden(), X.entry('thread-z', '2026-10-21T04:00:00.000Z', 'z', {actorIds: ['name:emmanuel macron']})], [other], {operatorAliases: op});
   assert.deepEqual(rowsV.stories.get('thread-z').actorIds, ['wd:Q3052772']);
-  // a reading about another person is fine alongside the operator file
   const fine = alias('name:vladimir putin', ['name:putin'], 'Q7747');
   const ok = build(X.golden(), [flip, fine], {operatorAliases: op});
   assert.deepEqual([ok.stories.get('thread-a').actorIds, ok.stories.get('thread-b').actorIds], [['wd:Q3052772'], ['wd:Q7747']]);
-  // two readings disagree about one variant: the older week wins
   const early = alias('name:v. putin', ['name:putin'], 'Q7747', {key: 'early', readingId: 'e1'});
   const late = X.reading('2026-W44', 'thread-a', 'alias', {canonical: 'name:vladimir putin', variants: ['name:putin'], wikidataId: 'Q8000'}, {key: 'late'});
   assert.deepEqual(build(X.golden(), [late, early]).stories.get('thread-b').actorIds, ['wd:Q7747']);
@@ -173,9 +161,7 @@ test('T3: the links specificity rule counts canonical ids, so variants of one ac
   assert.deepEqual(build(f).links.get('me').links, []);
   const l = build(f, [], {operatorAliases: opFile({canonical: 'name:emmanuel macron', variants: ['name:macron'], wikidataId: 'Q3052772'})}).links.get('me').links;
   assert.deepEqual(l.map((x) => [x.otherThreadId, x.sharedActorIds]), [['you', ['wd:Q3052772']]]);
-  // the same through an accepted reading
   assert.equal(build(f, [alias('name:emmanuel macron', ['name:macron'], 'Q3052772')]).links.get('me').links.length, 1);
-  // and a canonical carried by 5% or more is no longer specific once variants are pooled
   const crowd = Array.from({length: 6}, (_, i) => X.entry(`c${i}`, at, 'x', {actorIds: [i % 2 ? 'name:macron' : 'name:emmanuel macron']}));
   assert.deepEqual(build([...crowd, ...pad(at, 94)], [], {operatorAliases: opFile({canonical: 'name:emmanuel macron', variants: ['name:macron'], wikidataId: null})}).links.get('c0').links, []);
 });

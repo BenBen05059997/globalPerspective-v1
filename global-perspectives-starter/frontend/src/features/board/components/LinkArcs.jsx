@@ -1,7 +1,3 @@
-// LinkArcs: the desktop gutter left of the board's list (SPEC §3.7). One dashed arc per judged link, from the right
-// edge of the gutter at the feeding card to the fed card, with an arrowhead there; its colour is the feeding story's
-// crisis hue, its strength 1-3 parallel strands. Ends at one card are spread apart, one per link. Decoration only
-// (aria-hidden): the cards' rows say the same. Redrawn when the list resizes or a disclosure in it opens.
 import { useEffect, useState } from 'react';
 import { crisisHueForCategory } from '@/shared/lib/crisisHue.js';
 
@@ -9,7 +5,7 @@ export const GUTTER = 150;
 const STRANDS = { weak: 1, medium: 2, strong: 3 };
 const STRAND_GAP = 3.5;
 const END_GAP = 14;
-const TOP = 28; // the first end sits this far below the card's top, beside its top line
+const TOP = 28;
 
 function measure(list, links) {
   const box = list.getBoundingClientRect();
@@ -36,7 +32,7 @@ export default function LinkArcs({ listRef, links, categoryOf }) {
     draw();
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(draw) : null;
     ro?.observe(list);
-    list.addEventListener('toggle', draw, true); // a "why" opening moves every card below it
+    list.addEventListener('toggle', draw, true);
     return () => { ro?.disconnect(); list.removeEventListener('toggle', draw, true); };
   }, [listRef, links]);
 

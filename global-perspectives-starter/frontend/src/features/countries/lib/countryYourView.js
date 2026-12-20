@@ -1,5 +1,3 @@
-// countryYourView — the reader's private view and "I'd change my mind if…" rows, one record per country in this
-// browser's localStorage. Never sent anywhere. Every storage call is guarded (private windows, blocked storage).
 export const VIEW_MAX = 280;
 export const ROWS_MAX = 3;
 const key = (country) => `gp_country_view_${country}`;
@@ -7,7 +5,6 @@ const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
 
 export const emptyRow = () => ({ ifText: '', by: '', source: '', p: '' });
 
-/** Shape any stored/typed value into { view, rows } within the limits. */
 export function clean(v) {
   const rows = (Array.isArray(v?.rows) ? v.rows : []).slice(0, ROWS_MAX)
     .map((r) => ({ ifText: str(r?.ifText, 200), by: str(r?.by, 10), source: str(r?.source, 120), p: str(r?.p, 8) }));

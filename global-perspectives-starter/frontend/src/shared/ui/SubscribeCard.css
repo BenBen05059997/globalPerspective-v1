@@ -1,12 +1,9 @@
-/* Email subscribe card: a shared <Card> (as aside) with a shared <Button>; layout + type on tokens. */
 .subcard { display: flex; align-items: center; gap: var(--space-5); margin: var(--space-5) 0; }
 
-/* Home: sits under the masthead. Weekly: sits under the KPIs. Breaking: under the header. */
 .subcard--home { margin: var(--space-6) 0 var(--space-3); }
 .subcard--weekly { margin: var(--space-6) 0; }
 .subcard--breaking { margin: var(--space-5) 0 var(--space-6); }
 
-/* Thank-you state (just subscribed): status = the subscribe succeeded. */
 .subcard--thanks .subcard-kicker { color: var(--ok); }
 
 .subcard-body { flex: 1 1 auto; min-width: 0; }
@@ -26,7 +23,6 @@
 
 .subcard-sub { margin: var(--space-1) 0 0; font-size: var(--text-base); line-height: var(--leading-normal); color: var(--text-muted); }
 
-/* status: the subscribe failed */
 .subcard-err { margin: var(--space-2) 0 0; font-size: var(--text-ui); color: var(--error); }
 
 .subcard-action { flex: 0 0 auto; }

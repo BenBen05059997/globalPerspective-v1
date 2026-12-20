@@ -1,11 +1,5 @@
 'use strict';
 
-// URL normalization for the event-registry matcher (Tier 1: exact article-URL overlap).
-// Verbatim JS port of the Phase 0 measurement's normalize_url() — the 31.7%/32.9% baseline was
-// measured with THESE rules, so changing them (even to something "more correct") would ship a bridge
-// that no longer matches the measured/gated number. Phase 0b confirmed Google-News URL wrapping is
-// negligible (0%/1.7%), so no un-wrapping logic is needed. Pure; no AWS deps.
-
 const TRACKING_PREFIXES = ['utm_', 'at_', 'cmpid', 'icid', 'ito', 'smid', 'ncid'];
 const TRACKING_EXACT = new Set(['fbclid', 'gclid', 'ocid', 'spm', 'ref', 'cmp', 'src', 'mc_cid',
   'mc_eid', 'guccounter', 'guce_referrer', 'guce_referrer_sig', 'taid', 'campaign_id', 'partner',

@@ -1,6 +1,3 @@
-// TrackRecordPage — Batch 4 M4. States, as far as live data reaches:
-//   no questions block -> Stage 0; a commitment + open week -> Stage 1 with every "not ready yet" line;
-//   150 resolved -> the score, with words gated by the interval. The archived July pilot stays labelled.
 import { createElement } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
@@ -149,7 +146,6 @@ describe('?q=<qid>: one forecast addressed (forecastHref)', () => {
     expect(screen.getByRole('link', { name: 'Kenya Confirms First Ebola Case' }).getAttribute('href'))
       .toBe('/weekly/thread/thread-dr-congo-ebola-outbreak-surpas-d5acb9');
     expect(screen.getAllByRole('link', { name: 'Kenya' })[0].getAttribute('href')).toBe('/weekly/country/Kenya');
-    // a topic-id clusterKey is not an address: the title stays plain text
     expect(screen.getByText('Untitled topic').tagName).toBe('SPAN');
     expect(screen.queryByText(/not on the board/)).not.toBeInTheDocument();
   });

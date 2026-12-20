@@ -1,16 +1,4 @@
 #!/usr/bin/env node
-/**
- * scripts/share-admin.mjs — operator tool for Analysis Studio shares (Batch 4 phase G).
- * Account deletion is a manual email process (Account.jsx), so a person's shares must be findable and removable.
- * READ-ONLY by default: nothing is deleted without --commit.
- *
- *   node scripts/share-admin.mjs --uid <firebase uid>                 list that person's shares (id, created)
- *   node scripts/share-admin.mjs --uid <firebase uid> --delete         show what WOULD be deleted (dry run)
- *   node scripts/share-admin.mjs --uid <firebase uid> --delete --commit   hard-delete them
- *   node scripts/share-admin.mjs --id <share id> --delete [--commit]   the same for one share
- *
- * Uses the AWS CLI with your credentials (table GlobalPerspectiveShares, GSI uid-createdAt-index, ap-northeast-1).
- */
 import { execFileSync } from 'node:child_process';
 
 const TABLE = 'GlobalPerspectiveShares';
@@ -23,7 +11,6 @@ const arg = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : nu
 const has = (n) => args.includes(n);
 const aws = (a) => JSON.parse(execFileSync('aws', [...a, '--region', REGION, '--output', 'json'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }) || '{}');
 
-// exported for tests
 export function listArgs(uid) {
   return ['dynamodb', 'query', '--table-name', TABLE, '--index-name', INDEX,
     '--key-condition-expression', 'uid = :u', '--expression-attribute-values', JSON.stringify({ ':u': { S: uid } })];

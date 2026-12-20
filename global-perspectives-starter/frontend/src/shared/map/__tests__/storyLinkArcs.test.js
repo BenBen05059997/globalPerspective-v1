@@ -3,7 +3,7 @@ import { buildLinkArcs, dashedArcPaths, DASH } from '@/shared/map/storyLinkArcs.
 
 const threads = {
   F: { places: [{ name: 'Iran', n: 12 }, { name: 'Israel', n: 2 }] },
-  S: { title: 'Strong story', places: [{ name: 'Iran', n: 5 }, { name: 'Saudi Arabia', n: 4 }] },  // most-mentioned non-focal = Saudi Arabia
+  S: { title: 'Strong story', places: [{ name: 'Iran', n: 5 }, { name: 'Saudi Arabia', n: 4 }] },
   M: { title: 'Medium story', places: [{ name: 'Japan', n: 3 }] },
   W: { title: 'Weak story', places: [{ name: 'France', n: 3 }] },
   R: { title: 'Region only', places: [{ name: 'Middle East', n: 9 }] },

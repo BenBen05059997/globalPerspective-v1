@@ -4,8 +4,6 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const { createRequire } = require('node:module');
 
-// A failed model call on a scheduled run must reject (Lambda Errors metric, no "processed" day),
-// while a direct HTTP invocation keeps its 5xx response shape. AWS SDK modules are stubbed (not installed locally).
 function loadHandler(env, fetchImpl) {
   const file = require.resolve('./index.js');
   const real = createRequire(file);

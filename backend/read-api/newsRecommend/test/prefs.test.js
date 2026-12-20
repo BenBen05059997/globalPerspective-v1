@@ -1,6 +1,4 @@
 'use strict';
-// newsRecommend: the signed-in notification-preference actions (get_prefs, set_prefs) and the member-only follow_country / unfollow_country.
-// These write the consent flags and the unsubscribe token that every email depends on, and the paywall for country following (fail-closed).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { harness, authed, post, json, noCors, USERS_TABLE, ENV, fb } = require('./harness');
@@ -39,7 +37,7 @@ test('get_prefs reads the caller\'s own row and returns exactly the five prefere
   const { ok, prefs } = json(res);
   assert.equal(ok, true);
   assert.deepEqual(Object.keys(prefs).sort(), PREF_KEYS);
-  assert.deepEqual(prefs, { breakingOptIn: true, digestOptIn: true, digestCadence: 'daily', driftOptIn: false, followedCountries: ['Brazil', 'Japan'] }); // Set -> sorted array, 1 -> true
+  assert.deepEqual(prefs, { breakingOptIn: true, digestOptIn: true, digestCadence: 'daily', driftOptIn: false, followedCountries: ['Brazil', 'Japan'] });
   assert.ok(!res.body.includes('secret-token') && !res.body.includes('me@example.com'), 'unsubToken and email are never returned');
 });
 
@@ -86,7 +84,7 @@ test('set_prefs turning an email on stamps consent once and mints a stable unsub
   h.respond = (name) => (name === 'GetCommand' ? { Item: { ...row, digestCadence: 'daily', digestOptIn: true } } : {});
   const res = await post(handler, 'set_prefs', { digestOptIn: true, digestCadence: 'daily' }, authed({ email: 'me@example.com' }));
   assert.equal(res.statusCode, 200);
-  assert.deepEqual(h.sent.map((s) => s.name), ['UpdateCommand', 'GetCommand']); // write, then read back
+  assert.deepEqual(h.sent.map((s) => s.name), ['UpdateCommand', 'GetCommand']);
   const { input } = h.sent[0];
   assert.equal(input.TableName, 'PrefsT');
   assert.deepEqual(input.Key, { uid: 'user-1' });
@@ -139,19 +137,17 @@ test('no response from the prefs actions carries an Access-Control-* header', as
   noCors(await post(handler, 'get_prefs'));
 });
 
-// ── follow_country / unfollow_country: members only ─────────────────────────────────────────────────────────────
-
 const asMember = (tier = 'member') => (name, input) => (input.TableName === USERS_TABLE ? { Item: { tier } } : name === 'GetCommand' ? { Item: row } : {});
 
 test('following is members only: a free, unknown, lapsed or unreadable tier is 403 members_only, fail-closed, and nothing is written', async () => {
   const handler = h.load();
   const tiers = [
-    () => ({}),                                              // no user row
+    () => ({}),
     () => ({ Item: { tier: 'free' } }),
-    () => ({ Item: { tier: 'pro' } }),                       // anything but exactly "member"
+    () => ({ Item: { tier: 'pro' } }),
     () => ({ Item: { tier: 'Member' } }),
     () => ({ Item: {} }),
-    () => { throw new Error('AccessDeniedException'); },     // lookup failure must not open the gate
+    () => { throw new Error('AccessDeniedException'); },
   ];
   for (const action of ['follow_country', 'unfollow_country']) {
     for (const answer of tiers) {
@@ -180,7 +176,7 @@ test('a member following a country adds it to the set, defaults drift email on, 
     'ADD followedCountries :c SET updatedAt = :now, driftOptIn = if_not_exists(driftOptIn, :true), consentAt = if_not_exists(consentAt, :now), unsubToken = if_not_exists(unsubToken, :tok), email = if_not_exists(email, :e)');
   const v = input.ExpressionAttributeValues;
   assert.ok(v[':c'] instanceof Set);
-  assert.deepEqual([...v[':c']], ['Japan']); // trimmed, a DynamoDB string set
+  assert.deepEqual([...v[':c']], ['Japan']);
   assert.equal(v[':true'], true);
   assert.equal(v[':e'], 'me@example.com');
   assert.match(v[':tok'], UUID);

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { reportFetchError } from '@/shared/api/errorSink';
 import { callBoard } from '@/features/board/lib/boardApi.js';
 
-// Followed threads and actors (get_follows), with follow / unfollow for both. Fails empty.
 export function useFollows(enabled) {
   const [follows, setFollows] = useState({ followedThreads: [], followedActors: [] });
 

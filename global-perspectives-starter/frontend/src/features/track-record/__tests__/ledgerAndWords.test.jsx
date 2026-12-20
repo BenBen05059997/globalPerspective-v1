@@ -1,4 +1,3 @@
-// The corrections ledger (hook cache + error, one line helper for both pages) and the state words.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 
@@ -30,10 +29,9 @@ describe('useCorrectionsFeed', () => {
     await waitFor(() => expect(member.result.current.loading).toBe(false));
     expect(member.result.current.notes).toHaveLength(2);
 
-    authUser = null; // signed out again: the anonymous entry, not the member's
+    authUser = null;
     const again = renderHook(() => useCorrectionsFeed(40));
     expect(again.result.current.notes).toHaveLength(1);
-    // another limit is another entry
     fetchCorrectionsFeed.mockResolvedValueOnce(ok([]));
     const other = renderHook(() => useCorrectionsFeed(100));
     expect(other.result.current.loading).toBe(true);

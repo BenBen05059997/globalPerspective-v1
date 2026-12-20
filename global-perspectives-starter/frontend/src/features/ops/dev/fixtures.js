@@ -1,7 +1,3 @@
-// Dev and test fixtures for /ops, shaped like the real files (backend/record/schema/health.schema.json and
-// backend/monitoring/newsHealth/src/ops.js) and cut from a live dry run of newsHealth on 2026-11-04. Not shipped: loaded only
-// behind import.meta.env.DEV (?devOps=1) and by tests.
-
 const DAY = 86400000;
 const iso = (t) => new Date(t).toISOString().slice(0, 10);
 const TODAY = '2026-11-04';
@@ -24,7 +20,7 @@ const SRC = (d) => ({
 function dayRows(d) {
   const s = SRC(d);
   const open = d === TODAY;
-  const gap = ['2026-10-22', '2026-10-23', '2026-10-24'].includes(d); // the October outage: the agent wrote nothing
+  const gap = ['2026-10-22', '2026-10-23', '2026-10-24'].includes(d);
   const noSnapshot = (stage) => row(stage, 'nodata', {}, s[stage], { at: null, note: 'no snapshot was kept for this day' });
   return [
     open ? row('ingest', 'nodata', {}, s.ingest, { note: 'day in progress' }) : row('ingest', 'ok', { rawDay: 'present' }, s.ingest),
@@ -116,7 +112,6 @@ const READERS_ATTENTION = (connected) => [
 
 const READERS_NOTE = "Cloudflare Web Analytics counts page loads in browsers that run its beacon. It has no user identity, so the counts include our own testing, and there is no way to exclude it in this source. Attention vs effort: a Lambda's estimated model spend (DeepSeek and Claude) over the 14 days is split evenly across the features it serves (scripts/functions.json); AWS cost is not included.";
 
-/** The readers section: Cloudflare 'ok' (connected), 'not_connected' or 'error'; the own-table counts are there in every case. */
 export function devReaders(cloudflare = 'ok') {
   const cf = cloudflare === 'ok' ? READERS_CF : cloudflare === 'error' ? { status: 'error', error: 'Cloudflare GraphQL HTTP 403' } : { status: 'not_connected' };
   return { asOf: new Date(Date.now() - 12 * 60000).toISOString(), pulledAt: `${TODAY}T00:15:00.000Z`, note: READERS_NOTE, cloudflare: cf, own: READERS_OWN, attention: READERS_ATTENTION(cloudflare === 'ok') };
@@ -126,7 +121,6 @@ const QUALITY_DAY = '2026-11-03';
 const PINS_WHY = "Not available: newsSituationIngest (classifier-core storyCentroid) moves a story centroid that falls outside all of the story's countries onto the first country's centre, and writes nothing about it. Its result line ([ingest] {...}) and stories/index.json carry no count of moved centroids. Missing: one counter for \"centroid snapped to country centre\" in the ingest result line.";
 const DEAD_WHY = 'newsSourceAudit does not look for dead outlets: it checks our cached summaries against the text of their source articles (drift) and writes only CloudWatch log lines and an SNS alert, no file. An article it cannot fetch is skipped without a log line, so unreachable outlets are not recorded anywhere. Missing: a per-outlet fetch result in its log.';
 
-/** The quality section, shaped like newsHealth's quality.js output (values cut from a live read-only pull on 2026-11-05). 'errors': every source unreadable. */
 export function devQuality(mode = 'ok') {
   const day = QUALITY_DAY;
   const err = (source) => ({ status: 'error', source, error: 'AccessDenied: not authorized to perform this action' });
@@ -183,7 +177,7 @@ export function devOpsData(cloudflare = 'ok') {
   const dsDays = DATES.map((date) => {
     const i = dsDates.indexOf(date);
     if (i < 0) return { date, usd: null, lines: [] };
-    const f = DS[i] / 0.373; // every day has the same shape of lines, scaled to that day's total
+    const f = DS[i] / 0.373;
     return { date, usd: DS[i], lines: dsLines.map((l) => ({ ...l, calls: Math.round(l.calls * f), usd: l.usd == null ? null : Math.round(l.usd * f * 1e4) / 1e4 })) };
   });
   return {
@@ -209,7 +203,6 @@ export function devOpsData(cloudflare = 'ok') {
   };
 }
 
-/** What the `ops` action answers in dev: the operator's data, or the 403 of any other account. */
 export async function devOpsReply(mode = 'operator') {
   if (mode === 'forbidden') return { status: 403, data: null };
   return { status: 200, data: devOpsData(mode === 'notConnected' ? 'not_connected' : mode === 'cfError' ? 'error' : 'ok') };

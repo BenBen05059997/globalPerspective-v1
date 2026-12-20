@@ -8,7 +8,6 @@ const {PROMPT_VERSION, MAX_TOKENS, SYSTEM, buildMessages, parseAnswer} = require
 const {world: mkWorld, P, WEEK} = require('./fixture');
 const {loadWorld, assemble} = require('../src/select');
 
-// The frontend's Ajv; an isolated worktree points FRONTEND_NODE_MODULES at the main checkout's node_modules.
 const requireFrontend = createRequire(resolve(process.env.FRONTEND_NODE_MODULES || 'global-perspectives-starter/frontend/node_modules', 'ajv/package.json'));
 const Ajv = requireFrontend('ajv');
 const ajv = new Ajv({allErrors: true, strict: false});
@@ -18,7 +17,6 @@ test('the prompt has a version and a token cap, and tells the model to return JS
   assert.match(PROMPT_VERSION, /^review-\d+$/);
   assert.ok(MAX_TOKENS > 0 && MAX_TOKENS <= 8000);
   for (const needle of ['JSON', 'eventId', 'neighbours', 'wikidataId', 'assignments', 'does not belong']) assert.ok(SYSTEM.includes(needle), needle);
-  // review-4: the record derives branch status and chapter dates; the model writes neither
   assert.ok(!SYSTEM.includes('branchStatus') && !SYSTEM.includes('"from"'));
 });
 

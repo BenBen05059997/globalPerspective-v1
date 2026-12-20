@@ -1,4 +1,3 @@
-// The link sign on the country sheet's "How it connects" rows: medium or strong rows only.
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -25,6 +24,6 @@ describe('country sheet "How it connects"', () => {
     wrap(<HowItConnects country="Yemen" rows={[row({}), row({ toId: 'thread-c', toTitle: 'C', confidence: 'weak' }), row({ toId: 'thread-d', toTitle: 'D', confidence: null })]} />);
     expect(screen.getAllByTestId('cs-sign')).toHaveLength(1);
     expect(screen.getByTestId('cs-sign').textContent).toBe('This story: Yemen→The other story: Egypt');
-    expect(screen.getAllByText('feeds into')).toHaveLength(3); // the words stay on every row
+    expect(screen.getAllByText('feeds into')).toHaveLength(3);
   });
 });

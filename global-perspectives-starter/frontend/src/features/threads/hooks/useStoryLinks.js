@@ -8,10 +8,8 @@ import { useWebIndex } from '@/features/threads/hooks/useWebIndex.js';
 import { indexFromView, viewHasLinks, needsTargets } from '@/features/threads/lib/linksFromView.js';
 import { useLinksView } from '@/shared/api/linksView.js';
 
-const MAX_REGIONS = 3; // legacy fallback only: each region is one systems-analysis fetch
+const MAX_REGIONS = 3;
 
-// Legacy path (before the index existed): the story's own regions' systems graphs, up to MAX_REGIONS
-// fetches. Used ONLY when the `web_index` request itself fails (an older proxy), never as a default.
 function useLegacyLinks(threadId, regions, enabled) {
   const [out, setOut] = useState({ fedInto: [], fedFrom: [], loading: false });
   const regionKey = Array.isArray(regions) ? regions.slice(0, MAX_REGIONS).join('|') : '';
@@ -37,20 +35,11 @@ function useLegacyLinks(threadId, regions, enabled) {
   return out;
 }
 
-/**
- * useStoryLinks(threadId, regions) — the FED INTO slide's data: this story's links from the record's links view
- * (`judgedLinks` + `web`, decision 0042; `linksFromView` makes it index-shaped), plus its state and the honest
- * empty-state wording. A story whose view is missing, failed to load or lacks `web` falls back to the `web_index`
- * action (ONE cached read shared with every other surface), and that to the old per-region reads if it fails too.
- * The view has no run-wide `targets.count`; the action is asked for it only in the country_not_analysed state.
- * Fails empty: nothing is invented when no source has the story.
- * Returns { fedInto, fedFrom, shared, hiddenOlder, provenance, loading, state, note, index, meta }.
- */
 export function useStoryLinks(threadId, regions) {
   const { data: view, loading: viewLoading } = useLinksView(threadId);
   const viewSettled = Boolean(threadId) && !viewLoading;
   const fromView = viewSettled && viewHasLinks(view) && view.threadId === threadId;
-  const { index: actionIndex, loading: actionLoading, failed } = useWebIndex(viewSettled && (!fromView || needsTargets(view)), { source: 'action' }); // the action alone has the run's country count
+  const { index: actionIndex, loading: actionLoading, failed } = useWebIndex(viewSettled && (!fromView || needsTargets(view)), { source: 'action' });
   const legacy = useLegacyLinks(threadId, regions, failed && !fromView);
 
   const index = useMemo(() => (fromView ? indexFromView(view, actionIndex?.targets) : actionIndex), [fromView, view, actionIndex]);

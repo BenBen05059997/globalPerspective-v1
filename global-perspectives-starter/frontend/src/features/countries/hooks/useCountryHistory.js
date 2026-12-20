@@ -5,12 +5,8 @@ import { resolveCountry } from '@/shared/lib/countries.js';
 import { countryViews as views } from '@/features/countries/lib/countryViews.js';
 import { combineDrift } from '@/features/countries/lib/viewDrift.js';
 
-const CACHE_TTL = 60 * 60 * 1000; // 1 hour
+const CACHE_TTL = 60 * 60 * 1000;
 
-// Correction-history depth gate: the server caps driftNotes for non-members and reports the
-// honest total + whether it withheld any, so the UI can show "+N earlier — join to see all".
-// The drift notes themselves come from the record's country view (decision 0042) when it holds as many as the action
-// returned (lib/viewDrift.js); the risk snapshots and the gate stay on country_history.
 export function useCountryHistory(countryName) {
   const key = countryName ? `gp_country_history_${countryName}` : null;
   const { data, loading, error } = useCachedQuery(key, async () => {
@@ -20,7 +16,7 @@ export function useCountryHistory(countryName) {
       views.fetchCountryView(iso3).catch((e) => { reportFetchError('country-view', e); return null; }),
     ]);
     if (!res?.success || !Array.isArray(res.snapshots)) return undefined;
-    const { driftNotes, total, gated } = combineDrift(view, res); // living-analysis grounded "what changed" notes
+    const { driftNotes, total, gated } = combineDrift(view, res);
     return {
       snapshots: [...res.snapshots].sort((a, b) => a.dateKey?.localeCompare(b.dateKey)),
       driftNotes,

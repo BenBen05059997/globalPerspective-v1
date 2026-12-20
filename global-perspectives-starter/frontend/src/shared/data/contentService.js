@@ -1,8 +1,6 @@
 import { fetchTopicsCache, fetchSummaryCache, fetchPredictionCache, fetchTraceCauseCache, fetchTodayArchive } from '@/shared/api/restProxy.js';
 import { viewFirst, topicsPayload, todayPayload, notePayload } from '@/shared/api/todayView.js';
 
-// While the record's views are fresh (0050) the five calls below are answered from the today view (0051); each action is the fallback.
-
 function resolveTopicId(input, fallback) {
   if (!input) return fallback ?? null;
   if (typeof input === 'string') {

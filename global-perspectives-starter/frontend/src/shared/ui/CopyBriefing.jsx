@@ -23,10 +23,8 @@ export default function CopyBriefing({ getText }) {
   );
 }
 
-// ── Formatters ───────────────────────────────────────────────────────────────
-
 export function formatThreadBriefing(thread, analysis, name = null) {
-  const title = name || analysis?.threadTitle || thread.latestTitle; // the story's name when it has one (SPEC §6b)
+  const title = name || analysis?.threadTitle || thread.latestTitle;
   const lines = [];
 
   lines.push(`🧵 ${title}`);

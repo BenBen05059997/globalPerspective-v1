@@ -1,11 +1,3 @@
-// DEV ONLY. A board that shows every element of the graph view (artboard 1) in the dev harness: pins of each kind
-// with crisis type, risk, "was" score, line and counts, strings of every strength and owner, a story born this
-// week, a day with no coverage and the weeks a scrubber can step through. fakeBoardApi serves it for
-// `?devBoard=1&devRecord=1`. Nothing here ships in a production build (fakeBoardApi is a dynamic import behind DEV).
-//
-// Two more elements come from tests you run: connect "Ship attacks near Hormuz" with "Trump's Russia sanctions pause"
-// (they share "oil price", which you do not follow: a suggested pin and a "Suggested" string) and connect "Sudan
-// gold-mine airstrikes" with "Albanian protests" (no link: a "Combination failed" string).
 import { isoWeekEnd } from '../lib/recordViews.js';
 import { dayMonth } from '@/shared/lib/branchWording.js';
 
@@ -13,7 +5,6 @@ export const DEV_GRAPH_ID = 'dev-graph';
 const DAY = 86400000;
 const iso = (t) => new Date(t).toISOString();
 
-// pinId -> what the board feed would carry for the pin (title, crisis type, risk, readings, counts).
 const PINS = [
   { pinId: 'p01', kind: 'thread', refId: 'dev-hormuz', title: 'Ship attacks near Hormuz', category: 'conflict', risk: 88, line: 'Attacks on shipping keep the strait one incident from closing.', counts: { chapters: 4, liveBranches: 3, confirmedLinks: 1 }, actors: ['Oil price', 'Iran'], iso3: ['IRN'] },
   { pinId: 'p02', kind: 'thread', refId: 'dev-sanctions', title: "Trump's Russia sanctions pause", category: 'politics', risk: 78, line: null, counts: { chapters: 2, liveBranches: 1, confirmedLinks: null }, actors: ['Oil price', 'Trump'], iso3: ['USA', 'RUS'] },
@@ -25,7 +16,6 @@ const PINS = [
   { pinId: 'p08', kind: 'actor', refId: 'Iran' },
 ];
 
-/** What the fake's connect test knows about a dev-graph thread pin: { actors, iso3 } or undefined. */
 export const devGraphFacts = (refId) => PINS.find((p) => p.refId === refId && p.kind === 'thread');
 
 export function devGraphBoard(nowIso) {
@@ -48,7 +38,6 @@ export function devGraphBoard(nowIso) {
   };
 }
 
-/** The board as the feed would serve it: pins carry their record fields, and the board carries its coverage. */
 export function decorateDevGraph(board, now = new Date()) {
   const byId = Object.fromEntries(PINS.map((p) => [p.pinId, p]));
   const weekEnd = isoWeekEnd(iso(now).slice(0, 10));

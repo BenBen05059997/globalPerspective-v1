@@ -3,7 +3,6 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const I = require('../src/entriesInbox');
 
-// The agent's merge as it was written inline before decision 0051, verbatim: the reference the shared function must keep.
 const MAX = 50;
 function trimOld(entry) {
   if (!entry.ai) return entry;
@@ -14,7 +13,6 @@ function trimOld(entry) {
 const oldDaily = (existing, fresh) => { const ids = new Set(fresh.map((e) => e.topicId)); return [...existing.filter((e) => !ids.has(e.topicId)), ...fresh].map(trimOld).slice(-MAX); };
 const oldToday = (existing, fresh, cutoff) => { const ids = new Set(fresh.map((e) => e.topicId)); return [...existing.filter((e) => !ids.has(e.topicId) && new Date(e.archivedAt).getTime() > cutoff), ...fresh].map(trimOld).slice(-MAX); };
 
-// a small seeded generator so the runs are random but the test is repeatable
 function rng(seed) { let s = seed; return () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; }; }
 
 function runs(seed, { day = '2026-10-10', nRuns = 6, pool = 14, maxPerRun = 9, from = `${day}T01:00:00.000Z` } = {}) {
@@ -66,7 +64,6 @@ test('replaying the lines of a day gives exactly what archive#DATE ends the day 
     const replayed = I.replayDay(lines);
     assert.deepEqual(replayed.entries, row);
     assert.equal(replayed.updatedAt, rs.at(-1).batch);
-    // through JSON, as the file stores it
     assert.deepEqual(I.replayDay(lines.map((l) => JSON.parse(JSON.stringify(l)))).entries, row);
   }
 });
@@ -77,7 +74,6 @@ test('a topic seen again replaces its entry, moves to the end, and keeps the thr
   const l2 = I.inboxLines([e('A', 'thread-9', '2026-10-10T12:00:01.000Z', 'g2'), e('C', 'thread-3', '2026-10-10T12:00:02.000Z', 'g2')], { batch: '2026-10-10T12:00:00.000Z' });
   const { entries } = I.replayDay([...l1, ...l2]);
   assert.deepEqual(entries.map((x) => [x.topicId, x.threadId, x.generationId]), [['B', 'thread-2', 'g1'], ['A', 'thread-9', 'g2'], ['C', 'thread-3', 'g2']]);
-  // a retried write has the same inboxIds, so the append key dedupes it (s3json.appendLines idKey)
   assert.deepEqual(I.inboxLines([e('A', 'thread-1', 'x', 'g1')], { batch: '2026-10-10T04:00:00.000Z' }).map((l) => l.inboxId), ['2026-10-10T04:00:00.000Z|0']);
 });
 
@@ -88,7 +84,7 @@ test('the today row replay crosses midnight: yesterday\'s entry is replaced by t
     ...I.inboxLines([e('A', '2026-10-10T04:00:01.000Z', 'g2'), e('C', '2026-10-10T04:00:02.000Z', 'g2')], { batch: '2026-10-10T04:00:00.000Z' }),
     ...I.inboxLines([e('D', '2026-10-10T21:00:01.000Z', 'g3')], { batch: '2026-10-10T21:00:00.000Z' }),
   ];
-  assert.deepEqual(I.replayToday(lines).entries.map((x) => x.topicId), ['A', 'C', 'D']); // B (25 h old at the last write) is gone; A is today's, not yesterday's
+  assert.deepEqual(I.replayToday(lines).entries.map((x) => x.topicId), ['A', 'C', 'D']);
   assert.deepEqual(I.replayToday(lines.slice(0, 4)).entries.map((x) => x.topicId), ['B', 'A', 'C']);
 });
 
@@ -98,8 +94,8 @@ test('latestSelection is the newest batch only when it carries the whole selecti
   const whole = I.inboxLines([e('A', '2026-10-10T04:00:01.000Z'), e('B', '2026-10-10T04:00:02.000Z')], { batch: '2026-10-10T04:00:00.000Z', selection: sel });
   const s = I.latestSelection(whole);
   assert.deepEqual([s.batch, s.topicIds, s.run.of], ['2026-10-10T04:00:00.000Z', ['A', 'B'], 2]);
-  assert.deepEqual(whole[0].latest, { urgency: 'high', x_trending: true, primaryCountry: 'France' }); // only the latest-only fields
-  const single = I.inboxLines([e('A', '2026-10-10T12:00:01.000Z')], { batch: '2026-10-10T12:00:00.000Z', selection: sel }); // a manual run of one topic: 1 line of 2
+  assert.deepEqual(whole[0].latest, { urgency: 'high', x_trending: true, primaryCountry: 'France' });
+  const single = I.inboxLines([e('A', '2026-10-10T12:00:01.000Z')], { batch: '2026-10-10T12:00:00.000Z', selection: sel });
   assert.equal(I.latestSelection([...whole, ...single]), null, 'an older whole run is not presented as the latest');
   const legacy = I.inboxLines([e('A', '2026-10-10T12:00:01.000Z')], { batch: '2026-10-10T12:00:00.000Z' });
   assert.equal(I.latestSelection([...whole, ...legacy]), null);
@@ -125,10 +121,9 @@ test('a topic with more sources than the entry carries (the daily row caps at 10
   assert.deepEqual(same.latest, { urgency: 'high' }, 'nothing is duplicated when the entry already holds every source');
 });
 
-// ---- a summary is cut at a clean line, never mid-word (decision 0061) ----------------------------------------------------------------
 const bullets = (n, len) => Array.from({ length: n }, (_, i) => `- Bullet ${i} ${'word '.repeat(len)}ends here.`).join('\n');
 test('a summary over the cap is cut at the last complete line that fits, with no marker', () => {
-  const full = bullets(6, 60); // each line about 320 chars: five fit under 1500
+  const full = bullets(6, 60);
   assert.ok(full.length > 1500);
   const cut = I.trimAi({ ai: { summary: full } }).ai.summary;
   assert.ok(cut.length <= 1500);

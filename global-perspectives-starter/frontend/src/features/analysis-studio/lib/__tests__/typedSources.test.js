@@ -1,5 +1,3 @@
-// D2 — the typed, numbered, dated source
-// pipeline: buildStorySources() per story + assembleContext() across the selection.
 import { describe, it, expect } from 'vitest';
 import { buildStorySources, assembleContext } from '@/features/analysis-studio/lib/analysisPrompt';
 
@@ -84,7 +82,6 @@ describe('assembleContext — flat typed numbering across all selected stories',
 
   it('numbers sources sequentially across stories, not per-story', () => {
     const { citations } = assembleContext([richStory, thinStory]);
-    // richStory has 3 sources (ANALYSIS, FORECAST, NEWS); thinStory has 1 (NEWS).
     expect(citations.map((c) => c.n)).toEqual([1, 2, 3, 4]);
     expect(citations[0].kind).toBe('ANALYSIS');
     expect(citations[3].kind).toBe('NEWS');
@@ -105,7 +102,7 @@ describe('assembleContext — flat typed numbering across all selected stories',
       { title: 'Germany AfD thread', threadId: null, richness: 'RICH', counts: { NEWS: 1, ANALYSIS: 1, DRIFT: 0, FORECAST: 1 }, truncated: false },
       { title: 'Philippines ferry fire', threadId: null, richness: 'THIN', counts: { NEWS: 1, ANALYSIS: 0, DRIFT: 0, FORECAST: 0 }, truncated: false },
     ]);
-    expect(mixed.thin).toBe(false); // richStory clears the bar
+    expect(mixed.thin).toBe(false);
 
     const allThin = assembleContext([thinStory]);
     expect(allThin.thin).toBe(true);

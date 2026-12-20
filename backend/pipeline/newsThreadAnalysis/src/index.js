@@ -10,7 +10,7 @@ const policy = require('./threadPolicy');
 const { writeStoryNote } = require('./recordNotes');
 
 const REGION = process.env.AWS_REGION || 'ap-northeast-1';
-const GROK_MODEL = process.env.GROK_MODEL || 'deepseek-flash'; // fallback only; the env sets the live model
+const GROK_MODEL = process.env.GROK_MODEL || 'deepseek-flash';
 const { varName: GROK_KEY_VAR, key: GROK_KEY } = providerKey(GROK_MODEL, { env: process.env });
 const MAX_TOKENS = parseInt(process.env.MAX_TOKENS || '3500', 10);
 const TEMPERATURE = Number(process.env.TEMPERATURE || '0.2');
@@ -24,7 +24,6 @@ const THREAD_SK = 'THREAD_ANALYSIS';
 const THREAD_TTL_DAYS = 90;
 const MAX_THREADS = parseInt(process.env.MAX_THREADS || '10', 10);
 const ARCHIVE_DAYS = 30;
-// Where the archive window is read from (decision 0035 step 5d): ddb (default) | inbox (record/inbox/entries/ under ENTRIES_INBOX_PREFIX) | compare.
 const ENTRIES_INBOX_PREFIX = process.env.ENTRIES_INBOX_PREFIX || '';
 const ARCHIVE_READS = process.env.ARCHIVE_READS;
 
@@ -138,11 +137,9 @@ async function readExistingAnalysis(threadId) {
   }
 }
 
-/** `existing` = the stored THREAD_ANALYSIS item or null: its short titles are kept, the model writes only the missing ones (threadPolicy). */
 async function generateThreadAnalysis(thread, existing = null) {
   const toTitle = policy.entriesToTitle(thread, existing);
   const titleIds = toTitle.map((e) => `"${e.topicId}"`).join(', ');
-  // Build rich entry context: full summaries, individual AI insights, source outlets
   const entryLines = thread.entries.map((e, i) => {
     const regions = (e.regions || []).join(', ') || 'Unknown';
     const outlets = (e.sources || [])
@@ -192,7 +189,6 @@ Generate a JSON object with exactly these fields:
 Return ONLY valid JSON. No markdown fences, no commentary, no extra keys.`;
 
   const r = await chat({ step: 'thread_analysis', model: GROK_MODEL, user: prompt, maxTokens: MAX_TOKENS, temperature: TEMPERATURE, topP: TOP_P, json: true });
-  // A cut-off answer is half a JSON object: say so, instead of the parse error it would end in.
   failIfCutOff(r, thread.threadId, `${r.usage?.completion_tokens ?? '?'} of ${MAX_TOKENS} tokens, ${thread.entries.length} entries, ${toTitle.length} short titles asked`);
   const cleaned = stripCodeFence(r.content, { trailingCommas: true });
 
@@ -213,8 +209,6 @@ Return ONLY valid JSON. No markdown fences, no commentary, no extra keys.`;
 async function writeAnalysis(threadId, analysis, entryCount, entryTopicIds = [], iso3 = []) {
   const ttl = Math.floor(Date.now() / 1000) + THREAD_TTL_DAYS * 86400;
 
-  // Scoring v2: derive riskScore from the dimensions vector (worst axis); fall
-  // back to a legacy riskScore if a transitional response omits dimensions.
   const dimensions = normalizeDimensions(analysis.dimensions);
   let { riskScore, lead } = deriveRisk(dimensions);
   if (riskScore == null && typeof analysis.riskScore === 'number') {
@@ -247,9 +241,6 @@ async function writeAnalysis(threadId, analysis, entryCount, entryTopicIds = [],
   };
   await ddb.send(new PutCommand({ TableName: SUMMARY_TABLE, Item: item }));
 
-  // Point-in-time snapshot for the living-analysis loop (THREAD_HISTORY#<date>): lets
-  // newsDriftCorrector diff a thread's read over time. Scalars only (title/trajectory/risk),
-  // shorter TTL — mirrors the country HISTORY# pattern.
   const dateKey = new Date().toISOString().slice(0, 10);
   await ddb.send(new PutCommand({
     TableName: SUMMARY_TABLE,

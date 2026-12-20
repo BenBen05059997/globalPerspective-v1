@@ -1,6 +1,3 @@
-// The map's address contract (features/map/lib/deepLinks.js, shared/lib/links.js mapHref):
-//   ?focus=<id or an old id in aliases[]>, ?story=<any threadId>, ?country=<ISO3 | name>, ?layer=
-// plus the console's entity links (affected countries, situation -> story, country card -> page).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -57,7 +54,6 @@ vi.mock('@/features/map/hooks/useStoryCardData.js', () => ({
   useStoryCardData: () => ({ loading: false, summary: null, analysis: null, summaryError: false, analysisError: false, fetchError: false }),
 }));
 vi.mock('@/features/map/hooks/usePausedSince.js', () => ({ usePausedSince: () => ({ paused: null }) }));
-// The radar stands in for both map modes: it reports what the console asked it to focus and shade.
 vi.mock('@/shared/map/RadarMap.jsx', () => ({
   default: (p) => <div data-testid="radar" data-focus-id={p.focusId || ''} data-focus-iso3={p.storyFocusIso3 || ''} data-shaded={p.shading.map((e) => e.iso3).join(',')} />,
 }));

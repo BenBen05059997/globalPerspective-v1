@@ -1,7 +1,4 @@
 'use strict';
-// RECORD_READS (decision 0054) for the story web and the score histories: under `record` the board reads WEB#INDEX/LATEST from
-// record/views/index/web.json and THREAD_HISTORY# / COUNTRY# HISTORY# from the record's notes (story_analysis, story_history, country), and
-// makes no DynamoDB call for them; presets and connect come out the same as from DynamoDB. Stale views read DynamoDB; compare logs differences.
 const test = require('node:test');
 const assert = require('node:assert');
 const world = require('../src/world');
@@ -17,7 +14,6 @@ const ANALYSES = {
   'thread-b': { threadTitle: 'B', riskScore: 50, lead: 'conflict', iso3: ['IRN', 'IRQ'], keyActors: [{ name: 'IRGC' }], generatedAt: iso(12) },
   'thread-c': { threadTitle: 'C', riskScore: 30, lead: 'economic', iso3: ['IRQ'], generatedAt: iso(9) },
 };
-// the story web: one causal link and one shared-actor pair, the threads with their places
 const WEB = {
   generatedAt: iso(3),
   links: [{ from: 'thread-b', to: 'thread-a', confidence: 'weak', lagDays: 3, mechanism: 'B feeds A', cited: [], country: 'Iran', generatedAt: iso(3) }],
@@ -28,7 +24,6 @@ const WEB = {
     'thread-c': { state: 'single_update', title: 'C', entries: 1, places: [], analysedIn: [] },
   },
 };
-// daily scores: [offset days, score]
 const THREAD_SCORES = { 'thread-a': [[3, 40], [2, 55], [1, 70]], 'thread-b': [[3, 30], [2, 42], [1, 50]], 'thread-c': [[3, 20], [2, 35], [1, 50]] };
 const COUNTRY_SCORES = { Iran: ['IRN', [[3, 50], [2, 60], [1, 65]]], Iraq: ['IRQ', [[3, 30], [2, 45], [1, 60]]] };
 
@@ -43,7 +38,6 @@ function worldWith() {
       const at = `${day(d)}T06:00:00.000Z`;
       const row = { threadTitle: ANALYSES[id].threadTitle, trajectory: 'rising', riskScore: score, lead: ANALYSES[id].lead, entryCount: i + 1 };
       store.put('world', `THREAD#${id}`, `THREAD_HISTORY#${day(d)}`, { PK: `THREAD#${id}`, SK: `THREAD_HISTORY#${day(d)}`, threadId: id, dateKey: day(d), ...row, generatedAt: at, ttl: 1 });
-      // the newest day is an analysis note, the days before history copies (as the backfill left them)
       const subtype = i === scores.length - 1 ? 'story_analysis' : 'story_history';
       notes[subtype].push({ subtype, subject: { kind: 'story', id }, date: day(d), at, iso3: [], payload: { ...row, ...(subtype === 'story_history' ? { dateKey: day(d), from: 'history' } : {}) } });
     });
@@ -68,7 +62,6 @@ function worldWith() {
   const reads = [];
   store.recordReads = makeRecordReads({ getJson: async (k) => { reads.push(k); return files[k] ?? null; }, now: () => NOW });
   store.noteReader = { all: async (subtype) => { reads.push(`notes/${subtype}`); return notes[subtype] || []; } };
-  // every DynamoDB key the world reads ask for
   const ddbReads = [];
   const { getItem, query } = store;
   store.getItem = (table, key) => { ddbReads.push(`${key.PK || key.id}|${key.SK || ''}`); return getItem(table, key); };
@@ -78,7 +71,7 @@ function worldWith() {
 const env = (mode) => ({ ...ENV, ...(mode ? { RECORD_READS: mode } : {}) });
 const OLD_FAMILIES = /^(WEB#INDEX|THREAD#[^|]+\|THREAD_HISTORY#|COUNTRY#[^|]+\|HISTORY#)/;
 const PAIRS = [
-  [{ kind: 'thread', refId: 'thread-a' }, { kind: 'thread', refId: 'thread-b' }], // two threads that share a country and an actor
+  [{ kind: 'thread', refId: 'thread-a' }, { kind: 'thread', refId: 'thread-b' }],
   [{ kind: 'thread', refId: 'thread-c' }, { kind: 'country', refId: 'Iraq' }],
   [{ kind: 'country', refId: 'IRN' }, { kind: 'country', refId: 'Iraq' }],
 ];

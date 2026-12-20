@@ -34,7 +34,6 @@ test('planForecastGaps: a row without a fact becomes one (own threadId, else lat
   assert.deepEqual(plan.unresolved.map((u) => u.pk), ['PRED#Nowhere-4']);
   assert.deepEqual([plan.counts.facts, plan.counts.questionBranches, plan.counts.otherBranches], [2, 2, 2]);
   assert.deepEqual(Object.keys(plan.byDay), ['2026-10-10', '2026-10-11']);
-  // the 2026-08-01 row is dated before the record's first day: counted, not written
   const all = planForecastGaps({ snapshots: snaps, facts, firstDay: '2026-09-05', runId: 'r' });
   assert.deepEqual([all.counts.beforeRecord, all.facts.length], [1, 2]);
 });
@@ -52,9 +51,9 @@ test('planForecastGaps: a re-plan after the facts are stored finds nothing, and 
 test('planForecastGaps: a topic id with no entry is placed by the entry whose title equals the forecast title within 3 days (marked threadFrom), the nearest entry of a topic wins, the rest is unresolved (0047)', async () => {
   const titled = (title, threadId, date) => ({ kind: 'entry', eventId: `e-${title}-${date}`, threadId, date, at: `${date}T08:00:00Z`, payload: { title, topicId: `${title}-3` } });
   const snaps = await snapshots([
-    row('Big storm hits coast-7', '2026-07-10', { title: 'Big storm hits coast' }), // topic id unknown, title equals an entry 1 day away
-    row('Far away-2', '2026-07-10', { title: 'Far away' }), // the only entry with that title is 9 days away
-    row('Shared topic-1', '2026-07-10'), // the same topic id on two days: the nearer one
+    row('Big storm hits coast-7', '2026-07-10', { title: 'Big storm hits coast' }),
+    row('Far away-2', '2026-07-10', { title: 'Far away' }),
+    row('Shared topic-1', '2026-07-10'),
     row('Nobody-5', '2026-07-10'),
   ]);
   const facts = [

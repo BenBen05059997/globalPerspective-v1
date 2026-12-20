@@ -1,6 +1,3 @@
-// The breaking feature: the nav bell (feed, unread count, read marker, links), the Today strip (only a
-// fresh alert, one links to its resolver, several to the map) and the single-alert hook behind /breaking/:id.
-// restProxy is faked at its edge (fetchAlerts / fetchAlert); the hooks, components and links are real.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, renderHook, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -160,11 +157,9 @@ describe('NotificationBell', () => {
     expect(quake).toHaveAttribute('href', '/breaking/al-3');
     expect(quake).toHaveTextContent('5m ago');
     expect(screen.getByRole('menuitem', { name: /Ceasefire collapses/ })).toHaveTextContent('3h ago');
-    // a week or older falls back to a calendar date
     expect(screen.getByRole('menuitem', { name: /Old story/ })).toHaveTextContent(/Oct 25/);
     expect(screen.getByRole('menuitem', { name: /See the alerts on the map/ })).toHaveAttribute('href', '/');
 
-    // opening cleared the badge
     expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument();
     expect(localStorage.getItem('gp_notif_read_at')).toBe(NOW.toISOString());
   });
@@ -268,7 +263,6 @@ describe('BreakingStrip', () => {
 });
 
 describe('useBreakingAlert', () => {
-  // waitFor polls on real timers; this hook has no timers of its own.
   beforeEach(() => { vi.useRealTimers(); });
 
   it('resolves the alert for an id', async () => {

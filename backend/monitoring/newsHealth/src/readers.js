@@ -1,7 +1,5 @@
 'use strict';
 
-// The readers panel (monitoring/ops.json `readers`). Pure: the Cloudflare rows and the own-table counts come in as arguments.
-// Facts only: no token -> { status: 'not_connected' }, a failed pull -> { status: 'error', error }, no number is ever filled in.
 const { READERS } = require('./config');
 const { lastDays, dayOf } = require('./days');
 const { round } = require('./pricing');
@@ -13,14 +11,12 @@ const errText = (e) => String((e && e.message) || e).slice(0, 200);
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 const byViews = (a, b) => b.views - a.views;
 
-/** '/weekly/thread/abc?x=1/' -> '/weekly/thread/abc'. */
 function normalizePath(p) {
   let s = String(p || '/').split(/[?#]/)[0];
   if (!s.startsWith('/')) s = `/${s}`;
   return s.length > 1 ? s.replace(/\/+$/, '') || '/' : s;
 }
 
-/** Page family id of a request path (the table is READERS.families). */
 function familyOf(path) {
   const p = normalizePath(path);
   for (const f of READERS.families) {
@@ -31,7 +27,6 @@ function familyOf(path) {
 
 const decode = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
 
-/** rows from pullCloudflare, days = the 14 UTC days, titles = { threadId: title } -> the `cloudflare` section with status 'ok'. */
 function summarize({ pages, referrers, countries }, days, titles, pulledAt) {
   const fam = [...READERS.families, READERS.otherFamily].map((f) => ({ id: f.id, label: f.label, excluded: Boolean(f.excludedFromTotals), views: 0, days: days.map(() => 0) }));
   const famById = Object.fromEntries(fam.map((f) => [f.id, f]));
@@ -47,7 +42,6 @@ function summarize({ pages, referrers, countries }, days, titles, pulledAt) {
   }
   const counted = fam.filter((f) => !f.excluded);
   const top = (m, key) => [...m].map(([k, views]) => ({ [key]: k, views })).sort(byViews).slice(0, READERS.topN);
-  // Referrers and visitor countries come from their own queries (all paths, ops included); they are not split by family.
   const merge = (rows, key) => { const m = new Map(); for (const r of rows) m.set(r[key], (m.get(r[key]) || 0) + r.views); return m; };
   return {
     status: 'ok', pulledAt, from: days[0], to: days[days.length - 1], days,
@@ -61,7 +55,6 @@ function summarize({ pages, referrers, countries }, days, titles, pulledAt) {
   };
 }
 
-/** Counts of ISO timestamps per UTC day in `days`, the total of all rows, and how many rows carry no date. */
 function countByDay(stamps, days) {
   const perDay = Object.fromEntries(days.map((d) => [d, 0]));
   let undated = 0;
@@ -73,7 +66,6 @@ function countByDay(stamps, days) {
   return { total: stamps.length, undated, days: days.map((date) => ({ date, count: perDay[date] })) };
 }
 
-/** Raw projections from the three tables -> counts only. userCreated/shareCreated: createdAt strings (or null); savedKeys: savedKey strings. */
 function ownCounts({ userCreated, savedKeys, shareCreated }, days) {
   const byType = {};
   for (const k of savedKeys) { const t = String(k || '').split('#')[0] || 'unknown'; byType[t] = (byType[t] || 0) + 1; }
@@ -88,11 +80,6 @@ function ownCounts({ userCreated, savedKeys, shareCreated }, days) {
   };
 }
 
-/**
- * Attention vs effort. A Lambda's model spend over the window is split evenly across its features; a feature belongs to at most one
- * family, so a family's effort is the sum of those shares. modelDays = ops.models.days. Lambdas with no feature (or only `ops`) cost nothing here.
- * -> [{ id, label, views, usd, lambdas:[{fn, usd}] }] in family order; views null when Cloudflare is not connected; usd null when no spend data.
- */
 function attention(cfFamilies, modelDays, window) {
   const spend = new Map(); let any = false;
   for (const d of modelDays) {
@@ -113,7 +100,6 @@ function attention(cfFamilies, modelDays, window) {
   });
 }
 
-/** True when a pull is due: nothing pulled today yet, or the last Cloudflare answer was not 'ok' (retry hourly; not_connected costs no call). */
 function readersPullDue(prev, now) {
   const r = prev && prev.readers;
   if (!r || !r.pulledAt || r.pulledAt.slice(0, 10) < dayOf(now)) return true;
@@ -122,10 +108,6 @@ function readersPullDue(prev, now) {
 
 const NOTE = 'Cloudflare Web Analytics counts page loads in browsers that run its beacon. It has no user identity, so the counts include our own testing, and there is no way to exclude it in this source. Attention vs effort: a Lambda\'s estimated model spend (DeepSeek and Claude) over the 14 days is split evenly across the features it serves (scripts/functions.json); AWS cost is not included.';
 
-/**
- * pull: null when not due this run (the earlier sections stay), else
- *   { cloudflare: summary | {status:'not_connected'} | {status:'error', error}, own: ownCounts | {status:'error', error}, pulledAt }.
- */
 function buildReaders({ pull, prev, modelDays, now }) {
   const p = (prev && prev.readers) || {};
   const cloudflare = pull ? pull.cloudflare : p.cloudflare || { status: 'not_connected' };
@@ -140,7 +122,6 @@ function buildReaders({ pull, prev, modelDays, now }) {
   };
 }
 
-/** thread id -> title from record/views/index/all.json; {} when the index cannot be read (the panel then shows ids). */
 async function storyTitles(aws) {
   try {
     const r = await aws.readText(KEYS.storyIndex);
@@ -149,10 +130,6 @@ async function storyTitles(aws) {
   } catch { return {}; }
 }
 
-/**
- * The daily pull. env.CF_ANALYTICS_TOKEN missing -> cloudflare not_connected (no call). Own tables are read either way.
- * aws.ownRows() -> { userCreated, savedKeys, shareCreated } (projections only). Never throws: each part reports its own error.
- */
 async function pullReaders({ aws, now, days, env = process.env, fetchFn = fetch }) {
   const pulledAt = new Date(now).toISOString();
   const token = env.CF_ANALYTICS_TOKEN;

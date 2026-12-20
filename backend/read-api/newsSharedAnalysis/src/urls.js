@@ -1,6 +1,3 @@
-// safeHttpUrl — the only way a URL from a reader's run reaches a stored share. http(s) only; no
-// credentials in the URL; bounded length; normalised by the WHATWG parser. Anything else -> null
-// (javascript:, data:, file:, //host, about:, mailto:, control characters, ...).
 const MAX_URL = 2000;
 
 export function safeHttpUrl(raw) {

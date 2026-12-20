@@ -1,18 +1,4 @@
 #!/usr/bin/env node
-/**
- * Regenerates global-perspectives-starter/frontend/src/shared/map/countryGeo.js.
- *
- * Reads the topojson bundle (shared/map/countries-110m.json: numeric feature `id` + `properties.name`),
- * resolves every feature name to an ISO3 through the one country table (backend/shared/src/countries.js,
- * identical to the frontend resolver), and writes ISO3_TO_NUM. ISO3_CENTROID_FALLBACK (countries absent
- * from the 110m mesh) is hand-kept below.
- *
- *   node scripts/gen-country-geo.mjs           # write countryGeo.js
- *   node scripts/gen-country-geo.mjs --check   # exit 1 if the file is out of date
- *
- * Antarctica, N. Cyprus and Somaliland are skipped (SKIP). Exits 1 and lists the names when a bundle feature does not resolve (add an alias to iso3Names.json
- * in both copies, then rerun).
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -23,10 +9,8 @@ const OUT = path.join(ROOT, 'global-perspectives-starter/frontend/src/shared/map
 const BUNDLE = path.join(ROOT, 'global-perspectives-starter/frontend/src/shared/map/countries-110m.json');
 const { resolveCountry } = createRequire(import.meta.url)(path.join(ROOT, 'backend/shared/src/countries.js'));
 
-// Tiny/absent-in-110m countries: manual centroids [lon, lat] so arcs still land.
 const CENTROID_FALLBACK = { XKX: [20.9, 42.6], BHR: [50.55, 26.05], SSD: [31.3, 7.0], SGP: [103.82, 1.35] };
 
-// Bundle features that are not countries in the table (territories / disputed areas): skipped on purpose.
 const SKIP = new Set(['Antarctica', 'N. Cyprus', 'Somaliland']);
 
 export function buildIso3ToNum(topology) {

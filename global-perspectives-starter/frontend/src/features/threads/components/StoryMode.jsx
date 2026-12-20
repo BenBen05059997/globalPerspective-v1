@@ -53,9 +53,6 @@ function AnalysisNote({ generatedAt, children }) {
   );
 }
 
-// The AI story-arc paragraph would run off the bottom of the card with no cue.
-// Show the first ~3 sentences (cardText.js's shared summarizer, so story mode reads the same as
-// the map's story card) with an explicit "Read more" toggle, instead of relying only on scroll.
 function ExpandableText({ text, tag }) {
   const [expanded, setExpanded] = useState(false);
   const short = useMemo(() => firstSentences(text, 3), [text]);
@@ -74,10 +71,8 @@ function ExpandableText({ text, tag }) {
   );
 }
 
-// ── Slide bodies ──────────────────────────────────────────────────────────────
-
 export function BriefSlide({ thread, analysis, displayTitle, category, forecast, hasChapters, hasWatch, linkNote = null, onJumpTimeline, onJumpOutlook }) {
-  const first = thread.entries[thread.entries.length - 1]; // oldest
+  const first = thread.entries[thread.entries.length - 1];
   const from = thread.dateRange.from;
   const to = thread.dateRange.to;
   const likely = mostLikelyScenario(forecast);
@@ -144,7 +139,6 @@ export function ChapterSlide({ chapter, index }) {
   );
 }
 
-// Both directions, with the Read-in-full wording: "Feeds into", then "Fed by".
 export function FedIntoSlide({ fedInto = [], fedFrom = [], story = null }) {
   const linked = new Set([...fedInto.map((l) => l.targetThreadId), ...fedFrom.map((l) => l.sourceThreadId)]).size;
   const caption = (
@@ -210,8 +204,6 @@ export function WatchSlide({ deadlines }) {
   );
 }
 
-// ── Scrubber ──────────────────────────────────────────────────────────────────
-
 function Scrubber({ days, chapters, deadlines, inflectionDate, activeKey, onJumpToChapter, onJumpToDate }) {
   const { startMs, endMs } = useMemo(
     () => scrubberRange(chapters[0]?.from, chapters[chapters.length - 1]?.to, deadlines),
@@ -239,8 +231,6 @@ function Scrubber({ days, chapters, deadlines, inflectionDate, activeKey, onJump
               title={`CH${i + 1} · ${c.label}`}
               aria-label={`Jump to chapter ${i + 1}: ${c.label}`}
             >
-              {/* Chapters compressed by a long forecast tail (e.g. a week of news inside a
-                  4-month range) are too narrow for a label — the title tooltip still carries it. */}
               {width >= 4 && <span className="sm-scrubber-chapter-label">CH{i + 1}</span>}
             </button>
           );
@@ -289,8 +279,6 @@ function Scrubber({ days, chapters, deadlines, inflectionDate, activeKey, onJump
   );
 }
 
-// ── Drawers ───────────────────────────────────────────────────────────────────
-
 function Drawer({ label, open, onToggle, children }) {
   return (
     <div className="sm-drawer">
@@ -302,9 +290,6 @@ function Drawer({ label, open, onToggle, children }) {
   );
 }
 
-// ── Main ──────────────────────────────────────────────────────────────────────
-
-// `links` is ThreadPage's one useStoryLinks result for this story (the page reads it once for both views).
 export default function StoryMode({ thread, analysis, forecast, links, displayTitle, category, onReadFull }) {
   const entriesOldestFirst = useMemo(() => [...thread.entries].reverse(), [thread.entries]);
 
@@ -316,9 +301,6 @@ export default function StoryMode({ thread, analysis, forecast, links, displayTi
   const scrubberDays = useMemo(() => buildScrubberDays(thread.entries), [thread.entries]);
   const inflectionDate = chapters.find((c) => c.isInflection)?.inflectionDate || null;
 
-  // While the fed-into fetch is in flight, treat it as empty so the FED INTO dot
-  // never appears (and disappears again) mid-load — it only ever shows once we KNOW there's a
-  // real link.
   const { fedInto: fedIntoRaw, fedFrom: fedFromRaw, loading: fedIntoLoading, note: linkNote, index: webIndex } = links;
   const fedInto = useMemo(() => (fedIntoLoading ? [] : fedIntoRaw), [fedIntoLoading, fedIntoRaw]);
   const fedFrom = useMemo(() => (fedIntoLoading ? [] : fedFromRaw), [fedIntoLoading, fedFromRaw]);
@@ -361,15 +343,12 @@ export default function StoryMode({ thread, analysis, forecast, links, displayTi
   const who = analysis?.keyActors || [];
   const view = useMemo(() => viewFrom(thread.entries), [thread.entries]);
   const sourceCount = thread.allSources.length;
-  // A drawer with nothing behind it is hidden entirely (button included), not shown
-  // as an empty "not analysed yet" shell.
   const hasWhy = whySteps.length > 0;
   const hasWho = who.length > 0;
   const hasViewFrom = !!view;
   const hasSources = sourceCount > 0;
   const anyDrawer = hasWhy || hasWho || hasViewFrom || hasSources;
 
-  // Map shading: every chapter's country gets a wash (never a made-up pin).
   const activeChapter = chapters.find((c) => c.key === activeSlide?.key) || null;
   const shading = useMemo(() => {
     const out = [];
@@ -384,21 +363,13 @@ export default function StoryMode({ thread, analysis, forecast, links, displayTi
     }
     return out;
   }, [chapters, category]);
-  // The map would otherwise open on its generic default view (Africa) until a chapter slide
-  // was visited. Default to the story's own primary country (its first chapter's) on every slide,
-  // including BRIEF/FED INTO/WATCH, so it always opens centred on the story, never adrift.
   const primaryIso3 = chapters.find((c) => c.iso3)?.iso3 || null;
   const mapFocusIso3 = activeChapter?.iso3 || primaryIso3;
-  // Judged links (strong + medium) to other stories, drawn between approx. places; memoised so the map
-  // does not redraw on every render.
   const linkArcs = useMemo(
     () => (webIndex ? buildLinkArcs({ threadId: thread.threadId, links: [...fedInto, ...fedFrom], threads: webIndex.threads, focalIso3: primaryIso3 }) : []),
     [webIndex, thread.threadId, fedInto, fedFrom, primaryIso3],
   );
 
-  // Size the console to the space actually available under the fixed nav/status
-  // header, so nothing scrolls at 1440×900. Measured (not guessed) from this element's own
-  // position, so it stays correct whatever banners/breadcrumbs sit above it.
   const rootRef = useRef(null);
   const [rootHeight, setRootHeight] = useState(MIN_ROOT_HEIGHT);
   useEffect(() => {
@@ -412,9 +383,6 @@ export default function StoryMode({ thread, analysis, forecast, links, displayTi
     window.addEventListener('resize', measure);
     return () => { window.removeEventListener('resize', measure); cancelAnimationFrame(raf); };
   }, []);
-  // The map's own numeric height prop is read from the stage's actual rendered box (after the
-  // flex layout above has settled), not recomputed independently — so the map, the slide card and
-  // the rest of the console always agree on how tall the middle band is.
   const stageRef = useRef(null);
   const [stageHeight, setStageHeight] = useState(STORY_MAP_FALLBACK_HEIGHT);
   useEffect(() => {

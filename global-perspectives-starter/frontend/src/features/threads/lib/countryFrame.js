@@ -1,13 +1,3 @@
-// countryFrame — where the country page's map strip should look. The hero is a short band
-// (~200 px) with an overlay bar across its top, so "centre on the country" means: fit the country's
-// bounds inside the VISIBLE part of the band (below the overlay), not the whole strip.
-//
-// Bounds come from the bundled 110m coastline data (the same file the console map draws): the
-// polygon that contains the country's catalogue centroid (else a name match) -> a bbox over its main
-// landmass plus any sizeable polygon within 30 deg of it (Honshu + Hokkaido + Kyushu; not French
-// Guiana, not Alaska's far end). A country absent from the 110m mesh (Malta, Singapore ...) gets a
-// small box around its catalogue centroid and `source: 'centroid'`. Nothing here is invented: no
-// code / no catalogue entry -> null and the caller keeps the old framing.
 import { land } from '@/shared/map/landGeometry';
 import { COUNTRY_COORDINATES } from '@/shared/map/countryCoordinates';
 
@@ -33,9 +23,6 @@ const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
 
 const CATALOGUE_NAMES = new Set(Object.values(COUNTRY_COORDINATES).map((c) => norm(c.name)));
 
-// The feature for a catalogue country: an exact (normalised) name match first; else the polygon that
-// contains its centroid, unless that polygon is itself ANOTHER catalogue country (Singapore's point
-// falls inside the 110m Malaysia polygon: that must not frame Singapore as Malaysia).
 function featureFor(name, lat, lng) {
   const n = norm(name);
   const byName = land.features.find((f) => norm(f.properties?.name) === n);
@@ -51,7 +38,6 @@ function featureFor(name, lat, lng) {
   return null;
 }
 
-/** Bounds of the feature's main landmass + near, sizeable parts: { west, south, east, north }. */
 function featureBounds(feature) {
   const boxes = polysOf(feature.geometry).map((p) => {
     const b = ringBox(p[0]);
@@ -70,10 +56,6 @@ function featureBounds(feature) {
 
 const cache = new Map();
 
-/**
- * countryFrameBounds(code) -> { west, south, east, north, source: 'polygon' | 'centroid', lat, lng } | null
- * `code` = the ISO-2 code the map already uses (regionToCountryCode).
- */
 export function countryFrameBounds(code) {
   if (!code) return null;
   if (cache.has(code)) return cache.get(code);
@@ -90,19 +72,11 @@ export function countryFrameBounds(code) {
   return out;
 }
 
-// ─── SVG fallback framing ───────────────────────────────────────────────────────────────────────
-// The fallback map draws an equirectangular world in a 1000 x 500 viewBox.
 export const WORLD_W = 1000;
 export const WORLD_H = 500;
-const MIN_SPAN = { x: 80, y: 40 }; // viewBox units (about 29 x 14 deg): a small country keeps its surroundings
-const MARGIN = 14; // px of air around the country inside the visible band
+const MIN_SPAN = { x: 80, y: 40 };
+const MARGIN = 14;
 
-/**
- * frameViewBox(bounds, size, insets) -> { x, y, w, h, scale } — the viewBox that puts the bounds'
- * centre at the centre of the visible band (container minus `insets`) and fits them with a margin.
- * `size` = { w, h } px of the SVG; `insets` = { top, right, bottom, left } px covered by overlays.
- * `scale` = px per viewBox unit (callers divide pixel-sized marks by it).
- */
 export function frameViewBox(bounds, size, insets = {}) {
   const { top = 0, right = 0, bottom = 0, left = 0 } = insets;
   const vw = Math.max(40, size.w - left - right - 2 * MARGIN);

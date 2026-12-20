@@ -1,5 +1,4 @@
 'use strict';
-// The entries inbox (decision 0051): the agent appends the run's archived entries to <ENTRIES_INBOX_PREFIX>inbox/entries/DAY.jsonl, best-effort.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

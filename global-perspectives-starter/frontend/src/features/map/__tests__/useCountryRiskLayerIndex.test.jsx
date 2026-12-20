@@ -1,5 +1,3 @@
-// useCountryRiskLayer: the record's countries index gives every candidate's briefing in ONE request; the
-// country_intelligence action, 15 names per call, is the fallback when the index is missing or unreadable (reported).
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 
@@ -29,13 +27,12 @@ beforeEach(() => {
   rv.fetchCountriesIndex.mockReset(); sink.reportFetchError.mockReset();
 });
 
-// the hook keeps a module-level session cache (names -> briefing) across mounts, so the second test reads what the first left and checks the overwrite
 describe('useCountryRiskLayer', () => {
   it('draws from the index with one request and no action call', async () => {
     rv.fetchCountriesIndex.mockResolvedValue(INDEX);
     const { result } = renderHook(() => useCountryRiskLayer(true));
     await waitFor(() => expect(result.current.drawn.map((d) => d.name).sort()).toEqual(['France', 'Japan']));
-    expect(result.current.drawn[0].name).toBe('France'); // riskier first
+    expect(result.current.drawn[0].name).toBe('France');
     expect(api.fetchCountryIntelligence).not.toHaveBeenCalled();
     expect(rv.fetchCountriesIndex).toHaveBeenCalledTimes(1);
   });
@@ -44,7 +41,7 @@ describe('useCountryRiskLayer', () => {
     archive.dayMap = { '2026-10-31': { entries: [entry(['Germany']), entry(['Germany']), entry(['France']), entry(['France'])] } };
     rv.fetchCountriesIndex.mockRejectedValue(new Error('record view 500 for index/countries.json'));
     const { result } = renderHook(() => useCountryRiskLayer(true));
-    await waitFor(() => expect(result.current.drawn.find((d) => d.name === 'France')?.score).toBe(40)); // the action's briefing replaced the index's 55
+    await waitFor(() => expect(result.current.drawn.find((d) => d.name === 'France')?.score).toBe(40));
     expect(api.fetchCountryIntelligence).toHaveBeenCalledTimes(1);
     expect(sink.reportFetchError).toHaveBeenCalledWith('countries-index', expect.any(Error));
   });

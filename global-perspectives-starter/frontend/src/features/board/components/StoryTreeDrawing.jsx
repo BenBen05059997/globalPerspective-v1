@@ -5,20 +5,14 @@ import { branchLine, branchScenario, branchPercent } from '@/features/board/lib/
 import { isLate } from '@/features/board/lib/branchDays.js';
 import '@/features/board/storyTree.css';
 
-// The drawn tree (artboard 6): the dated trunk, the present line, and one future line per open branch whose thickness is its
-// percentage. Dashed = our judgment (every future line), solid = reported (the trunk). Branches that were scored are not drawn:
-// they stay in the lists, worded by branchWording ("not reported by ..."), never as dead stubs (decision 0038).
-// Drawn at its own size, never squeezed to the column: a dense story makes a long drawing that scrolls inside its box,
-// opened at the right end so the newest event and the present line are in view.
-// The drawing is aria-hidden; the trunk and fork lists beside it in StoryTree are its text equivalent.
-const STEP = 124;       // trunk node spacing
-const LEFT = 60;       // first node x
-const ROW = 64;         // height of one branch row
-const REACH = 96;       // branch reach from the present line to its label
-const LABEL = 290;      // branch label width
-const WEIGHT = 0.4;     // line thickness per percent
+const STEP = 124;
+const LEFT = 60;
+const ROW = 64;
+const REACH = 96;
+const LABEL = 290;
+const WEIGHT = 0.4;
 const clip = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
-const lines = (s, n) => { // two lines of at most n characters, broken at a space
+const lines = (s, n) => {
   const first = s.length <= n ? s : s.slice(0, n).replace(/\s+\S*$/, '') || s.slice(0, n);
   return [first, clip(s.slice(first.length).trim(), n)].filter(Boolean);
 };

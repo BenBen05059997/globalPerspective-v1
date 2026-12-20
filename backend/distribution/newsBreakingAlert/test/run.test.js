@@ -1,7 +1,4 @@
 'use strict';
-// newsBreakingAlert handler (run()): candidate selection, the dedupe window, the proposal row, the operator email and its failure branches.
-// Scoring (significance.js) and rendering (render.js) have their own tests; here the real ones run on small fixtures. Offline: stubAws answers DynamoDB from
-// an in-memory fake, global fetch is a fake Resend, and the clock is not faked (dedupe ages are relative to now).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -12,10 +9,8 @@ const INDEX = path.resolve(__dirname, '../src/index.js');
 const DAY = 86400000;
 const iso = (daysAgo) => new Date(Date.now() - daysAgo * DAY).toISOString();
 
-// A strong, new story: 3 topics x 4 distinct outlets, no prior thread -> score well above the 2.0 threshold.
 const outlets = (n, tag) => Array.from({ length: n }, (_, i) => ({ source: `${tag}-outlet-${i}`, title: `${tag} headline ${i}`, url: `https://${tag}${i}.example/a` }));
 const strong = (id, { sources = 4, extra = {} } = {}) => [1, 2, 3].map((n) => ({ topicId: `${id}-${n}`, threadId: id, title: `Story ${id} angle ${n}`, category: 'conflict', regions: [], sources: outlets(sources, `${id}${n}`), ...extra }));
-// A weak one: a single topic, one source.
 const weak = (id) => [{ topicId: id, title: `Quiet ${id}`, category: 'society', regions: [], sources: outlets(1, id) }];
 
 function makeStore() {
@@ -111,9 +106,9 @@ test('DRY_RUN (the default): writes the proposal row, marks it dryRun, sends not
     assert.equal(row.category, 'conflict');
     assert.equal(row.leadTopicId, 'big-1');
     assert.equal(row.threadId, 'big');
-    assert.equal(row.hasArc, false); // a thread id but no thread analysis row: no arc link
-    assert.equal(row.sourceCount, 12); // summed over the story's 3 topics
-    assert.equal(row.outletCount, 4); // distinct outlets of the lead topic
+    assert.equal(row.hasArc, false);
+    assert.equal(row.sourceCount, 12);
+    assert.equal(row.outletCount, 4);
     assert.equal(row.story.summary, '## What happened\nSomething.');
     assert.equal(row.story.prediction, '', 'a JSON-format prediction is never surfaced');
     assert.deepEqual(row.story.traceCause, { proximate: 'A trigger' });
@@ -135,7 +130,7 @@ test('topics sharing a threadId are one story: one proposal keyed by the thread,
       { topicId: 't2', threadId: 'thr-1', title: 'Biggest angle', category: 'conflict', regions: [], sources: outlets(6, 'b') },
       { topicId: 't3', threadId: 'thr-1', title: 'Third angle', category: 'conflict', regions: [], sources: outlets(3, 'c') },
     ];
-    s.rows['THREAD#thr-1|THREAD_ANALYSIS'] = { threadTitle: 'The thread title' }; // a real thread arc, not a continuation (no entryCount)
+    s.rows['THREAD#thr-1|THREAD_ANALYSIS'] = { threadTitle: 'The thread title' };
   }, async (handler, { store }) => {
     const r = await handler();
     assert.equal(r.threadId, 'thr-1');
@@ -205,17 +200,16 @@ test('a story that already has a thread analysis faces the raised bar (2 x 1.8):
     s.topics = strong('c', { extra: { threadId: 'thr-c' } });
     s.rows['THREAD#thr-c|THREAD_ANALYSIS'] = { threadTitle: 'Ongoing', entryCount };
   };
-  await withRun({}, fill(1), async (handler, { store }) => { // 2 new angles: score ~2.6 clears 2.0 but not the continuation bar 2 * 1.8
+  await withRun({}, fill(1), async (handler, { store }) => {
     assert.equal((await handler()).reason, 'no_candidate');
     assert.equal(store.puts.length, 0);
   });
-  await withRun({}, fill(0), async (handler) => { // no prior entries: a new story, bar 2.0
+  await withRun({}, fill(0), async (handler) => {
     assert.equal((await handler()).proposed, 1);
   });
 });
 
 test('a topic marked continues_topic is a continuation even without a thread analysis', async () => {
-  // 3 topics x 4 sources, velocity 3: score ~2.8, clears 2.0 but not 3.6
   await withRun({}, (s) => { s.topics = strong('k', { extra: { continues_topic: 'older' } }); }, async (handler) => {
     assert.equal((await handler()).reason, 'no_candidate');
   });
@@ -247,7 +241,6 @@ test('live send: emails ALERT_EMAIL_TO a copy flagged unconfirmed, then flips th
     assert.match(calls[0].subject, /^\[Unconfirmed\] /);
     assert.match(calls[0].text, /^NOT PUBLIC YET/);
     assert.match(calls[0].text, /alert id big\b/);
-    // the stored draft stays the plain alert (no operator notice); the row is first written as proposed with dryRun false
     assert.equal(store.puts[0].status, 'proposed');
     assert.equal(store.puts[0].dryRun, false);
     assert.doesNotMatch(store.puts[0].draft.subject, /Unconfirmed/);
@@ -292,7 +285,7 @@ test('Resend never answering: the send is cut at its 20 s limit and fails like a
   const asked = shortTimeouts(t);
   await withRun({ DRY_RUN: 'false', RESEND_API_KEY: 'k' }, (s) => { s.topics = strong('big'); }, async (handler, { store }) => {
     const hung = hangingFetch();
-    globalThis.fetch = hung; // withRun puts the real fetch back
+    globalThis.fetch = hung;
     const r = await handler();
     assert.deepEqual([r.ok, r.proposed, r.sent], [true, 1, false]);
     assert.match(r.error, /timeout/);

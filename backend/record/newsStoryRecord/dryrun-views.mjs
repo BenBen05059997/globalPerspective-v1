@@ -1,6 +1,3 @@
-// Local dry run of the views builder against facts downloaded from S3 (read-only `aws s3 sync` of record/facts/).
-// Usage: node dryrun-views.mjs <factsDir> <outDir> [today]
-// Goes through the real publisher over a filesystem stand-in for s3json; nothing is written to S3.
 import {createRequire} from 'node:module';
 import {readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, statSync} from 'node:fs';
 import {dirname, join} from 'node:path';

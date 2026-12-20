@@ -5,9 +5,6 @@ import { branchLine, branchScenario, branchPercent } from '@/features/board/lib/
 
 const SHOWN = 4;
 
-/** The open branches (no verdict; the first `limit`, default four) of the pinned stories: [{ id, threadId, due, p, line, scenario, late }] (`threadId` is the pin's own story id). Due today or
- *  later come first, nearest first; past-due ones follow, so they never crowd out what is coming. A branch with no due
- *  date is not listed (nothing to be due). */
 export function dueBranches(stories, today, limit = SHOWN) {
   const rows = [];
   for (const { key, story } of uniqueStories(stories)) {
@@ -22,10 +19,6 @@ export function dueBranches(stories, today, limit = SHOWN) {
   return [...rows.filter((r) => !r.late).sort(cmp), ...rows.filter((r) => r.late).sort(cmp)].slice(0, limit);
 }
 
-// "Due on your board": the open questions on the stories you pinned that are due this week (the same set as the
-// unsettled zone and the monthly count), nearest first, then the ones past their date with no verdict, flagged "past due":
-// the story, the question, the scenario it belongs to, its date and our percentage.
-// Nothing to list -> the strip is absent.
 export default function DueStrip({ stories, today, labelOf }) {
   const all = dueBranches(stories, today, Infinity).filter((r) => r.late || r.due <= isoWeekEnd(today));
   if (!all.length) return null;

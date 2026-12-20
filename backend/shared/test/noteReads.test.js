@@ -1,6 +1,4 @@
 'use strict';
-// Note readers (decision 0053): the rows SummarizeAndPredict held are rebuilt from the notes that the shared builders make from
-// those rows, so a round trip (row -> note -> row) is the proof that a caller can switch source and keep its shape.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const N = require('../src/notes');
@@ -62,7 +60,7 @@ test('story analysis: the newest analysis as stored (iso3 only when it has count
   const old = N.storyAnalysisNote({ item: { ...item, generatedAt: '2026-10-11T04:40:00.000Z', riskScore: 45 }, producer });
   const now = N.storyAnalysisNote({ item, producer });
   const out = NR.storyAnalysis([old, now], 't1');
-  const { iso3, ...asStored } = strip(item); // iso3 is [] on this item: the note says no countries, so the field stays absent
+  const { iso3, ...asStored } = strip(item);
   assert.deepEqual(out, asStored);
   assert.equal(NR.storyAnalysis([now], 'other'), null);
   const copy = N.storyHistoryNote({ item: { threadId: 't1', dateKey: '2026-10-10', threadTitle: 'T', trajectory: 'stable', riskScore: 40, dimensions: null, lead: null, entryCount: 1, generatedAt: '2026-10-10T04:41:00.000Z' }, producer });
@@ -96,10 +94,10 @@ test('makeNoteReader: reads the days of the manifest once per window; a subtype 
   assert.deepEqual((await reader.all('drift')).map((n) => n.noteId), ['record/notes/drift/2026-10-01.jsonl', 'record/notes/drift/2026-10-02.jsonl']);
   const n = calls.length;
   await reader.all('drift');
-  assert.equal(calls.length, n); // cached
+  assert.equal(calls.length, n);
   t = 2000;
   await reader.all('drift');
-  assert.equal(calls.length, n + 2); // expired: read again
+  assert.equal(calls.length, n + 2);
   assert.deepEqual(await reader.all('country_facts'), []);
   assert.deepEqual((await reader.all('drift', 1)).map((x) => x.noteId), ['record/notes/drift/2026-10-02.jsonl']);
 });
@@ -117,16 +115,15 @@ test('rowReaders: the country briefing is matched by the exact name its record w
   const make = (mode, g = ddbGet) => NR.rowReaders(NR.lambdaSource({ env: { NOTES_READS: mode }, reader, log }), g);
   const strip = ({ ttl, ...r }) => r;
   assert.deepEqual(strip(await make('notes').country('Japan')), strip(item));
-  assert.equal(await make('notes').country('USA'), null); // an alias has no record, as in DynamoDB
+  assert.equal(await make('notes').country('USA'), null);
   assert.equal(await make('ddb').country('USA'), null);
   assert.deepEqual(strip(await make('notes').thread('t1')), strip(analysis));
   assert.equal(await make('notes').thread('gone'), null);
   await make('compare').country('Japan');
   assert.ok(logs.info.some((l) => l.includes('[notes-compare] COUNTRY_INTELLIGENCE Japan: same')), logs.info.join('\n'));
   const skewed = await make('compare', async (pk, sk) => ({ ...(await ddbGet(pk, sk)), headline: 'other' })).country('Japan');
-  assert.equal(skewed.headline, 'other'); // DynamoDB answers
+  assert.equal(skewed.headline, 'other');
   assert.ok(logs.warn.some((l) => l.includes('headline')), logs.warn.join('\n'));
-  // a failing notes read in compare mode never breaks the answer
   const broken = NR.rowReaders(NR.lambdaSource({ env: { NOTES_READS: 'compare' }, reader: { all: async () => { throw new Error('s3 down'); } }, log }), ddbGet);
   assert.equal((await broken.country('Japan')).headline, 'H');
   assert.ok(logs.warn.some((l) => l.includes('notes read failed: s3 down')));

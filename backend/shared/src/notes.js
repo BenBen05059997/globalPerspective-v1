@@ -1,24 +1,18 @@
 'use strict';
 
-// Notes (decision 0042): the one builder and writer of record/notes/<subtype>/YYYY-MM-DD.jsonl, so every writer (a Lambda or
-// the capture CLI) makes the same object. The shape is backend/record/schema/note.schema.json; buildNote checks the rules that
-// keep notes consistent and throws instead of writing a bad note.
 const {noteId, entryIdentity, pairKey} = require('./record');
 const {makeManifest} = require('./manifest');
 const {briefWithIso3, weeklyWithIso3, briefCountries} = require('./briefs');
 
 const SCHEMA_VERSION = 1;
 const SUBJECT_KIND = {entry: 'entry', story_analysis: 'story', drift: 'country', country: 'country', link: 'pair', web: 'country', daily_brief: 'brief', weekly_brief: 'brief', country_facts: 'country', story_history: 'story'};
-// subtypes no model writes: country_facts is fetched from Wikidata and ACLED (model null)
 const NO_MODEL = new Set(['country_facts']);
-// TOPIC# sort key -> the entry note part
 const ENTRY_PARTS = {SUMMARY: 'summary', PREDICTION: 'prediction', TRACE_CAUSE: 'cause'};
 const ISO3 = /^[A-Z]{3}$/;
 const BRIEF_ID = {daily_brief: /^daily:\d{4}-\d{2}-\d{2}$/, weekly_brief: /^weekly:\d{4}-\d{2}-\d{2}$/};
 
 const text = (v) => typeof v === 'string' && v.length > 0;
 
-/** -> a note object; throws on anything the schema would reject. `at` is when the model wrote it. */
 function buildNote({subtype, subjectId, kind: subjectKind, part = '', threadId = null, iso3 = [], at, payload, cites = [], model, promptVersion = null, producer}) {
   const kind = subjectKind || SUBJECT_KIND[subtype];
   if (!SUBJECT_KIND[subtype]) throw new Error(`notes: unknown subtype ${subtype}`);
@@ -45,11 +39,6 @@ function buildNote({subtype, subjectId, kind: subjectKind, part = '', threadId =
   };
 }
 
-/**
- * One TOPIC# item (SUMMARY | PREDICTION | TRACE_CAUSE, as the agent stores it) + the archive topic it was written for -> an entry
- * note, or null for an item with no content or another sort key. The subject is the entry fact's eventId, computed by the same
- * shared entryIdentity the fact writer uses (url-based; `archiveDate` only matters for an entry with no usable url).
- */
 function entryNote({item, topic, archiveDate, producer}) {
   const part = ENTRY_PARTS[item && item.SK];
   if (!part || !text(item.content) || !topic) return null;
@@ -63,14 +52,8 @@ function entryNote({item, topic, archiveDate, producer}) {
   });
 }
 
-// Stored-row plumbing that is not part of the note: keys, ttl, and fields the envelope already carries.
 const omit = (obj, keys) => Object.fromEntries(Object.entries(obj).filter(([k, v]) => !keys.includes(k) && v !== undefined));
 
-/**
- * The THREAD# / THREAD_ANALYSIS item newsThreadAnalysis stores + the thread's archive entries (topicId, date, title, sources) ->
- * a story_analysis note. Payload = the stored analysis as the site reads it. `cites` = eventIds (shared entryIdentity, as
- * entryNote) of the entries the analysis was built from (the stored entryTopicIds); iso3/threadId/model/at come from the item.
- */
 function storyAnalysisNote({item, entries = [], producer}) {
   if (!item || !text(item.threadId)) return null;
   const built = new Set(item.entryTopicIds || []);
@@ -82,10 +65,6 @@ function storyAnalysisNote({item, entries = [], producer}) {
   });
 }
 
-/**
- * The COUNTRY# / DRIFT# item newsDriftCorrector stores (before PK/SK/ttl) + the country's ISO3 -> a drift note about the country.
- * Payload = the stored fields (headlines, scores, trigger event, why); threadId = the trigger story's, if it has one.
- */
 function driftNote({item, iso3, model, producer}) {
   return buildNote({
     subtype: 'drift', subjectId: iso3, threadId: item.triggerEvent && item.triggerEvent.threadId, iso3: [iso3], at: item.generatedAt,
@@ -93,12 +72,6 @@ function driftNote({item, iso3, model, producer}) {
   });
 }
 
-/**
- * The THREAD# / DRIFT# item newsDriftCorrector stores for a story (before PK/SK/ttl) + its threadId -> a drift note about the story
- * (same subtype and file as the country ones; subject kind 'story'). Payload = the stored fields (titles, scores, trigger event,
- * why; threadId stays, as the site read it); the stored items carry no countries, so iso3 is the item's if it has one, else [].
- * An archive copy (payload.from 'archive') has model null, as the country copies.
- */
 function storyDriftNote({item, threadId, iso3, model, producer}) {
   return buildNote({
     subtype: 'drift', kind: 'story', subjectId: threadId, threadId, iso3: (item.iso3 || iso3 || []).filter((c) => ISO3.test(c)), at: item.generatedAt,
@@ -106,11 +79,6 @@ function storyDriftNote({item, threadId, iso3, model, producer}) {
   });
 }
 
-/**
- * The COUNTRY# / COUNTRY_INTELLIGENCE item newsCountryIntelligence stores + the country's ISO3 -> a country note (part ''): the
- * day's briefing. Payload = the stored fields minus keys, ttl and the envelope's (generatedAt = at, model). The HISTORY# row of
- * the same run is a subset of this item, so it is not a second note (see countryHistoryNote for the backfill of older days).
- */
 function countryNote({item, iso3, producer}) {
   if (!item || !text(item.countryName)) return null;
   return buildNote({
@@ -119,11 +87,6 @@ function countryNote({item, iso3, producer}) {
   });
 }
 
-/**
- * One COUNTRY# / HISTORY#<date> row (the day's risk point: score, level, dimensions, lead, trajectory, headline) -> a country
- * note copy for a day that has no briefing note: payload.from 'history', model null (the row did not record it). Backfill
- * only; the writer does not make these. Views prefer an exact note over a copy.
- */
 function countryHistoryNote({item, iso3, producer}) {
   if (!item || !text(item.countryName)) return null;
   return buildNote({
@@ -132,11 +95,6 @@ function countryHistoryNote({item, iso3, producer}) {
   });
 }
 
-/**
- * The FACTS# / COUNTRY_FACTS item newsCountryFactsUpdater stores + the country's ISO3 -> a country_facts note (part ''): the
- * country's leader, capital and population as Wikidata and ACLED gave them that run. No model wrote it (model null). `at` = the
- * item's lastUpdatedAt; payload = the stored item minus keys, ttl and lastUpdatedAt. One note per weekly run; readers take the latest.
- */
 function countryFactsNote({item, iso3, producer}) {
   if (!item || !text(item.countryName) || !text(item.lastUpdatedAt)) return null;
   return buildNote({
@@ -145,12 +103,6 @@ function countryFactsNote({item, iso3, producer}) {
   });
 }
 
-/**
- * One THREAD# / THREAD_HISTORY#<date> row (the day's scalar read of a story: title, trajectory, score, dimensions, lead, entry
- * count) -> a story_history note copy for a day that has no story_analysis note: payload.from 'history', model null. Backfill only;
- * every story_analysis note written from now on carries these fields, so the writer makes no second note. A separate subtype so a
- * copy can never be taken for the story's latest analysis.
- */
 function storyHistoryNote({item, producer}) {
   if (!item || !text(item.threadId) || !text(item.generatedAt)) return null;
   return buildNote({
@@ -159,16 +111,13 @@ function storyHistoryNote({item, producer}) {
   });
 }
 
-/** Cited entries of a stored edge as the web records keep them: `cited` [{topicId, date, title}], or the older `citedEntries` ids. */
 function citedOf(edge) {
   if (Array.isArray(edge.cited) && edge.cited.length) return edge.cited.map(({topicId, date, title}) => omit({topicId, date, title}, []));
   return (edge.citedEntries || []).map((topicId) => ({topicId}));
 }
 
-/** key of an archive entry in the cite index */
 const citeKey = (date, topicId) => `${date}|${topicId}`;
 
-/** archive entries [{topicId, date, title, sources}] -> Map(`date|topicId` -> eventId), shared entryIdentity as the entry facts use. */
 function entryEventIdIndex(entries) {
   const index = new Map();
   for (const e of entries || []) {
@@ -177,15 +126,6 @@ function entryEventIdIndex(entries) {
   return index;
 }
 
-/**
- * One story-to-story edge of a SYSTEMS# country web (from, to = threadIds) -> a link note about the pair. Part = the web's
- * country ISO3 (the same pair can be read in two countries' webs; latest per country wins). Payload = the edge as the web index
- * keeps it plus the country name; threadId null (a pair; both ids are in the payload). `at` = the web's generatedAt, `model` its
- * model; a null `model` marks a copy rebuilt from the dated S3 web history (rows there did not record it): payload.source
- * 'web-history'. `cites` = eventIds of the cited entries found in `eventIds` (entryEventIdIndex); a cite not found is left out.
- * A web holding both directions of the pair passes the weaker one as `edge.reverse` (to -> from): it rides in `payload.reverse`
- * (confidence, lagDays, mechanism, cited) and its cites join `cites`.
- */
 function linkNote({edge, countryName, iso3, at, model, eventIds = new Map(), producer}) {
   if (!edge || !text(edge.from) || !text(edge.to) || edge.from === edge.to) return null;
   const cited = citedOf(edge);
@@ -200,17 +140,10 @@ function linkNote({edge, countryName, iso3, at, model, eventIds = new Map(), pro
   });
 }
 
-/**
- * One SYSTEMS# country web (a row of newsSystemsAnalysis) -> a web note about its country (part ''): the web as a whole, which the
- * link notes cannot say. Payload = `country`, `nodes` (the stories in the web, whether or not they have an edge: threadId and the model's one-line summary, which titles a story the archive no longer has) and `backbone`
- * (the deterministic shared-actor edges, no model: from, to, sharedActors, weight). One per web and run, even a web with no edges,
- * so the newest web of a country is known and a story in it with no link is 'analysed, no links'. `at` = the web's generatedAt;
- * model as for linkNote (null only on a copy rebuilt from the dated web history: payload.source 'web-history').
- */
 function webNote({row, iso3, at, model, producer}) {
   if (!row || !text(row.countryName)) return null;
   const nodes = [];
-  for (const n of row.nodes || []) { // a story once, its first entry
+  for (const n of row.nodes || []) {
     if (n && text(n.threadId) && !nodes.some((x) => x.threadId === n.threadId)) nodes.push({threadId: n.threadId, ...(text(n.summary) ? {summary: n.summary} : {})});
   }
   const backbone = (row.backbone || []).filter((b) => b && text(b.from) && text(b.to))
@@ -221,11 +154,6 @@ function webNote({row, iso3, at, model, producer}) {
   });
 }
 
-/**
- * The DAILY_BRIEF# / DAILY_BRIEF item newsPostDevTo stores -> a daily_brief note about the day (subject `daily:<dateKey>`, part '').
- * Payload = the stored row minus keys, ttl and the envelope's (generatedAt = at, model); the row as stored, so a reader applies
- * briefWithIso3 as the action does. iso3 = the countries the brief names.
- */
 function dailyBriefNote({item, producer}) {
   if (!item || !text(item.dateKey) || !text(item.headline)) return null;
   return buildNote({
@@ -234,11 +162,6 @@ function dailyBriefNote({item, producer}) {
   });
 }
 
-/**
- * The WEEKLY_BRIEF# / WEEKLY_BRIEF item newsWeeklyBrief stores -> a weekly_brief note about the week (subject `weekly:<weekOf>`,
- * part ''; weekOf is the run's date, the key the weekly_brief action takes). Payload = the stored row minus keys, ttl and the
- * envelope's; `status` stays (the readers serve a published brief only). iso3 = the countries the signals name.
- */
 function weeklyBriefNote({item, producer}) {
   if (!item || !text(item.weekOf) || !Array.isArray(item.signals)) return null;
   return buildNote({
@@ -247,15 +170,8 @@ function weeklyBriefNote({item, producer}) {
   });
 }
 
-// archive ai field -> entry note part
 const ARCHIVE_PARTS = {summary: 'summary', prediction: 'prediction', trace_cause: 'cause'};
 
-/**
- * One NewsCache archive entry (its `ai` texts, as the agent archived them, cut at 1,500 characters) -> archive-copy entry
- * notes: format 'text', model null (not recorded there), `at` the archive time, payload.from 'archive'. For backfill of
- * entries older than the notes; views prefer an exact note over a copy. Subject: the eventId newsStoryRecord computes from
- * the same entry (shared entryIdentity).
- */
 function archiveEntryNotes({entry, archiveDate, producer}) {
   if (!entry || !entry.ai) return [];
   const {eventId} = entryIdentity({sources: entry.sources, date: archiveDate, title: entry.title});
@@ -268,7 +184,6 @@ function archiveEntryNotes({entry, archiveDate, producer}) {
 
 const notesKey = (prefix, subtype, date) => `${prefix}notes/${subtype}/${date}.jsonl`;
 
-/** Appends notes to their day files (dedupe by noteId) and registers the days in the subtype manifest first, as facts do. */
 function makeNoteWriter({s3json, prefix = 'record/'}) {
   const manifest = makeManifest(s3json);
   async function write(subtype, notes) {

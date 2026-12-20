@@ -1,5 +1,3 @@
-// The radar map draws judged links as dashed lines (strong long, medium short) only when given arcs;
-// the Key explains them (dimmed when none are on the map).
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';

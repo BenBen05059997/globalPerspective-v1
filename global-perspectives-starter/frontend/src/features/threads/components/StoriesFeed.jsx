@@ -7,9 +7,6 @@ import StoryLine from '@/features/threads/components/StoryLine.jsx';
 import { GROUPS, groupByAge } from '@/features/threads/lib/storyGroups';
 import { plusMore } from '@/shared/lib/plusMore.js';
 
-// StoriesFeed — the list view (A): groups Moving now / This week / Older (amber) as StoryRow lists,
-// each with "Show N more"; stories older than 30 days sit behind an Archive control; single
-// mentions (entries with no thread) stay reachable as a collapsed list at the bottom.
 function Group({ group, items, analyses, now, peek }) {
   const [showAll, setShowAll] = useState(false);
   const visible = showAll ? items : items.slice(0, group.initial);

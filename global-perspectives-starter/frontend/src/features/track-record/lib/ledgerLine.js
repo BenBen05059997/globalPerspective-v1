@@ -1,7 +1,3 @@
-// ledgerLine — one corrections-ledger note as plain parts, for both pages (the page adds links and the
-// follow button, the text version prints them). The note carries a threadId but no story title, so a story
-// row is "A story" (linked when the id is a real `thread-` id), never the id text. The cause goes through
-// driftNote's safeTriggerEvent / safeWhy so a flagged note shows numbers only.
 import { safeTriggerEvent, safeWhy } from '@/shared/lib/driftNote.js';
 import { AXES, AXIS_LABELS } from '@/shared/lib/riskTiers.js';
 
@@ -9,8 +5,6 @@ export function ledgerLine(n) {
   const country = n.scope === 'country';
   const id = n.threadId || n.name || '';
   const event = safeTriggerEvent(n);
-  // Only a value that moved is shown: a note whose level and score are unchanged (a revised read, e.g. an
-  // axis moved or only the reasoning) never prints "72 → 72".
   const moved = (c) => c?.from != null && c?.to != null && c.from !== c.to;
   const axis = AXES.find((a) => moved(n.changeDimensions?.[a]));
   let change = 'read revised';
@@ -33,7 +27,6 @@ export const NO_SINGLE_DRIVER = 'No single driver — a gradual shift across the
 export const LEDGER_EMPTY = 'No conclusion changes recorded in the current window.';
 export const LEDGER_UNAVAILABLE = 'The ledger of changed reads could not be loaded.';
 
-/** "Showing the 5 most recent of 389 corrections." when the server capped the list, else null. */
 export function ledgerGateText({ notes, total, gated }) {
   return gated && total > notes.length ? `Showing the ${notes.length} most recent of ${total} corrections.` : null;
 }

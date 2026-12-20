@@ -1,5 +1,3 @@
-// D9 (Batch 3 / E): a direction-flagged drift note never shows its contradictory explanation or its
-// cited event as the cause; the numbers stay. The real Iran 2026-08-19 note is the fixture.
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';

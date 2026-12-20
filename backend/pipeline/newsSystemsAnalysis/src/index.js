@@ -8,15 +8,13 @@ const { pickSpreadEntries } = require('./spreadEntries');
 const { buildWebIndex } = require('./webRecords');
 const { writeLinkNotes } = require('./recordNotes');
 const NR = require('./_shared/noteReads');
-// NOTES_READS (decision 0053): the story analyses are read from SummarizeAndPredict (ddb, default), the record's notes (notes), or
-// DynamoDB with differences logged [notes-compare] (compare).
 const src = NR.lambdaSource();
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
 const { DynamoDBDocumentClient, GetCommand, PutCommand, ScanCommand } = require('@aws-sdk/lib-dynamodb');
 const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3');
 
 const REGION = process.env.AWS_REGION || 'ap-northeast-1';
-const GROK_MODEL = process.env.GROK_MODEL || 'deepseek-v4-pro'; // fallback only; the env sets the live model
+const GROK_MODEL = process.env.GROK_MODEL || 'deepseek-v4-pro';
 const { varName: GROK_KEY_VAR, key: GROK_KEY } = providerKey(GROK_MODEL, { env: process.env });
 const MAX_TOKENS = parseInt(process.env.MAX_TOKENS || '3000', 10);
 const TEMPERATURE = Number(process.env.TEMPERATURE || '0.3');
@@ -25,7 +23,6 @@ const WORLD_BUCKET = process.env.WORLD_BUCKET || 'globalperspective-world-280362
 const TOPICS_TABLE = process.env.TOPICS_DDB_TABLE;
 const SUMMARY_TABLE = process.env.SUMMARIZE_PREDICT_TABLE;
 
-// Comma-separated list to restrict analysis to specific countries (Phase 1 testing)
 const TEST_COUNTRIES = process.env.SYSTEMS_TEST_COUNTRIES
   ? process.env.SYSTEMS_TEST_COUNTRIES.split(',').map(s => s.trim()).filter(Boolean)
   : null;
@@ -37,7 +34,6 @@ const THREAD_SK = 'THREAD_ANALYSIS';
 const SYSTEMS_TTL_DAYS = 14;
 const MAX_COUNTRIES = parseInt(process.env.SYSTEMS_TOP_N || '5', 10);
 const ARCHIVE_DAYS = 30;
-// Where the archive window is read from (decision 0035 step 5d): ddb (default) | inbox (record/inbox/entries/ under ENTRIES_INBOX_PREFIX) | compare.
 const ENTRIES_INBOX_PREFIX = process.env.ENTRIES_INBOX_PREFIX || '';
 const ARCHIVE_READS = process.env.ARCHIVE_READS;
 const MAX_THREADS_PER_COUNTRY = 15;
@@ -46,8 +42,6 @@ const MAX_EDGES_PER_NODE = 3;
 const ddbClient = new DynamoDBClient({ region: REGION });
 const ddb = DynamoDBDocumentClient.from(ddbClient, { marshallOptions: { removeUndefinedValues: true } });
 const s3 = new S3Client({ region: REGION });
-
-// ─── Handler ──────────────────────────────────────────────────────────────────
 
 exports.handler = async (event = {}) => {
   src.reset();
@@ -73,7 +67,6 @@ exports.handler = async (event = {}) => {
   const countries = groupByCountry(entries, threadAnalyses);
   console.log(`Found ${countries.length} eligible countries`);
 
-  // Filter to test countries if set (env, or the `countries` event override), otherwise take top N by article count
   const only = Array.isArray(event && event.countries) && event.countries.length ? event.countries : TEST_COUNTRIES;
   const targets = only
     ? countries.filter(c => only.includes(c.countryName))
@@ -81,12 +74,10 @@ exports.handler = async (event = {}) => {
 
   console.log(`Analyzing: ${targets.map(c => c.countryName).join(', ')}`);
 
-  // Batch 3 / F: regions and aggregates (Europe, Asia, Middle East ...) are not briefed; dryRun lists what would run.
   const excluded = [...new Set(entries.flatMap(e => e.regions || []))].filter(n => !isCountryName(n));
   if (excluded.length) console.log(`Excluded (not real countries): ${excluded.join(', ')}`);
   if (event && event.dryRun) {
     console.log('DRY RUN (no LLM, no writes)');
-    // Batch 4 / E: what the new prompt would carry, and the coverage of the webs that exist right now
     const prompts = targets.map(c => { const p = buildSystemsPrompt(c); return { country: c.countryName, threads: c.threads.length, chars: p.length, approxTokens: Math.round(p.length / 4), shownEntries: c.threads.reduce((n, t) => n + t.shown.length, 0) }; });
     const rows = await readAllSystemsRows();
     const { index } = buildWebIndex({ rows, entries, now: new Date(), targets: targets.map(c => c.countryName), runId: 'dry-run', isCountry: isCountryName });
@@ -95,7 +86,7 @@ exports.handler = async (event = {}) => {
 
   let generated = 0;
   let failed = 0;
-  const written = new Set(); // countries whose web was stored in this run
+  const written = new Set();
 
   for (const country of targets) {
     try {
@@ -110,18 +101,15 @@ exports.handler = async (event = {}) => {
     }
   }
 
-  // Batch 4 / E: per-story web records, the one-read index and the measured coverage, built from ALL current webs
   let coverage = null;
   try {
     const rows = await readAllSystemsRows();
     const now = new Date();
     const runId = `web-${now.toISOString()}`;
-    // Link notes (decision 0042): the edges of the webs written in this run (older webs have their notes from their own run)
     await writeLinkNotes({ rows: rows.filter(r => written.has(r.countryName) && r.generatedAt >= runStart), entries, model: GROK_MODEL, runId: RUN_ID });
     const { index, records } = buildWebIndex({ rows, entries, now, targets: targets.map(c => c.countryName), runId, isCountry: isCountryName });
     await writeWebRecords(index, records);
     coverage = index.coverage;
-    // Dated immutable copy of today's web (history starts 2026-10-20); an S3 failure must not fail the run or the DynamoDB writes above
     try {
       await writeWebHistory(now, JSON.stringify({ runId, generatedAt: now.toISOString(), index, records, webs: rows }));
     } catch (err) {
@@ -136,8 +124,6 @@ exports.handler = async (event = {}) => {
   console.log(summary);
   return { statusCode: 200, body: summary, coverage };
 };
-
-// ─── Data loading ─────────────────────────────────────────────────────────────
 
 function utcDateParts(date) {
   return {
@@ -165,7 +151,7 @@ function readArchiveEntries(days) {
       title: e.title,
       date,
       regions: e.regions || [],
-      sources: (e.sources || []).map(s => ({ url: s && s.url })), // only the url: it gives the entry fact's eventId for link note cites
+      sources: (e.sources || []).map(s => ({ url: s && s.url })),
       category: (e.category || 'other').toLowerCase(),
     }),
   });
@@ -194,8 +180,6 @@ async function loadThreadAnalyses(entries) {
   return analyses;
 }
 
-// ─── Country grouping ─────────────────────────────────────────────────────────
-
 function groupByCountry(entries, threadAnalyses) {
   const countryMap = {};
 
@@ -210,19 +194,17 @@ function groupByCountry(entries, threadAnalyses) {
   }
 
   return Object.values(countryMap)
-    .filter(c => isCountryName(c.countryName)) // Batch 3 / F: real countries only (regions used to take the top-N slots)
-    .filter(c => c.entries.length >= 4) // need enough for causal analysis
+    .filter(c => isCountryName(c.countryName))
+    .filter(c => c.entries.length >= 4)
     .map(c => {
       const threadIds = [...c.threadIds];
 
-      // Build thread nodes: threads with 2+ entries only
       const threads = threadIds
         .map(tid => {
           const threadEntries = c.entries.filter(e => e.threadId === tid);
           if (threadEntries.length < 2) return null;
           const analysis = threadAnalyses[tid] || null;
 
-          // peakDate = date with most entries for this thread
           const dateCounts = {};
           for (const e of threadEntries) dateCounts[e.date] = (dateCounts[e.date] || 0) + 1;
           const peakDate = Object.entries(dateCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || threadEntries[0].date;
@@ -234,7 +216,6 @@ function groupByCountry(entries, threadAnalyses) {
             entryCount: threadEntries.length,
             title: analysis?.threadTitle || threadEntries[threadEntries.length - 1]?.title || 'Unknown',
             topicIds: threadEntries.map(e => e.topicId).filter(Boolean),
-            // Batch 4 / E: up to 10 DATED entries spread over the story's whole span; only these may be cited
             shown: pickSpreadEntries(threadEntries),
           };
         })
@@ -242,11 +223,8 @@ function groupByCountry(entries, threadAnalyses) {
         .sort((a, b) => b.entryCount - a.entryCount)
         .slice(0, MAX_THREADS_PER_COUNTRY);
 
-      // Collect all valid topicIds in scope for this country
       const allTopicIds = new Set(c.entries.map(e => e.topicId).filter(Boolean));
 
-      // Short codes (E1, E2, ...) for the shown entries: the real topic ids are long headlines, and in the first live
-      // run the model copied the whole "date | id | title" line as its cite (every cite was dropped). It cites the code.
       const shownById = {};
       const aliasToId = {};
       let n = 0;
@@ -267,11 +245,9 @@ function groupByCountry(entries, threadAnalyses) {
         aliasToId,
       };
     })
-    .filter(c => c.threads.length >= 2) // need at least 2 threads for edges
+    .filter(c => c.threads.length >= 2)
     .sort((a, b) => b.totalArticles - a.totalArticles);
 }
-
-// ─── AI generation ────────────────────────────────────────────────────────────
 
 function buildSystemsPrompt(country) {
   const threadList = country.threads.map((t, i) =>
@@ -340,8 +316,6 @@ Return ONLY this JSON structure — no commentary, no markdown:
 }`;
 }
 
-// Normalize an LLM-provided actors array: coerce to strings, trim, collapse
-// whitespace, dedupe case-insensitively (keep first display form), cap length.
 const MAX_ACTORS_PER_NODE = 8;
 function normalizeActors(raw) {
   if (!Array.isArray(raw)) return [];
@@ -362,12 +336,10 @@ function normalizeActors(raw) {
 
 function validateGraph(parsed, country) {
   const validThreadIds = new Set(country.threads.map(t => t.threadId));
-  // Batch 4 / E: a cite is valid only if the model was SHOWN that entry (falls back to every id for callers that predate `shownById`)
   const shownById = country.shownById || null;
   const aliasToId = country.aliasToId || null;
   const validTopicIds = new Set(shownById ? Object.keys(shownById) : country.allTopicIds);
 
-  // Validate + filter nodes
   const nodes = (parsed.nodes || []).filter(n => {
     if (!validThreadIds.has(n.threadId)) {
       console.warn(`Dropping node with unknown threadId: ${n.threadId}`);
@@ -375,19 +347,15 @@ function validateGraph(parsed, country) {
     }
     return true;
   });
-  // Normalize actors on every surviving node (default to [] if absent)
   for (const n of nodes) n.actors = normalizeActors(n.actors);
   const validNodeIds = new Set(nodes.map(n => n.threadId));
 
-  // Validate + filter edges
   const edgesPerNode = {};
   const edges = (parsed.edges || []).filter(e => {
     if (!validNodeIds.has(e.from)) { console.warn(`Edge dropped: unknown from=${e.from}`); return false; }
     if (!validNodeIds.has(e.to))   { console.warn(`Edge dropped: unknown to=${e.to}`); return false; }
     if (e.from === e.to)           { console.warn(`Edge dropped: self-loop on ${e.from}`); return false; }
 
-    // Filter citedEntries to only shown entries. The model cites a short code ("E12"); map it back to the real topicId.
-    // A full topicId that was shown is accepted too, and a code followed by extra text ("E12 | 2026-09-04 | ...") is read as the code.
     const toId = (raw) => {
       const str = String(raw == null ? '' : raw).trim();
       const m = /^E\d+/.exec(str);
@@ -402,18 +370,14 @@ function validateGraph(parsed, country) {
     e.citedEntries = validCited;
     if (shownById) e.cited = validCited.map(id => ({ topicId: id, date: shownById[id].date, title: shownById[id].title }));
 
-    // Clamp lagDays
     e.lagDays = Math.max(-90, Math.min(90, parseInt(e.lagDays) || 0));
 
-    // Downgrade confidence if citations don't meet the bar
     if (e.confidence === 'strong' && validCited.length < 3) e.confidence = 'medium';
     if (e.confidence === 'medium' && validCited.length < 2) e.confidence = 'weak';
 
-    // Tag layer: these LLM-inferred edges are the CAUSAL overlay (model judgment).
     e.class = 'causal';
     e.relation = 'inferred_influence';
 
-    // Cap edges per source node
     edgesPerNode[e.from] = (edgesPerNode[e.from] || 0) + 1;
     if (edgesPerNode[e.from] > MAX_EDGES_PER_NODE) {
       console.warn(`Edge dropped: node ${e.from} exceeded max edges`);
@@ -426,13 +390,6 @@ function validateGraph(parsed, country) {
   return { nodes, edges };
 }
 
-// ─── Backbone edges (deterministic, no LLM) ───────────────────────────────────
-// The reliable, dense layer: two threads are linked if they share SPECIFIC named
-// actors. Excludes "ambient" actors — the country itself and any actor present in
-// ≥ AMBIENT_FRACTION of nodes — because those are the topic, not a link (linking
-// every Iran thread on "Iran" would make a useless complete graph). Weight = number
-// of specific shared actors. Undirected in meaning; `from`/`to` ordered by peakDate
-// (earlier → later) purely so the frontend can draw it. Per-node degree is capped.
 const BACKBONE_MAX_DEGREE = 4;
 const AMBIENT_FRACTION = 0.6;
 
@@ -440,10 +397,9 @@ function buildBackboneEdges(nodes, countryName) {
   const n = nodes.length;
   if (n < 2) return [];
 
-  // Case-insensitive actor set per node + document frequency across nodes
   const df = {};
   const actorSets = nodes.map(nd => {
-    const m = new Map(); // key -> display
+    const m = new Map();
     for (const a of (nd.actors || [])) m.set(a.toLowerCase(), a);
     for (const key of m.keys()) df[key] = (df[key] || 0) + 1;
     return m;
@@ -453,7 +409,6 @@ function buildBackboneEdges(nodes, countryName) {
   const countryKey = (countryName || '').toLowerCase();
   const isAmbient = (key) => key === countryKey || df[key] >= ambientThreshold;
 
-  // Candidate shared_actor edges over specific (non-ambient) actors
   const candidates = [];
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < n; j++) {
@@ -476,7 +431,6 @@ function buildBackboneEdges(nodes, countryName) {
     }
   }
 
-  // Greedy: keep highest-weight edges first, cap per-node degree to avoid a hairball
   candidates.sort((x, y) => y.weight - x.weight);
   const deg = {};
   const kept = [];
@@ -503,15 +457,12 @@ async function generateSystemsAnalysis(country) {
 
   const graph = validateGraph(parsed, country);
 
-  // Deterministic reliable backbone from shared actors (separate layer from causal)
   graph.backbone = buildBackboneEdges(graph.nodes, country.countryName);
 
   console.log(`  Raw: ${parsed.nodes?.length || 0} nodes, ${parsed.edges?.length || 0} edges → Valid: ${graph.nodes.length} nodes, ${graph.edges.length} causal edges, ${graph.backbone.length} backbone edges`);
 
   return graph;
 }
-
-// ─── Batch 4 / E: read all webs, write the story records + index ─────────────────
 
 async function readAllSystemsRows() {
   const rows = [];
@@ -530,7 +481,6 @@ async function readAllSystemsRows() {
   return rows;
 }
 
-// No `ttl` attribute: the table's TTL is disabled, freshness is judged by readers from `generatedAt`.
 async function writeWebRecords(index, records) {
   await ddb.send(new PutCommand({ TableName: SUMMARY_TABLE, Item: { PK: 'WEB#INDEX', SK: 'LATEST', ...index } }));
   for (const r of records) {
@@ -538,14 +488,11 @@ async function writeWebRecords(index, records) {
   }
 }
 
-// One object per UTC day (a same-day rerun overwrites it) plus the `latest` pointer; same body for both.
 async function writeWebHistory(now, body) {
   for (const Key of [webHistoryKey(now), 'web/latest.json']) {
     await s3.send(new PutObjectCommand({ Bucket: WORLD_BUCKET, Key, Body: body, ContentType: 'application/json' }));
   }
 }
-
-// ─── Write to DynamoDB ────────────────────────────────────────────────────────
 
 async function writeAnalysis(countryName, graph, country) {
   const ttl = Math.floor(Date.now() / 1000) + SYSTEMS_TTL_DAYS * 86400;
@@ -568,8 +515,6 @@ async function writeAnalysis(countryName, graph, country) {
   }));
 }
 
-// ─── Grok API ─────────────────────────────────────────────────────────────────
-
 async function invokeGrok(prompt, item) {
   const r = await chat({
     step: 'systems_web',
@@ -580,15 +525,14 @@ async function invokeGrok(prompt, item) {
     temperature: TEMPERATURE,
     json: true,
   });
-  failIfCutOff(r, item); // half a web is a failed country (its stored web stays), not a parse error
+  failIfCutOff(r, item);
   return r;
 }
 
-// Exported for unit testing the pure, deterministic helpers (no AWS/LLM needed).
-module.exports.groupByCountry = groupByCountry; // for tests
+module.exports.groupByCountry = groupByCountry;
 module.exports.buildBackboneEdges = buildBackboneEdges;
 module.exports.normalizeActors = normalizeActors;
-module.exports.buildSystemsPrompt = buildSystemsPrompt; // for tests
+module.exports.buildSystemsPrompt = buildSystemsPrompt;
 module.exports.validateGraph = validateGraph;
 module.exports.webHistoryKey = webHistoryKey;
-module.exports.loadThreadAnalyses = loadThreadAnalyses; // for tests (NOTES_READS)
+module.exports.loadThreadAnalyses = loadThreadAnalyses;

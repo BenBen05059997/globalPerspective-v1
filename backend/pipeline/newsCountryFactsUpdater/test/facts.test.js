@@ -20,7 +20,7 @@ test('parsePopulations: latest DATED value wins; undated and junk are ignored', 
   const m = f.parsePopulations([
     b({ c: WD + 'Q183', pop: '83000000', time: '2019-12-31T00:00:00Z' }),
     b({ c: WD + 'Q183', pop: '84500000', time: '2023-12-31T00:00:00Z' }),
-    b({ c: WD + 'Q183', pop: '99999999' }),                       // undated: never used
+    b({ c: WD + 'Q183', pop: '99999999' }),
     b({ c: WD + 'Q17', pop: 'NaN', time: '2023-01-01T00:00:00Z' }),
     b({ c: WD + 'Q17', pop: '-5', time: '2023-01-01T00:00:00Z' }),
   ]);

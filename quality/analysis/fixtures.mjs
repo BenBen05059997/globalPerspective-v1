@@ -1,16 +1,3 @@
-// Fixtures for the Analysis Studio eval (quality/analysis/run.mjs).
-//
-// Two kinds:
-//   GOLDEN  — frozen (text, citations, context) cases with the EXACT warning codes
-//             the validator must emit. These run with NO API key and are the
-//             regression net for the guardrail checker itself.
-//   LIVE    — story-sets (already-enriched topics) + lens/mode cases. These only run
-//             when an API key is provided; the harness builds the real prompt, calls
-//             the model, and validates what comes back.
-
-// ── GOLDEN validator cases ───────────────────────────────────────────────────
-// expect.codes is the SET of warning codes that must be present (order-free);
-// expect.hasError is whether any error-severity warning must fire.
 export const GOLDEN = [
   {
     name: 'clean_pass — both sources cited, no stray figures',
@@ -26,7 +13,6 @@ export const GOLDEN = [
     text: '## Read\nDrivers in [1] and [2] compound, and [3] confirms the trend across the board here.',
     citations: [{ n: 1, title: 'A' }, { n: 2, title: 'B' }],
     context: 'STORIES\n[1] A\n[2] B',
-    // [1] and [2] are both cited so nothing is unused; only the phantom [3] fires.
     expect: { codes: ['phantom_citation'], hasError: true },
   },
   {
@@ -44,8 +30,6 @@ export const GOLDEN = [
       '| Strait transits recover to >50% of pre-crisis levels | De-escalation | Tit-for-tat |',
     citations: [{ n: 1, title: 'A' }],
     context: 'STORIES\n[1] A\nSummary: strikes resumed and traffic plunged.',
-    // The P1 indicators table produces comparison-operator thresholds (">50%"); the
-    // analyst DEFINES these as criteria — they are not sourced-fact claims to flag.
     expect: { codes: [], hasError: false },
   },
   {
@@ -56,8 +40,6 @@ export const GOLDEN = [
       '### Scenario 3: Face-saving truce (Optimistic, 5–15%)\nA brokered freeze holds.',
     citations: [{ n: 1, title: 'A' }],
     context: 'STORIES\n[1] A\nSummary: strikes resumed.',
-    // The estimative keyword ("Scenario") sits at the START of the heading — the
-    // look-behind window must reach it (was 32 chars → false-flagged; now 48).
     expect: { codes: [], hasError: false },
   },
   {
@@ -71,8 +53,6 @@ export const GOLDEN = [
       'into the affected corridor until the political picture clarifies and confidence returns.',
     citations: [{ n: 1, title: 'A' }],
     context: 'STORIES\n[1] A',
-    // S5a (D3): promoted to a hard error — a substantive answer citing nothing
-    // cannot be checked against the material at all (analysisValidator.js §2).
     expect: { codes: ['no_citations'], hasError: true },
   },
   {
@@ -94,8 +74,6 @@ export const GOLDEN = [
   },
   {
     name: 'rounded_pct_accepted — "about 12%" of a sourced 12.3% is not a fabrication',
-    // The model rounds 12.3% → "about 12%". "about" is an approximation cue, so this
-    // is NOT flagged — rounding a real source figure is legitimate.
     text: '## Read\nOutput in [1] is down about 12% — a meaningful but not catastrophic hit.',
     citations: [{ n: 1, title: 'A' }],
     context: 'STORIES\n[1] A\nSummary: output fell 12.3% after the strike.',
@@ -103,8 +81,6 @@ export const GOLDEN = [
   },
   {
     name: 'scenario_probabilities_accepted — analyst probabilities are not "invented figures"',
-    // The Scenario lens asks for "a rough probability" per scenario. Those % are
-    // estimative judgment, not sourced facts, so they must NOT be flagged.
     text:
       '## Scenarios\n- Standoff persists (~60% probability): patrols continue, no shots [1].\n' +
       '- Limited incident (25% likelihood): a collision forces a climbdown [1].\n' +
@@ -170,8 +146,6 @@ export const GOLDEN = [
   },
 ];
 
-// ── buildStorySources richness cases (RICH iff stored ANALYSIS/DRIFT/FORECAST
-//    material exists beyond raw headlines — D2, S5b) ─────────────────────────
 export const RICHNESS_CASES = [
   {
     name: 'rich — a stored thread analysis exists',
@@ -200,12 +174,6 @@ export const RICHNESS_CASES = [
   },
 ];
 
-// ── LIVE story-sets ──────────────────────────────────────────────────────────
-// D2 (S5b): each story now supplies typed raw material — analysis/forecast/drift
-// (each `{ text, generatedAt } | null`) plus `news` (archive snippets) — matching
-// buildStorySources()'s input shape exactly what the Studio page (retired 2026-10-20) handed it after
-// fetching. run.mjs runs each through buildStorySources() + assembleContext(),
-// so the eval exercises the SAME typed-numbering pipeline the Studio shipped (it is still in analysisPrompt.js).
 export const LIVE_FIXTURES = [
   {
     name: 'strait-tension + diplomacy (2 stories, both RICH)',
@@ -254,10 +222,6 @@ export const LIVE_FIXTURES = [
   },
 ];
 
-// ── D4 gp-struct scenario places/by regression (S5c) — extractStruct/validateStruct
-//    is the anti-invention gate for the retired Studio deck's Scenario picture and its
-//    "our data vs this run" map (scenarioBands.js and oursVsRun.js are gone); this net catches a regression in
-//    that gate directly, the same way RICHNESS_CASES nets buildStorySources above. ──────
 export const STRUCT_CASES = [
   {
     name: 'places_by_kept — dated trigger + place both named in the prose',

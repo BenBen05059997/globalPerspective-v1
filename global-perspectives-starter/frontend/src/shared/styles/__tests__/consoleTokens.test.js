@@ -1,5 +1,3 @@
-// One token set (2026-10-01): the console palette is the `:root` default. This asserts the role
-// tokens exist with the approved values and that `.gp-console` is now a no-op class.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

@@ -1,10 +1,6 @@
-// global-perspectives-starter/frontend/src/app/App.jsx
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router';
 import '@/shared/ui/atoms.css';
 import Layout from '@/app/layout/Layout';
-// Home (the old topics page, now at /today since the 2026-10-01 S6 swap) stays an eager import
-// from when it was the most common first paint. `/` is now the
-// lazy SituationHome console; revisit whether /today should be lazy too.
 import { Home } from '@/features/home';
 import { ErrorBoundary } from '@/app/errors/ErrorHandling';
 import { AuthProvider, useAuth } from '@/shared/contexts/AuthContext';
@@ -22,11 +18,6 @@ import { WAITING_SENSORS } from '@/features/map';
 import { ROUTE } from '@/shared/lib/links.js';
 import { OPS_ROUTE } from '@/features/ops';
 
-// Route-level code splitting: every other page is its own chunk,
-// fetched on first navigation instead of bundled into the main chunk every visitor downloads.
-// `lazyPage`: a split page that, once its code is here, renders directly instead of through React.lazy. URL changes render
-// at once, outside a transition (see BrowserRouter below), and React.lazy suspends on first render even when the code is
-// already loaded, so the old page gave way to the loading mark. A mounted page keeps the component it mounted with.
 function lazyPage(load) {
   let loaded = null;
   const preload = () => load().then((m) => { loaded = m.default; return m; });
@@ -60,8 +51,6 @@ const BriefingsPage = lazyPage(() => import('@/features/briefings/BriefingsPage'
 const BoardPage = lazy(() => import('@/features/board/BoardPage'));
 const OpsPage = lazy(() => import('@/features/ops/OpsPage'));
 
-// The pages the nav, the tab bar and story links reach: their code loads once the first page is idle, so moving between them
-// never shows the loading mark. A failed preload is ignored; the page's own load reports it.
 const NAV_PAGES = [SituationHome, WeeklyPage, ThreadPage, BriefingsPage, TrackRecordPage, CountryPage, CountryListPage];
 function usePreloadNavPages() {
   useEffect(() => {
@@ -75,8 +64,6 @@ function usePreloadNavPages() {
   }, []);
 }
 
-// Deliberate render crash — manual /__boom check for the root error boundary.
-// Not linked anywhere in nav; harmless in prod unless explicitly navigated to.
 function Boom() {
   throw new Error('BOOM: deliberate error-boundary test crash');
 }
@@ -106,8 +93,6 @@ function resolveBasename() {
   }
 
   if (!import.meta.env.DEV && typeof window !== 'undefined') {
-    // Only use path-based basename on GitHub Pages subdirectory hosting.
-    // On a custom domain all paths are React routes, not a subdirectory basename.
     if (window.location.hostname.endsWith('github.io')) {
       const segments = window.location.pathname.split('/').filter(Boolean);
       if (segments.length > 0) return `/${segments[0]}`;
@@ -117,7 +102,6 @@ function resolveBasename() {
   return undefined;
 }
 
-// Wires Firebase getIdToken into restProxy so gated requests use JWT automatically
 function AuthBridge() {
   const { getIdToken } = useAuth();
   useEffect(() => {
@@ -126,10 +110,6 @@ function AuthBridge() {
   return null;
 }
 
-// Suspense fallback while a lazy page chunk loads: the shared boot loader, never bare loading text.
-// The `/` console is dark and opens with the sensor list (all waiting: nothing has arrived yet, and
-// SituationHome's own loader then takes over with the real states); every other page gets the
-// compact dark mark + sweep, in flow where the page will appear.
 function RouteFallback() {
   const { pathname } = useLocation();
   return pathname === '/'
@@ -139,14 +119,11 @@ function RouteFallback() {
 
 export default function App() {
   const basename = resolveBasename();
-  // Hand off from the pre-JS boot screen in index.html on the very first React commit, before paint.
   useLayoutEffect(() => { removeStaticBoot(); }, []);
   usePreloadNavPages();
 
   return (
     <AuthProvider>
-      {/* useTransitions={false}: a URL change renders at once. Inside a transition, the map's constant animation updates kept
-          interrupting the heavy re-render, so a same-page change (a Map row's ?focus=, "?") showed nothing for seconds. */}
       <BrowserRouter basename={basename} useTransitions={false}>
         <AuthBridge />
         <PageViewBridge />

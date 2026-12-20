@@ -1,4 +1,3 @@
-// FED INTO slide + BRIEF empty state + long-page rows: dated cited headlines, one story counted once, honest reasons.
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -22,7 +21,7 @@ describe('FED INTO slide', () => {
     wrap(<FedIntoSlide fedInto={[row()]} />);
     expect(screen.getByText(/US diesel prices hit all-time high/)).toBeInTheDocument();
     expect(screen.getByText(/\+1 more cited headline/)).toBeInTheDocument();
-    expect(screen.getByText('strong')).toBeInTheDocument(); // the board's strength bars and word
+    expect(screen.getByText('strong')).toBeInTheDocument();
     expect(screen.getByText('→ feeds into')).toBeInTheDocument();
     expect(screen.getByText('MODEL JUDGMENT')).toBeInTheDocument();
     expect(screen.getByText(/from Iran's analysis, as of/)).toBeInTheDocument();

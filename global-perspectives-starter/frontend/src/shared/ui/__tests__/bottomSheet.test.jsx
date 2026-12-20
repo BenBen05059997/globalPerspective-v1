@@ -1,6 +1,3 @@
-// BottomSheet (M7 phone pattern P1): three stops (peek/half/full), a drag handle AND explicit
-// buttons, role=dialog + aria-modal only at full, Esc closes, focus moves in on open and returns
-// to the trigger on close.
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import BottomSheet from '@/shared/ui/BottomSheet.jsx';
@@ -108,7 +105,7 @@ describe('BottomSheet (M7)', () => {
     document.body.appendChild(tab);
 
     const { unmount } = renderSheet({ stop: 'half' });
-    trigger.remove(); // the row/pin that opened the sheet is gone by the time it closes
+    trigger.remove();
 
     unmount();
     expect(document.activeElement).toBe(tab);
@@ -140,8 +137,6 @@ describe('BottomSheet (M7)', () => {
     const sheet = document.querySelector('.sheet');
     const closeBtn = screen.getByRole('button', { name: 'Close' });
     closeBtn.focus();
-    // No dialog role at half, so nothing should intercept Tab here — the handler is only
-    // attached while `isFull`.
     fireEvent.keyDown(sheet, { key: 'Tab' });
     expect(document.activeElement).toBe(closeBtn);
   });

@@ -1,15 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
 import { analysisFromView } from '@/shared/lib/viewAnalysis.js';
 import { fetchStoryAnalysis } from '@/shared/api/storyAnalysis.js';
-// Captured live 2026-10-31: the `thread_analysis` action response for one story, and the story view built the way
-// backend/record/newsStoryRecord/src/views.js (storyAnalysisBy) writes `analysis` from that note.
 import actionResponse from './fixtures/threadAnalysisAction.json';
 import storyView from './fixtures/storyViewWithAnalysis.json';
 
 const ID = 'thread-spain-high-speed-train-collisi-e41c9f';
 const fromAction = actionResponse.data[ID];
 
-// Every field ThreadPage / StoryMode / StoryCard read off the analysis.
 const READ_FIELDS = ['threadTitle', 'storyArc', 'trajectory', 'rootCauseChain', 'entryShortTitles', 'inflectionTopicId', 'riskScore',
   'riskLevel', 'dimensions', 'keyActors', 'watchQuestions', 'sentiment', 'lead', 'driftNote', 'entryCount', 'entryTopicIds',
   'generatedAt', 'model', 'threadId', 'iso3'];

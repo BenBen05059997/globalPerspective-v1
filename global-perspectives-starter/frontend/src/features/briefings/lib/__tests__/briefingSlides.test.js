@@ -67,13 +67,13 @@ describe('briefingSlides.js', () => {
     const slides = buildDailySlides(dailyBrief);
     expect(mapFocusForDailySlide(slides[1])).toBe('SAU');
     expect(mapFocusForDailySlide(slides[3])).toBe('SAU');
-    expect(mapFocusForDailySlide(slides[0])).toBeNull(); // the day-level slide has no single country
+    expect(mapFocusForDailySlide(slides[0])).toBeNull();
   });
 
   it('mapFocusForWeeklySlide reads the first region out of the "A · B · C" string', () => {
     const slides = buildWeeklySlides(weeklyBrief);
     expect(mapFocusForWeeklySlide(slides[1])).toBe('ISR');
-    expect(mapFocusForWeeklySlide(slides[2])).toBeNull(); // Global · Africa: no country, no point
+    expect(mapFocusForWeeklySlide(slides[2])).toBeNull();
   });
 
   it('weekly shading washes only real countries', () => {

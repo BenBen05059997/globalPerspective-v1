@@ -36,7 +36,6 @@ export default function NotificationBell() {
     };
   }, [open]);
 
-  // If the endpoint isn't configured, show nothing rather than a dead bell.
   if (endpointMissing) return null;
 
   function toggle() {

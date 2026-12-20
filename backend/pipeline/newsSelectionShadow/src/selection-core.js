@@ -1,23 +1,12 @@
 'use strict';
 
-// selection-core — the layered story selector (plan step P7; making it the live selector is the P7d operator go, decision 0020).
-// One copy, used by the newsSelectionShadow Lambda and by predictions/jev-backtest/run.mjs. Pure except jevAsk (fetch).
-//   candidates(articles, earlierUrls) — story-scan articles → merged stories (clusterStories groups + same-story merge)
-//   attachAlerts(cands, sits, t)      — tag disaster stories that match an active GDACS Red/Orange event
-//   QUESTIONS / DONE_Q / stateOf / doneState / jevAsk — what Jev is asked (only what the story scan cannot know)
-//   select(scored, n, seen)          — gates + quotas → picks;  why(s) — one reason line per pick
-// classifier-core.js is a symlink to newsSituationIngest's copy (zip stores the file), so clustering has one source.
-
 const { clusterStories, normalizeEntity } = require('./classifier-core');
 
 const JACCARD = 0.3, FREQUENT = 0.05, MAX_PER_COUNTRY = 2, RESCUE_MAX = 2, RESCUE_IMPACT = 3.5;
 const DONE_MIN = 0.6, NEW_MIN = 0.4, GATE = { imp: 1.5, sev2: 2 }, POLICY_LIFT = 0.5;
-const MUST_HAVE = ['climate', 'science', 'society', 'energy', 'business']; // topic-selection prompt rule 7
-// Classifier category → the topic selector's 12 categories (axis is the fallback for 'other').
+const MUST_HAVE = ['climate', 'science', 'society', 'energy', 'business'];
 const CATEGORY = { war: 'conflict', unrest: 'society', diplomacy: 'politics', election: 'politics', policy: 'politics', economy: 'economy', markets: 'economy', disaster: 'disaster', health: 'health', tech: 'technology' };
 const AXIS_CATEGORY = { conflict: 'conflict', political: 'politics', economic: 'economy', humanitarian: 'society' };
-// Decisions inside one country (policy, rates, elections, deals): Jev's impact question asks how far consequences
-// reach beyond the country, which under-rates them (v7 blind review lost 4 of 9 pairs this way), so they get a lift.
 const POLICY = new Set(['policy', 'economy', 'markets', 'diplomacy', 'election']);
 
 const TRACKING = /^(utm_|at_|ocid|cmpid|ref$|src$|taid|fbclid|ito$|xtor|cid$)/i;
@@ -31,11 +20,10 @@ function urlKey(u) {
 const tokens = (s) => new Set(String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((w) => w.length > 3));
 const jaccard = (a, b) => { let n = 0; for (const w of a) if (b.has(w)) n++; return n / (a.size + b.size - n || 1); };
 
-// ---------- candidates ----------
-const storyId = (a) => clusterStories([a], '')[0]?.storyId || null; // the clusterer's own key for one article (null = it drops the article)
-const eligible = (a) => a.kind === 'event' && storyId(a); // events only, plus clusterStories' axis / severity>=2 / iso3 / latlon rules
+const storyId = (a) => clusterStories([a], '')[0]?.storyId || null;
+const eligible = (a) => a.kind === 'event' && storyId(a);
 
-function mkCand(items, ids) { // one story from classified articles
+function mkCand(items, ids) {
   const bySev = items.slice().sort((a, b) => b.severity - a.severity);
   const top = bySev[0], seen = new Set(), lead = [];
   for (const i of bySev) if (!seen.has(i.domain) && lead.length < 3) { seen.add(i.domain); lead.push(i); }
@@ -46,22 +34,18 @@ function mkCand(items, ids) { // one story from classified articles
     urls: new Set(items.map((i) => urlKey(i.url))), toks: items.map((i) => tokens(i.en_title || i.title)), ents: new Set(items.map((i) => normalizeEntity(i.entities[0])).filter(Boolean)),
   };
 }
-// Same story: same primary country AND (a shared lead entity OR title-token Jaccard >= 0.3). A "frequent" entity (lead entity of > 5% of
-// the window's event articles, e.g. Trump) is not a merge key. Used to merge fragments, to skip what was already picked, and for hindsight.
 const frequent = (items) => { const n = {}; for (const i of items) { const e = normalizeEntity(i.entities[0]); if (e) n[e] = (n[e] || 0) + 1; } return new Set(Object.keys(n).filter((e) => n[e] > FREQUENT * items.length)); };
 const same = (a, b, skip) => a.primary === b.primary && ([...a.ents].some((e) => !skip.has(e) && b.ents.has(e)) || a.toks.some((x) => b.toks.some((y) => jaccard(x, y) >= JACCARD)));
-function mergeCands(cands, skip) { // union-find over `same`
+function mergeCands(cands, skip) {
   const parent = cands.map((_, i) => i), find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
   cands.forEach((a, i) => { for (let j = i + 1; j < cands.length; j++) if (same(a, cands[j], skip)) parent[find(j)] = find(i); });
   const groups = new Map();
   cands.forEach((c, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(c); });
   return [...groups.values()].map((g) => (g.length === 1 ? g[0] : mkCand(g.flatMap((c) => c.items), g.flatMap((c) => c.ids))));
 }
-// A pick stored as JSON (shadow output) → the fields `same` needs, so later runs can skip it.
 const keyOf = (c) => ({ primary: c.primary, ents: [...c.ents], titles: c.items.map((i) => i.en_title || i.title) });
 const fromKey = (k) => ({ primary: k.primary, ents: new Set(k.ents), toks: k.titles.map(tokens) });
 
-// articles: deduplicated story-scan articles of the window; earlierUrls: urls already in the corpus at the window's start (growth).
 function candidates(articles, earlierUrls = new Set()) {
   const events = articles.filter(eligible), groups = new Map();
   for (const a of events) { const id = storyId(a); if (!groups.has(id)) groups.set(id, []); groups.get(id).push(a); }
@@ -71,8 +55,6 @@ function candidates(articles, earlierUrls = new Set()) {
   return { cands, skip, events, clusters };
 }
 
-// GDACS has no deaths or people-affected field, so a bare alert is not a story (v7: "Tropical Cyclone SIMON-26" lost every pair).
-// An alert only marks a disaster story that outlets already report; that story skips the done/impact gates and a Red one gets a reserved slot.
 function attachAlerts(cands, sits, t) {
   for (const s of sits) {
     const level = s.history.filter((h) => Date.parse(h.at) <= t).pop()?.level;
@@ -82,19 +64,15 @@ function attachAlerts(cands, sits, t) {
   }
 }
 
-// ---------- Jev: only what the story scan cannot know ----------
 const JEV_URL = 'https://api.typesafe.ai/v1/systemone';
 const QUESTIONS = {
   impact: { type: 'score', instructions: 'How far do the consequences of this story reach beyond the country where it happens (lives, markets, security, policy, how people live, work, eat, move or breathe)?', criteria: ['Local only: no consequence beyond the country of origin', 'Neighbouring countries or one sector are affected', 'Several countries or an industry are affected', 'Wide regional or cross-border consequences for people, markets or security', 'Global: worldwide consequences'] },
   new_since_last_brief: { type: 'noul', instructions: 'The state lists headlines already covered in the previous 24 hours. Is this story a materially new development, rather than a repeat of one of them?', criteria: { true: 'Yes: a materially new development, or not covered before', false: 'No: the same development already covered, or a rewording of it' } },
 };
-// Operator editorial rule: only things DONE count; things SAID do not. Judged on the main clause, so "Zelenskyy blasts US as
-// Russian strikes kill 78" is said (v8); attributed claims, announced/future intentions and anniversaries are said too (v9).
 const DONE_Q = { done_or_said: { type: 'choice', instructions: 'Has the action in this headline actually happened, or is it only something said, planned or remembered? Judge the main clause. Answer said when the headline leads with a reaction or words (blasts, slams, condemns, warns, urges, vows, threatens, calls for); when it reports a claim credited to a speaker ("..., police say", "...: Netanyahu", "X says ..."); when the action is only announced, planned or in the future ("to intensify", "will", "plans", "considers"); or when it marks an anniversary or commemoration.', criteria: { done: 'the headline leads with an action or decision that has actually happened: a law/policy enacted, sanctions imposed, a deal signed, troops deployed, strikes carried out, diplomatic ties cut, rates changed, an election held, an acquisition closed, a disaster occurred', said: 'the headline reports what someone said, claimed, plans or remembers: criticism, blame, a reaction, a warning, threat or demand, an attributed claim, an announced or future intention, an anniversary' } } };
 const stateOf = (c, covered) => [`Story: ${c.title}`, `Coverage: ${c.outlets} distinct outlet(s), ${c.articles} article(s)`, `Countries: ${c.iso3.join(', ') || 'unspecified'}`,
   `Severity: ${c.severity} of 5`, ...(c.alert ? [`GDACS ${c.alert} alert: ${c.alertText}`] : []), 'Headlines:', ...c.headlines.map((h) => `- ${h}`), 'Already covered in the previous 24h:', ...(covered.length ? covered.map((t) => `- ${t}`) : ['- (nothing)'])].join('\n');
 const doneState = (title) => `Headline: ${title}`;
-// Jev is asked only about stories the outlet rule could let in (>= 2 outlets, or severity 5 for a 1-outlet rescue).
 const toScore = (cands) => cands.filter((c) => c.outlets >= 2 || c.severity === 5);
 
 async function jevAsk(key, state, questions, sleep = (ms) => new Promise((r) => setTimeout(r, ms))) {
@@ -109,13 +87,6 @@ async function jevAsk(key, state, questions, sleep = (ms) => new Promise((r) => 
 }
 async function pool(items, fn, concurrency = 4) { let i = 0; await Promise.all(Array.from({ length: concurrency }, async () => { while (i < items.length) await fn(items[i++]); })); }
 
-// ---------- selection ----------
-// scored: [{ c, impact (Jev 0-4), nw (new_since_last_brief), done (P(done) of the title) }]; n = slots (the live selector's count); seen(c) = picked in the previous 24h.
-// Gates: P(done) >= DONE_MIN, impact (+ POLICY_LIFT for decisions) >= GATE (severity 2 needs more), new >= NEW_MIN, >= 2 outlets
-// (a 1-outlet story only on impact >= RESCUE_IMPACT, at most RESCUE_MAX). A GDACS-alerted disaster story skips done/impact; a Red one takes a reserved slot.
-// Rank: impact in 0.5 steps, then growth (outlets now minus 8h earlier), then outlets. Quotas: no category above 25% (rounded up), one of each
-// MUST_HAVE with impact >= 2 when available, <= 2 per primary country, ONE story per war (conflict stories sharing a country; v7 filled 5 slots
-// with Russia-strikes variants). Slots are not force-filled.
 const lifted = (s) => s.impact + (POLICY.has(s.c.rawCategory) ? POLICY_LIFT : 0);
 function select(scored, n, seen) {
   const cap = Math.ceil(0.25 * n), cat = {}, cty = {}, picks = [];

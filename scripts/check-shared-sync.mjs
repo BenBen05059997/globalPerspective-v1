@@ -1,43 +1,4 @@
 #!/usr/bin/env node
-/**
- * Shared-module drift guard.
- *
- * This repo has no Lambda layers — each function is a separate manual-deploy
- * unit. Backend helpers used by several Lambdas (llm.js, placeFilter.js + name
- * tables, dayZero.js, riskDimensions.js, situations-core.js) have ONE copy in
- * backend/shared/src, reached through each Lambda's committed
- * src/_shared symlink and zipped as real files by scripts/lambda.sh — those need
- * no check. What is left are copies that cross a bundle boundary (frontend vs
- * Lambda) or differ by design; when one is edited and its sibling isn't, the two
- * silently diverge with no build step or import graph to catch it. This script
- * is the catch:
- *   (b) entity-normalization block      — require() both + compare exports
- *                                          (normalizeEntity source; ACTOR_ALIASES
- *                                          and the two regexes are NOT exported
- *                                          by either side, so those three are
- *                                          compared via marker-based text
- *                                          extraction from source instead — see
- *                                          extractUnexported() below)
- *
- *   (c) country identity                — the one country table (iso3Names.json) is byte-identical to
- *                                          the frontend data copy, and the resolver
- *                                          core (between the markers) in backend/shared/src/countries.js ==
- *                                          frontend shared/lib/countries.js
- *   (d) link rules                      — the address-building core (between the markers) in
- *                                          backend/shared/src/links.js == frontend shared/lib/links.js
- *   (f) board rules                     — the drawing/pairing core (between the markers) in
- *                                          backend/shared/src/record.js == frontend shared/lib/board.js
- *   (e) Studio share modules, sampleRuleGolden.json — byte-identical frontend/Lambda copies
- *   (g) re-dated repeats rule           — the function dropRedatedRepeats in backend/shared/src/dropRedatedRepeats.js
- *                                          (CommonJS) == the one in frontend shared/lib/dropRedatedRepeats.js (ES module)
- *
- * It only reads files (plus writes to a throwaway os.tmpdir() dir in --self-test
- * mode). It never touches the checked files themselves.
- *
- * Usage:
- *   node scripts/check-shared-sync.mjs             # check the live repo
- *   node scripts/check-shared-sync.mjs --self-test  # prove the guard can fail
- */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -49,20 +10,14 @@ const __dir = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dir, '..');
 const abs = (p) => path.join(ROOT, p);
 const req = createRequire(import.meta.url);
-// Lambda folder name -> repo dir (backend/<group>/<name>), from scripts/functions.json.
 const FN_DIRS = Object.fromEntries(Object.values(req('./functions.json').functions)
   .filter((f) => f.dir).map((f) => [path.basename(f.dir), f.dir]));
 const fnPath = (name, rel) => { if (!FN_DIRS[name]) throw new Error(`${name} not in scripts/functions.json`); return abs(`${FN_DIRS[name]}/${rel}`); };
-
-// ---------------------------------------------------------------------------
-// helpers
-// ---------------------------------------------------------------------------
 
 function unifiedDiff(pathA, pathB) {
   try {
     return execFileSync('diff', ['-u', pathA, pathB], { encoding: 'utf8' });
   } catch (err) {
-    // `diff` exits 1 (differing) or 2 (error) — stdout still carries the diff.
     return (err.stdout && err.stdout.toString()) || String(err.message || err);
   }
 }
@@ -78,12 +33,6 @@ function textDiff(labelA, contentA, labelB, contentB) {
   return d;
 }
 
-/** Marker-based extraction for symbols that exist in source but are NOT
- *  module.exports'd by one or both sides (ACTOR_ALIASES, ENTITY_TITLE_PREFIX,
- *  ENTITY_ORG_SUFFIX). Grabs the `const NAME = <literal>;` statement verbatim
- *  and evaluates just that literal in isolation (no requires, no I/O) so we
- *  can compare actual values (JSON.stringify / .source), matching the plan's
- *  intent even though require() can't reach these symbols directly. */
 function extractUnexported(source, name) {
   const re = new RegExp(`const\\s+${name}\\s*=\\s*([\\s\\S]*?);\\n`, 'm');
   const m = source.match(re);
@@ -94,14 +43,8 @@ function extractUnexported(source, name) {
   return { found: true, literalSrc: literalSrc.trim(), value };
 }
 
-// ---------------------------------------------------------------------------
-// the pair checks — each takes explicit paths so --self-test can point them
-// at perturbed temp copies instead of the live repo files.
-// ---------------------------------------------------------------------------
+const SHARED = 'backend/shared/src';
 
-const SHARED = 'backend/shared/src'; // the one backend copy (see header)
-
-/** N files must all be byte-identical to the first one (zero tolerance). */
 function checkAllIdentical(paths) {
   const base = fs.readFileSync(paths[0]);
   for (const p of paths.slice(1)) {
@@ -120,14 +63,12 @@ const FE_DATA = 'global-perspectives-starter/frontend/src/shared/data';
 const FE_LIB = 'global-perspectives-starter/frontend/src/shared/lib';
 const FE_FEATURES = 'global-perspectives-starter/frontend/src/features';
 
-/** The text between `// --- <marker> ---` and `// --- end <marker> ---` (null when a marker is missing). */
 function markedBlock(src, marker) {
   const a = src.indexOf(`// --- ${marker}`);
   const b = src.indexOf(`// --- end ${marker} ---`);
   return a >= 0 && b > a ? src.slice(src.indexOf('\n', a) + 1, b) : null;
 }
 
-/** The marked core of two files (one CommonJS, one ES module) must be the same text. */
 function checkMarkedCore(pathA, pathB, marker) {
   const a = markedBlock(fs.readFileSync(pathA, 'utf8'), marker);
   const b = markedBlock(fs.readFileSync(pathB, 'utf8'), marker);
@@ -136,14 +77,12 @@ function checkMarkedCore(pathA, pathB, marker) {
   return { pass: false, diff: textDiff(path.basename(pathA), a, `frontend-${path.basename(pathB)}`, b) };
 }
 
-/** The text of one named top-level function (from `function NAME(` to the first line that is just `}`), `export ` stripped. */
 function functionText(src, name) {
   const a = src.indexOf(`function ${name}(`);
   const b = a < 0 ? -1 : src.indexOf('\n}\n', a);
   return a >= 0 && b > a ? src.slice(a, b + 2) : null;
 }
 
-/** One function must be the same text in a CommonJS file and an ES module file. */
 function checkFunctionText(pathA, pathB, name) {
   const a = functionText(fs.readFileSync(pathA, 'utf8'), name);
   const b = functionText(fs.readFileSync(pathB, 'utf8'), name);
@@ -152,8 +91,6 @@ function checkFunctionText(pathA, pathB, name) {
   return { pass: false, diff: textDiff(path.basename(pathA), a, `frontend-${path.basename(pathB)}`, b) };
 }
 
-/** Country identity: the country table is byte-identical to the frontend data copy, and the resolver
- *  core in backend/shared/src/countries.js is the same text as in the frontend shared/lib/countries.js. */
 function checkCountryIdentity(backendPath = abs(`${SHARED}/countries.js`), frontendPath = abs(`${FE_LIB}/countries.js`)) {
   const r = checkAllIdentical([abs(`${SHARED}/iso3Names.json`), abs(`${FE_DATA}/iso3Names.json`)]);
   if (!r.pass) return { pass: false, diff: `iso3Names.json: ${r.diff}` };
@@ -161,9 +98,6 @@ function checkCountryIdentity(backendPath = abs(`${SHARED}/countries.js`), front
 }
 
 function checkEntityNormalization(classifierCorePath, entityNormalizePath) {
-  // classifier-core.js is documented "NO AWS, NO network" — safe to require().
-  // Clear any stale cache from a previous --self-test iteration (temp paths
-  // are unique per run via mkdtemp, but be defensive regardless).
   delete req.cache[req.resolve(classifierCorePath)];
   delete req.cache[req.resolve(entityNormalizePath)];
   const classifierCore = req(classifierCorePath);
@@ -171,7 +105,6 @@ function checkEntityNormalization(classifierCorePath, entityNormalizePath) {
 
   const problems = [];
 
-  // (1) normalizeEntity — exported by both; direct source comparison.
   const fnA = classifierCore.normalizeEntity && classifierCore.normalizeEntity.toString();
   const fnB = entityNormalize.normalizeEntity && entityNormalize.normalizeEntity.toString();
   if (!fnA || !fnB) {
@@ -180,10 +113,6 @@ function checkEntityNormalization(classifierCorePath, entityNormalizePath) {
     problems.push(`normalizeEntity.toString() differs:\n${textDiff('classifier-core', fnA, 'entity-normalize', fnB)}`);
   }
 
-  // (2)-(4) ACTOR_ALIASES / ENTITY_TITLE_PREFIX / ENTITY_ORG_SUFFIX are NOT
-  // exported by either module (verified by reading both files' module.exports)
-  // — fall back to marker-based text extraction from source, per plan §1.1(d)
-  // fallback clause.
   const srcA = fs.readFileSync(classifierCorePath, 'utf8');
   const srcB = fs.readFileSync(entityNormalizePath, 'utf8');
 
@@ -213,10 +142,6 @@ function checkEntityNormalization(classifierCorePath, entityNormalizePath) {
   return { pass: false, diff: problems.join('\n\n') };
 }
 
-// ---------------------------------------------------------------------------
-// pair registry
-// ---------------------------------------------------------------------------
-
 function livePairs() {
   return [
     { name: 'country identity (name tables + resolver core, backend vs frontend)', run: () => checkCountryIdentity() },
@@ -233,8 +158,6 @@ function livePairs() {
       run: () => checkMarkedCore(abs(`${SHARED}/record.js`), abs(`${FE_LIB}/board.js`), 'board rules core'),
     },
     {
-      // Batch 4 / G: the Studio share Lambda re-derives sources and re-runs the checks with the frontend's own
-      // pure modules, so its copies must stay byte-identical (and so must the golden context fixture both test against).
       name: 'Studio share modules (frontend + newsSharedAnalysis, 8 files + golden fixture)',
       run: () => {
         for (const [f, dir] of SHARE_COPIES) {
@@ -248,8 +171,6 @@ function livePairs() {
       },
     },
     {
-      // Batch 4 / D: the weekly draw rule exists twice (settle Lambda: Node crypto; frontend "Verify this draw":
-      // WebCrypto). Both sides test against this one golden fixture, so the two must stay byte-identical.
       name: 'sampleRuleGolden.json (settle Lambda + frontend)',
       run: () => checkAllIdentical([
         fnPath('newsPredictionResolver', 'test/fixtures/sampleRuleGolden.json'),
@@ -289,14 +210,6 @@ async function main() {
   console.log(allPass ? 'ALL PASS' : 'DRIFT DETECTED — see above');
   process.exit(allPass ? 0 : 1);
 }
-
-// ---------------------------------------------------------------------------
-// --self-test — proves the guard can actually fail. Copies each pair's two
-// files into a fresh os.tmpdir() dir, perturbs ONE character in one copy (a
-// syntactically-safe location, so JSON.parse/require() still succeed), points
-// the same check function at the perturbed temp paths, and asserts DRIFT is
-// reported. Never touches the real repo files.
-// ---------------------------------------------------------------------------
 
 function mkTmp() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'check-shared-sync-selftest-'));
@@ -353,11 +266,9 @@ async function selfTestEntityNormalization() {
   const a = path.join(dir, 'classifier-core.js');
   const b = path.join(dir, 'entity-normalize.js');
   fs.copyFileSync(srcA, a);
-  // classifier-core.js requires ./countryBoxes.json and ./_shared/* (a Lambda's committed link to backend/shared/src); the temp copy needs both.
   fs.copyFileSync(fnPath('newsSituationIngest', 'src/countryBoxes.json'), path.join(dir, 'countryBoxes.json'));
   fs.symlinkSync(abs(SHARED), path.join(dir, '_shared'), 'dir');
   let raw = fs.readFileSync(srcB, 'utf8');
-  // Perturb one character inside an ACTOR_ALIASES value (still valid JS/JSON literal).
   const perturbed = raw.replace("'trump'", "'trumpx'");
   if (perturbed === raw) throw new Error("self-test fixture assumption broke: 'trump' alias not found");
   fs.writeFileSync(b, perturbed);
@@ -412,8 +323,6 @@ async function selfTest() {
   console.log(allCaught ? 'SELF-TEST PASS — guard demonstrably catches drift' : 'SELF-TEST FAILED — guard did not catch a known perturbation');
   process.exit(allCaught ? 0 : 1);
 }
-
-// ---------------------------------------------------------------------------
 
 if (process.argv.includes('--self-test')) {
   selfTest();

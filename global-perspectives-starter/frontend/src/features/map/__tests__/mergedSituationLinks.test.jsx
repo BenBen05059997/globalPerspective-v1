@@ -1,5 +1,3 @@
-// A merged situation keeps its oldest member's threadId but is titled by the current lead story, so
-// the lead link and "Full analysis →" would open a different story than the one named. Hide them.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -45,7 +43,6 @@ async function renderWith(situation, url) {
 }
 
 describe('merged situation links', () => {
-  // fixture timestamps are fixed; pin "now" so the freshness rule keeps the situation open
   beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-09-26T06:00:00Z')); });
   afterEach(() => { vi.useRealTimers(); });
 

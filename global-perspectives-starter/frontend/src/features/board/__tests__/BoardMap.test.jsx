@@ -22,13 +22,12 @@ const strings = [
 describe('map places', () => {
   it('places country and story pins, never an actor or a story with no country', () => {
     expect(placeOfPin(pins[0], undefined)).toHaveLength(2);
-    expect(placeOfPin(pins[0], { iso3: ['USA'] })).not.toEqual(placeOfPin(pins[0], undefined)); // the story view wins
+    expect(placeOfPin(pins[0], { iso3: ['USA'] })).not.toEqual(placeOfPin(pins[0], undefined));
     expect(placeOfPin(pins[1])).toHaveLength(2);
     expect(placeOfPin(pins[2])).toBeNull();
     expect(placeOfPin(pins[3], { iso3: [] })).toBeNull();
   });
   it('a story sits on its most-named country, not the first of its sorted list, and marks every other country it touches', () => {
-    // the Ebola case of 2026-10-31: the story view lists CHE first (sorted), but its entries name COD most
     const story = { iso3: ['CHE', 'COD', 'NGA'], entries: [{ iso3: ['COD'] }, { iso3: ['COD', 'NGA'] }, { iso3: ['CHE', 'COD'] }] };
     const pin = { pinId: 'p9', kind: 'thread', refId: 't' };
     expect(storyCountries(story)).toEqual(['COD', 'CHE', 'NGA']);
@@ -57,7 +56,7 @@ describe('map places', () => {
     const world = mapFrame([]);
     expect(world.regions.map((r) => r.name)).toEqual(expect.arrayContaining(['Americas', 'Europe', 'Africa']));
     expect(world.h).toBeLessThan(MAP_W / 1.5);
-    const one = mapFrame([placeOfCountry('JPN')]); // one pin: held at the minimum span, not street level
+    const one = mapFrame([placeOfCountry('JPN')]);
     expect(one.project(placeOfCountry('KOR'))[0]).toBeGreaterThan(0);
     expect(one.project(placeOfCountry('KOR'))[0]).toBeLessThan(MAP_W);
   });
@@ -98,7 +97,7 @@ describe('BoardMap', () => {
     const onAddGhost = vi.fn();
     render(<BoardMap pins={pins} strings={strings} info={info} ghosts={[{ name: 'Oil price', pins: ['p1', 'p2'] }]} coverageGap={{ date: '2026-10-14', note: 'no archive' }} onPickPin={onPickPin} onPickString={() => {}} onAddGhost={onAddGhost} />);
     expect(screen.getAllByRole('button', { name: /^(Story|Country):/ })).toHaveLength(2);
-    expect(document.querySelectorAll('.board-string').length).toBe(1); // p3 has no place: its string is only in the list
+    expect(document.querySelectorAll('.board-string').length).toBe(1);
     expect(screen.getByText(/Sketch map/)).toBeTruthy();
     expect(screen.getByTestId('board-fog').textContent).toMatch(/No coverage 14 Oct/);
     expect(screen.getByRole('button', { name: /Suggested pin: Oil price/ })).toBeTruthy();

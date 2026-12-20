@@ -33,7 +33,7 @@ test('the certs fetch has a 10 s limit, below the 30 s function limit: a fetch t
   const realFetch = globalThis.fetch;
   globalThis.fetch = hang.hangingFetch();
   try {
-    assert.equal(await verifyFirebaseToken(`Bearer ${makeToken()}`, { projectId: PROJECT }), null); // no getCerts: the real cert reader
+    assert.equal(await verifyFirebaseToken(`Bearer ${makeToken()}`, { projectId: PROJECT }), null);
   } finally { globalThis.fetch = realFetch; }
   assert.deepEqual(asked, [10000]);
 });

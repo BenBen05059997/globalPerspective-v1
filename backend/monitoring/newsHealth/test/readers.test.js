@@ -28,7 +28,6 @@ test('path -> family: one table, segment boundaries, ops separate, unknown is ot
   assert.equal(familyOf('/track-record/?x=1'), 'trackRecord');
 });
 
-// Shaped like the Cloudflare GraphQL answer: data.viewer.accounts[0].<alias>[] with count, sum.visits and dimensions.
 const answer = () => ({
   data: { viewer: { accounts: [{
     pages: [
@@ -41,7 +40,7 @@ const answer = () => ({
       { count: 2, sum: { visits: 2 }, dimensions: { date: '2026-11-03', requestPath: '/weekly/country/South%20Korea' } },
       { count: 6, sum: { visits: 1 }, dimensions: { date: '2026-11-03', requestPath: '/ops' } },
       { count: 2, sum: { visits: 2 }, dimensions: { date: '2026-11-03', requestPath: '/privacy' } },
-      { count: 9, sum: { visits: 9 }, dimensions: { date: '2026-09-01', requestPath: '/' } },   // outside the 14 days
+      { count: 9, sum: { visits: 9 }, dimensions: { date: '2026-09-01', requestPath: '/' } },
     ],
     referrers: [
       { count: 30, sum: { visits: 20 }, dimensions: { refererHost: '' } },
@@ -61,13 +60,13 @@ test('GraphQL answer parsing and summary: families, per-day bars, ops excluded f
   const s = summarize(rows, DAYS, { 'thread-a': 'Story A' }, '2026-11-04T12:00:00.000Z');
   const fam = Object.fromEntries(s.families.map((f) => [f.id, f]));
   assert.equal(fam.map.views, 50);
-  assert.equal(fam.map.days[12], 40);           // 2026-11-03
-  assert.equal(fam.map.days[13], 10);           // 2026-11-04
+  assert.equal(fam.map.days[12], 40);
+  assert.equal(fam.map.days[13], 10);
   assert.equal(fam.stories.views, 14);
   assert.equal(fam.countries.views, 7);
   assert.equal(fam.ops.views, 6);
   assert.equal(fam.other.views, 2);
-  assert.equal(s.totals.views, 50 + 14 + 7 + 2);  // ops not counted, the September row is outside the window
+  assert.equal(s.totals.views, 50 + 14 + 7 + 2);
   assert.equal(s.totals.opsViews, 6);
   assert.deepEqual(s.topStories, [{ threadId: 'thread-a', views: 10, title: 'Story A' }, { threadId: 'thread-b', views: 4, title: null }]);
   assert.deepEqual(s.topCountryPages, [{ country: 'Japan', views: 5 }, { country: 'South Korea', views: 2 }]);
@@ -170,22 +169,21 @@ test('every feature of a deployed Lambda belongs to at most one family', () => {
 });
 
 test('spend split: a Lambda\'s spend is divided evenly over its features, families sum to the Lambda\'s mapped share', () => {
-  // newsCountryIntelligence serves countries + map: half each. newsThreadAnalysis: threads, map, analysis-studio: a third to stories, a third to map.
   const dsDays = [
     { date: '2026-11-03', usd: 9, lines: [{ fn: 'newsCountryIntelligence', usd: 4 }, { fn: 'newsThreadAnalysis', usd: 3 }, { fn: 'newsPostLinkedin', usd: 2 }, { fn: 'newsAgent', usd: null }] },
     { date: '2026-11-04', usd: 1, lines: [{ fn: 'newsCountryIntelligence', usd: 2 }] },
-    { date: '2026-09-01', usd: 100, lines: [{ fn: 'newsCountryIntelligence', usd: 100 }] },   // outside the window
+    { date: '2026-09-01', usd: 100, lines: [{ fn: 'newsCountryIntelligence', usd: 100 }] },
   ];
   const rows = attention([{ id: 'map', views: 50 }, { id: 'countries', views: 7 }], dsDays, DAYS);
   const by = Object.fromEntries(rows.map((r) => [r.id, r]));
-  assert.equal(by.countries.usd, 3);                     // (4 + 2) / 2
+  assert.equal(by.countries.usd, 3);
   assert.equal(by.countries.views, 7);
   assert.deepEqual(by.countries.lambdas, [{ fn: 'newsCountryIntelligence', usd: 3 }]);
-  assert.equal(by.map.usd, 4);                           // 3 from newsCountryIntelligence + 1 from newsThreadAnalysis
+  assert.equal(by.map.usd, 4);
   assert.equal(by.stories.usd, 1);
-  assert.equal(by.stories.views, null);                  // not in the Cloudflare families given
+  assert.equal(by.stories.views, null);
   assert.ok(!rows.some((r) => r.id === 'ops' || r.id === 'other'));
-  assert.equal(attention(null, [], DAYS)[0].usd, null);  // no spend data at all: unknown, not zero
+  assert.equal(attention(null, [], DAYS)[0].usd, null);
 });
 
 test('buildReaders: not connected keeps the section honest; a run that pulls nothing keeps the earlier pull but refreshes attention', () => {

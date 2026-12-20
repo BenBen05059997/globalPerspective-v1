@@ -1,15 +1,8 @@
 const API_BASE = 'https://ba4q3fnwq6.execute-api.ap-northeast-1.amazonaws.com/default/proxy';
 const SITE_URL = 'https://globalperspective.net';
 
-// --- S3 "world" data (map-as-home; DATA_STRATEGY.md) --------------------------
-// The private world bucket is read here via SigV4 and served under /data/*.
-// Secrets (Worker secret store): S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY.
-// The reader IAM user (gp-worker-s3-reader) is read-only on world/*,
-// situations/state/*, stories/state/*.  This SigV4 code was proven against real
-// S3 from Node on 2026-09-08 (S0·T3).
 const S3_BUCKET = 'globalperspective-world-280362093938';
 const S3_REGION = 'ap-northeast-1';
-// Only these prefixes may be fetched through /data/* (defence in depth on top of IAM):
 const DATA_ALLOWED = [/^world\/[\w./-]+\.json$/, /^situations\/state\/[\w.#:@+-]+\.json$/, /^stories\/state\/[\w.#:@+-]+\.json$/];
 
 const _enc = new TextEncoder();
@@ -38,24 +31,14 @@ async function s3Get(key, env) {
   return fetch(`https://${host}${canonicalUri}`, { headers: { ...headers, Authorization: authorization } });
 }
 
-// Firebase ID-token check for member bundles. STUB — deny until implemented.
-// TODO(S2/member): verify RS256 against Google JWKS
-// (https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com),
-// check aud === FIREBASE_PROJECT_ID and exp. Until then, member bundles are denied so we never
-// serve gated depth unauthenticated (fail-closed).
 async function isMemberAuthorized(_request, _env) { return false; }
 
-
-// Bots we want to serve pre-rendered HTML to
 const BOT_PATTERNS = [
-  // Social preview bots
   'twitterbot', 'facebookexternalhit', 'linkedinbot', 'slackbot',
   'discordbot', 'whatsapp', 'telegrambot', 'pinterest',
-  // AI crawlers (high value)
   'gptbot', 'chatgpt-user', 'claude-web', 'claudebot', 'anthropic',
   'perplexitybot', 'google-extended', 'ccbot', 'applebot-extended',
   'bytespider', 'cohere-ai',
-  // Search engines
   'googlebot', 'bingbot', 'duckduckbot', 'yandexbot', 'baiduspider',
 ];
 
@@ -65,7 +48,6 @@ function isBotRequest(userAgent) {
   return BOT_PATTERNS.some(pattern => ua.includes(pattern));
 }
 
-// Never pre-rendered for bots (SPA shell only): /analyze/s/<id> share links.
 const NO_PRERENDER = [/^\/analyze\/s(\/|$)/];
 
 function escapeHtml(str) {
@@ -104,8 +86,6 @@ function buildBotHtml({ title, description, url, heading, bodyHtml, ogType }) {
 </html>`;
 }
 
-// Root URL — static positioning + page directory. Deliberately no Lambda call:
-// static copy can't go stale-wrong, and this is the most-linked URL on the site.
 function renderRootPage() {
   const bodyHtml = `
 <p>Global Perspectives is an AI-powered global news intelligence platform that <strong>shows its work</strong>:
@@ -203,7 +183,6 @@ async function renderCountryPage(countryName) {
 
 async function renderDailyPage(dateKey) {
   try {
-    // Try the requested date first; fall back up to 7 days to find the most recent brief
     let data = null;
     const base = new Date(dateKey + 'T00:00:00Z');
     for (let daysBack = 0; daysBack <= 7; daysBack++) {
@@ -251,9 +230,6 @@ async function renderDailyPage(dateKey) {
   }
 }
 
-// /briefings (briefing mode: latest daily edition by default, ?date=YYYY-MM-DD for a specific day, ?mode=weekly for the
-// weekly signals brief). Uses the public proxy actions latest_daily_brief / daily_brief / weekly_brief. Returns null when
-// there is nothing real to show, so the caller falls through to the SPA shell (never an empty or invented page).
 async function proxyData(action, payload) {
   const res = await fetch(API_BASE, {
     method: 'POST',
@@ -307,7 +283,6 @@ async function renderBriefingsPage(searchParams) {
     const stories = Array.isArray(data.topStories) ? data.topStories.filter(s => s && s.title) : [];
     const storiesHtml = stories.length
       ? `<h2>Top Stories</h2><ul>${stories.map(s => {
-          // a story links to its story page only when the brief carries a real thread id (older briefs have none)
           const t = typeof s.threadId === 'string' && /^thread-/.test(s.threadId)
             ? `<a href="${SITE_URL}/weekly/thread/${encodeURIComponent(s.threadId)}">${escapeHtml(s.title)}</a>`
             : escapeHtml(s.title);
@@ -331,11 +306,8 @@ export default {
     const url = new URL(request.url);
     const userAgent = request.headers.get('User-Agent') || '';
 
-    // World data (map-as-home): /data/<key> → SigV4 GET from the private S3 bucket.
-    // e.g. /data/world/latest.json, /data/situations/state/<id>.json
     if (url.pathname.startsWith('/data/')) {
       const key = decodeURIComponent(url.pathname.slice('/data/'.length));
-      // CORS header on ALL responses (incl. errors) so a 404/401 isn't masked as a CORS failure.
       const dataErr = (obj, status) => new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
       if (!DATA_ALLOWED.some((re) => re.test(key))) {
         return dataErr({ error: 'not found' }, 404);
@@ -346,16 +318,12 @@ export default {
       }
       try {
         const upstream = await s3Get(key, env);
-        // The reader IAM user has GetObject but not ListBucket, so S3 answers a MISSING key with
-        // 403 (not 404) to avoid leaking existence. Auth is proven working by the bundles that do
-        // resolve, so treat 403/404 here as "not there yet" for the client.
         if (upstream.status === 404 || upstream.status === 403) {
           return dataErr({ error: 'not generated yet' }, 404);
         }
         if (!upstream.ok) {
           return dataErr({ error: 'upstream', status: upstream.status }, 502);
         }
-        // Public bundles cache at the edge; member bundles are private to the viewer.
         const cacheControl = isMember
           ? 'private, no-store'
           : 'public, s-maxage=300, stale-while-revalidate=600';
@@ -374,7 +342,6 @@ export default {
       }
     }
 
-    // RSS Feed
     if (url.pathname === '/rss' || url.pathname === '/rss/') {
       const upstream = await fetch(`${API_BASE}?action=rss`, {
         cf: { cacheTtl: 1800, cacheEverything: true },
@@ -389,11 +356,8 @@ export default {
       });
     }
 
-    // Bot pre-rendering. Paths in NO_PRERENDER are never pre-rendered (Studio share links: per-reader,
-    // private-by-default content; they get the plain SPA shell through the fallback below, like a human).
     const skipPrerender = NO_PRERENDER.some((re) => re.test(url.pathname));
     if (isBotRequest(userAgent) && !skipPrerender) {
-      // Root URL: static positioning + page directory (no Lambda call)
       if (url.pathname === '/') {
         return new Response(renderRootPage(), {
           headers: {
@@ -404,7 +368,6 @@ export default {
         });
       }
 
-      // Thread page: /weekly/thread/:threadId
       const threadMatch = url.pathname.match(/^\/weekly\/thread\/([^/]+)\/?$/);
       if (threadMatch) {
         const html = await renderThreadPage(decodeURIComponent(threadMatch[1]));
@@ -419,7 +382,6 @@ export default {
         }
       }
 
-      // Country page: /weekly/country/:countryName
       const countryMatch = url.pathname.match(/^\/weekly\/country\/([^/]+)\/?$/);
       if (countryMatch) {
         const html = await renderCountryPage(decodeURIComponent(countryMatch[1]));
@@ -434,7 +396,6 @@ export default {
         }
       }
 
-      // Daily brief: /daily or /daily/:dateKey
       const dailyMatch = url.pathname.match(/^\/daily(?:\/([^/]+))?\/?$/);
       if (dailyMatch) {
         const now = new Date();
@@ -451,8 +412,6 @@ export default {
           });
         }
       }
-      // Briefings: /briefings, /briefings?date=YYYY-MM-DD, /briefings?mode=weekly (query strings are read from
-      // url.searchParams; url.pathname never contains them, so the same match serves every variant)
       if (/^\/briefings\/?$/.test(url.pathname)) {
         const html = await renderBriefingsPage(url.searchParams);
         if (html) {
@@ -467,18 +426,6 @@ export default {
       }
     }
 
-    // SPA-aware fallback: any non-asset path (no "." in the last segment) that
-    // wasn't already handled above (not /data/*, not /rss, not bot-prerendered)
-    // gets the SPA shell (docs/index.html) with a real 200, not GitHub Pages'
-    // 404 status for an unrecognised path. This covers every client route
-    // (/economy, /analyze, /membership, /track-record, /weekly-brief,
-    // /weekly-markets and /breaking(/:id) (both client redirects since 2026-10-01), /weekly, /weekly/countries,
-    // /signin, /account, /whitepaper, /spider-demo, etc.) without enumerating
-    // them, and survives future route additions. A genuinely bogus path still
-    // 200s the shell at the edge — the client router's own catch-all
-    // (`*` -> NotFound in App.jsx) renders the real "not found" UI once the
-    // shell's JS loads; this fix is purely about the HTTP status code a
-    // crawler reads before executing JS.
     const lastSegment = url.pathname.split('/').pop() || '';
     const looksLikeAsset = lastSegment.includes('.');
     if (request.method === 'GET' && !looksLikeAsset) {
@@ -494,11 +441,8 @@ export default {
           },
         });
       }
-      // If fetching the shell itself failed for some reason, fall through to
-      // the default passthrough below rather than surfacing a worker error.
     }
 
-    // Everything else: pass through to GitHub Pages
     return fetch(request);
   },
 };

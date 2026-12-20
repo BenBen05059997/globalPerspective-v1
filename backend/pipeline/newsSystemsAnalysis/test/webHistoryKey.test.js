@@ -1,5 +1,4 @@
 'use strict';
-// The S3 client is not tested; only the pure key builder is. @aws-sdk is stubbed so index.js loads without node_modules.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 process.env.TOPICS_DDB_TABLE = 'T'; process.env.SUMMARIZE_PREDICT_TABLE = 'T'; process.env.XAI_API_KEY = 'x';

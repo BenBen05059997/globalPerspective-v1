@@ -1,4 +1,3 @@
-// Unit tests for situations-core (no AWS). Run: node --test (from backend/shared)
 import assert from 'node:assert';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -106,7 +105,7 @@ t('cool: green observation → cooling once at the pre-cool tier (audit F3), the
   const green = obs({ alertlevel: 'Green' });
   const first = coolSituation(prev, green, '2026-09-08T03:00:00.000Z', TTL);
   assert.strictEqual(first.change, 'cooled');
-  assert.strictEqual(first.item.tier, prev.tier); // tier held; state 'cooling' conveys ended-ness
+  assert.strictEqual(first.item.tier, prev.tier);
   assert.strictEqual(first.item.state, 'cooling');
   const second = coolSituation(first.item, green, '2026-09-08T04:00:00.000Z', TTL);
   assert.strictEqual(second.change, 'unchanged');
@@ -162,7 +161,6 @@ t('legacy Gone level and the false "Alert raised Gone→Red" state repair to a p
 
 console.log(`\n${pass} tests passed`);
 
-// buildStorySituation (news, S3·T3)
 t('buildStorySituation: severity→tier, escalating on velocity/spread', () => {
   const { buildStorySituation } = core;
   const story = { storyId: 'conflict#IRN#irgc', title: 'Strikes hit Iran energy sites', axis: 'conflict', max_severity: 5, outlets: 6, velocity: 2.1, spread_new_iso3: ['ISR'], centroid: { lat: 32, lon: 53 }, iso3: ['IRN', 'ISR'], category: 'war', headlines: [] };
@@ -176,11 +174,10 @@ t('buildStorySituation: severity→tier, escalating on velocity/spread', () => {
   assert.match(item.what_changed, /6 outlets/);
   const prev = { ...item, state: 'peak' };
   const next = buildStorySituation(prev, story, '2026-09-08T01:00:00.000Z', TTL);
-  assert.strictEqual(next.change, 'raised'); // velocity 2.1 → escalating
+  assert.strictEqual(next.change, 'raised');
   assert.strictEqual(next.item.state, 'escalating');
 });
 
-// Situation keyed by country + thread (L2 linking, 2026-10-19)
 const afg1 = { storyId: 'conflict#AFG#afghan-taliban', title: 'Taliban strike border post', axis: 'conflict', max_severity: 4, outlets: 5, velocity: 1, spread_new_iso3: [], centroid: { lat: 34, lon: 69 }, iso3: ['AFG', 'PAK'], category: 'war', headlines: [{ title: 'a', url: 'u1', domain: 'x.com' }] };
 const afg2 = { storyId: 'political#AFG#afghanistan', title: 'Kabul talks stall', axis: 'political', max_severity: 3, outlets: 3, velocity: 1.6, spread_new_iso3: ['IRN'], centroid: { lat: 35, lon: 70 }, iso3: ['AFG', 'IRN'], category: 'diplomacy', headlines: [{ title: 'a', url: 'u1', domain: 'x.com' }, { title: 'b', url: 'u2', domain: 'y.com' }] };
 
@@ -208,9 +205,9 @@ t('mergeStories: lead by outlets x severity, max counts, union countries + dedup
 t('buildStorySituation: situationId, storyIds and aliases (never its own id, kept from prev)', () => {
   const id = 'news#AFG#thread-afghan-border-abc123';
   const merged = core.mergeStories([afg1, afg2]);
-  const prevOld = core.buildStorySituation(null, afg1, NOW, TTL).item; // pre-change key news#conflict#AFG#afghan-taliban
+  const prevOld = core.buildStorySituation(null, afg1, NOW, TTL).item;
   const { change, item } = core.buildStorySituation(prevOld, merged, '2026-09-08T01:00:00.000Z', TTL, { situationId: id, aliases: ['news#conflict#AFG#afghan-taliban', 'news#political#AFG#afghanistan', id] });
-  assert.notStrictEqual(change, 'opened'); // continues the old situation's life
+  assert.notStrictEqual(change, 'opened');
   assert.strictEqual(item.situationId, id);
   assert.strictEqual(item.opened_at, prevOld.opened_at);
   assert.deepStrictEqual(item.storyIds, [afg1.storyId, afg2.storyId]);

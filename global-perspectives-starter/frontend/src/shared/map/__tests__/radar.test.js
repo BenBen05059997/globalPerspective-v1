@@ -51,8 +51,8 @@ describe('radar — one lap', () => {
   });
   it('starts due north and runs clockwise', () => {
     expect(lapAngle(0)).toEqual({ angle: LAP_START_DEG, done: false });
-    expect(lapAngle(LAP_MS / 4).angle).toBeCloseTo(0);   // a quarter lap: due east
-    expect(lapAngle(LAP_MS / 2).angle).toBeCloseTo(90);  // half: due south
+    expect(lapAngle(LAP_MS / 4).angle).toBeCloseTo(0);
+    expect(lapAngle(LAP_MS / 2).angle).toBeCloseTo(90);
   });
   it('is done after one lap and holds where it started', () => {
     expect(lapAngle(LAP_MS)).toEqual({ angle: LAP_START_DEG, done: true });

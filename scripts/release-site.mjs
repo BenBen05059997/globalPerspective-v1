@@ -19,7 +19,6 @@ const WORKER_NAMES = {
   production: 'globalperspective-site',
 };
 
-// Tracked paths packaging reads (docs/config.js is operator-owned and deliberately not listed).
 const PACKAGE_SOURCE_PATHS = [
   'global-perspectives-starter/frontend/index.html',
   'global-perspectives-starter/frontend/package.json',
@@ -42,7 +41,6 @@ async function runGit(args) {
   return (await execFileAsync('git', args, { cwd: REPO_ROOT })).stdout;
 }
 
-// Production uploads only what is committed and pushed. `git` is injectable for tests.
 export async function assertProductionSourceReleasable(git = runGit) {
   const dirty = (await git(['status', '--porcelain', '--untracked-files=normal', '--', ...PACKAGE_SOURCE_PATHS])).trimEnd();
   if (dirty) throw new Error(`Production upload refused: uncommitted changes in packaged source (${dirty.split('\n').map((line) => line.slice(3)).join(', ')}).`);

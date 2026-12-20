@@ -1,5 +1,3 @@
-/* Ops page (/ops). Tokens only; shared Card, SectionHeader and AsOf keep their own styles. Phone: the strip grid and the tables
-   scroll inside their own box, the page never scrolls sideways. */
 .ops-page { display: flex; flex-direction: column; gap: var(--space-4); max-width: 1100px; margin: 0 auto; padding: var(--space-6) 0 var(--space-10); color: var(--text-body); min-width: 0; }
 .ops-title { margin: 0; font-family: var(--serif); font-size: var(--text-2xl); font-weight: var(--weight-semibold); color: var(--text-head); }
 .ops-panel { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
@@ -8,7 +6,6 @@
 .ops-link { color: var(--accent); }
 .ops-note { margin: 0; font-size: var(--text-sm); color: var(--text-dim); overflow-wrap: anywhere; }
 
-/* ---- Money ---- */
 .ops-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--space-3); }
 .ops-stat { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .ops-stat__label { font-family: var(--mono); font-size: var(--hud-label-size); letter-spacing: var(--hud-label-tracking); text-transform: uppercase; color: var(--text-dim); }
@@ -35,7 +32,6 @@
 .ops-table th[scope='col'] { font-weight: var(--weight-medium); color: var(--text-dim); font-size: var(--text-xs); }
 .ops-table th[scope='row'], .ops-table th:first-child { text-align: left; font-weight: var(--weight-regular); color: var(--text-head); }
 
-/* ---- Pipeline ---- */
 .ops-legend { display: flex; flex-wrap: wrap; gap: var(--space-3); font-size: var(--text-xs); }
 .ops-legend__item { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2); border-radius: var(--r-sm); }
 .ops-grid-scroll { overflow-x: auto; max-width: 100%; border: 1px solid var(--hairline); border-radius: var(--r-md); }
@@ -71,7 +67,6 @@
 .ops-facts dt { color: var(--text-dim); flex: none; }
 .ops-facts dd { margin: 0; color: var(--text-body); overflow-wrap: anywhere; }
 
-/* ---- Readers ---- */
 .ops-table .ops-table__wrap { white-space: normal; min-width: 12rem; max-width: 28rem; text-align: left; }
 .ops-spark { display: inline-flex; align-items: flex-end; gap: var(--space-1); height: 1.75rem; width: 14rem; vertical-align: middle; border-bottom: 1px solid var(--hairline-strong); }
 .ops-spark__day { flex: 1 1 0; height: 100%; display: flex; align-items: flex-end; }
@@ -79,7 +74,6 @@
 .ops-steps { margin: 0; padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-sm); color: var(--text-body); }
 .ops-steps code { font-family: var(--mono); font-size: var(--text-xs); color: var(--text-head); overflow-wrap: anywhere; }
 
-/* ---- Quality ---- */
 .ops-check { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--hairline); min-width: 0; }
 .ops-check__title { margin: 0; font-family: var(--mono); font-size: var(--hud-label-size); letter-spacing: var(--hud-label-tracking); text-transform: uppercase; color: var(--text-dim); font-weight: var(--weight-medium); }
 .ops-part { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }

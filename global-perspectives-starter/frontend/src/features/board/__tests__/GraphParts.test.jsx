@@ -52,12 +52,12 @@ describe('due on your board', () => {
     render(<DueStrip stories={{ a: story }} today="2026-10-20" />);
     expect(screen.getByText('25 Oct · 20%')).toBeInTheDocument();
     expect(screen.getByText('Shipping resumes')).toBeInTheDocument();
-    expect(screen.queryByText('Premiums rise again')).toBeNull(); // due 30 Nov: not this week
+    expect(screen.queryByText('Premiums rise again')).toBeNull();
   });
   it('says "past due" for an open branch whose date has passed, leaves out one beyond this week, and is absent with nothing open', () => {
     render(<DueStrip stories={{ a: story }} today="2026-11-02" />);
     expect(screen.getByText('25 Oct · 20% · past due')).toBeInTheDocument();
-    expect(screen.queryByText('Premiums rise again')).toBeNull(); // due 30 Nov: not this week
+    expect(screen.queryByText('Premiums rise again')).toBeNull();
     cleanup();
     const { container } = render(<DueStrip stories={{}} today="2026-10-20" />);
     expect(container).toBeEmptyDOMElement();
@@ -83,7 +83,7 @@ describe('branches in the rail', () => {
     render(<RailBranches stories={{ t: late }} labelOf={() => 'T'} today="2026-11-03" />);
     expect(screen.getByText('Still open')).toBeInTheDocument();
     expect(screen.getByText('late · past 30 Oct')).toBeInTheDocument();
-    expect(screen.queryByText('Talks restart')).toBeNull(); // settled
+    expect(screen.queryByText('Talks restart')).toBeNull();
   });
 });
 

@@ -1,9 +1,3 @@
-// check_docs: doc layout guard (project-docs/decisions/0041-docs-slimmed-to-architecture-decisions-readmes.md).
-// Fails (exit 1) when: project-docs/START_HERE.md is missing, over 80 lines or links to a file that does not exist;
-// CLAUDE.md is over 80 lines; any project-docs/architecture/*.md or decisions/README.md has a broken relative link;
-// any decision file (0*.md) is unlisted in decisions/README.md; a frontend feature folder has no README.md front door
-// (over 80 lines or missing one of README_SECTIONS); a backend group or active Lambda dir in scripts/functions.json
-// has no README.md; a folder is missing from architecture/pipeline.json or its generated pipeline block is stale.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

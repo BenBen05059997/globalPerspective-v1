@@ -12,22 +12,16 @@ import { MEASURE_NOTE } from '@/shared/ui/JudgmentTip.jsx';
 import { tierFromScore } from '@/shared/lib/riskTiers.js';
 import '@/features/threads/components/StoryLife.css';
 
-// StoryLife — the top of the story page (SPEC §4): one story's life, how it began, every step since, and what we watch next,
-// above story mode (which stays as it is). Story facts are the builder's stamps (`stamp`, useNarrativeThread); a missing stamp
-// hides its words. Steps are the view's rows, oldest first; the only arithmetic is how many rows a fold hides.
-const FOLD_DESKTOP = 12; // more steps than this: the first, a fold, then the last 5
+const FOLD_DESKTOP = 12;
 const KEEP_LAST = 5;
 
 const stepsWord = (n) => `${n} ${n === 1 ? 'step' : 'steps'}`;
 
-// "A story we follow since Sep 8 · 64 steps on 37 days": the page's lead-in before the shared since phrase.
 function sinceLine(stamp) {
   const since = sinceText(stamp);
   return since ? `A story ${sinceWord(stamp) === 'since' ? 'we follow ' : ''}${since}` : null;
 }
 
-// One dated line per step. The newest line refers to the h1 ("the headline above") unless the h1 is the story's name; a one-step
-// story's only line is both, so the headline is never written twice (R6).
 function StepLine({ entry, first, newest, firstRole, named }) {
   const n = entry.sources?.length || 0;
   const sources = n ? ` · ${n} ${n === 1 ? 'source' : 'sources'}` : '';
@@ -43,13 +37,9 @@ function StepLine({ entry, first, newest, firstRole, named }) {
     </li>
   );
 }
-// `forecast` is the story's stored question forecast the page already loaded (no second read); `threadId` / `aliasId` name the
-// story and the story it is an alias of (for the link line); `board` is { href, count } of the theme board that holds it, or null.
 export default function StoryLife({ thread, stamp, analysis, displayTitle, name = null, category, isPhone, actions = null, forecast = null, threadId = null, aliasId = null, board = null }) {
   const [open, setOpen] = useState(false);
   const [allQs, setAllQs] = useState(false);
-  // Oldest first. Rows of one day can come in either order, so the stamped first and newest steps are put at the ends by their
-  // eventId. The first step is stamped even when the 400-row cap cut its row (CONTRACT): then it is drawn from the stamp.
   const fs = stamp?.firstStep;
   const ns = stamp?.newestStep;
   const rows = [...thread.entries].reverse();
@@ -61,7 +51,6 @@ export default function StoryLife({ thread, stamp, analysis, displayTitle, name 
   if (newestRow) rows.push(newestRow);
   const steps = rows;
   const n = steps.length;
-  // Phone: the first, a fold, the newest. Desktop: all up to 12, else the first, a fold, the last 5.
   const tail = isPhone ? 1 : KEEP_LAST;
   const folds = !open && (isPhone ? n > 2 : n > FOLD_DESKTOP);
   const shown = folds ? [steps[0], ...steps.slice(n - tail)] : steps;

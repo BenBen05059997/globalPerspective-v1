@@ -1,17 +1,3 @@
-// Replay the NewsCache archive days before the record's first day (decision 0047) through newsStoryRecord's own backfill,
-// so the facts, the Runs and the views come from the code the nightly run uses. Reads DynamoDB only (archive#DAY rows, one PRED# scan);
-// writes nowhere by default.
-//
-//   node backfill-history.mjs --from 2026-03-07 --to 2026-09-05 [--out DIR] [--seed RECORD_DIR] [--ddb-cache DIR]   dry run: local files
-//   node backfill-history.mjs --from ... --to ... --write [--prefix record/shadow-history/]                          S3, under that prefix
-//   node backfill-history.mjs --from ... --to ... --write --live                                                      S3, record/ (the real record)
-//
-// Dry run: the would-be objects go to <out>/record/shadow/...; --seed is a local copy of the live record/ (aws s3 sync), read through
-// where <out> has nothing, so the replay sees the facts, inbox, notes and readings the live run would see. --ddb-cache keeps the scanned
-// rows as JSON so a re-run does not scan again. --write needs the prefix to hold a copy of the live record (facts/, inbox/, notes/,
-// readings/, operator/) for the same reason; --live needs nothing. strict is off: a day with no archive row ends a `missing` Run and no facts.
-// --views alone builds the views again from the target's facts and notes (after the notes CLIs ran on it), nothing else.
-// SDK: see sdk.mjs (RECORD_SDK_DIR).
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -32,13 +18,12 @@ const { makePublisher } = require('../newsStoryRecord/src/publish.js');
 const BUCKET = 'globalperspective-world-280362093938';
 const SHADOW = 'record/shadow/';
 
-/** A world client over rows already in memory: archive#DAY items by id, PRED# rows by SK range. Anything else is refused, never answered empty. */
 export function memoryClient({ archive, pred }) {
   const byId = new Map(archive.map((r) => [r.id, r]));
   return {
     async getItem(table, key) {
       if (table !== 'NewsCache') throw new Error(`backfill-history: no reader for ${table}`);
-      if (key.id === 'today-archive') return null; // a replayed day is history: nothing was archived "today"
+      if (key.id === 'today-archive') return null;
       return byId.get(key.id) || null;
     },
     async query() { throw new Error('backfill-history: query is not used by the facts run'); },
@@ -51,7 +36,6 @@ export function memoryClient({ archive, pred }) {
   };
 }
 
-/** A fake S3 client over a directory: reads <dir>/<key>, falling back to <seed>/<key minus 'record/shadow/'> for the shadow prefix; writes only <dir>. */
 export function localS3({ dir, seed }) {
   class Get { constructor(input) { this.input = input; } }
   class Put { constructor(input) { this.input = input; } }
@@ -85,13 +69,11 @@ export function localS3({ dir, seed }) {
   };
 }
 
-/** Wraps an S3 client so the shadow prefix of newsStoryRecord (record/shadow/) lands under another prefix. */
 export function rewritePrefix(client, prefix) {
   if (prefix === SHADOW) return client;
   return { send: (command) => { command.input = { ...command.input, Key: command.input.Key.startsWith(SHADOW) ? prefix + command.input.Key.slice(SHADOW.length) : command.input.Key }; return client.send(command); } };
 }
 
-/** The archive#DAY rows and the PRED# rows, from DynamoDB (scans, read only) or from the JSON copies in cacheDir (a first run with a cacheDir also keeps THREAD_ANALYSIS). */
 export async function loadRows({ cacheDir, sdk }) {
   const file = (n) => (cacheDir ? path.join(cacheDir, n) : null);
   if (cacheDir && fs.existsSync(file('archive.json')) && fs.existsSync(file('pred.json'))) {
@@ -113,7 +95,6 @@ export async function loadRows({ cacheDir, sdk }) {
   const archive = await scan('NewsCache', 'begins_with(id, :p)', { ':p': 'archive#' });
   const pred = await scan('GlobalPerspectivePredictionLog', 'begins_with(PK, :p)', { ':p': 'PRED#' });
   if (cacheDir) {
-    // the story analyses are not read by the replay; they are kept for check-history.mjs (the 202 stories that had none)
     const analysis = await scan('SummarizeAndPredict', 'SK = :s', { ':s': 'THREAD_ANALYSIS' });
     fs.mkdirSync(cacheDir, { recursive: true });
     for (const [name, rows] of [['archive.json', archive], ['pred.json', pred], ['thread_analysis.json', analysis]]) fs.writeFileSync(file(name), JSON.stringify(rows));
@@ -123,11 +104,6 @@ export async function loadRows({ cacheDir, sdk }) {
 
 const sha1 = (s) => createHash('sha1').update(s).digest('hex');
 
-/**
- * The forecasts the replay's own rule did not place (PRED# rows whose topic is no entry's topic): planForecastGaps over every stored
- * fact, the facts appended to their days, then the rows no rule can place copied whole to <prefix>legacy/predictions/DAY.jsonl (no
- * story, so no fact; 0047), and the views built again. `prefix` is the handler's shadow prefix.
- */
 export async function forecastGaps({ from, rows, s3json, today, prefix = SHADOW }) {
   const manifest = makeManifest(s3json);
   const publisher = makePublisher({ s3json });
@@ -151,7 +127,6 @@ export async function forecastGaps({ from, rows, s3json, today, prefix = SHADOW 
   return { ...plan.counts, byDay: undefined, factDays: days.length, appended, legacyDays: legacyDays.length, legacyAppended, views };
 }
 
-/** Replays from..to oldest first through newsStoryRecord (strict off) into `s3json`; the shadow prefix is the target. -> the handler's result and the Run totals. */
 export async function replay({ from, to, rows, s3json, now }) {
   const manifest = makeManifest(s3json);
   const store = makeStore(memoryClient(rows));
@@ -184,7 +159,6 @@ async function main() {
     const s3sdk = sdk('@aws-sdk/client-s3');
     const prefix = values.live ? 'record/' : (values.prefix || 'record/shadow-history/');
     if (!prefix.startsWith('record/') || !prefix.endsWith('/') || (!values.live && prefix === 'record/')) throw new Error('--prefix must be record/<name>/ (record/ itself needs --live)');
-    // the handler's shadow prefix (record/shadow/) is mapped onto the target, so --live lands on record/ itself
     io = { client: rewritePrefix(new s3sdk.S3Client({ region: REGION }), prefix), GetObjectCommand: s3sdk.GetObjectCommand, PutObjectCommand: s3sdk.PutObjectCommand };
     target = prefix;
   } else {

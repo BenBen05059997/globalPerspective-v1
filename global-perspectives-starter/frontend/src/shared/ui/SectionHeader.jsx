@@ -1,7 +1,6 @@
 import { createElement } from 'react';
 import '@/shared/ui/blocks.css';
 
-// SectionHeader — mono uppercase label + optional hint + count (+ a right-hand slot for actions).
 export default function SectionHeader({ label, hint = null, count = null, as: Tag = 'h2', id, children = null, className = '' }) {
   return (
     <div className={`gp-sec ${className}`.trim()}>

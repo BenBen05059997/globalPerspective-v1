@@ -1,5 +1,4 @@
 'use strict';
-// A fake S3 client with ETags (a stale If-Match or an If-None-Match on an existing key answers 412). Not a test file.
 const {makeS3Json} = require('../src/_shared/s3json');
 const {makeStore} = require('../src/store');
 

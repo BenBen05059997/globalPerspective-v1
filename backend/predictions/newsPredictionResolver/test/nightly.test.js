@@ -1,5 +1,4 @@
 'use strict';
-// The nightly path end to end (WATCH -> GATHER -> JUDGE -> RECORD) with injected store, facts and model.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { run } = require('../src/index');
@@ -8,7 +7,6 @@ const { fakeStore, predRow, fakeFacts, entryFact, fakeS3 } = require('./helpers'
 
 const TODAY = '2026-11-10';
 const NOW = `${TODAY}T10:30:00.000Z`;
-// story tA: issued 10-20, one question due 11-29 (a week and more away from today, so `no` is not yet allowed)
 const PRED = predRow('a', '2026-10-20', 1, { lead: 40, thread: 'tA' });
 const QID = 'a-2026-10-20-0';
 const ENTRY = entryFact('tA', '2026-11-09', { eventId: 'ev-r', payload: { title: 'Council approves the plan', summary: 'The council voted 9-2 to approve the plan on Monday.' } });
@@ -66,7 +64,7 @@ test('a quote from today\'s entry summary is accepted and cited by eventId', asy
 });
 
 test('the judge is shown only entries written since the draw, of its own thread', async () => {
-  const store = fakeStore([PRED]); // issued 2026-10-20 at 05:00 UTC
+  const store = fakeStore([PRED]);
   const facts = fakeFacts({
     '2026-10-20': [entryFact('tA', '2026-10-20', { at: '2026-10-20T04:00:00.000Z', payload: { title: 'ON DRAW DAY, EARLIER', summary: 'x' } }), entryFact('tA', '2026-10-20', { at: '2026-10-20T09:00:00.000Z', payload: { title: 'DRAW DAY AFTER THE DRAW', summary: 'x' } })],
     '2026-10-19': [entryFact('tA', '2026-10-19', { payload: { title: 'BEFORE THE DRAW', summary: 'x' } })],
@@ -90,7 +88,7 @@ test('no before due + 3 days: not_yet, the question stays open', async () => {
 });
 
 test('no after due + 3 days (age rule, story not moved): a no verdict without a quote', async () => {
-  const old = predRow('o', '2026-09-20', 1, { lead: 30, thread: 'tO' }); // due 10-20
+  const old = predRow('o', '2026-09-20', 1, { lead: 30, thread: 'tO' });
   const store = fakeStore([old]);
   const out = await run({ action: 'tick' }, deps(store, async () => ({ verdict: 'no', why: 'nothing reported' }), { facts: fakeFacts({ '2026-10-01': [entryFact('tO', '2026-10-01')] }) }));
   assert.deepEqual(out.settled, [{ qid: 'o-2026-09-20-0', verdict: 'no' }]);
@@ -134,7 +132,7 @@ test('an unreadable facts file is reported and the questions it would cover are 
   const facts = { async getLines() { throw new Error('AccessDenied'); } };
   const out = await run({ action: 'tick' }, deps(store, async () => ({ verdict: 'not_yet' }), { facts }));
   assert.match(out.errors[0], /facts unreadable/);
-  assert.deepEqual(out.drafted, []); // a bundle with a missing day is never judged
+  assert.deepEqual(out.drafted, []);
 });
 
 test('tonight again: a question settled or already checked today is not checked twice', async () => {
@@ -144,7 +142,6 @@ test('tonight again: a question settled or already checked today is not checked 
   assert.deepEqual(again.wouldCheck, []);
 });
 
-// ---- record/inbox/verdicts (coordinator addition to N4) ----
 test('a verdict produces one inbox line with ids, evidence and revision 1', async () => {
   const store = fakeStore([PRED]);
   const s3 = fakeS3();
@@ -201,7 +198,6 @@ test('an inbox failure is reported; the Q# verdict row stays', async () => {
   assert.match(out.errors[0], /inbox line not written/);
 });
 
-// ---- record-gap void (operator decision 2026-11-04) ----
 const gapQ = (deadline) => ({ qid: 'g', threadId: 'tG', question: 'x happens', deadline, issuedAt: '2026-10-19T05:00:00Z', storyTitle: 's', resolutionSource: 'r' });
 const gapDeps = (store, { files = {}, runs = {}, llm = async () => { throw new Error('none'); }, day = '2026-11-01', extra = {} } = {}) =>
   ({ store, now: () => `${day}T10:30:00.000Z`, facts: fakeFacts(files, runs), llm, draftModel: 'm', ...extra });
@@ -209,7 +205,7 @@ const gapStore = async (deadline) => { const store = fakeStore(); await store.pu
 const qrows = (store, prefix) => [...store.rows.values()].filter((r) => r.PK === 'Q#g' && r.SK.startsWith(prefix));
 
 test('record gap: the first coverage_gap draft at or after due + 3 voids the question, with the gap days on the row and the inbox line', async () => {
-  const store = await gapStore('2026-10-25'); // due + 3 = 10-28; today 11-01; no Run on any day: every day is a gap
+  const store = await gapStore('2026-10-25');
   const lines = [];
   const inbox = { async getLines() { return { lines: [] }; }, async appendLines(k, l) { lines.push(...l); } };
   const out = await run({ action: 'draft' }, gapDeps(store, { extra: { inbox } }));
@@ -233,7 +229,7 @@ test('record gap: the first coverage_gap draft at or after due + 3 voids the que
 });
 
 test('record gap: nothing before due + 3 (a gap does not even draft a coverage_gap then), and never a `no`', async () => {
-  const store = await gapStore('2026-10-30'); // due + 3 = 11-02, today 11-01
+  const store = await gapStore('2026-10-30');
   await run({ action: 'draft' }, gapDeps(store, { files: { '2026-10-31': [entryFact('tG', '2026-10-31')] }, llm: async () => ({ verdict: 'no', why: 'none' }) }));
   assert.equal(qrows(store, 'VERDICT').length, 0);
   assert.notEqual(qrows(store, 'DRAFT#')[0].reason, 'coverage_gap');
@@ -260,11 +256,11 @@ test('record gap: a model `no` over a gap is void too; a model not_yet over a ga
 
 test('record gap: without gaps a `no` is still a `no`; an older gap draft (no bundleComplete flag) or an incomplete bundle is not voided', async () => {
   const healthy = await gapStore('2026-10-25');
-  await run({ action: 'draft' }, { ...gapDeps(healthy), facts: fakeFacts({}) }); // every day has a healthy Run
+  await run({ action: 'draft' }, { ...gapDeps(healthy), facts: fakeFacts({}) });
   assert.equal(qrows(healthy, 'VERDICT')[0].verdict, 'no');
   const old = await gapStore('2026-10-25');
   await old.putOnce({ PK: 'Q#g', SK: 'DRAFT#2026-11-01T05:00:00.000Z', qid: 'g', verdict: 'not_yet', reason: 'coverage_gap', gapDays: ['2026-10-21'], at: '2026-11-01T05:00:00.000Z' });
-  await run({ action: 'draft' }, gapDeps(old)); // same-day draft already exists: only the settle pass runs
+  await run({ action: 'draft' }, gapDeps(old));
   assert.equal(qrows(old, 'VERDICT').length, 0);
   assert.equal(lib.validateDraft({ verdict: 'no' }, [], '2026-11-01', '2026-10-25', { complete: false, coverageGaps: [{ day: '2026-10-21' }] }).bundleComplete, false);
 });
@@ -272,6 +268,6 @@ test('record gap: without gaps a `no` is still a `no`; an older gap draft (no bu
 test('old unflagged coverage_gap drafts never count toward the unclear-after-3 void', async () => {
   const store = await gapStore('2026-10-25');
   for (const d of ['2026-10-29', '2026-11-03', '2026-11-08']) await store.putOnce({ PK: 'Q#g', SK: `DRAFT#${d}T05:00:00.000Z`, qid: 'g', verdict: 'not_yet', reason: 'coverage_gap', gapDays: ['2026-10-21'], at: d });
-  await run({ action: 'draft' }, gapDeps(store, { day: '2026-11-08' })); // today's draft exists already: only the settle pass runs
+  await run({ action: 'draft' }, gapDeps(store, { day: '2026-11-08' }));
   assert.equal(qrows(store, 'VERDICT').length, 0);
 });

@@ -1,8 +1,4 @@
 'use strict';
-// Claude comparison of the settle-draft step (2026-11-16). Real questions from the public track-record view, evidence bundles rebuilt from the
-// public story views with the Lambda's own gather.buildBundle, the Lambda's own draftQuestion/buildPrompt/validateDraft, and the model call made
-// as index.js defaultDeps does it (chat, maxTokens 500, json). Reads public GET data only; writes nothing to AWS.
-//   node claude-compare.js
 const fs = require('node:fs');
 const path = require('node:path');
 const L = require('../../../shared/scripts/claude-compare-lib');
@@ -14,17 +10,15 @@ const dir = path.join(L.OUT, 'resolver');
 fs.mkdirSync(path.join(dir, 'inputs'), {recursive: true});
 const V = 'https://globalperspective.net/data/record/views';
 const get = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u} ${r.status}`); return r.json(); };
-// The first three have a stored DeepSeek verdict (baseline); the others were never judged (outage) .
 const PICK = ['7c52a5756f037e427c72', 'd23074bd955423b2f574', '55f45f755677c439d3df', 'b63117ee3b808651d7e1', '38c97529fb4e58636267'];
 
 (async () => {
   fs.writeFileSync(path.join(dir, 'calls.jsonl'), '');
-  const tr = (await get(`${V}/${'track-record'}.json`)).questions; // data file, not a page address (quality/check_links)
+  const tr = (await get(`${V}/${'track-record'}.json`)).questions;
   const out = [];
   for (const qid of PICK) {
     const q = tr.sampled.find((x) => x.qid === qid);
     let story = await get(`${V}/stories/${q.clusterKey}.json`);
-    // a merged story's entries live on its survivor (the Lambda resolves the same alias map); the survivor's view holds them all
     if (story.aliasOf) story = await get(`${V}/stories/${story.aliasOf}.json`);
     const today = q.verdict && q.verdict.decidedAt ? q.verdict.decidedAt.slice(0, 10) : '2026-11-14';
     const loaded = {
@@ -54,7 +48,6 @@ const PICK = ['7c52a5756f037e427c72', 'd23074bd955423b2f574', '55f45f755677c439d
     out.push(rec);
     fs.writeFileSync(path.join(dir, 'results.json'), JSON.stringify(out, null, 1));
   }
-  // blind judge, both orders: Haiku vs Sonnet on every case, and the stored DeepSeek answer vs Haiku where it exists
   const view = (r) => JSON.stringify({verdict: r.draft.verdict, quote: r.draft.quote, event_id: r.draft.eventId, why: r.draft.why, note: r.draft.note});
   for (const rec of out) {
     const input = fs.readFileSync(path.join(dir, 'inputs', `${rec.qid}.prompt.txt`), 'utf8');

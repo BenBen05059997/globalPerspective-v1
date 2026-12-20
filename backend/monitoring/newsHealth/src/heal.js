@@ -1,20 +1,5 @@
 'use strict';
 
-// Self-healing (ARCHITECTURE_OPS.md phase 4). Runs at the start of every hourly tick, before health.json is built.
-//
-// A UTC day D whose archive (record/inbox/entries/D.jsonl) has no line is healed in two steps, each at most once per day:
-//   1. 21:00-23:00 UTC of D (after the 20:25 agent run is long over, before the 23:45 record run): re-run the agent once. If the staging
-//      topics are not today's, re-run the ingest first (one tick), the agent follows on the next tick.
-//   2. From D+1 00:30 UTC, if D is still empty: rebuild D's raw articles from public records (newsRecover), then build the record's day
-//      from them (newsStoryRecord {recovery:true}). The day is then marked `recovered`: raw articles only, no entries, no forecasts.
-// It never fires inside a scheduled run (04, 12, 20 UTC slots) or the 23:45 record run, never twice for one step of one day, and never
-// invents anything: a recovered day is exactly what newsRecover read from GDELT and Wayback.
-//
-// State is one small file per day, monitoring/heal/DAY.json (the ledger). The ledger is written BEFORE each Lambda is invoked, so a
-// failed write means no invoke, and a failed invoke still counts as the day's attempt: nothing here can loop.
-//
-// Ports (injected): readText(key), putJson(key, obj), invoke(functionName, payload) (asynchronous), staging() -> {generationId, updatedAt,
-// agentProcessedAt} | null.
 const { HEAL, KEYS } = require('./config');
 const { dayOf, dayStart, DAY_MS } = require('./days');
 const { readJson, readLines } = require('./healthRead');
@@ -29,28 +14,23 @@ const recoverKey = (day) => `${KEYS.healPrefix}recover/${day}.json`;
 
 const minuteOfDay = (t) => (t - dayStart(dayOf(t))) / MIN;
 
-/** True inside one of the scheduled runs (ingest :15 and agent :25 of 04/12/20 UTC with the time they may take, the record refreshes at
- *  :35, the 23:45 record run): the healer starts nothing there. */
 function inScheduledWindow(t, cfg = HEAL) {
   const m = minuteOfDay(t);
   return cfg.quiet.some(([from, to]) => (from <= to ? m >= from && m <= to : m >= from || m <= to));
 }
 
-/** The agent step may be started in [21:00, 23:00) UTC of the day itself, outside every scheduled window. */
 function inAgentWindow(day, t, cfg = HEAL) {
   if (dayOf(t) !== day) return false;
   const m = minuteOfDay(t);
   return m >= cfg.agentFromMin && m < cfg.agentToMin && !inScheduledWindow(t, cfg);
 }
 
-/** When the ingest wrote the staging item (the agent's own rule: `gen-<ms>`, else updatedAt). */
 function generationTime(item) {
   const m = /^gen-(\d{13})$/.exec(String((item && item.generationId) || ''));
   const v = m ? Number(m[1]) : Date.parse((item && item.updatedAt) || '');
   return Number.isFinite(v) ? v : null;
 }
 
-/** Fresh staging for the day = generated on that UTC day and not yet processed. Returns { fresh, why }. */
 function stagingState(item, day) {
   if (!item) return { fresh: false, why: 'no staging item' };
   const g = generationTime(item);
@@ -67,7 +47,6 @@ function note(L, t, step, text) {
   if (L.events.length > 30) L.events.splice(0, L.events.length - 30);
 }
 
-/** What newsHealth shows of a ledger (health.json facts and the /ops detail card). */
 function healFacts(L) {
   if (!L) return null;
   const rec = L.recovery;
@@ -85,9 +64,6 @@ function healFacts(L) {
   };
 }
 
-/**
- * One day. Returns nothing; pushes what it did (or, in dry mode, would do) onto `out.actions`, anything it could not read onto `out.skipped`.
- */
 async function healDay(day, { now, ports, mode, cfg, out }) {
   const entries = await readLines(ports, `record/inbox/entries/${day}.jsonl`);
   if (entries.error) { out.skipped.push({ day, why: `entries unreadable: ${entries.error}` }); return; }
@@ -95,7 +71,7 @@ async function healDay(day, { now, ports, mode, cfg, out }) {
   const led = await readJson(ports, ledgerKey(day));
   if (led.error) { out.skipped.push({ day, why: `ledger unreadable: ${led.error}` }); return; }
   let L = led.json || null;
-  if (L && L.outcome) return;                                // settled: never touched again
+  if (L && L.outcome) return;
 
   const d0 = dayStart(day);
   const d1 = d0 + DAY_MS;
@@ -104,7 +80,6 @@ async function healDay(day, { now, ports, mode, cfg, out }) {
 
   const save = async () => { if (live) await ports.putJson(key, L, 'no-cache'); };
   const record = (step, fn, payload, text) => out.actions.push({ day, step, fn: fn || null, payload: payload || null, note: text, dry: !live });
-  /** Mark the attempt in the ledger, write the ledger, then invoke. A throwing ledger write means no invoke; a throwing invoke is kept in the ledger. */
   const act = async (step, fn, payload, mark, text) => {
     L = L || newLedger(day, now);
     const slot = mark(L);
@@ -123,7 +98,6 @@ async function healDay(day, { now, ports, mode, cfg, out }) {
     record('outcome', null, null, `${outcome}: ${why}`);
   };
 
-  // ---- the day has an archive ----
   if (n > 0) {
     if (L && !L.outcome) {
       const byRerun = L.agent && L.agent.invokedAt && entries.at && Date.parse(entries.at) >= Date.parse(L.agent.invokedAt);
@@ -134,7 +108,6 @@ async function healDay(day, { now, ports, mode, cfg, out }) {
 
   const closed = now >= d1;
 
-  // ---- step 1: the agent (and, if its staging is not today's, the ingest first) ----
   if (!closed) {
     if (L && L.agent && L.agent.outcome) return;
     if (L && L.agent && L.agent.invokedAt) {
@@ -165,7 +138,6 @@ async function healDay(day, { now, ports, mode, cfg, out }) {
     return;
   }
 
-  // ---- the day is closed: settle step 1, then step 2 ----
   L = L || newLedger(day, now);
   if (!L.agent) {
     L.agent = { invokedAt: null, outcome: 'not_attempted', why: L.ingest ? 'the window closed after the ingest re-run' : 'the healer did not run the agent in the 21:00-23:00 UTC window' };
@@ -191,7 +163,7 @@ async function healDay(day, { now, ports, mode, cfg, out }) {
       last.result = { status: r.status, error: r.error || null, finishedAt: r.finishedAt || null, appended: (r.counts && r.counts.appended) || 0, inboxLines: (r.counts && r.counts.inboxLines) || 0, gkg: (r.gkg && r.gkg.status) || null, failureCount: r.failureCount || 0 };
     } else if (now - Date.parse(last.invokedAt) >= cfg.inflightMin * MIN) {
       last.result = { status: 'error', error: `no result file ${Math.round((now - Date.parse(last.invokedAt)) / MIN)} min after the invoke${last.error ? ` (${last.error})` : ''}`, inboxLines: 0 };
-    } else return;                                           // still running
+    } else return;
     note(L, now, 'recovery', `attempt ${rec.attempts.length}: ${last.result.status}, ${last.result.inboxLines} articles in the day file`);
     await save();
   }
@@ -211,7 +183,6 @@ async function healDay(day, { now, ports, mode, cfg, out }) {
     return;
   }
 
-  // the articles are in the inbox: build the record's day from them
   if (!L.record) {
     if (quiet) return;
     await act('record', cfg.functions.record, { recovery: true, date: day }, (l) => (l.record = { invokedAt: iso(now), attempts: 1 }), `record run for ${day} from the recovered articles (newsStoryRecord recovery)`);
@@ -235,10 +206,6 @@ async function healDay(day, { now, ports, mode, cfg, out }) {
   await act('record', cfg.functions.record, { recovery: true, date: day }, (l) => { l.record.attempts += 1; l.record.invokedAt = iso(now); return l.record; }, `record run for ${day}, attempt ${L.record.attempts + 1}`);
 }
 
-/**
- * The self-healing pass. mode: 'off' (nothing), 'dry' (decide and report, write and invoke nothing), 'on'.
- * -> { mode, at, actions: [{ day, step, fn, payload, note, dry }], skipped: [{ day, why }], errors: [] }. Never throws: a day that fails is listed in errors.
- */
 async function heal({ ports, now = Date.now(), mode = HEAL.mode, cfg = HEAL } = {}) {
   const out = { mode, at: iso(now), actions: [], skipped: [], errors: [] };
   if (mode !== 'on' && mode !== 'dry') return { ...out, mode: 'off' };
@@ -251,13 +218,11 @@ async function heal({ ports, now = Date.now(), mode = HEAL.mode, cfg = HEAL } = 
 }
 
 const MODES = ['off', 'dry', 'on'];
-/** The lower of the configured mode and a flag (an unknown value counts as off): a test invoke or a dry run can never turn healing up. */
 function effectiveMode(configured, flag) {
   const rank = (m) => Math.max(0, MODES.indexOf(m));
   return MODES[Math.min(rank(configured), flag == null ? 2 : rank(flag))];
 }
 
-/** The part of a heal pass that goes into health.json `now.heal` (the public file): what ran, nothing about the ledger's internals. */
 function healSummary(h) {
   return { mode: h.mode, at: h.at, actions: h.actions.map((a) => ({ day: a.day, step: a.step, note: a.note, dry: a.dry })), skipped: h.skipped, errors: h.errors };
 }

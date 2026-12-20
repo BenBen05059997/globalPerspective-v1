@@ -1,5 +1,3 @@
-// Pure/hook units behind the map fix round: oldestSource, one-row-per-thread alert stack, the card header
-// note, ISO2 country links, and failures of the world poll / situation detail reaching the error sink.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 

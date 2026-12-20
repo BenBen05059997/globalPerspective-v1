@@ -2,9 +2,6 @@ import Button from '@/shared/ui/Button.jsx';
 import Card from '@/shared/ui/Card.jsx';
 import SectionHeader from '@/shared/ui/SectionHeader.jsx';
 
-// "What is missing": actors that appear on two or more of your pins and that you do not follow. Built only from
-// the connect tests already run this session, so it fills as you test pairs; with none it is absent. The same
-// actors are drawn on the graph as suggested pins.
 export default function MissingCard({ actors, full = false, onFollow, onAdd }) {
   if (!actors.length) return null;
   return (

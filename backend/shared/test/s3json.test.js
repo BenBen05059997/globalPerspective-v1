@@ -51,9 +51,8 @@ test('putLatest overwrites with JSON content type, no-cache, no If-None-Match', 
   assert.strictEqual(i.Body, '{"id":"s1"}\n');
 });
 
-// A fake S3 that models ETags: If-Match / If-None-Match failures answer 412. `beforePut` lets a test race a writer in.
 function fakeS3(initial = {}) {
-  const objs = new Map(Object.entries(initial)); // key -> { body, etag }
+  const objs = new Map(Object.entries(initial));
   let n = 0;
   const f = { objs, puts: [], beforePut: null };
   f.client = {
@@ -124,7 +123,6 @@ test('appendLines: a 412 re-reads and retries, so a concurrent writer is merged,
   const r = await f.s3.appendLines('t', [ev('b')]);
   assert.deepStrictEqual(r.stored.map((e) => e.eventId), ['a', 'z', 'b']);
   assert.deepStrictEqual(lines(f, 't').map((e) => e.eventId), ['a', 'z', 'b']);
-  // create race: someone created the object first -> retry as an If-Match append
   const g = fakeS3();
   g.beforePut = (fs) => { fs.objs.set('n', { body: '{"eventId":"q","v":1}\n', etag: '"o"' }); };
   assert.deepStrictEqual((await g.s3.appendLines('n', [ev('b')])).stored.map((e) => e.eventId), ['q', 'b']);

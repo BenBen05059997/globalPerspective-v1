@@ -1,5 +1,4 @@
 'use strict';
-// QUESTIONS_SOURCE (decision 0052): the resolver finds its questions in the record's forecast facts instead of the PRED# rows, with the same rules.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const lib = require('../src/lib');
@@ -7,7 +6,6 @@ const { run } = require('../src/index');
 const Q = require('../src/questions');
 const { fakeStore, predRow, fakeFacts } = require('./helpers');
 
-// The forecast fact newsStoryRecord writes for a PRED# row (the fields the rules read; payload as facts.js forecastFact makes it).
 function factOf(row) {
   const forkId = `${row.PK}/${row.SK}`;
   const branches = row.scenarios.flatMap((s, si) => s.triggers.map((t) => ({
@@ -17,14 +15,13 @@ function factOf(row) {
 }
 const okRuns = (days) => Object.fromEntries(days.map((d) => [d, { status: 'ok', inputs: { archiveDay: 'present' } }]));
 
-// four stories issued in W41 (2026-10-05..11), one with a lead too short, one issued outside the week; two stories share a thread
 const PREDS = [
   predRow('a', '2026-10-05', 2, { lead: 30, thread: 'tA' }),
   predRow('b', '2026-10-07', 1, { lead: 40, thread: 'tA' }),
-  predRow('c', '2026-10-09', 1, { lead: 3, thread: 'tC' }), // lead under 7: not eligible
+  predRow('c', '2026-10-09', 1, { lead: 3, thread: 'tC' }),
   predRow('d', '2026-10-11', 3, { lead: 60, thread: 'tD' }),
-  predRow('e', '2026-10-12', 1, { lead: 30, thread: 'tE' }), // next week
-].map((r) => ({ ...r, topicId: `${r.title}-1` })); // the PRED# key is `<title>-<n>`: the record derives the title from it
+  predRow('e', '2026-10-12', 1, { lead: 30, thread: 'tE' }),
+].map((r) => ({ ...r, topicId: `${r.title}-1` }));
 const facts = () => {
   const files = {};
   for (const r of PREDS) (files[r.SK] ||= []).push(factOf(r));
@@ -55,10 +52,9 @@ test('a forecast drawn just after midnight carries the next day\'s date but its 
 });
 
 test('record source: a week whose facts day has no complete Run is not drawn (the draw waits), and compare names the difference', async () => {
-  const runs = okRuns(['2026-10-05', '2026-10-06', '2026-10-07', '2026-10-08', '2026-10-09', '2026-10-10']); // 10-11 missing
+  const runs = okRuns(['2026-10-05', '2026-10-06', '2026-10-07', '2026-10-08', '2026-10-09', '2026-10-10']);
   const f = fakeFacts({ '2026-10-05': [factOf(PREDS[0])] }, runs);
   await assert.rejects(Q.recordSource(f).eligible(week), /record facts for 2026-10-11 are not complete.*draw waits/);
-  // the tick reports it and still runs the rest of the night
   const store = fakeStore(PREDS);
   await run({ action: 'tick' }, { store, now: () => '2026-10-01T10:30:00.000Z', llm: async () => ({}), draftModel: 'm' });
   const out = await run({ action: 'tick' }, { store, questions: Q.recordSource(f), now: () => '2026-10-13T10:30:00.000Z', llm: async () => ({}), draftModel: 'm' });
@@ -71,7 +67,7 @@ test('the draw is the same whichever source finds the questions', async () => {
   for (const mode of ['log', 'record']) {
     const store = fakeStore(PREDS);
     const questions = mode === 'log' ? Q.logSource(store) : Q.recordSource(facts());
-    await run({ action: 'tick' }, { store, questions, now: () => '2026-10-01T10:30:00.000Z', llm: async () => ({}), draftModel: 'm' }); // commits W41, W42
+    await run({ action: 'tick' }, { store, questions, now: () => '2026-10-01T10:30:00.000Z', llm: async () => ({}), draftModel: 'm' });
     const out = await run({ action: 'tick' }, { store, questions, now: () => '2026-10-13T10:30:00.000Z', llm: async () => ({}), draftModel: 'm' });
     const draw = await store.get('SAMPLE#2026-W41', 'DRAW');
     draws[mode] = { summary: out.drawn, pool: draw.pool, picked: draw.picked.map((p) => p.qid) };
@@ -90,7 +86,6 @@ test('compare mode serves the log and logs [questions-compare]: clean when equal
   assert.equal((await clean.all()).length, 8);
   assert.equal(log.warnings.length, 0);
   assert.match(log.logs[0], /^\[questions-compare\] .*"what":"eligible 2026-W41".*"differing":0/);
-  // the record lacks story d's forecast
   const files = {};
   for (const r of PREDS.filter((x) => x.title !== 'Story d')) (files[r.SK] ||= []).push(factOf(r));
   const log2 = noWarn();

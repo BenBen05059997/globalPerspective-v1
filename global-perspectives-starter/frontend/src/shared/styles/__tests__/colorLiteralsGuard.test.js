@@ -1,6 +1,3 @@
-// The style ratchets (quality/check_color_literals.mjs, check_style_px.mjs, check_shared_blocks.mjs on the
-// quality/ratchet.mjs engine): counting rules, the compare rule (a rise or a brand-new file/kind fails;
-// falls are allowed), and the live repo vs each baseline.
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';

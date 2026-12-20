@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { saveItem, unsaveItem, fetchSavedItems } from '@/shared/api/restProxy';
 
-// In-memory cache shared across hook instances
 let _cache = null;
 let _cacheUid = null;
 
@@ -22,7 +21,6 @@ export function useSavedItems() {
       return;
     }
 
-    // Use cache if same user
     if (_cache && _cacheUid === user.uid) {
       setSavedItems(_cache);
       return;

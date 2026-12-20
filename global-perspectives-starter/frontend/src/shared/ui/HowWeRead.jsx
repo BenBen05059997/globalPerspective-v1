@@ -1,7 +1,5 @@
 import '@/shared/ui/blocks.css';
 
-// HowWeRead — "How we read the world": the fixed pipeline behind the map (what we track, how severity is scored, how often it
-// updates). The Map's About drawer passes the live pause and coverage note; the "?" panel shows the general text.
 export default function HowWeRead({ paused = null, coverageNote = null }) {
   return (
     <div className="gp-howread">

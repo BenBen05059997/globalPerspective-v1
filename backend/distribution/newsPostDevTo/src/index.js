@@ -19,11 +19,10 @@ const { formatDisplayDate, CATEGORY_LABEL } = require('./buildDailySummary');
 const REGION        = process.env.AWS_REGION || 'ap-northeast-1';
 const TOPICS_TABLE  = process.env.TOPICS_DDB_TABLE;
 const SUMMARY_TABLE = process.env.SUMMARIZE_PREDICT_TABLE;
-const GROK_MODEL    = process.env.GROK_MODEL || 'deepseek-v4-pro'; // fallback only; matches the live env (checked 2026-10-19)
+const GROK_MODEL    = process.env.GROK_MODEL || 'deepseek-v4-pro';
 const { varName: LLM_KEY_VAR, key: LLM_KEY } = providerKey(GROK_MODEL, { env: process.env });
 const BRIEF_TTL_DAYS     = 90;
 
-// RECORD_READS=ddb|record|compare (decision 0054): where the day's entries come from; the analyses and briefings follow NOTES_READS (0053)
 const RECORD_READS = readMode();
 const records = lazyRecordReads();
 
@@ -32,12 +31,8 @@ const ddb = DynamoDBDocumentClient.from(ddbClient, {
   marshallOptions: { removeUndefinedValues: true },
 });
 
-// NOTES_READS (decision 0053): the story analyses and country briefings are read from SummarizeAndPredict (ddb, default), the
-// record's notes (notes), or DynamoDB with differences logged [notes-compare] (compare).
 const src = NR.lambdaSource();
 const rows = NR.rowReaders(src, async (pk, sk) => (await ddb.send(new GetCommand({ TableName: SUMMARY_TABLE, Key: { PK: pk, SK: sk } }))).Item || null);
-
-// ── Daily Brief: load enrichment data ───────────────────────────────────────
 
 async function loadThreadAnalyses(entries) {
   if (!SUMMARY_TABLE) return {};
@@ -54,8 +49,6 @@ async function loadThreadAnalyses(entries) {
 
 async function loadCountryIntelligence(entries) {
   if (!SUMMARY_TABLE) return {};
-  // Batch 3 / F: real countries only (not Europe / Middle East ...), and only records generated in the last 30 days
-  // canonical names = the COUNTRY# record keys (USA -> United States)
   const countries = [...new Set(entries.flatMap(e => (e.regions || []).map((r) => resolveIso3(r)?.name || r)))].filter(isCountryName);
   const intel = {};
   await Promise.all(countries.slice(0, 15).map(async (name) => {
@@ -67,12 +60,6 @@ async function loadCountryIntelligence(entries) {
   return intel;
 }
 
-// The LLM never sees a trustworthy threadId list, so it tends to echo the
-// thread's title into risingThread.threadId — which then dead-ends the
-// /briefings "Rising Thread" deep-link (ThreadPage looks up by real id). Resolve
-// the real id deterministically by matching the rising thread's title against
-// the loaded thread analyses; return null when there's no confident match so
-// the frontend links to /weekly instead of a broken thread page.
 function resolveRealThreadId(title, threadAnalyses) {
   const norm = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
   const target = norm(title);
@@ -164,13 +151,11 @@ Return ONLY valid JSON. No markdown fences, no commentary, no extra keys.`;
 
 async function callGrok(prompt, item) {
   if (!LLM_KEY) return null;
-  // json: an Anthropic answer that does not parse is asked once more (llm.js); 2026-11-20 had no brief for want of this.
   const r = await chat({ step: 'daily_brief', model: GROK_MODEL, user: prompt, maxTokens: 4000, temperature: 0.3, json: true });
-  failIfCutOff(r, item); // half a brief fails the run (no brief is stored), it is not parsed
+  failIfCutOff(r, item);
   return jsonText(r.content);
 }
 
-// The prompt asks for <= 350 words and exactly 4 bold phrases; models miss both often, so log the miss (no rejection).
 function checkSummaryFormat(summary) {
   const text = String(summary || '');
   const words = text.replace(/\*\*/g, '').split(/\s+/).filter(Boolean).length;
@@ -181,7 +166,6 @@ function checkSummaryFormat(summary) {
 async function generateAndStoreDailyBrief(entries, dateKey) {
   const missing = [['SUMMARIZE_PREDICT_TABLE', SUMMARY_TABLE], [LLM_KEY_VAR, LLM_KEY]].filter(([, v]) => !v).map(([k]) => k);
   if (missing.length) {
-    // a misconfigured function must fail the run (Errors metric), not report ok
     throw Object.assign(new Error(`Missing required env vars: ${missing.join(', ')}`), { missingConfig: true });
   }
 
@@ -209,8 +193,6 @@ async function generateAndStoreDailyBrief(entries, dateKey) {
     brief.risingThread.threadId = resolveRealThreadId(brief.risingThread.title, threadAnalyses);
   }
 
-  // Batch 3 / C: each top story gets the real threadId of the archive entry it was written from
-  // (or null), so /briefings (where /daily redirects) can link to the story page. Never model-supplied.
   if (Array.isArray(brief.topStories)) {
     brief.topStories = resolveStoryThreadIds(brief.topStories, entries, threadAnalyses);
     console.log(`[DAILY_BRIEF] topStories with threadId: ${brief.topStories.filter(s => s && s.threadId).length}/${brief.topStories.length}`);
@@ -246,12 +228,9 @@ async function generateAndStoreDailyBrief(entries, dateKey) {
 
   await ddb.send(new PutCommand({ TableName: SUMMARY_TABLE, Item: item }));
   console.log(`[DAILY_BRIEF] Stored for ${dateKey}: "${brief.headline}"`);
-  // the record's copy (decision 0048); a no-op unless NOTES_PREFIX is set, never fails the run
   await writeBriefNote({ subtype: 'daily_brief', item, lambda: 'newsPostDevTo', runId: item.generatedAt });
   return item;
 }
-
-// ── Handler ─────────────────────────────────────────────────────────────────
 
 exports.handler = async (event) => {
   src.reset();
@@ -272,8 +251,6 @@ exports.handler = async (event) => {
 
     console.log(`[DAILY_BRIEF] Building brief from ${archive.entries.length} entries for ${dateKey}`);
 
-    // Dev.to publish path was removed 2026-05-18 — key was 401-broken and the
-    // in-app /briefings page shows the stored daily brief.
     let dailyBrief = null;
     try {
       dailyBrief = await generateAndStoreDailyBrief(archive.entries, dateKey);
@@ -289,7 +266,7 @@ exports.handler = async (event) => {
     });
   } catch (err) {
     console.error('newsPostDevTo error:', err);
-    if (err.missingConfig) throw err; // reject, so a scheduled run counts as an error (a returned 500 does not)
+    if (err.missingConfig) throw err;
     return resp(500, { status: 'error', error: err.message });
   }
 };
@@ -305,7 +282,6 @@ async function loadTodayArchive() {
     record: () => records.todayArchiveItem(),
   });
   if (!Item || !Array.isArray(Item.entries)) return null;
-  // Only entries archived today count (a stalled pipeline leaves old ones in today-archive).
   return { ...Item, entries: keepDayZero(Item.entries) };
 }
 
@@ -316,8 +292,8 @@ function resp(statusCode, body) {
     body: JSON.stringify(body),
   };
 }
-module.exports.loadCountryIntelligence = loadCountryIntelligence; // for tests
-module.exports.loadThreadAnalyses = loadThreadAnalyses; // for tests
-module.exports.loadTodayArchive = loadTodayArchive; // for tests
-module.exports.buildBriefPrompt = buildBriefPrompt; // for tests
-module.exports.checkSummaryFormat = checkSummaryFormat; // for tests
+module.exports.loadCountryIntelligence = loadCountryIntelligence;
+module.exports.loadThreadAnalyses = loadThreadAnalyses;
+module.exports.loadTodayArchive = loadTodayArchive;
+module.exports.buildBriefPrompt = buildBriefPrompt;
+module.exports.checkSummaryFormat = checkSummaryFormat;

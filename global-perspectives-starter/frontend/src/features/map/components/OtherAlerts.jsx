@@ -1,9 +1,3 @@
-// The map's pins as real buttons (first screen SPEC §3d-f): every plotted pin is keyboard-reachable here or in its story's row.
-//   PinFold        "N alerts on the map ▾" under a story's row or card: one button per pin, each selects it (?focus=).
-//   AlertRow       one pin that belongs to no story of today's list: kind, the tracker's tier, place, age, label.
-//   OtherAlerts    those rows, most severe first: a closed fold "Other alerts on the map (N)" under the list (desktop, phone
-//                  MAP), or open under its own header (phone ALERTS). Then the paused note and the "hidden from the map" count.
-//   RedAlertLines  one line per official alert at GDACS level Red, above the list. The level is text, never a colour.
 import { useState } from 'react';
 import { CRISIS_HUE } from '@/shared/lib/crisisHue.js';
 import { iso3Name } from '@/shared/lib/situationLabels.js';
@@ -25,8 +19,6 @@ function placeOf(s) {
 
 const alertsWord = (n) => `${n} ${n === 1 ? 'alert' : 'alerts'} on the map`;
 
-/** The fold of a story's pins: closed, one button per pin (label + place), each selects its pin. No pins: nothing. `storyId`
- *  marks the toggle (`data-pins-of`), so focus can come back to it when a pin's detail closes. */
 export function PinFold({ pins, focusId = null, onSelect, storyId = null }) {
   const [open, setOpen] = useState(false);
   if (!pins?.length) return null;
@@ -51,8 +43,6 @@ export function PinFold({ pins, focusId = null, onSelect, storyId = null }) {
   );
 }
 
-// The row's story line: the kind of the story's newest step, its date and step count from the builder's stamp; an official
-// disaster alert with no story says so. No stamp: no chip and no step text (the age still shows).
 function StoryLine({ s, story, kind, age }) {
   return (
     <span className="al-story">
@@ -64,8 +54,6 @@ function StoryLine({ s, story, kind, age }) {
 
 const placesOf = (alerts) => [...new Set(alerts.map(placeOf).filter(Boolean))];
 
-// One row per story id (alertRows). Headline = the story title (stamp), else the best-ranked alert's label. Tier = the highest
-// among the alerts; trend = escalating if any is; age = the newest activity. Row click selects the best-ranked pin.
 export function AlertRow({ row, story = null, focusId = null, newIds = null, scannedIds = null, onSelect, now = Date.now() }) {
   const { alerts } = row;
   const s = alerts[0];
@@ -117,7 +105,6 @@ export function AlertRow({ row, story = null, focusId = null, newIds = null, sca
   );
 }
 
-/** The paused note and the "hidden from the map" count, under the other alerts (as the alert stack said them). */
 function Notes({ note, hiddenCount }) {
   return (
     <>
@@ -133,12 +120,6 @@ function Notes({ note, hiddenCount }) {
 
 export const NOT_LINKED_HINT = 'not linked to a story in this list';
 
-/**
- * The pins that belong to no story of today's list. `folded` (desktop column): a closed fold, absent when there are none; its
- * hint says what the page knows (the map file links them to no listed story). `failed` (the stories feed failed, so no pin can be
- * matched): "Alerts on the map (N)", no hint, open. Open (phone ALERTS): its own h2 header, then the rows; with none, only
- * `emptyText` (no header).
- */
 export default function OtherAlerts({
   items = [], hiddenCount = 0, note = null, emptyText = null, folded = true, failed = false, focusId = null, newIds = null,
   scannedIds = null, onSelect, storyOf = null,
@@ -181,7 +162,6 @@ export default function OtherAlerts({
   );
 }
 
-/** One line per Red official alert (above the list): a button that selects it. None: nothing. */
 export function RedAlertLines({ alerts = [], focusId = null, onSelect }) {
   if (!alerts.length) return null;
   return (

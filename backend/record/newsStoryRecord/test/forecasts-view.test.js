@@ -1,5 +1,4 @@
 'use strict';
-// forecasts/{threadId}.json (decision 0052): the forks of a story that has drawn a question, in a file of their own.
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const V = require('../src/views');

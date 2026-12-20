@@ -1,12 +1,3 @@
-// Backfill story drift notes (decision 0042): every THREAD#<threadId> / DRIFT#<date> item (newsDriftCorrector's story-level
-// "what changed" row, 60-day TTL) becomes one drift note about the story through shared notes.js (storyDriftNote). The items
-// store no model, so each note is an archive copy: model null and payload.from 'archive' (as the country drift copies), never
-// the Lambda's current configured model. A story that is not in record/views/index/all.json is reported and not written; a
-// re-run appends nothing (same noteId). Country drift is backfill-drift-notes.mjs (same notes/drift/ files).
-//
-//   node backfill-story-drift-notes.mjs [--live] [--dry] [--prefix record/<name>/] [--table T] [--bucket B]
-//   default writes under record/shadow/ and reads the views of record/; --live writes record/; --prefix reads the views of that prefix and writes
-//   its notes there (a rehearsal of the history copy, 0047). SDK: see sdk.mjs (RECORD_SDK_DIR).
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -18,7 +9,6 @@ const N = require('../../shared/src/notes.js');
 
 const threadOf = (item) => item.threadId || String(item.PK || '').replace(/^THREAD#/, '');
 
-/** Pure: THREAD# DRIFT# items + the record's story threadIds -> {notes, unmatched (story not in the record), failed}. */
 export function planStoryDriftNotes({ items, storyIds, producer }) {
   const notes = [];
   const unmatched = [];

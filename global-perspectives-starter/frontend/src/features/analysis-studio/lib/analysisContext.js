@@ -1,26 +1,3 @@
-// analysisContext — turns selected stories into the numbered, typed, citable context a Studio run is
-// built on. PURE and IMPORT-FREE: every dependency is injected. The newsSharedAnalysis Lambda
-// (freeze.js) wires plain HTTP calls to the public proxy and re-derives the sources itself when a run
-// is shared; no site code imports the frontend copy. The Lambda's copy is byte-identical
-// (scripts/check-shared-sync.mjs).
-//
-// createContextBuilder({ fetchers, assembly, helpers, onError }) -> buildAnalysisContext(selectedTopics)
-//   fetchers: { summary(topicId), prediction(topicId), traceCause(topicId), narrativeThread(threadId),
-//               threadAnalyses(threadIds), forecastFromRecord?(threadId, topicIds) }   (same response shapes as restProxy)
-//     forecastFromRecord (decision 0052) reads the story's forecast from the record's forecasts view and answers {answered, snapshot}. It is the only
-//     source: when it is absent, throws or does not answer (stale views), the story has no forecast source (prediction_snapshot is retired).
-//   assembly: { assembleContext, buildStorySources, pickText, clip, MAX_NEWS_PER_STORY }   (analysisPrompt.js)
-//   helpers:  { safeWhy, safeTriggerEvent, dropRedatedRepeats }
-//   onError:  (label, err) => void   (the Lambda logs)
-// Returns { context, citations, perStory, thin, thinTitles, totalChars, sources }, where `sources` is the
-// full numbered list ({ n, kind, date, label, storyTitle, url, text }) a share freezes.
-//
-// Every selected story becomes typed, dated sources — archive
-// snippets (NEWS), the stored thread analysis (ANALYSIS), the latest drift note (DRIFT) and the forecast
-// log (FORECAST) — so any story in the archive is analysable, not only today's ~17.
-// A story with no threadId falls back to the per-topic SUMMARY/PREDICTION/TRACE_CAUSE cache as one
-// ANALYSIS source. Never throws: a failed sub-fetch reports and the story keeps whatever it has.
-
 export function createContextBuilder({ fetchers, assembly, helpers, onError = () => {} }) {
   const { assembleContext, buildStorySources, pickText, clip, MAX_NEWS_PER_STORY } = assembly;
   const { safeWhy, safeTriggerEvent, dropRedatedRepeats } = helpers;
@@ -33,7 +10,6 @@ export function createContextBuilder({ fetchers, assembly, helpers, onError = ()
   const fetchRecordForecast = fetchers.forecastFromRecord;
   const reportFetchError = onError;
 
-  // The story's forecast, from the record only: none when the caller wired no record reader or the record cannot answer (stale views).
   async function snapshotFor(threadId, topicIds) {
     if (typeof fetchRecordForecast !== 'function') return { success: false, snapshot: null };
     try {
@@ -45,10 +21,6 @@ export function createContextBuilder({ fetchers, assembly, helpers, onError = ()
     }
   }
 
-  // Turn a narrative_thread entry list into typed NEWS candidates (headline + outlet +
-  // date, verbatim snippet). Drops re-dated repeats first (an archive re-write of an old
-  // story under today's date must never be fed as two different events — same rule
-  // story mode applies, threads/hooks/useNarrativeThread.js). Newest first, capped.
   function newsFromThreadEntries(entries) {
     const deduped = dropRedatedRepeats(Array.isArray(entries) ? entries : []);
     const items = [];
@@ -63,8 +35,6 @@ export function createContextBuilder({ fetchers, assembly, helpers, onError = ()
     return items.slice(0, MAX_NEWS);
   }
 
-  // Build a short, cited-by-nothing-but-honest text block from a stored THREAD_ANALYSIS
-  // record — the pieces most useful to a downstream lens, in plain prose.
   function analysisTextFromRecord(rec) {
     if (!rec) return '';
     const parts = [];
@@ -80,15 +50,12 @@ export function createContextBuilder({ fetchers, assembly, helpers, onError = ()
     const level = note.changeLevel ? `${note.changeLevel.from} → ${note.changeLevel.to}` : null;
     const parts = [];
     if (level) parts.push(`Risk level ${level}`);
-    const trig = safeTriggerEvent(note); // direction-flagged notes: numbers only, no trusted cause
+    const trig = safeTriggerEvent(note);
     if (trig?.title) parts.push(`Trigger: ${trig.title} (${trig.date || 'undated'})`);
     if (safeWhy(note)) parts.push(safeWhy(note));
     return parts.join(' — ');
   }
 
-  // The stored `probability` field has been observed as BOTH a 0–1 fraction and a
-  // 0–100 percentage across snapshot generations — normalize to a percentage for
-  // display without ever inventing a number that wasn't in the record.
   function toPercent(p) {
     if (typeof p !== 'number' || Number.isNaN(p)) return null;
     return p <= 1 ? Math.round(p * 1000) / 10 : Math.round(p * 10) / 10;
@@ -104,12 +71,9 @@ export function createContextBuilder({ fetchers, assembly, helpers, onError = ()
     }).join('\n');
   }
 
-  // Fetch one story's D2 material. Never throws — a failed sub-fetch reports to the
-  // error sink and the story simply falls back to whatever it has (fail empty, honest).
   async function fetchStoryMaterial(t) {
     const threadId = t.threadId || null;
     if (!threadId) {
-      // Legacy path (no threadId known for this story): today's per-topic cache only.
       const [s, p, c] = await Promise.allSettled([
         fetchSummaryCache(t.topicId),
         fetchPredictionCache(t.topicId),
@@ -162,10 +126,6 @@ export function createContextBuilder({ fetchers, assembly, helpers, onError = ()
       reportFetchError('analysis-studio-thread-analysis', analysesRes.reason);
     }
 
-    // The first forecast read only tried the story's own topicId — a thread
-    // usually has several dated entries, each its own topicId, and the forecast log is
-    // keyed by topicId. Retry with the fuller set from thread_analysis when it added
-    // topicIds we didn't already try (best-effort; never blocks the run on failure).
     let forecast = null;
     let snapshotOutcome = snapshotRes;
     if (extraTopicIds.length > 0) {
@@ -189,8 +149,6 @@ export function createContextBuilder({ fetchers, assembly, helpers, onError = ()
     return { analysis, forecast, drift, news };
   }
 
-  // Fetch each selected story's D2 material (parallel across stories), build typed/budgeted sources per story,
-  // and assemble the final numbered, citable context.
   return async function buildAnalysisContext(selectedTopics) {
     const stories = await Promise.all(
       (selectedTopics || []).map(async (t) => {
@@ -200,7 +158,6 @@ export function createContextBuilder({ fetchers, assembly, helpers, onError = ()
       })
     );
     const assembled = assembleContext(stories);
-    // the full numbered source list (text included), for a share to freeze; numbering matches `citations`
     let n = 0;
     const sourcesFull = [];
     for (const story of stories) {

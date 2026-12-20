@@ -1,14 +1,3 @@
-// check_style_px — ratchet on raw pixel sizes where tokens exist (engine: quality/ratchet.mjs).
-//
-// tokens.css has a type scale (--text-*), radii (--r-*) and spacing (--space-*). A raw px value in
-// one of these properties is a size outside the system, so per file and per kind the count may only
-// go DOWN. Every non-zero px number in the value counts (`padding: 4px 8px` = 2). Kinds:
-//   fontSize  CSS font-size / font shorthand; JS fontSize (number or 'Npx'), font: '600 12px …'
-//   radius    CSS border-radius / border-*-radius; JS borderRadius, border*Radius
-//   spacing   CSS padding*, margin*, gap, row-gap, column-gap; JS padding*, margin*, gap, rowGap, columnGap
-// JS forms counted: object keys (`fontSize: 12`), DOM assignment (`el.style.fontSize = '12px'`) and JSX
-// attributes (`fontSize={12}`, `fontSize="12"`). A bare JS number counts as px (React's rule).
-// Excluded: tests.
 import { run, isMain, stripCssComments } from './ratchet.mjs';
 
 const PX = /(?<![\w.-])\d*\.?\d+px\b/g;
@@ -31,8 +20,7 @@ export function countPx(text, file = '') {
     const prop = m[1] || m[2] || m[3];
     const value = m[4];
     const quoted = /^['"`]/.test(value);
-    if (prop === 'font' && !quoted) continue; // `font` is only a size when it is a CSS font string
-    // A JSX attribute string ("12") and a bare number are px; a quoted CSS value counts its px numbers.
+    if (prop === 'font' && !quoted) continue;
     const n = !quoted ? (parseFloat(value) !== 0 ? 1 : 0)
       : m[3] && /^["']\d*\.?\d+["']$/.test(value) ? (parseFloat(value.slice(1)) !== 0 ? 1 : 0)
       : nonZeroPx(value);

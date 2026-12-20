@@ -1,6 +1,3 @@
-/* Static pages (about, contact, privacy, disclosures, white paper): one layout on tokens.
-   The outer surface is the shared <Card>; this file is layout + prose type only. */
-
 .sp-wrap { margin: 0 auto var(--space-4); }
 .sp-wrap--md { max-width: 720px; }
 .sp-wrap--lg { max-width: 880px; }
@@ -25,7 +22,6 @@
 .sp-links a:hover { color: var(--accent-strong); }
 .sp-links--rule { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--hairline); }
 
-/* About: how-it-works steps and the outlet list */
 .sp-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-3); margin-top: var(--space-3); }
 .sp-step__num { margin-bottom: var(--space-1); font-size: var(--text-2xl); font-weight: var(--weight-bold); color: var(--accent); }
 .sp-step__title { margin-bottom: var(--space-1); font-size: var(--text-md); font-weight: var(--weight-semibold); color: var(--text-head); }
@@ -39,12 +35,10 @@
   background: var(--panel-3); font-size: var(--text-ui); color: var(--text-body);
 }
 
-/* Contact: one card per inbox */
 .sp-inboxes { display: flex; flex-direction: column; gap: var(--space-3); margin-bottom: var(--space-6); }
 .sp-inbox__mail { font-size: var(--text-lg); font-weight: var(--weight-semibold); color: var(--accent); text-decoration: none; }
 .sp-inbox__desc { margin: var(--space-2) 0 0; font-size: var(--text-base); color: var(--text-muted); }
 
-/* White paper */
 .sp-paper p { line-height: var(--leading-relaxed); }
 .sp-paper .sp-quiet { font-style: italic; color: var(--text-muted); }
 .sp-paper .sp-list { margin: 0 0 var(--space-4); }

@@ -1,8 +1,3 @@
-/**
- * Tests for the ```gp-struct``` parser (lib/analysisStruct.js) — the optional
- * machine-readable index appended to Analysis Studio output.
- */
-
 import { describe, it, expect } from 'vitest';
 import { extractStruct, validateStruct } from '@/features/analysis-studio/lib/analysisStruct';
 
@@ -77,9 +72,6 @@ describe('extractStruct', () => {
   });
 
   it('strips a TRUNCATED (unclosed) fence to end-of-text — the token-cap case', () => {
-    // The block comes last, so a max_tokens cutoff leaves an opening fence with no
-    // closing ``` and half-emitted JSON. Seen live 2026-07-10: the partial block
-    // leaked into the prose and false-triggered invented_figure.
     const text = `${GOOD_PROSE}\n\n\`\`\`gp-struct\n{ "scenarios": [ { "name": "Holds", "pLow": 55,`;
     const { struct, prose } = extractStruct(text);
     expect(struct).toBeNull();
@@ -99,8 +91,8 @@ describe('validateStruct', () => {
   it('drops a scenario whose probability numbers do not appear anywhere in the prose', () => {
     const struct = {
       scenarios: [
-        { name: 'Holds', pLow: 55, pHigh: 65 }, // both in prose
-        { name: 'Invented', pLow: 12, pHigh: 34 }, // neither in prose
+        { name: 'Holds', pLow: 55, pHigh: 65 },
+        { name: 'Invented', pLow: 12, pHigh: 34 },
       ],
     };
     const out = validateStruct(struct, GOOD_PROSE);
@@ -122,9 +114,9 @@ describe('validateStruct', () => {
   it('drops indicators missing a required field, keeps kills optional', () => {
     const struct = {
       indicators: [
-        { signal: 'Talks resume', confirms: 'Holds' }, // no kills — fine, optional
-        { signal: 'No confirms field' }, // missing confirms — dropped
-        { confirms: 'Holds' }, // missing signal — dropped
+        { signal: 'Talks resume', confirms: 'Holds' },
+        { signal: 'No confirms field' },
+        { confirms: 'Holds' },
       ],
     };
     const out = validateStruct(struct, GOOD_PROSE);
@@ -136,8 +128,8 @@ describe('validateStruct', () => {
     const struct = {
       ripples: [
         { instrument: 'Brent crude', direction: 'up', magnitude: 'moderate' },
-        { instrument: 'Gold', direction: 'sideways', magnitude: 'moderate' }, // bad enum
-        { instrument: 'Yen', direction: 'up', magnitude: 'huge' }, // bad enum
+        { instrument: 'Gold', direction: 'sideways', magnitude: 'moderate' },
+        { instrument: 'Yen', direction: 'up', magnitude: 'huge' },
       ],
     };
     const out = validateStruct(struct, GOOD_PROSE);
@@ -164,7 +156,6 @@ describe('validateStruct', () => {
     expect(out.ripples).toHaveLength(1);
   });
 
-  // D4 (S5c): scenarios may optionally carry `places[]` + `by` (a dated trigger).
   describe('D4 — scenario places + by', () => {
     const PROSE_WITH_DATE = `${GOOD_PROSE}\nA further escalation near Taiwan is possible if talks fail by October 31.`;
 

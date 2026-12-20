@@ -1,5 +1,4 @@
 'use strict';
-// Country facts notes (decision 0053): a stored FACTS# item becomes one country_facts note about the ISO3 when NOTES_PREFIX is set; the writer is injected.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { writeFactsNote } = require('../src/recordNotes');

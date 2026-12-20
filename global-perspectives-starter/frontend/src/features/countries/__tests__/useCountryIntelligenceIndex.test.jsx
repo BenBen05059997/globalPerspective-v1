@@ -1,5 +1,3 @@
-// useCountryIntelligence for several countries (the list page): the record's countries index answers in one request;
-// the country_intelligence action, 15 names per call, answers when the index is missing or unreadable (reported).
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 

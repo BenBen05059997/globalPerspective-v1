@@ -1,14 +1,3 @@
-// ratchet — the shared engine behind the frontend style ratchets (quality/check_*.mjs).
-//
-// A check supplies `count(text, file)` -> { kind: n } for one source file. The engine walks
-// frontend src/**/*.{css,jsx,js,mjs} (tests excluded; a check may add repo dirs with `dirs`), keeps a per-file, per-kind baseline in
-// quality/<name>_baseline.json, and fails when any file's count of any kind RISES, or when a
-// file not in the baseline has any. Counts may only fall.
-//
-//   node quality/check_X.mjs            check against the baseline (exit 1 on a rise)
-//   node quality/check_X.mjs --report   per-feature summary (features/<name>, shared/<dir>, app)
-//   node quality/check_X.mjs --lower    rewrite the baseline only if nothing rose (record the falls)
-//   node quality/check_X.mjs --write    rewrite the baseline to today's counts (resets; use sparingly)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,8 +19,6 @@ function walk(dir, out) {
   }
 }
 
-// { 'features/map/X.css': { kind: n } } for every file with a non-zero count. `file` is relative to src;
-// files under the extra repo `dirs` (e.g. ['backend']) are keyed relative to the repo root instead.
 export function measure(root, count, skip = () => false, dirs = []) {
   const out = {};
   for (const dir of [SRC, ...dirs]) {
@@ -92,7 +79,6 @@ export function report(counts) {
   return out.join('\n');
 }
 
-// CLI entry for a check: `name` is the baseline stem, `advice` the fix shown on a rise.
 export function run({ name, title, count, skip, note, advice, dirs }) {
   const baselinePath = path.join(repoRoot, `quality/${name}_baseline.json`);
   const current = measure(repoRoot, count, skip, dirs);

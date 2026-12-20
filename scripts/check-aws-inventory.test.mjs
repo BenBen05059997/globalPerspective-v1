@@ -1,5 +1,3 @@
-// node --test scripts/check-aws-inventory.test.mjs
-// quality/check_aws_inventory.mjs: skips (exit 0) only when the AWS CLI is missing; a CLI that fails exits 2.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -9,7 +7,6 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const CHECK = join(dirname(fileURLToPath(import.meta.url)), '../quality/check_aws_inventory.mjs');
-// node is started by absolute path, so PATH holds only the directory under test.
 const run = (binDir) => spawnSync(process.execPath, [CHECK], { encoding: 'utf8', env: { PATH: binDir, HOME: tmpdir() } });
 
 test('skips with exit 0 when the AWS CLI is not installed', () => {

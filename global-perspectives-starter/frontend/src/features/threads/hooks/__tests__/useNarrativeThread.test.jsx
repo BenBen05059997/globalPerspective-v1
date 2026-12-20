@@ -1,5 +1,3 @@
-// useNarrativeThread: the story view answers alone while the views are fresh (they carry today's entries, provisional until the
-// nightly run, decision 0050); a story with no view, or views older than 9 hours, ask the narrative_thread action as before.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 

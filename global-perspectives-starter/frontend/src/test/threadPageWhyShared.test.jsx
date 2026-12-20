@@ -1,5 +1,3 @@
-// Read in full, "Why" (P8): "Shares actors with" (FACT, from the story-web index), the provenance line and
-// the "N older links hidden" count render only from real rows; weight-1 overlaps are collapsed.
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
@@ -49,7 +47,7 @@ describe('ThreadPage — Why: shared actors, provenance, hidden-older', () => {
     expect(screen.getByText('FACT')).toBeInTheDocument();
     expect(screen.getByText('Story B')).toBeInTheDocument();
     expect(screen.getByText('Donald Trump · Iran')).toBeInTheDocument();
-    expect(screen.queryByText('Story C')).toBeNull(); // weight 1: collapsed
+    expect(screen.queryByText('Story C')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /show 1 weaker overlap/i }));
     expect(screen.getByText('Story C')).toBeInTheDocument();
     expect(screen.getByTestId('why-provenance')).toHaveTextContent('From analyses of United States · Ukraine, as of');

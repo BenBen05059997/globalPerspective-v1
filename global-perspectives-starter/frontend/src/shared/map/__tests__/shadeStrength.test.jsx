@@ -1,7 +1,3 @@
-// Lead lighting (first-screen decision 6, SPEC 11.3) and the short phone map (SPEC 11.4).
-// Both maps draw a country wash's `strength` as intensity of the same hue: 'strong' = the wash doubled
-// plus a 2 px outline (on the radar also drawn above the pin halos, below the pin dots); 'faint' = an
-// outline only. No strength draws exactly as before; `dim` and the focus outline keep working.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -29,11 +25,11 @@ const entry = (iso3, over = {}) => ({
   iso3, count: 1, stories: [], top: { threadId: `t-${iso3}`, title: iso3 }, crisisType: 'conflict', hue: H, ...over,
 });
 const SHADING = [
-  entry('UKR'),                                     // ordinary wash, as today
-  entry('DEU', { dim: true }),                      // ordinary wash, dimmed while the lead is lit
+  entry('UKR'),
+  entry('DEU', { dim: true }),
   entry('AUS', { strength: 'faint', lead: true }),
   entry('PAK', { strength: 'strong', lead: true }),
-  entry('ZZZ', { strength: 'strong', lead: true }), // no polygon: skipped, nothing breaks
+  entry('ZZZ', { strength: 'strong', lead: true }),
 ];
 const recent = new Date().toISOString();
 const SIT = {
@@ -87,7 +83,7 @@ describe('RadarMap country wash strength', () => {
     expect(kids.indexOf(halos)).toBeLessThan(kids.indexOf(edge));
     expect(kids.indexOf(edge)).toBeLessThan(kids.indexOf(marker.parentNode));
     const lines = [...edge.querySelectorAll('path')];
-    expect(lines).toHaveLength(1); // PAK only: faint, ordinary and polygon-less entries get none
+    expect(lines).toHaveLength(1);
     expect(['fill', 'stroke', 'stroke-opacity', 'stroke-width'].map((a) => lines[0].getAttribute(a))).toEqual(['none', H, '0.9', '2']);
   });
 
@@ -130,7 +126,7 @@ describe('RadarMap on a short map, and the scan props', () => {
     const short = render(radar({ height: SHORT_MAP_PX - 80 }));
     expect(short.container.querySelectorAll('text.sm-label')).toHaveLength(0);
     expect(short.container.textContent).not.toContain('Radar · real coastlines');
-    expect(short.container.querySelector('g.rd-marker')).toBeTruthy(); // the pins stay
+    expect(short.container.querySelector('g.rd-marker')).toBeTruthy();
   });
 
   it('shows the on-map scan control by default and hides it with scanControl={false}', () => {
@@ -163,7 +159,6 @@ describe('SituationMap3D country wash strength', () => {
     expect(look('DEU')).toEqual([26, 130, 1]);
     expect(look('AUS')).toEqual([0, 130, 1.5]);
     expect(look('PAK')).toEqual([92, 234, 2]);
-    // the same hue: strength is intensity only
     expect(l.props.getFillColor(byIso.PAK).slice(0, 3)).toEqual(l.props.getFillColor(byIso.UKR).slice(0, 3));
     expect(l.props.getLineColor(byIso.AUS).slice(0, 3)).toEqual(l.props.getFillColor(byIso.UKR).slice(0, 3));
   });

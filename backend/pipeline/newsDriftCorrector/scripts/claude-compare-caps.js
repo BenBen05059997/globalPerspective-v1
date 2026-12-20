@@ -1,6 +1,4 @@
 'use strict';
-// Follow-up to claude-compare.js: the one drift prompt that Sonnet cut off at 500 tokens (USA), asked again with a larger cap and with
-// json:true, to see how long the answer really is and whether json:true removes the prose before the JSON. Reads the saved prompt; no AWS.
 const fs = require('node:fs');
 const path = require('node:path');
 const L = require('../../../shared/scripts/claude-compare-lib');

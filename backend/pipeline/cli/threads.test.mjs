@@ -1,4 +1,3 @@
-// node --test backend/pipeline/cli/threads.test.mjs — planning half of the thread merge/split CLI (no AWS).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -63,7 +62,6 @@ test('merge retags every record of the from-thread, conditionally, and leaves an
   assert.equal(map.pairs['tech#USA#tesla'].threadId, 'thread-x');
   assert.equal(map.pairs['health#RUS#plague'].threadId, 'thread-plague');
   assert.equal(s3.find((c) => c.op.key.startsWith('situations/state/')).op.body.threadId, 'thread-x');
-  // nothing on the plague thread is touched
   assert.ok(!changes.some((c) => c.desc.includes('thread-plague ->')));
 });
 
@@ -75,7 +73,7 @@ test('split moves only the named topics to a new thread named from their foundin
   const { newId, changes } = planSplit(snapshot(), 'thread-agent', ['Tesla car-4']);
   assert.equal(newId, generateThreadId(flyingCar));
   const retagged = changes.filter((c) => c.op.values?.[':to']?.S === newId);
-  assert.equal(changes.filter(c => c.op.table === 'NewsCache' && c.op.values[':next'].L.some(it => it.M.threadId.S === newId)).length, 2); // archive + latest
+  assert.equal(changes.filter(c => c.op.table === 'NewsCache' && c.op.values[':next'].L.some(it => it.M.threadId.S === newId)).length, 2);
   assert.equal(retagged.filter((c) => c.op.table === 'SummarizeAndPredict').length, 1);
   assert.equal(retagged.filter((c) => c.op.table === 'GlobalPerspectivePredictionLog').length, 1);
   assert.ok(!changes.some((c) => c.desc.includes('Rogue Anthropic')));
@@ -93,7 +91,6 @@ test('split refuses to move the founding title out of its own thread, or topics 
   assert.throws(() => planSplit(snap, generateThreadId(rogueAgent), ['Rogue agent-1']), /founding title/);
   assert.throws(() => planSplit(snapshot(), 'thread-agent', ['nope']), /none of the topic ids/);
 });
-
 
 test('grouped cache CAS checks the original list and updates all matching topics together', () => {
  const snap = snapshot();

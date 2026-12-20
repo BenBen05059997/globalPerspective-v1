@@ -6,16 +6,10 @@ import { crisisOf, tierOf, daysWithNews, ARCHIVE_DAYS, timelineLayout, timelineS
 import { placeOf } from '@/features/threads/components/StoryLine.jsx';
 import EntityLink from '@/shared/ui/EntityLink.jsx';
 
-// StoriesTimeline — the C view: one line per story across the window, a dot on every day the story
-// REALLY had coverage (the thread's own archive day keys, same source as the old dot trail), a line
-// from its first to its last day in the crisis hue, tier chip + title on the left, the whole row is
-// the story link. Nothing is interpolated: a gap day has no dot. Phone: the lane scrolls sideways
-// inside each row (all lanes and the axis scroll together), the page never overflows.
 const CAP = 40;
 
 const fmt = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-// Keep every lane (and the axis) at the same horizontal scroll offset.
 function syncLanes(e) {
   const t = e.target;
   if (!t.classList || !t.classList.contains('tl-lane-scroll')) return;
@@ -31,7 +25,6 @@ export default function StoriesTimeline({ threads, analyses, windowValue, now })
   const span = timelineSpan(windowValue);
   const ticks = timelineTicks(span, now);
   const shown = threads.slice(0, limit);
-  // Phone: the lanes scroll sideways; open them at today (the right end), where the news is.
   const total = threads.length;
   useEffect(() => {
     const root = rootRef.current;

@@ -1,6 +1,4 @@
 'use strict';
-// RECORD_READS (decision 0054) for the board's server side: presets and connect read the topic pool and the thread analyses from DynamoDB (ddb, the
-// default), from the record's views (record) or from DynamoDB with a logged comparison (compare). The presets are the same either way.
 const test = require('node:test');
 const assert = require('node:assert');
 const world = require('../src/world');

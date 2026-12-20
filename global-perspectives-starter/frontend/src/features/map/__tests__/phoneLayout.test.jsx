@@ -1,6 +1,3 @@
-// M7 phone pattern (P1): under 900px, /map shows one tab switch — MAP (radar, default) · LIST (today's stories) ·
-// ALERTS (the alerts of no story) — instead of the desktop console. Selecting from LIST or ALERTS switches to MAP
-// and opens the detail as a bottom sheet at the half stop. (The first screen on phones, real data: firstScreenPhone.)
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -36,8 +33,6 @@ vi.mock('@/shared/data/useGeminiTopics.js', () => ({
   useGeminiTopics: () => ({ topics: [], settled: true, loading: false, error: null, isStale: false, updatedAt: '2026-09-26T04:00:00Z', generatedDate: null }),
 }));
 
-// Deterministic "phone" — the harness can't shrink jsdom's window, so SituationHome reads its
-// own breakpoint hook, which tests mock directly (per the M7 task brief).
 vi.mock('@/shared/hooks/useIsPhone.js', () => ({
   useIsPhone: () => true,
   default: () => true,
@@ -50,7 +45,6 @@ async function renderHome() {
 }
 
 describe('map console — phone layout (M7)', () => {
-  // R4a: fixture timestamps are fixed; pin "now" so the 30-day freshness rule never hides them.
   beforeEach(() => {
     localStorage.clear(); vi.resetModules();
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -67,7 +61,6 @@ describe('map console — phone layout (M7)', () => {
     expect(screen.getByRole('tab', { name: /^map$/i })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: /^list$/i })).toHaveAttribute('aria-selected', 'false');
     expect(screen.getByRole('tab', { name: /alerts/i })).toHaveAttribute('aria-selected', 'false');
-    // MAP tab: no bottom sheet until something is selected.
     expect(document.querySelector('.sheet')).not.toBeInTheDocument();
   });
 
@@ -104,7 +97,6 @@ describe('map console — phone layout (M7)', () => {
     const sheet = document.querySelector('.sheet');
     expect(sheet).toBeInTheDocument();
     expect(sheet).toHaveClass('sheet-half');
-    // half is not the modal stop
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getAllByText('Mexico — tropical cyclone').length).toBeGreaterThan(0);
   });

@@ -135,7 +135,6 @@ describe('useCachedQuery', () => {
     const { unmount } = renderHook(() => useCachedQuery('k10', () => d.promise));
     unmount();
     await act(async () => { d.resolve('late'); });
-    // still cached for the next mount
     const again = renderHook(() => useCachedQuery('k10', vi.fn()));
     expect(again.result.current.data).toBe('late');
   });

@@ -1,5 +1,3 @@
-// PhoneTabs — one tab switch per page: a real tablist, aria-selected on the active tab, arrow keys /
-// Home / End move and select, and the panel props pair each panel with its tab.
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import PhoneTabs, { phonePanelProps, phoneTabIds } from '@/shared/ui/PhoneTabs.jsx';
@@ -21,7 +19,7 @@ describe('PhoneTabs', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Read' }));
     expect(onChange).toHaveBeenLastCalledWith('read');
     fireEvent.keyDown(list, { key: 'ArrowRight' });
-    expect(onChange).toHaveBeenLastCalledWith('read'); // wraps from the last
+    expect(onChange).toHaveBeenLastCalledWith('read');
     fireEvent.keyDown(list, { key: 'ArrowLeft' });
     expect(onChange).toHaveBeenLastCalledWith('map');
     fireEvent.keyDown(list, { key: 'Home' });

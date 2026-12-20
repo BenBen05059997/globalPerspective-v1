@@ -15,9 +15,7 @@ import '@/features/board/storyTree.css';
 
 const evidenceOf = (v) => Array.isArray(v) ? v.map((e, n) => (e?.url ? <a className="board-link" key={n} href={e.url} target="_blank" rel="noreferrer">Evidence {n + 1}</a> : null)) : v ? <span> · {String(v)}</span> : null;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-// The four rungs of the zoom ladder. Rung 1 and 2 are readings of the weekly review and exist only once the story has one.
 const RUNGS = { 1: 'story line', 2: 'chapters', 3: 'forks and events', 4: 'the event' };
-// The canvas captions (artboard 11): what the rung shows and how you get to it.
 const CAPTIONS = {
   1: ['the pin as it sits on the board', 'default on the board'],
   2: ['its chapters on a thin trunk, each with the sentence written at the time', 'tap the pin / zoom one step'],
@@ -25,10 +23,6 @@ const CAPTIONS = {
   4: ['one event opened as a card', 'zoom into an event; the only level with raw sources'],
 };
 
-// Facts view of one story (0037 story view) as a zoom ladder: 1 line, 2 chapters, 3 forks and events (the drawn tree), 4 one event.
-// The tree's present is `today` (UTC); late is judged against it. `recordThrough` is the record's `factsThrough` from the manifest
-// ('' when it could not be read, undefined while loading); see factsRun. A story record that could not be read shows nothing (the
-// failure is already reported by the loader).
 export default function StoryTree({ story, loading, error, today = todayUTC(), recordThrough }) {
   const [chosen, setLevel] = useState(null);
   const [chapter, setChapter] = useState(null);
@@ -95,7 +89,7 @@ export default function StoryTree({ story, loading, error, today = todayUTC(), r
     </div>;
   };
 
-  const readWeek = story.reading?.state === 'read' ? weekMonday(story.reading.week) : null; // chapters carry no date of their own: the reading's week
+  const readWeek = story.reading?.state === 'read' ? weekMonday(story.reading.week) : null;
   const chapterCards = () => <ol className="story-tree__chapters">{story.chapters.map((c) => {
     const f = inChapter(story, c).forks;
     const branches = branchCountText(branchCounts(f, present));

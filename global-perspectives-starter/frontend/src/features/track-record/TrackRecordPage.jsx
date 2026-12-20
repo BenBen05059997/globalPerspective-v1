@@ -20,8 +20,6 @@ import { TRACK_RECORD_UNAVAILABLE } from '@/features/track-record/lib/notReadyCo
 import Unavailable from '@/features/track-record/components/Unavailable.jsx';
 import { ledgerLine, ledgerGateText, NO_SINGLE_DRIVER, LEDGER_EMPTY, LEDGER_UNAVAILABLE } from '@/features/track-record/lib/ledgerLine.js';
 
-// The forecast board draws the console's radar map: loaded only when it is rendered (desktop, or the
-// phone MAP tab), never up front on a phone.
 const ForecastBoard = lazy(() => import('@/features/track-record/components/ForecastBoard.jsx'));
 
 const PHONE_TABS = [
@@ -29,15 +27,6 @@ const PHONE_TABS = [
   { key: 'map', label: 'Map' },
   { key: 'log', label: 'Log' },
 ];
-
-// S6: this page is the E2 "Service record" one-screen view.
-// E1 (a plain, printable text version for search/screen readers)
-// lives at TrackRecordText.jsx, reachable via the link below.
-//
-// The 122 triggers of the July pilot share one confirmedAt (2026-07-24) and were scored against the
-// parent SCENARIO's probability, a method the ruling calls flawed: archived, excluded from every
-// headline number. Since Batch 4 the numbers come from the server's `questions` block (a weekly
-// pre-registered sample of questions with their own probability); see lib/trackRecordView.js.
 
 function CorrectionsLedger() {
   const feed = useCorrectionsFeed(40);
@@ -98,11 +87,7 @@ export default function TrackRecordPage() {
   useEffect(() => { document.title = 'Track Record | Global Perspectives'; }, []);
   const { data, loading, error, refetch } = useTrackRecord();
   const view = useMemo(() => (data ? buildTrackRecordView(data, new Date()) : null), [data]);
-  // Phone P1: READ (the record + method) / MAP (the forecast board) / LOG (settling log + ledger). One
-  // switch; desktop shows every section in one scroll as before.
   const isPhone = useIsPhone();
-  // ?q=<qid> (forecastHref): one forecast to show. The board opens on it, so on a phone the MAP tab
-  // (where the board lives) opens first.
   const [searchParams] = useSearchParams();
   const focusQid = searchParams.get('q');
   const [phoneTab, setPhoneTab] = useState(focusQid ? 'map' : 'read');
@@ -146,12 +131,10 @@ export default function TrackRecordPage() {
       </p>
     </>
   ) : null;
-  // Inside the accuracy card, so the band note never sits loose beside it.
   const calibration = view.calibrationText ? <p className="tr-lock-note tr-lock-calibration" data-notready="calibration">{view.calibrationText}</p> : null;
 
   const readBlocks = (
     <>
-      {/* ---- Status line (stage 0-3) ---- */}
       <Card as="section" className="tr-status">
         <span className="tr-status-tag">{stage.label}</span>
         <h2 className="tr-status-headline">{stage.headline}</h2>
@@ -159,13 +142,11 @@ export default function TrackRecordPage() {
         {view.notes.map((n) => <p key={n.key} className="tr-status-note" data-notready={n.key}>{n.text}</p>)}
       </Card>
 
-      {/* ---- Accuracy: locked until 150 resolved questions ---- */}
       <section className="tr-section">
         <SectionHeader label="Accuracy" />
         {accuracyBody ? <Card>{accuracyBody}{calibration}</Card> : calibration}
       </section>
 
-      {/* ---- This week's draw + commitments ---- */}
       {q?.weeks?.length > 0 && (
         <section className="tr-section">
           <SectionHeader label="This week&apos;s draw"><span className="tr-section-tag">pre-registered</span></SectionHeader>
@@ -174,7 +155,6 @@ export default function TrackRecordPage() {
         </section>
       )}
 
-      {/* ---- Forecast record — counts that add up, the pilot labelled, never blended in ---- */}
       <section className="tr-section">
         <SectionHeader label="Forecast record">
           {q?.firstCommit && <span className="tr-eracut">sampled from {fmtDay(q.firstCommit.committedAt)}</span>}
@@ -197,7 +177,6 @@ export default function TrackRecordPage() {
   );
   const mapBlocks = (
     <>
-      {/* ---- Forecast board: MAP (default) | BOARD ---- */}
       <section className="tr-section">
         <SectionHeader label="Forecast board" />
         <p className="tr-section-sub">
@@ -233,13 +212,11 @@ export default function TrackRecordPage() {
   );
   const logBlocks = (
     <>
-      {/* ---- Settling log ---- */}
       <section className="tr-section">
         <SectionHeader label="Settling log" />
         <SettlingLog weeks={q?.weeks || []} firstCommit={q?.firstCommit} pilotNote={view.pilotLine} />
       </section>
 
-      {/* ---- Ledger of changed reads (the living-analysis loop) ---- */}
       <section className="tr-section">
         <SectionHeader label="Ledger of changed reads">
           <span className="tr-section-tag">self-correcting analysis</span>
@@ -256,7 +233,6 @@ export default function TrackRecordPage() {
   );
   const endBlocks = (
     <>
-      {/* ---- Published methodology ---- */}
       <section className="tr-section tr-method">
         <h2>How this works</h2>
         <ol className="tr-method-list">

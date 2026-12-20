@@ -1,20 +1,3 @@
-// Retired routes (operator 2026-10-01). Client redirects, so old
-// links and emailed URLs keep working on any host. cloudflare/front-worker/production/worker.mjs
-// answers the same addresses with real 301s once it is uploaded; these stay as the fallback.
-//   /spider-demo         -> /weekly?view=web          (the unlisted prototype retired into the Stories WEB view)
-//   /breaking            -> /  keeping query and hash (MapRedirect, same as /map; the map's alert stack replaced the feed)
-//   /breaking/:id        -> the alert's story /weekly/thread/:threadId when the alert resolves to
-//                           one (the single-alert read says it has an arc), else /
-// Briefings merge (2026-10-19): one /briefings page with read / weekly / present modes.
-//   /daily               -> /briefings?mode=read
-//   /daily/:dateKey      -> /briefings?mode=read&date=:dateKey  (a malformed date drops to latest)
-//   /weekly-brief        -> /briefings?mode=weekly
-// The countries list keeps one address (2026-10-19):
-//   /weekly?section=countries -> /weekly/countries  (WeeklyRoute; every other /weekly renders the page)
-// The Analysis Studio retired (2026-10-20):
-//   /analyze?stories=<id,...> -> the first id's story page when it is a thread id (`thread-…`), else the
-//                                countries list. /analyze/s/:id (shared runs) stays a real page.
-// The Worker sends real 301s for these; the client redirects stay as the fallback.
 import { Navigate, useParams, useSearchParams } from 'react-router';
 import { useBreakingAlert } from '@/features/breaking';
 import { ROUTE, briefingHref, storyHref } from '@/shared/lib/links.js';

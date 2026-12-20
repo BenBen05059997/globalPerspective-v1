@@ -3,7 +3,7 @@ import { contentService } from '@/shared/data/contentService';
 import { reportAnalysisAt } from '@/shared/lib/analysisFreshness';
 
 const CACHE_KEY = 'gemini_topics_cache_v2';
-const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+const CACHE_TTL_MS = 60 * 60 * 1000;
 const NO_EDITION = { stories: null, roles: null, firstScreen: null, viewUpdatedAt: null, threadStories: null };
 const editionOf = (d) => ({
   stories: d?.stories || null, roles: d?.roles || null, firstScreen: d?.firstScreen || null,
@@ -17,12 +17,8 @@ export function useGeminiTopics() {
   const [isStale, setIsStale] = useState(false);
   const [updatedAt, setUpdatedAt] = useState(null);
   const [generatedDate, setGeneratedDate] = useState(null);
-  // The edition's story stamps (`stories` by storyId, `roles` counts by kind), the home page's `firstScreen` (lead and order),
-  // the view's own build time and the story of each entry's thread; null until the builder stamps them (or on the fallback path).
   const [edition, setEdition] = useState(NO_EDITION);
   const [hasNewData, setHasNewData] = useState(false);
-  // true once a load attempt has finished (success or failure) — lets a caller tell "still
-  // fetching" from "fetched, nothing came back" (the map's boot sensors need that).
   const [settled, setSettled] = useState(false);
 
   const loadTopics = useCallback(async () => {
@@ -30,7 +26,6 @@ export function useGeminiTopics() {
     setSettled(false);
     let hadCachedTopics = false;
 
-    // Try cache first
     try {
       const raw = localStorage.getItem(CACHE_KEY);
       if (raw) {
@@ -51,11 +46,9 @@ export function useGeminiTopics() {
       // Ignore cache read errors
     }
 
-    // Fallback to network fetch
     setLoading(true);
     window.dispatchEvent(new CustomEvent('gp-loading-start'));
     try {
-      // Explicitly request 10 topics from the service
       const data = await contentService.getGeminiTopics(13);
       const list = Array.isArray(data?.topics) ? data.topics : [];
       setTopics(list);

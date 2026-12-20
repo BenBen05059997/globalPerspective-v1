@@ -2,9 +2,6 @@ import { buildWeeklySquares, settlingSentence } from '@/features/track-record/li
 import { fmtDay } from '@/shared/lib/trFormatDate.js';
 import '@/features/track-record/components/SettlingLog.css';
 
-// SettlingLog — one square per real week (questions.weeks[], built by the server from the weekly
-// draw / verdict / review records). Grey = nothing was due (a fact, not a miss); red only when
-// something fell due, the week ended and nothing was settled. See lib/settlingLog.js.
 export default function SettlingLog({ weeks = [], firstCommit = null, pilotNote = null, now }) {
   const squares = buildWeeklySquares(weeks, now);
   return (

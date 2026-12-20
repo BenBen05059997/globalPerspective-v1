@@ -1,11 +1,6 @@
 import { useEffect, useState } from 'react';
 import { resolveVisit, VISIT_KEY } from '@/features/threads/lib/storyGroups';
 
-// useLastVisit — the "since your last visit" baseline for /weekly, kept in localStorage only (works
-// signed out, no server data). Returns the baseline in ms, or null on a first-ever visit (the page
-// then shows "Moving now"). A reload within 30 min keeps the same baseline (resolveVisit). Storage
-// can be blocked or empty (private window): every access is wrapped, and the page just shows
-// "Moving now" without a baseline.
 function read() {
   try {
     const raw = localStorage.getItem(VISIT_KEY);

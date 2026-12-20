@@ -1,9 +1,3 @@
-/* BriefingMode — S3. Reuses the .gp-console tokens and shared/ui/deck.css's .sm-* slide/nav/stage/card
-   classes (same map + horizontal slides pattern); this file only adds briefing-specific pieces:
-   the DAILY/WEEKLY deck toggle and the slide bodies. The editions strip is EditionsStrip.css. */
-
-/* .sm-root (shared/ui/deck.css) sets this same background/color/flex-column shell; BriefingMode uses
-   its own root class (.bm-root) instead of .sm-root, so it needs the same base rule. */
 .bm-root {
   min-height: 400px;
   background: var(--bg);
@@ -42,8 +36,6 @@
 }
 .bm-tag:hover, .bm-tag:focus-visible { border-color: var(--accent); }
 .bm-tag-src { font-family: var(--mono); font-size: var(--text-xs); color: var(--text-dim); }
-/* Neutral provenance tags. FACT (sourced) is a solid hairline, a model inference a dashed one:
-   the line style carries the difference, not a status colour. */
 .bm-ai-tag, .bm-fact-badge, .bm-inference-badge {
   display: inline-block; font-family: var(--mono); font-size: var(--text-2xs); letter-spacing: 0.05em;
   padding: 0 var(--space-1); border-radius: var(--r-xs);
@@ -76,11 +68,6 @@
 
 .bm-peekable { cursor: help; }
 
-/* The slide body reuses deck.css's .sm-slidescroll/.sm-slidefade (scroll within a fixed-
-   height card + a bottom fade). Its 30px fade was hard to read as "more below" once the editions
-   strip's explain popover shrinks the available height (monitor review, S3): give the last line
-   more breathing room and make the fade taller / more opaque so a scrollable slide reads as
-   scrollable, not clipped. */
 .bm-root .sm-slidescroll { padding-bottom: calc(var(--space-4) + var(--space-3)); }
 .bm-root .sm-slidefade {
   height: 40px;

@@ -1,5 +1,3 @@
-// Batch 3 / D: the country card renders the stored facts row with source + checked date, and no row
-// for a country without a sourced, dated fact. Data hooks are mocked (pure render test).
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -30,7 +28,7 @@ describe('CountryCardV2 stored facts row', () => {
     expect(rows[2]).toMatch(/123\.8M Population \(\d{4}\)Wikidata · checked/);
   });
   it('renders no facts row when there is nothing sourced and dated', () => {
-    factsHolder.value = { capital: { names: ['Tokyo'], source: 'wikidata' } }; // no date
+    factsHolder.value = { capital: { names: ['Tokyo'], source: 'wikidata' } };
     const { container } = render(<MemoryRouter><CountryCardV2 name="Japan" /></MemoryRouter>);
     expect(container.querySelector('.ccv2-fact-stored')).toBeNull();
     factsHolder.value = null;

@@ -13,10 +13,6 @@ import { PIN_BUDGET } from '@/shared/lib/board.js';
 import { livePinCount } from '@/features/board/lib/boardOps.js';
 import '@/features/board/panels.css';
 
-// "Your board moved" (artboard 4). Facts and our readings of the ISO week so far (Monday to today; the header names its
-// Sunday); an empty section is absent. A story record that could not be read is simply missing (the loader reports it).
-// Not built, for lack of data: old -> new scores, a string strengthening (we store no history), the coverage note.
-// onAddPin / onDismissLink are optional: without them a new link shows no buttons.
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 export default function BoardWeekly({ board, stories, links = {}, loading, now = new Date(), info = {}, onAddPin, onDismissLink }) {
@@ -27,7 +23,7 @@ export default function BoardWeekly({ board, stories, links = {}, loading, now =
   const outcomes = week.branches.filter((b) => b.kind !== 'void');
   const voids = week.branches.filter((b) => b.kind === 'void');
   const unchecked = voids.length;
-  const uncheckedWhy = new Set(voids.map((b) => b.why)).size === 1 ? voids[0].why : null; // one shared reason, or none
+  const uncheckedWhy = new Set(voids.map((b) => b.why)).size === 1 ? voids[0].why : null;
   const newLinks = week.links.filter((l) => !(board.dismissed || []).includes(l.otherThreadId));
   const summary = [
     week.moved.length ? count(week.moved.length, 'pin moved', 'pins moved') : null,

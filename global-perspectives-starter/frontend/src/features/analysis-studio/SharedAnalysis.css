@@ -1,5 +1,3 @@
-/* Shared-run page (/analyze/s/:id): layout and result typography. Role tokens only; controls are
-   shared/ui blocks (Button, SectionHeader). */
 .as-page {
   max-width: 1080px;
   margin: 0 auto;
@@ -56,7 +54,6 @@
   line-height: var(--leading-normal);
 }
 
-/* ── Typed source chips (NEWS / ANALYSIS / DRIFT / FORECAST): the word is the type ── */
 .as-kind-chip {
   display: inline-block;
   padding: 0 var(--space-2);
@@ -73,7 +70,6 @@
 
 .as-cite-date { font-family: var(--mono); font-size: var(--text-xs); color: var(--text-muted); }
 
-/* ── Web sources: own marker space, visually distinct from [n] ─────── */
 .as-web-chip {
   display: inline-block;
   margin-left: var(--space-1);
@@ -101,7 +97,6 @@
   text-decoration-style: dotted;
 }
 
-/* ── Guardrail check banner (a check: --ok passed, --warn flagged, --error failed) ── */
 .as-checks {
   margin: 0 0 var(--space-5);
   padding: var(--space-2) var(--space-4);

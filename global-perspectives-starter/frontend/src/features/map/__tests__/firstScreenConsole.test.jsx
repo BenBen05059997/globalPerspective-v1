@@ -1,12 +1,8 @@
-// The home page's first screen on the desktop console (first screen SPEC §1-3, §5-7), on the real 6 Dec files: one column with
-// the list header, the lead's card, a row per other story with its pins folded under it, and the other alerts in a fold; the map
-// lights the lead and shows each story's level on its pins; selecting moves focus to the detail and Escape brings it back.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { topicsHook, todayView, world, NOW, LEAD, HOUTHI } from '@/features/map/__tests__/firstScreenData.js';
 
-// The card's kicker: "Last change of our read · " then the move, kept on one line in its own span.
 const kicker = (move) => (_, el) => el?.classList?.contains('gp-lc__k') && el.textContent === `Last change of our read · ${move}`;
 
 const S = vi.hoisted(() => ({ hook: null, world: null, radar: null }));
@@ -45,7 +41,7 @@ const setViewportHeight = (h) => Object.defineProperty(window, 'innerHeight', { 
 beforeEach(() => {
   localStorage.clear(); vi.resetModules();
   S.hook = topicsHook(); S.world = world(); S.radar = null;
-  setViewportHeight(1000); // a tall desktop column; the short one (<= 820 px) has its own tests
+  setViewportHeight(1000);
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(NOW));
 });
@@ -60,7 +56,7 @@ describe('first screen — the column', () => {
     expect(within(card).getByText('High')).toBeInTheDocument();
     const ids = [...list().querySelectorAll('[data-story-id]')].map((b) => b.getAttribute('data-story-id'));
     expect(ids).toEqual(S.hook.firstScreen.order.slice(1));
-    expect(rowOf(LEAD)).toBeNull(); // the lead is the card, not a row too
+    expect(rowOf(LEAD)).toBeNull();
   });
 
   it('the card says the last change, the read, where, the days, the dated question, its pins and the story link', async () => {
@@ -119,7 +115,7 @@ describe('first screen — a short column (SPEC §11.1)', () => {
     const more = within(card).getByRole('button', { name: '+2 more' });
     expect(more).toHaveAttribute('aria-expanded', 'false');
     expect(more).toHaveClass('gp-hit');
-    fireEvent.click(more); // the rest of the countries, in place
+    fireEvent.click(more);
     expect(card.querySelector('.lc-where-rest').textContent).toBe('UAE, Greece, Marshall Islands, Oman, United States');
     expect(within(card).getByRole('button', { name: 'show fewer' })).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(within(card).getByRole('button', { name: 'show fewer' }));
@@ -137,12 +133,12 @@ describe('first screen — a short column (SPEC §11.1)', () => {
     let fire = null;
     vi.stubGlobal('IntersectionObserver', class { constructor(cb) { fire = cb; } observe() {} disconnect() {} });
     await renderAt();
-    expect(list().querySelector('.sh-nextbar')).toBeNull(); // nothing reported yet: no bar
+    expect(list().querySelector('.sh-nextbar')).toBeNull();
     act(() => fire([{ isIntersecting: false, intersectionRatio: 0 }]));
     const bar = within(list()).getByRole('button', { name: 'Next: Houthi–Saudi war over Riyadh and Red Sea · 19 more ↓' });
     fireEvent.click(bar);
     expect(document.activeElement).toBe(rowOf(HOUTHI));
-    act(() => fire([{ isIntersecting: true, intersectionRatio: 0.1 }])); // a sliver at the foot: still no row in view
+    act(() => fire([{ isIntersecting: true, intersectionRatio: 0.1 }]));
     expect(list().querySelector('.sh-nextbar')).toBeInTheDocument();
     act(() => fire([{ isIntersecting: true, intersectionRatio: 1 }]));
     expect(list().querySelector('.sh-nextbar')).toBeNull();
@@ -229,7 +225,7 @@ describe('first screen — selection and focus', () => {
     await renderAt(`/?story=${HOUTHI}`);
     expect(screen.queryByText(/That story is not on the map/)).toBeNull();
     expect(document.querySelector('.sh-rail .sc-title')).toHaveTextContent('Houthi–Saudi war over Riyadh and Red Sea');
-    expect(rowOf(HOUTHI)).toBeNull(); // the detail replaces the list
+    expect(rowOf(HOUTHI)).toBeNull();
   });
 
   it('the selected row is marked current while its story is open elsewhere (phone LIST shares the row)', async () => {
@@ -251,9 +247,9 @@ describe('first screen — states (SPEC §6)', () => {
     expect(lit()).toHaveLength(0);
     const ids = [...list().querySelectorAll('[data-story-id]')].map((b) => b.getAttribute('data-story-id'));
     const latest = [...new Set(S.hook.topics.map((t) => t.storyId))];
-    expect(ids).toHaveLength(21); // nothing dropped: the stories outside the latest run follow
+    expect(ids).toHaveLength(21);
     expect(ids.slice(0, latest.length)).toEqual(latest);
-    expect(within(list()).getByText('Other alerts on the map (17)')).toBeInTheDocument(); // their pins stay in their rows
+    expect(within(list()).getByText('Other alerts on the map (17)')).toBeInTheDocument();
     expect(list().textContent).not.toMatch(/Our read/);
     expect(list().querySelectorAll('.gp-row__newest')[0].textContent).toMatch(/^New Dec \d+/);
     expect(document.querySelector('.hud-brief-kicker').textContent).toMatch(/^Lead situation/);
@@ -274,10 +270,10 @@ describe('first screen — states (SPEC §6)', () => {
     expect(screen.queryByRole('region', { name: /Today’s stories/ })).toBeNull();
     expect(lit()).toHaveLength(0);
     const fold = column().querySelector('.sh-otheralerts');
-    expect(within(fold).getByText('Alerts on the map (27)')).toBeInTheDocument(); // no story can be matched, so every pin
+    expect(within(fold).getByText('Alerts on the map (27)')).toBeInTheDocument();
     expect(fold).toHaveAttribute('open');
     expect(fold.querySelector('.gp-fold__hint')).toBeNull();
-    expect(fold.previousElementSibling).toHaveClass('sh-list-failed'); // directly under the failure line
+    expect(fold.previousElementSibling).toHaveClass('sh-list-failed');
   });
 
   it('still loading: the inline loader, no card', async () => {

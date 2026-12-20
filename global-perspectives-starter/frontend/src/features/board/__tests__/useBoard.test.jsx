@@ -45,10 +45,10 @@ describe('saving a board', () => {
     expect(updates()).toHaveLength(1);
     rename(hook, 'C'); await wait(700);
     rename(hook, 'D'); await wait(700);
-    expect(updates()).toHaveLength(1); // still waiting for the first
+    expect(updates()).toHaveLength(1);
     await act(async () => { first.resolve({ ...board('B', 'v2') }); await vi.advanceTimersByTimeAsync(10); });
     await waitFor(() => expect(updates()).toHaveLength(2));
-    expect(updates()[1][1].board.name).toBe('D'); // the latest state, not C
+    expect(updates()[1][1].board.name).toBe('D');
     expect(updates()[1][1].expectedUpdatedAt).toBe('v2');
     await waitFor(() => expect(hook.result.current.board.name).toBe('D'));
   });
@@ -64,10 +64,10 @@ describe('saving a board', () => {
     rename(hook, 'Mine'); await wait(700);
     await waitFor(() => expect(hook.result.current.saveError).toBe(STALE_NOTICE));
     expect(hook.result.current.board.name).toBe('Other tab');
-    expect(updates()).toHaveLength(1); // no retry loop
+    expect(updates()).toHaveLength(1);
     call.mockImplementation(async (action, body) => (action === 'update_board' ? { ...body.board, updatedAt: 'v10' } : server.current));
     rename(hook, 'Again'); await wait(700);
-    expect(updates().at(-1)[1].expectedUpdatedAt).toBe('v9'); // the reloaded version
+    expect(updates().at(-1)[1].expectedUpdatedAt).toBe('v9');
   });
 
   it('a rejected save puts the server\'s copy back, but never over an edit made after it was sent', async () => {
@@ -79,7 +79,7 @@ describe('saving a board', () => {
       return server.current;
     });
     rename(hook, 'B'); await wait(700);
-    rename(hook, 'C'); // made while B is in flight
+    rename(hook, 'C');
     await act(async () => { first.reject(Object.assign(new Error('Invalid board'), { status: 400, code: 'invalid_board' })); await vi.advanceTimersByTimeAsync(700); });
     await waitFor(() => expect(updates().at(-1)[1].board.name).toBe('C'));
     await waitFor(() => expect(hook.result.current.board.name).toBe('C'));

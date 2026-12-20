@@ -6,7 +6,6 @@ const { chat, failIfCutOff, buildRequest, stripCodeFence, parseJsonContent } = r
 const ENV = { GROK_API_URL: process.env.GROK_API_URL, XAI_API_KEY: process.env.XAI_API_KEY, OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY };
 test.afterEach(() => { for (const [k, v] of Object.entries(ENV)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } });
 
-// Stub fetch with a queue of responses ({status, body} or an Error to throw); records every request.
 function stubFetch(t, responses) {
   const calls = [];
   t.mock.method(globalThis, 'fetch', async (url, init) => {
@@ -139,7 +138,6 @@ test('chat: timeout becomes "LLM timeout after Nms"', async (t) => {
   await assert.rejects(chat({ step: 's', model: 'm', user: 'u', url: 'https://x', timeoutMs: 20000, retries: 0 }), /LLM timeout after 20000ms/);
 });
 
-// A clock the test moves: each attempt's AbortSignal.timeout(ms) is recorded in `asked`; `elapse(ms)` moves Date.now.
 function fakeClock(t) {
   const c = { now: 1_000_000, asked: [] };
   t.mock.method(Date, 'now', () => c.now);

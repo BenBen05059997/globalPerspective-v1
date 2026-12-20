@@ -1,29 +1,21 @@
 'use strict';
 
-// The country and story rows the read API serves (decision 0053): thread analysis and drift, country briefing, facts, history,
-// drift depth and the corrections ledger. Each reader returns the row as SummarizeAndPredict held it, minus keys and ttl, and is
-// read from DynamoDB (NOTES_READS=ddb, the default), from the record's notes (notes), or from DynamoDB with every difference to
-// the notes logged as `[notes-compare]` (compare). Member gating is NOT here: these return everything and the handler caps it, so
-// gated depth never reaches a view. All readers are best-effort per key, as the handler was: a failed read is an absent row.
 const { GetCommand, QueryCommand, ScanCommand } = require('@aws-sdk/lib-dynamodb');
 const NR = require('./_shared/noteReads');
 const { iso3List } = require('./_shared/resolveIso3');
 const { countryKeys, dedupeByAsOf, shapeCountryFacts } = require('./lib');
 
 const strip = ({ PK, SK, ttl, ...rest }) => rest;
-// the drift fields the ledger reads (the old Scan projected exactly these)
 const LEDGER_FIELDS = ['threadId', 'asOf', 'changeLevel', 'changeScore', 'changeDimensions', 'triggerEvent', 'whyChanged', 'noSingleDriver', 'directionFlag'];
 const ledgerRow = (it) => Object.fromEntries(LEDGER_FIELDS.filter((k) => it[k] !== undefined).map((k) => [k, it[k]]));
 
 function makeRecords({ getClient, table, notes, mode = 'ddb', log = console }) {
   const ddb = () => getClient();
 
-  // ── DynamoDB ──────────────────────────────────────────────────────────────────────────────────────────────────────
   const fromDdb = {
     async threadAnalysis(tid) {
       const [analysisOut, driftOut] = await Promise.all([
         ddb().send(new GetCommand({ TableName: table, Key: { PK: `THREAD#${tid}`, SK: 'THREAD_ANALYSIS' } })),
-        // Living-analysis Phase 3: the latest grounded "what changed" note for this thread.
         ddb().send(new QueryCommand({
           TableName: table, KeyConditionExpression: 'PK = :pk AND begins_with(SK, :d)',
           ExpressionAttributeValues: { ':pk': `THREAD#${tid}`, ':d': 'DRIFT#' }, ScanIndexForward: false, Limit: 1,
@@ -36,7 +28,7 @@ function makeRecords({ getClient, table, notes, mode = 'ddb', log = console }) {
       return rest;
     },
     async countryIntelligence(name) {
-      for (const key of countryKeys(name)) { // canonical record first, then the requested spelling
+      for (const key of countryKeys(name)) {
         const { Item } = await ddb().send(new GetCommand({ TableName: table, Key: { PK: `COUNTRY#${key}`, SK: 'COUNTRY_INTELLIGENCE' } }));
         if (Item) return strip(Item);
       }
@@ -55,7 +47,6 @@ function makeRecords({ getClient, table, notes, mode = 'ddb', log = console }) {
         TableName: table, KeyConditionExpression: 'PK = :pk AND begins_with(SK, :prefix)',
         ExpressionAttributeValues: { ':pk': `COUNTRY#${key}`, ':prefix': prefix }, ScanIndexForward: false, Limit,
       }));
-      // canonical record first, then the requested spelling (records not yet merged)
       let hist; let live; let archive;
       for (const key of countryKeys(name)) {
         [hist, live, archive] = await Promise.all([q(key, 'HISTORY#', 90), q(key, 'DRIFT#', 10), q(key, 'DRIFTLOG#', 90)]);
@@ -63,7 +54,6 @@ function makeRecords({ getClient, table, notes, mode = 'ddb', log = console }) {
       }
       return {
         snapshots: (hist.Items || []).map(strip),
-        // the permanent archive (DRIFTLOG#, the superset) first, then the live TTL'd notes, one per asOf, newest first
         driftNotes: dedupeByAsOf([...(archive.Items || []).map(strip), ...(live.Items || []).map(strip)]),
       };
     },
@@ -95,7 +85,6 @@ function makeRecords({ getClient, table, notes, mode = 'ddb', log = console }) {
     },
   };
 
-  // ── The record's notes ────────────────────────────────────────────────────────────────────────────────────────────
   const fromNotes = {
     async threadAnalysis(tid) {
       const [analyses, drifts] = await Promise.all([notes.all('story_analysis'), notes.all('drift')]);
@@ -125,13 +114,11 @@ function makeRecords({ getClient, table, notes, mode = 'ddb', log = console }) {
     async countryPreview(name) { return fromNotes.countryIntelligence(name); },
   };
 
-  /** The reader of `kind` under the mode (shared viaMode: in compare mode DynamoDB answers and a difference is logged). */
   function reader(kind, normalise) {
     return (...args) => NR.viaMode({
       mode, label: `${kind} ${JSON.stringify(args)}`, fromDdb: () => fromDdb[kind](...args), fromNotes: () => fromNotes[kind](...args), normalise, log,
     });
   }
-  // the ledger is compared as sets of (scope, name, asOf, row), whatever the order
   const keyed = (list) => (list || []).map((x) => ({ k: `${x.scope}|${x.name}|${x.row.asOf}`, row: x.row })).sort((a, b) => (a.k < b.k ? -1 : 1));
 
   return {
@@ -147,11 +134,9 @@ function makeRecords({ getClient, table, notes, mode = 'ddb', log = console }) {
   };
 }
 
-/** One ledger entry as corrections_feed serves it. */
 function correctionOf({ scope, name, row }) {
   return {
     scope, name,
-    // links: a country note's iso3 (resolver over its name), the thread (a thread note's own, else the trigger event's thread)
     iso3: scope === 'country' ? iso3List([name]) : [],
     threadId: row.threadId || row.triggerEvent?.threadId || null,
     asOf: row.asOf,
@@ -161,7 +146,7 @@ function correctionOf({ scope, name, row }) {
     triggerEvent: row.triggerEvent || null,
     whyChanged: row.whyChanged || null,
     noSingleDriver: !!row.noSingleDriver,
-    directionFlag: row.directionFlag || null, // D9: the client shows numbers only for a flagged note
+    directionFlag: row.directionFlag || null,
   };
 }
 

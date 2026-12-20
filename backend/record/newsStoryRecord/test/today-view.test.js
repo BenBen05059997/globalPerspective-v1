@@ -1,5 +1,4 @@
 'use strict';
-// index/today.json (decision 0051): built by buildViews from the entries inbox and the entry notes, by nightly and refresh runs alike.
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {resolve} = require('node:path');
@@ -27,12 +26,10 @@ const entry = (n, at, gen, extra = {}) => ({
 });
 const topicsOf = (...ns) => Object.fromEntries(ns.map((n) => [`Topic ${n}-${n}`, {urgency: n === 3 ? 'high' : 'low', x_trending: n === 3, primaryCountry: 'France', significance: 'high', urgencyReason: 'r', internal: 'not copied'}]));
 const run = (of, extra = {}) => ({of, model: 'deepseek-v4-pro', limit: 13, updatedAt: `${D1}T04:16:00.000Z`, generatedDate: 'October 23, 2026', generatedYear: 2026, generationId: 'gen-3', ...extra});
-// yesterday 20:00 run (topics 1, 2), today 04:00 run (topics 2 again, 3, 4)
 const days = () => [
   {day: D0, lines: inbox.inboxLines([entry(1, `${D0}T20:00:01.000Z`, 'gen-2'), entry(2, `${D0}T20:00:02.000Z`, 'gen-2')], {batch: `${D0}T20:00:00.000Z`})},
   {day: D1, lines: inbox.inboxLines([entry(2, `${D1}T04:00:01.000Z`, 'gen-3', {threadId: 'thread-9'}), entry(3, `${D1}T04:00:02.000Z`, 'gen-3'), entry(4, `${D1}T04:00:03.000Z`, 'gen-3')], {batch: `${D1}T04:00:00.000Z`, selection: {topics: topicsOf(2, 3, 4), run: run(3)}})},
 ];
-// the file as written also carries the first-screen stamps (firstScreen.js); with no reads, steps or notes they are all empty
 const noScreen = {today: D1, steps: new Map(), refs: new Map(), reads: new Map(), changes: new Map(), lastRun: null};
 const eventOf = (e, day) => R.entryIdentity({sources: e.sources, date: day, title: e.title}).eventId;
 const noteFor = (e, day, part, content, at, extra = {}) => N.buildNote({subtype: 'entry', subjectId: eventOf(e, day), part, at, payload: {format: part === 'prediction' ? 'json' : 'markdown', content, topicId: e.topicId}, cites: [eventOf(e, day)], model: 'deepseek-flash', producer: {lambda: 'agent', runId: 'g'}, ...extra});
@@ -52,7 +49,7 @@ test('the entries are the today-archive item: a topic seen again replaces its ea
 
 test('an entry 24 h or more before the newest write is not in the view', () => {
   const d = days();
-  d[0].lines = inbox.inboxLines([entry(1, `${D0}T03:00:00.000Z`, 'gen-1')], {batch: `${D0}T03:00:00.000Z`}); // 25 h before 04:00
+  d[0].lines = inbox.inboxLines([entry(1, `${D0}T03:00:00.000Z`, 'gen-1')], {batch: `${D0}T03:00:00.000Z`});
   assert.deepEqual(todayIndex(d, new Map(), {}).entries.map((e) => e.topicId), ['Topic 2-2', 'Topic 3-3', 'Topic 4-4']);
 });
 
@@ -63,7 +60,7 @@ test('the latest run: its topics in order, with the fields only `latest` held; o
   assert.deepEqual(three.latest, {urgency: 'high', urgencyReason: 'r', significance: 'high', x_trending: true, primaryCountry: 'France'});
   assert.equal(v.entries[0].latest, undefined, 'an entry of an older run has none');
   const partial = days();
-  partial[1].lines = inbox.inboxLines([entry(3, `${D1}T04:00:02.000Z`, 'gen-3')], {batch: `${D1}T04:00:00.000Z`, selection: {topics: topicsOf(3), run: run(3)}}); // 1 line of 3
+  partial[1].lines = inbox.inboxLines([entry(3, `${D1}T04:00:02.000Z`, 'gen-3')], {batch: `${D1}T04:00:00.000Z`, selection: {topics: topicsOf(3), run: run(3)}});
   assert.equal(todayIndex(partial, new Map(), {}).latest, null);
   const legacy = days();
   legacy[1].lines = inbox.inboxLines([entry(3, `${D1}T04:00:02.000Z`, 'gen-3')], {batch: `${D1}T04:00:00.000Z`});
@@ -98,7 +95,6 @@ test('buildViews writes index/today.json only when the inbox has lines, and it s
   assert.equal(validate(v.indexes['today.json']), true, JSON.stringify(validate.errors));
   assert.ok(writeGroups(v)[1].some(([k]) => k === 'index/today.json'));
   assert.deepEqual(v.indexes['today.json'].builtFrom, v.active.builtFrom);
-  // the other views do not change
   assert.equal(JSON.stringify(without.active), JSON.stringify(v.active));
   assert.equal(JSON.stringify([...without.stories]), JSON.stringify([...v.stories]));
 });
@@ -114,8 +110,8 @@ test('a refresh and a nightly run both write the view from the inbox of the last
   assert.equal(validate(viaRefresh), true, JSON.stringify(validate.errors));
   assert.deepEqual(viaRefresh.entries.map((e) => e.topicId), ['Topic 1-1', 'Topic 2-2', 'Topic 3-3', 'Topic 4-4']);
   f.objs.delete(`${P}views/index/today.json`);
-  f.objs.delete(`${P}views/digests.json`); // a view missing from S3 is only rewritten once its digest is gone
-  await handler({date: D1}); // the nightly path (no archive row: a tolerated day-zero miss) still publishes the views
+  f.objs.delete(`${P}views/digests.json`);
+  await handler({date: D1});
   assert.equal(JSON.stringify(f.json(`${P}views/index/today.json`)), JSON.stringify(viaRefresh));
 });
 
@@ -137,7 +133,6 @@ test('a topic with more than 10 sources keeps them whole in the entry\'s latest.
   assert.ok(validate(placed), JSON.stringify(validate.errors));
 });
 
-// Each today entry in its story (decisions 0058, 0063): the builder stamps storyId, role, the story's card and the run's counts by role.
 test('withStories: storyId and role from the story view that holds the eventId now; merged-away ids resolve; unknown entries stay null', () => {
   const hex = (c) => c.repeat(40);
   const f = X.golden().map((x) => (x.eventId === 'ea2' ? {...x, eventId: hex('a')} : x.eventId === 'ec1' ? {...x, eventId: hex('c')} : x));
@@ -167,22 +162,17 @@ test('withStories: the card carries the analysis watch questions (model text) an
   assert.deepEqual(v.stories['thread-t'].watch, ['Will it?', 'And then?']);
   assert.equal(v.stories['thread-t'].watchAt, `${D0}T09:00:00.000Z`);
   assert.deepEqual(v.latest.roles, {start: 0, move: 0, measure: 1, none: 0});
-  assert.equal(v.stories['thread-t'].name, 'The T affair'); // the stamp's name (0065), beside the title
+  assert.equal(v.stories['thread-t'].name, 'The T affair');
 });
 
 test('withStories (SPEC R1): one card per story; editionRole from the edition\'s steps; latest.roles counts stories, none counts unplaced items; alsoToday lists the other edition steps', () => {
   const step = (eventId, role, date = D1) => ({eventId, date, title: `H ${eventId}`, role, kind: 'entry'});
   const card = (entries, first, newest) => ({aliasOf: null, title: newest.title, name: null, born: D0, category: null, iso3: [], regions: [], tier: null, riskScore: null,
     stepCount: entries.length, stepDays: 1, firstStep: first, newestStep: {...newest, sourceCount: 1}, entries, analysis: null});
-  // ferry: born in this edition with a start, then a move and one more move, all in the edition; title = newest move, first step = the start
   const ferry = [step('f1', 'start'), step('f2', 'move'), step('f3', 'move')];
-  // old: started long ago, two moves in the edition
   const old = [step('o0', 'start', D0), step('o1', 'move'), step('o2', 'move')];
-  // gauge: first step is a measured change (not a start), measured again in the edition
   const gauge = [step('g1', 'measure'), step('g2', 'measure')];
-  // limited: the record may not hold its real start (role null)
   const limited = [step('l1', null)];
-  // earlier: a step earlier today, none in the edition
   const earlier = [step('e1', 'move')];
   const stories = new Map([
     ['ferry', card(ferry, ferry[0], ferry[2])], ['old', card(old, old[0], old[2])], ['gauge', card(gauge, gauge[0], gauge[1])],
@@ -193,15 +183,13 @@ test('withStories (SPEC R1): one card per story; editionRole from the edition\'s
   const view = {latest: {topicIds: run}, entries: [...run.map((t) => e(t, t.slice(2))), e('t-e1', 'e1', false)]};
   const v = withStories(view, stories);
   const pick = (id) => [v.stories[id].editionRole, v.stories[id].alsoToday.map((x) => x.eventId)];
-  assert.deepEqual(pick('ferry'), ['start', ['f2']]); // f1 is the first-step line, f3 the title: only f2 is "Also today"
+  assert.deepEqual(pick('ferry'), ['start', ['f2']]);
   assert.deepEqual(pick('old'), ['move', ['o1']]);
-  assert.deepEqual(pick('gauge'), ['measure', []]); // its first step is a measured change, so never a start
+  assert.deepEqual(pick('gauge'), ['measure', []]);
   assert.deepEqual(pick('limited'), [null, []]);
-  assert.deepEqual(pick('earlier'), [null, []]); // no step in this edition
+  assert.deepEqual(pick('earlier'), [null, []]);
   assert.deepEqual(v.stories.ferry.alsoToday, [{eventId: 'f2', date: D1, title: 'H f2', role: 'move'}]);
-  // 9 items in the run: 3 stories by kind (ferry once, not three times), none = the unplaced item + the limited story's item
   assert.deepEqual(v.latest.roles, {start: 1, move: 1, measure: 1, none: 2});
-  // every card in a kind group is counted once: the count line and the groups agree
   const grouped = Object.values(v.stories).filter((c) => c.editionRole);
   assert.deepEqual(['start', 'move', 'measure'].map((r) => grouped.filter((c) => c.editionRole === r).length), [1, 1, 1]);
 });

@@ -1,7 +1,4 @@
 'use strict';
-// newsCountryFactsUpdater handler paths beyond the Japan / Iran happy cases (handler.test.js): a failed source, a missing field, an
-// existing record, ACLED, the time budget. Wikidata, ACLED and DynamoDB are fakes; the facts are shown on country pages with source and date,
-// so what matters is: a failed source never erases a good old value, nothing undated or unlabelled is invented, one country failing never stops the rest.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -13,10 +10,6 @@ const ENV = { SUMMARIZE_PREDICT_TABLE: 'summary', ACLED_USERNAME: undefined, ACL
 const WD = 'http://www.wikidata.org/entity/';
 const LABELS = { Q1: 'Alice Head', Q2: 'Bob Gov' };
 
-// Wikidata + ACLED over a fake `https`. `override(info)` may answer first: return { status, body } (object bodies are JSON-encoded), throw to simulate a
-// network error, return SILENT for a connection that never answers (the request then emits nothing and ends only if the caller destroys it),
-// or return BROKEN for an answer that breaks off: the status line and half a body arrive, then the connection closes, with no 'end' and no 'error'.
-// As in Node, a request emits 'close' once, when its answer is complete, broke off, or it is destroyed, and destroy(err) makes it fail with err first.
 const SILENT = Symbol('silent');
 const BROKEN = Symbol('broken');
 function fakeRequest() {
@@ -44,13 +37,11 @@ function fakeHttps(override = () => undefined) {
     if (/P298/.test(q)) return { status: 200, body: { results: { bindings: [...q.matchAll(/"([A-Z]{3})"/g)].map((m) => ({ iso: { value: m[1] }, c: { value: `${WD}Q9${m[1].charCodeAt(0)}${m[1].charCodeAt(1)}${m[1].charCodeAt(2)}` } })) } } };
     if (/p:P36/.test(q)) return { status: 200, body: { results: { bindings: qidsIn(q).map((id) => ({ c: { value: WD + id }, capLabel: { value: `Capital of ${id}` } })) } } };
     if (/P1082/.test(q)) return { status: 200, body: { results: { bindings: qidsIn(q).map((id) => ({ c: { value: WD + id }, pop: { value: '5000000' }, time: { value: '2024-01-01T00:00:00Z' } })) } } };
-    return { status: 200, body: { results: { bindings: [ // leadership
+    return { status: 200, body: { results: { bindings: [
       { role: { value: 'head_of_state' }, officeholder: { value: `${WD}Q1` }, startTime: { value: '2024-05-01T00:00:00Z' } },
       { role: { value: 'head_of_government' }, officeholder: { value: `${WD}Q2` }, startTime: { value: '2025-10-21T00:00:00Z' } },
     ] } } };
   };
-  // Answers on the next tick: after the caller has attached its handlers and before any timer can fire, so a call's time limit (5 ms in
-  // these tests, see run) only ever ends a SILENT request.
   const respond = (req, opts, cb, extra) => process.nextTick(() => {
     let r;
     try {
@@ -76,9 +67,6 @@ function fakeHttps(override = () => undefined) {
 }
 const wdCalls = (https, re) => https.calls.filter((c) => c.hostname === 'query.wikidata.org' && re.test(c.q));
 
-// The handler's timers: its 600 ms pacing sleeps run at once here; every other timer is a call's time limit, which runs after 5 ms and
-// whose asked length is noted in `limits`, in the order the calls were started (the order of `https.calls`). `remainingMs` is what the
-// Lambda context reports as the time left when the run starts (left out: the handler gets no context, as in the other tests).
 async function run({ https = fakeHttps(), ddb = fakeDdb(), s3 = fakeS3(), env = {}, remainingMs }, event, body) {
   const originalTimeout = global.setTimeout;
   const limits = [];
@@ -93,8 +81,6 @@ async function run({ https = fakeHttps(), ddb = fakeDdb(), s3 = fakeS3(), env = 
 const facts = (ddb, name) => ddb.store.get(`FACTS#${name}|COUNTRY_FACTS`);
 const existing = (name, f) => ({ PK: `FACTS#${name}`, SK: 'COUNTRY_FACTS', countryName: name, lastUpdatedAt: '2026-09-01T00:00:00.000Z', ...f });
 
-// ─── capital and population: a failed source keeps the old value ──────────────────────
-
 test('a failed capital query keeps the stored capital with its OLD checkedAt while the population refreshes; a failed population query likewise', async () => {
   const oldCap = { names: ['Old Capital'], source: 'wikidata', checkedAt: '2026-08-01T00:00:00.000Z' };
   const oldPop = { value: 1, year: 2020, time: '2020-01-01', source: 'wikidata', checkedAt: '2026-08-01T00:00:00.000Z' };
@@ -105,7 +91,6 @@ test('a failed capital query keeps the stored capital with its OLD checkedAt whi
       const r = JSON.parse((await out).body);
       assert.deepEqual(r.updated, ['Japan']);
       assert.deepEqual(r.failed, []);
-      // pinned: the report counts a country as lacking the fact when THIS run could not fetch it, even though the old value was kept
       assert.deepEqual(r[kept === 'capital' ? 'noCapital' : 'noPopulation'], ['Japan']);
       assert.ok(logs.error.some((l) => /(capital|population) query failed: Wikidata 500/.test(l)), logs.error.join('\n'));
     });
@@ -151,20 +136,18 @@ test('unusable Wikidata rows are dropped: an unlabelled capital (bare QID), a fo
 });
 
 test('an ISO3 Wikidata cannot resolve (lookup fails, or the code is missing from the answer) fails that country only; nothing is written for it', async () => {
-  // lookup fails for everyone
   const down = fakeHttps((i) => (i.hostname === 'query.wikidata.org' && /P298/.test(i.q) ? { status: 503, body: 'x' } : undefined));
   const ddb = fakeDdb();
   await run({ https: down, ddb }, { countries: ['Japan', 'Iran'] }, async ({ logs }, out) => {
     const r = JSON.parse((await out).body);
     assert.deepEqual(r.failed, ['Japan']);
-    assert.deepEqual(r.updated, ['Iran']); // Iran carries its own QID
+    assert.deepEqual(r.updated, ['Iran']);
     assert.ok(logs.error.some((l) => /QID lookup failed: Wikidata 503/.test(l)));
     assert.ok(logs.error.some((l) => /No Wikidata QID for Japan/.test(l)));
   });
   assert.equal(facts(ddb, 'Japan'), undefined);
   assert.ok(facts(ddb, 'Iran'));
 
-  // the lookup works but omits one code
   const partial = fakeHttps((i) => {
     if (!(i.hostname === 'query.wikidata.org' && /P298/.test(i.q))) return undefined;
     return { status: 200, body: { results: { bindings: [{ iso: { value: 'FRA' }, c: { value: `${WD}Q142` } }] } } };
@@ -190,8 +173,6 @@ test('capital and population are fetched in batches of 25 countries for the whol
   assert.equal(wdCalls(https, /p:P35/).length, 12, 'leadership is fetched one by one, and only for the original 12');
   assert.equal(ddb.puts.length, 40);
 });
-
-// ─── leadership (the original 12) ─────────────────────────────────────────────────────
 
 test('leadership string: one person in both offices is "Head of State and Government"; two people list both; a missing start date reads "since ?"; one office alone is just that office', async () => {
   const cases = [
@@ -222,7 +203,6 @@ test('an officeholder whose name cannot be read (an error, no answer, no English
     'no English label': { status: 200, body: { entities: { Q2: { labels: { fr: { value: 'Robert' } }, sitelinks: {} } } } },
   };
   for (const [what, answer] of Object.entries(unreadable)) {
-    // the first name (Q1) is read; the second (Q2, a new head of government) is not
     const https = fakeHttps((i) => (/Special:EntityData\/Q2/.test(i.path) ? answer : undefined));
     const ddb = fakeDdb([old]);
     const s3 = fakeS3();
@@ -284,8 +264,6 @@ test('a failed read of the stored record counts as "no previous record" (capital
   await run({ ddb }, { countries: ['Japan'] }, async (_, out) => assert.deepEqual(JSON.parse((await out).body).updated, ['Japan']));
   assert.equal(facts(ddb, 'Japan').capital.source, 'wikidata');
 });
-
-// ─── ACLED ──────────────────────────────────────────────────────────────────────
 
 const TOKEN_OK = { status: 200, body: { access_token: 'tok' } };
 const acled = (events, over = {}) => (i) => {
@@ -369,8 +347,6 @@ test('a network error talking to ACLED (login or read) keeps the stored ACLED da
   }
 });
 
-// ─── time limits: a connection that never answers ─────────────────────────────
-
 const batched = (c) => c.hostname === 'query.wikidata.org' && (/P298/.test(c.q) || /p:P36/.test(c.q) || /P1082/.test(c.q));
 const callName = (c) => `${c.method} ${c.hostname}${c.path.slice(0, 40)}`;
 
@@ -424,7 +400,7 @@ test('a Wikidata that never answers ends every call at its limit: the run return
     assert.ok(logs.error.includes('QID lookup failed: no complete answer from query.wikidata.org in 60 s'), logs.error.join('\n'));
     assert.ok(logs.error.includes('Failed to update Iran: no complete answer from query.wikidata.org in 30 s'), logs.error.join('\n'));
     assert.ok(logs.error.includes('No Wikidata QID for Japan'));
-    assert.deepEqual(limits, [60000, 60000, 60000, 30000]); // QID lookup, capitals, populations, Iran's leadership
+    assert.deepEqual(limits, [60000, 60000, 60000, 30000]);
   });
   assert.equal(ddb.puts.length, 0);
   assert.deepEqual(facts(ddb, 'Iran'), old);
@@ -495,14 +471,12 @@ test('ACLED is only asked for the original 12; a country without ACLED never get
   assert.equal(https.calls.filter((c) => /\/api\/acled\/read/.test(c.path)).length, 1);
 });
 
-// ─── handler frame ──────────────────────────────────────────────────────────────
-
 test('time budget: countries not started within FACTS_TIME_BUDGET_MS are reported as skipped and keep their previous record', async () => {
   const old = existing('Japan', { capital: { names: ['Tokyo'] } });
   const ddb = fakeDdb([old]);
   await run({ ddb, env: { FACTS_TIME_BUDGET_MS: '-1' } }, { countries: ['Japan', 'France'] }, async (_, out) => {
     const r = JSON.parse((await out).body);
-    assert.deepEqual([r.updated, r.skipped], [[], ['France', 'Japan']]); // in the order of the target list
+    assert.deepEqual([r.updated, r.skipped], [[], ['France', 'Japan']]);
   });
   assert.equal(ddb.puts.length, 0);
   assert.deepEqual(facts(ddb, 'Japan'), old);
@@ -545,8 +519,6 @@ test('the stored item carries a 90 day TTL, the PK/SK, countryName and lastUpdat
   assert.ok(Date.parse(row.lastUpdatedAt) > Date.now() - 60000);
   assert.equal(ddb.puts[0].table, 'summary');
 });
-
-// ─── the record note (decision 0053) ────────────────────────────────────────────
 
 test('NOTES_PREFIX unset writes no note; set, each stored facts item is also written as a country_facts note with no model', async () => {
   const quiet = fakeS3();

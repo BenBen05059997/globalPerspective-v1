@@ -1,19 +1,16 @@
 'use strict';
-// L2-IDS (2026-10-19): related ids derived server-side — iso3[] from the resolver, threadId where the row has
-// it, canonical-first country lookups, past weekly briefs by week, question verdicts from Q# rows.
-// Row shapes follow live samples read 2026-10-19 (DAILY_BRIEF#2026-10-18, WEEKLY_BRIEF#2026-10-18, WEB#INDEX).
 const test = require('node:test');
 const assert = require('node:assert');
 const Module = require('node:module');
 process.env.TOPICS_DDB_TABLE = 'T'; process.env.SUMMARIZE_PREDICT_TABLE = 'T'; process.env.PREDICTION_LOG_TABLE = 'P';
 const L = require('../src/lib');
 
-const items = {}; // `${PK}|${SK}` -> item
+const items = {};
 const send = async (c) => {
   const i = c.input;
   if (i.Key) return { Item: items[`${i.Key.PK}|${i.Key.SK}`] };
   const v = i.ExpressionAttributeValues || {};
-  if (!i.KeyConditionExpression) return { Items: Object.values(items).filter((it) => String(it.SK).startsWith(v[':d'] || '')) }; // Scan
+  if (!i.KeyConditionExpression) return { Items: Object.values(items).filter((it) => String(it.SK).startsWith(v[':d'] || '')) };
   const pk = v[':pk'];
   const pre = v[':prefix'] || v[':d'] || '';
   let rows = Object.values(items).filter((it) => it.PK === pk && String(it.SK).startsWith(pre));
@@ -66,8 +63,8 @@ test('country_intelligence / country_history: an alias reads the canonical recor
   put({ PK: 'COUNTRY#Democratic Republic of the Congo', SK: 'COUNTRY_INTELLIGENCE', countryName: 'Democratic Republic of the Congo', riskScore: 90 });
   put({ PK: 'COUNTRY#Democratic Republic of the Congo', SK: 'HISTORY#2026-09-08', riskScore: 90 });
   const b = await call('country_intelligence', { countryNames: ['USA', 'Democratic Republic of the Congo'] });
-  assert.strictEqual(b.data.USA.riskScore, 85); // keyed by the requested name
-  assert.strictEqual(b.data['Democratic Republic of the Congo'].riskScore, 90); // not merged yet: its own record
+  assert.strictEqual(b.data.USA.riskScore, 85);
+  assert.strictEqual(b.data['Democratic Republic of the Congo'].riskScore, 90);
   const h = await call('country_history', { countryName: 'Democratic Republic of the Congo' });
   assert.strictEqual(h.snapshots.length, 1);
 });

@@ -34,7 +34,6 @@ describe('pausedSince', () => {
   });
 
   it('returns a paused result for a multi-day-old analysis, with a label matching the real date', () => {
-    // 2026-09-12T09:00:00Z, well over 14 days before NOW
     const oldIso = '2026-09-12T09:00:00.000Z';
     const result = pausedSince({ newestAnalysisAt: oldIso, now: NOW });
     expect(result).not.toBeNull();
@@ -49,7 +48,6 @@ describe('pausedSince', () => {
   });
 
   it('defaults `now` to Date.now() when not passed', () => {
-    // Just checks it does not throw and returns a sane type given a real old date.
     const result = pausedSince({ newestAnalysisAt: '2020-01-01T00:00:00.000Z' });
     expect(result).not.toBeNull();
   });
@@ -83,7 +81,7 @@ describe('freshnessState', () => {
   });
   it('is older from 7 days up to (not including) 30 days', () => {
     expect(freshnessState(7)).toBe('older');
-    expect(freshnessState(13)).toBe('older'); // the paused topics feed's real age as of 2026-09-26
+    expect(freshnessState(13)).toBe('older');
     expect(freshnessState(29.9)).toBe('older');
   });
   it('is hidden at 30 days and beyond', () => {

@@ -1,5 +1,4 @@
 'use strict';
-// makeFirebaseVerifier: tokens are signed here with a throwaway RSA key; the certs fetch is replaced (global fetch).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { generateKeyPairSync, createSign } = require('node:crypto');
@@ -61,7 +60,7 @@ test('the certs are fetched once and kept for the next token', async () => {
   const verify = makeFirebaseVerifier({ projectId: PROJECT });
   await verify(`Bearer ${token(claims())}`);
   await verify(`Bearer ${token(claims())}`);
-  assert.ok(fetches <= 1, `fetched ${fetches} times`); // 0 when an earlier test in this process already filled the cache
+  assert.ok(fetches <= 1, `fetched ${fetches} times`);
 });
 
 test('a malformed token logs logLabel with the error message when given, and is silent otherwise', async () => {
@@ -79,15 +78,14 @@ test('a malformed token logs logLabel with the error message when given, and is 
 test('a certs fetch that hangs ends at the 10 s limit: the token is refused, the reason is logged, and the next request fetches again', async (t) => {
   const { hangingFetch, shortTimeouts } = require('./hangingFetch');
   const asked = shortTimeouts(t);
-  delete require.cache[require.resolve('../src/firebaseAuth')]; // a fresh copy: no certs kept by the tests above
+  delete require.cache[require.resolve('../src/firebaseAuth')];
   const verify = require('../src/firebaseAuth').makeFirebaseVerifier({ projectId: PROJECT, logLabel: 'verifyFirebaseToken failed' });
   global.fetch = hangingFetch();
   const [r, warns] = await withLogs(() => verify(`Bearer ${token(claims())}`));
   assert.equal(r, null);
-  assert.deepEqual(asked, [10000]); // below the shortest Lambda timeout of the callers (15 s)
+  assert.deepEqual(asked, [10000]);
   assert.equal(warns[0][0], 'verifyFirebaseToken failed');
   assert.match(warns[0][1], /timeout/i);
-  // nothing was kept from the failed fetch
   global.fetch = async () => ({ ok: true, status: 200, json: async () => ({ k1: pem(good) }) });
   const c = claims();
   assert.deepEqual(await verify(`Bearer ${token(c)}`), c);

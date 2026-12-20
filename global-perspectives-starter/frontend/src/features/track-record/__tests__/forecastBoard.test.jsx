@@ -1,6 +1,3 @@
-// ForecastBoard: BOARD tiles show each question's state wording, locked percentage, source, deadline and
-// verdict evidence; the MAP view hands RadarMap one count per named country (never a score) and the side
-// panel lists that country's questions. A passed deadline is never shown as a miss.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -71,12 +68,10 @@ describe('ForecastBoard: board view', () => {
     expect(within(fired).getByRole('link', { name: 'source →' })).toHaveAttribute('href', 'https://reuters.com/x');
     expect(within(fired).getByRole('link', { name: 'Hormuz blockade' })).toHaveAttribute('href', '/weekly/thread/thread-hormuz-1');
 
-    // the design words (FORECAST_LOOP §4): a no is "not reported by <due>", an open one "open · due <due>"
     expect(tiles[1]).toHaveTextContent('✗ not reported by 25 Oct');
     expect(tiles[1]).not.toHaveTextContent(/didn/);
     expect(tiles[2]).toHaveTextContent('▢ open · due 1 Dec');
     expect(tiles[2]).not.toHaveTextContent(/awaiting/i);
-    // a passed deadline with no verdict is "awaiting check", never a miss
     expect(tiles[3]).toHaveTextContent('▢ awaiting check · due 1 Oct');
     expect(tiles[3]).not.toHaveTextContent('not reported');
     expect(tiles[4]).toHaveTextContent('◌ could not be checked · the source was unavailable');
@@ -120,7 +115,6 @@ describe('ForecastBoard: map view', () => {
     expect(byIso.OMN.count).toBe(2);
     expect(byIso.JPN.count).toBe(1);
     expect(byIso.PER.count).toBe(1);
-    // one hue for every place (a per-country colour would read as a score)
     expect(new Set(radarProps.shading.map((s) => s.hue)).size).toBe(1);
     expect(radarProps.shading.every((s) => !('score' in s) && !('accuracy' in s))).toBe(true);
   });
@@ -150,7 +144,6 @@ describe('ForecastBoard: map view', () => {
   it('open counts add awaiting and past-deadline questions together', () => {
     mount();
     fireEvent.click(screen.getByRole('button', { name: 'Oman: 2' }));
-    // Oman is named by the fired corridor question and by the open "mediate again" one
     expect(document.querySelector('.tr-fb-tag.fired')).toHaveTextContent('✓ 1');
     expect(document.querySelector('.tr-fb-tag.open')).toHaveTextContent('▢ 1');
   });

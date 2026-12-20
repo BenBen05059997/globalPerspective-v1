@@ -22,7 +22,6 @@ function prefersReducedMotion() {
 
 const MODE_TABS = [{ key: 'daily', label: 'Daily' }, { key: 'weekly', label: 'Weekly' }];
 
-// DAILY / WEEKLY switch (desktop + phone): two views of the same page, so a segmented Tabs.
 export function BriefingModeToggle({ mode, onModeChange }) {
   return (
     <Tabs
@@ -32,8 +31,6 @@ export function BriefingModeToggle({ mode, onModeChange }) {
   );
 }
 
-// BriefingMode — desktop briefing mode (S3): map + horizontal slides + an editions strip, the
-// same console pattern as story mode (StoryMode.jsx).
 export default function BriefingMode({
   mode, onModeChange,
   dailyBrief, weeklyBrief,
@@ -60,10 +57,6 @@ export default function BriefingMode({
   const next = useCallback(() => goto(slideIdx + 1), [goto, slideIdx]);
   const prev = useCallback(() => goto(slideIdx - 1), [goto, slideIdx]);
 
-  // Arrow keys step the slides exactly like the buttons and chips do (the map follows the slide).
-  // Capture phase, and the event stops there: the globe's own controller also pans on arrow keys when
-  // its canvas has focus, and that cancels the fly-to the new slide asked for. Typing in a field
-  // (the weekly deck ends with the subscribe form) and browser shortcuts (Alt+Left) are left alone.
   useEffect(() => {
     const onKey = (e) => {
       if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
@@ -89,10 +82,6 @@ export default function BriefingMode({
     };
     measure();
     const raf = requestAnimationFrame(measure);
-    // Layout's "paused since" status line loads asynchronously (a separate network round-trip) and,
-    // when it lands after this mount's first measurement, pushes the console down without firing
-    // a `resize` event — re-measuring shortly after catches that late shift instead of baking in
-    // a too-tall height from before the line existed.
     const settleTimer = setTimeout(measure, 400);
     window.addEventListener('resize', measure);
     return () => {
@@ -113,8 +102,6 @@ export default function BriefingMode({
     return () => ro.disconnect();
   }, []);
 
-  // Editions strip data — the probe window ends at the latest known edition (no extra requests;
-  // useDailyEditionsIndex never looks past it).
   const dailyMarks = useMemo(() => {
     if (mode !== 'daily' || !dailyAnchorDateKey) return [];
     const keys = lastNDateKeys(dailyAnchorDateKey, 14);

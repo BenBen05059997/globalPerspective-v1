@@ -1,17 +1,14 @@
-// The pre-JS boot in index.html must stay in step with BootLoader: same minified CSS, and only
-// class names the React component also produces (so the handoff never changes what is on screen).
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const root = path.resolve(here, '../../../../..'); // frontend/
+const root = path.resolve(here, '../../../../..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const css = fs.readFileSync(path.join(here, '../BootLoader.css'), 'utf8');
 const jsx = fs.readFileSync(path.join(here, '../BootLoader.jsx'), 'utf8');
 
-// Same minifier scripts/genboot uses to paste the CSS into index.html.
 const min = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').replace(/\s*([{}:;,>])\s*/g, '$1').replace(/;}/g, '}').trim();
 
 describe('index.html pre-JS boot', () => {
@@ -26,7 +23,7 @@ describe('index.html pre-JS boot', () => {
     expect(html).toMatch(/location\.pathname === '\/'/);
     expect(html).toContain('gp-boot--full gp-boot--dark gp-console');
     expect(html).toContain('gp-boot--cover gp-boot--inline gp-boot--dark gp-console');
-    expect(html).not.toContain('gp-boot--light'); // dark on every path
+    expect(html).not.toContain('gp-boot--light');
   });
 
   it('is not written into the body markup, so no-JS readers and crawlers only see <noscript>', () => {
@@ -40,14 +37,14 @@ describe('index.html pre-JS boot', () => {
     expect(used.size).toBeGreaterThan(10);
     for (const c of used) {
       const inJsx = jsx.includes(c) || jsx.includes(c.replace(/^gp-boot--(dark|full|inline)$/, 'gp-boot--'));
-      const isCoverOnly = c === 'gp-boot--cover'; // the compact pre-JS cover; styled in BootLoader.css
+      const isCoverOnly = c === 'gp-boot--cover';
       expect(inJsx || isCoverOnly, c).toBe(true);
       expect(css.includes(c) || ['gp-boot--dark', 'gp-boot__name'].includes(c), c).toBe(true);
     }
   });
 
   it('has an honest failure path if the app script cannot load', () => {
-    expect(html).toContain('id="gp-boot-err"'); // a capture-phase window error listener (Vite drops onerror on the module tag)
+    expect(html).toContain('id="gp-boot-err"');
     expect(html).toContain("t.tagName==='SCRIPT'&&t.type==='module'");
     expect(html).toContain('location.reload()');
   });

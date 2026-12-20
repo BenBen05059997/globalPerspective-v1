@@ -1,4 +1,3 @@
-// DEV/TEST ONLY. A board that differs from ours in all three ways, for DivergencePanel and its tests.
 export const divergenceBoard = {
   boardId: 'dev-divergence', uid: 'dev', name: 'Gulf and the Horn',
   pins: [

@@ -1,8 +1,3 @@
-// sourceRollup — one row per outlet for a story's entries. The Sources tab's rows, its header counts, the
-// "N primary" stat and the drawers all come from these rows, so they cannot disagree.
-// One tier rule: an outlet is secondary only when every item of it is secondary (a missing tier counts as primary).
-
-/** [{ name, count, tier: 'primary'|'secondary', latest }] sorted by item count, most first. */
 export function rollupSources(entries) {
   const byName = new Map();
   for (const entry of entries || []) {
@@ -18,7 +13,6 @@ export function rollupSources(entries) {
   return [...byName.values()].sort((a, b) => b.count - a.count);
 }
 
-/** The header counts, computed from the rows. */
 export function rollupCounts(rows) {
   const primary = rows.filter((r) => r.tier === 'primary').length;
   return { outlets: rows.length, primary, secondary: rows.length - primary };

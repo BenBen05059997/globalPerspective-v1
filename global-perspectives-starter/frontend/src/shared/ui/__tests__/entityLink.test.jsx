@@ -1,6 +1,3 @@
-// EntityLink — one link for a story, country, situation or forecast: the canonical address from
-// shared/lib/links.js, a hover/focus preview when there is something to preview, plain text when the
-// thing has no page (a non-country, a missing id). ClaimTag — the one fact/judgment mark.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -80,8 +77,6 @@ describe('EntityLink', () => {
   });
 });
 
-// The story case: a router link to the story that opens the shared StoryPeek on hover (after a short delay) /
-// keyboard focus, closes on leave / Esc, shows nothing without a title to preview, never opens on touch.
 describe('EntityLink kind="story"', () => {
   const TOPIC = { title: 'Strait of Hormuz closure', category: 'conflict', regions: ['Iran'], sources: 3 };
   const story = (props = {}) => mount(<EntityLink kind="story" id="thread-a-1" topic={TOPIC} {...props}>Open it</EntityLink>);

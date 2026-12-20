@@ -6,10 +6,6 @@ import { monthlyView, firstLine } from '@/features/board/lib/monthly.js';
 import { dayMonth } from '@/shared/lib/branchWording.js';
 import '@/features/board/alerts.css';
 
-// "Board summary and the monthly" (artboard 7), the parts that need no model: the stored weekly summaries (as the
-// arc and the list of previous ones), strings kept or cut this month, branches settled, our coverage gap, pins that
-// went quiet and the next dates. The model-written summary paragraph and "the surprise" are not built. Public = ours,
-// Private = yours (only the reader sees it). Every part with nothing in it is absent; with nothing at all, so is the card.
 const Private = () => <span className="al-mark al-mark--private">Private</span>;
 const Public = () => <span className="al-mark">Ours · public</span>;
 const CHANGE = { held: 'held', kept: 'kept by you', cut: 'cut by you' };

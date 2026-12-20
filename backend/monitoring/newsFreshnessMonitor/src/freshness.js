@@ -16,8 +16,6 @@ async function probe({ fetchImpl = fetch, url, nowMs = Date.now(), staleHours = 
     topicsCount: Array.isArray(data.data?.topics) ? data.data.topics.length : null };
 }
 
-// Conditional reservation suppresses concurrent alerts. Publish happens before marking delivered;
-// a crash between SNS acceptance and that write can repeat an alert (standard SNS is not exactly-once).
 async function notifyTransition({ store, publish, observation, nowMs = Date.now(), dryRun = false, siteUrl }) {
   if (dryRun) return { sent: false, dryRun: true, health: observation.health };
   let { state, etag } = await store.read();

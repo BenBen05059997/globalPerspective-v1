@@ -1,6 +1,4 @@
 'use strict';
-// NOTES_READS (decision 0053): the story analyses answer the same from the record's notes as from DynamoDB; compare mode answers
-// from DynamoDB and logs the difference. DynamoDB and S3 are stubbed.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');

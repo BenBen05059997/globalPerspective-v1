@@ -1,5 +1,4 @@
 'use strict';
-// riskDimensions.js is also read by the severity grading tools in quality/ (AXES, tierFromScore): pin what they rely on.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const R = require('../src/riskDimensions');

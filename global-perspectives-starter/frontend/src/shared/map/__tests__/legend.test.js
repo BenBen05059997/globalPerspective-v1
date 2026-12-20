@@ -1,5 +1,3 @@
-// R4a · the approved map tokens as pure helpers:
-// shape = kind, size + double ring = HIGH only, brightness = freshness.
 import { describe, it, expect } from 'vitest';
 import {
   tierSize, markerKind, markerShape, situationFreshness, freshnessClass, freshnessLook,

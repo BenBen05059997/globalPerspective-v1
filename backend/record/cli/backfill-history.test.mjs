@@ -15,18 +15,16 @@ const at = (d) => `${d}T08:00:00.000Z`;
 const entry = (n, threadId, d, extra = {}) => ({ topicId: `Topic ${n}-${n}`, threadId, title: `Title ${n}`, regions: ['Iran'], sources: [{ source: 'bbc.com', url: `https://bbc.com/${extra.url || n}`, title: `Title ${n}` }], archivedAt: at(d), generationId: `g-${d}`, ai: { summary: `s${n}` }, ...extra });
 const archive = [
   { id: 'archive#2026-03-07', entries: [entry(1, 'thread-a', '2026-03-07'), entry(2, 'thread-b', '2026-03-07')] },
-  // 03-08: the first article again (an earlier listing), the second article under another thread (same day it is new, but its url is known), and a new one
   { id: 'archive#2026-03-08', entries: [entry(1, 'thread-a', '2026-03-08', { topicId: 'Topic 1-9' }), entry(3, 'thread-c', '2026-03-08', { url: 2 }), entry(4, 'thread-c', '2026-03-08')] },
-  // 03-09 has no row (a missing day); 03-10 has a threadless entry and a same-day duplicate
   { id: 'archive#2026-03-10', entries: [entry(5, null, '2026-03-10'), entry(6, 'thread-d', '2026-03-10'), entry(7, 'thread-d', '2026-03-10', { url: 6 })] },
 ];
 const pred = (topicId, day, extra = {}) => ({ PK: `PRED#${topicId}`, SK: day, topicId, title: extra.title, generatedAt: at(day), model: 'm', scenarios: [{ label: 'L', probability: 0.5, triggers: [{ id: '0-0', text: 'X happens', deadline: '2026-08-01' }] }], ...extra });
 const rows = {
   archive,
   pred: [
-    pred('Topic 1-1', '2026-03-07'), // the topic of an entry of the day: the replay's own rule places it
-    pred('Title 4-0', '2026-03-09', { title: 'Title 4' }), // a topic id the archive never kept; its title equals an entry two days away
-    pred('Nothing like it-3', '2026-03-10', { title: 'Nothing like it' }), // no story: copied whole, no fact
+    pred('Topic 1-1', '2026-03-07'),
+    pred('Title 4-0', '2026-03-09', { title: 'Title 4' }),
+    pred('Nothing like it-3', '2026-03-10', { title: 'Nothing like it' }),
   ],
 };
 

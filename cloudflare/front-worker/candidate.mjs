@@ -32,20 +32,15 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
-    // Preserve the deployed Worker exactly for every non-candidate hostname.
     if (url.hostname !== CANDIDATE_HOST) {
       return baseline.fetch(request, env, ctx);
     }
 
     try {
-      // The current front Worker sends extensionless paths to the SPA shell.
-      // On this one candidate host, let the existing origin serve the static blog.
       if (isBlogPath(url.pathname) && (request.method === 'GET' || request.method === 'HEAD')) {
         return withNoindex(await fetch(request));
       }
 
-      // Apply noindex at the outermost layer, including directly generated bot HTML,
-      // data errors, shell responses, and any other response from the baseline.
       return withNoindex(await baseline.fetch(request, env, ctx));
     } catch (_error) {
       return candidateError();

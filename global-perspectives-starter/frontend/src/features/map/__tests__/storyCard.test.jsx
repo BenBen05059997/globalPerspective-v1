@@ -1,6 +1,3 @@
-// StoryCard (M5b): each section renders only when its data exists (CLAUDE.md — no placeholder
-// UI). Covers the four data shapes named in the task: full data, summary missing, analysis
-// missing, and a genuine fetch error (header + "Open full story" only, reported to the sink).
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -61,8 +58,6 @@ describe('StoryCard', () => {
     expect(screen.getByText(/Open full story/)).toBeInTheDocument();
     expect(screen.queryByText(/Studio/)).not.toBeInTheDocument();
     expect(reportFetchError).not.toHaveBeenCalled();
-    // F1.7: the header shows the topic's real category word, not a crisis-type relabel
-    // ("conflict", not "Conflict"/"HUMANITARIAN") — consistent with StoryPeek.
     expect(screen.getByText('conflict')).toBeInTheDocument();
   });
 
@@ -88,8 +83,6 @@ describe('StoryCard', () => {
   });
 
   it('on a genuine fetch error in one source, keeps the section that loaded and omits the failed one', async () => {
-    // F2.18 (review R2): the two fetches are independent — a real failure on the summary no
-    // longer blanks the analysis section that loaded fine.
     summaryImpl = async () => { throw new Error('Proxy HTTP 503: upstream unavailable'); };
     analysisImpl = async () => ({ data: { [TOPIC.threadId]: { trajectory: 'It will likely continue.' } } });
     await renderCard();
@@ -125,7 +118,6 @@ describe('StoryCard', () => {
     expect(screen.queryByText('What it means')).not.toBeInTheDocument();
   });
 
-  // P8: WHY steps carry the story page's basis tag; in-text links only for exact real story titles.
   it('tags every WHY step INFERENCE (a stored cause step has no citation, so never FACT) and links an exact story title', async () => {
     summaryImpl = async () => ({ content: '- Talks resumed after Brent Crude Slumps To Five Month Low In Asia, per example.org.\n- Nothing else happened, per example.org.', generatedAt: '2026-09-19T00:00:00.000Z' });
     analysisImpl = async () => ({
@@ -144,7 +136,6 @@ describe('StoryCard', () => {
     expect(screen.queryByText('FACT')).toBeNull();
     const mention = screen.getByRole('link', { name: 'Brent Crude Slumps To Five Month Low In Asia' });
     expect(mention).toHaveAttribute('href', '/weekly/thread/thread-oil');
-    // the open story's own title is never linked to itself, and a short title is never matched
     expect(document.querySelectorAll('a[data-mention]')).toHaveLength(1);
   });
 
@@ -159,7 +150,6 @@ describe('StoryCard', () => {
     expect(screen.getByRole('link', { name: 'Story B' })).toHaveAttribute('href', '/weekly/thread/thread-b');
     expect(screen.getByText(/← Fed by:/)).toBeInTheDocument();
     expect(screen.getByTestId('card-linked')).toHaveTextContent(/model judgment/i);
-    // the link sign heads the strong row only; the weak row keeps its words and no sign
     const rows = screen.getAllByTestId('card-link-row');
     expect(rows).toHaveLength(2);
     expect(rows[0].querySelector('[data-testid="link-sign"]')).not.toBeNull();

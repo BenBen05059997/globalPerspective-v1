@@ -1,4 +1,3 @@
-// StoryLinkCard words (story card consistency): every kind chip including "Moves a story", the shared since phrase.
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';

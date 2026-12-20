@@ -1,24 +1,8 @@
 'use strict';
 
-/*
- * Hermetic test harness for newsEmailSender (+ the newsRecommend unsubscribe route).
- *
- *   node test-sender.js
- *
- * No live AWS, no network, no npm deps: it intercepts require() to stub
- * @aws-sdk/lib-dynamodb + @aws-sdk/client-dynamodb with an in-memory store, and
- * stubs global.fetch to capture would-be Resend calls. Exit code 0 = all pass.
- *
- * Covers: weekly audience filtering (opt-in / verified / missing-email), weekly
- * idempotency marker, weekly real-send path (fetch body + List-Unsubscribe header),
- * breaking freshness gate (old + wrong-status excluded), TEST_RECIPIENT override,
- * DRY_RUN sends nothing, and the unsubscribe flag-flip.
- */
-
 const path = require('path');
 const Module = require('module');
 
-// ── in-memory DDB store (mutated by fixtures per scenario) ───────────────────
 const store = { briefs: [], prefs: [], alerts: [], marker: {} };
 
 function resetStore() {
@@ -30,25 +14,23 @@ function resetStore() {
     ],
     watch: [{ event: 'Election runoff', date: '2026-07-06', stake: 'Could shift the balance.' }],
   }];
-  // older published brief to prove "latest weekOf" selection
   store.briefs.push({ PK: 'WEEKLY#2026-06-21', SK: 'WEEKLY_BRIEF', status: 'published', weekOf: '2026-06-21', signals: [], watch: [] });
   store.prefs = [
-    { uid: 'a', email: 'a@example.com', digestOptIn: true, unsubToken: 'tok-a' },              // weekly ✓
-    { uid: 'b', email: 'b@example.com', digestOptIn: true, digestVerified: false, unsubToken: 'tok-b' }, // excluded (verified=false)
-    { uid: 'c', email: 'c@example.com', breakingOptIn: true, unsubToken: 'tok-c' },            // breaking ✓
-    { uid: 'd', digestOptIn: true, unsubToken: 'tok-d' },                                      // excluded (no email)
+    { uid: 'a', email: 'a@example.com', digestOptIn: true, unsubToken: 'tok-a' },
+    { uid: 'b', email: 'b@example.com', digestOptIn: true, digestVerified: false, unsubToken: 'tok-b' },
+    { uid: 'c', email: 'c@example.com', breakingOptIn: true, unsubToken: 'tok-c' },
+    { uid: 'd', digestOptIn: true, unsubToken: 'tok-d' },
   ];
   const now = Date.now();
   const iso = (ms) => new Date(now - ms).toISOString();
   store.alerts = [
-    { alertKey: 'fresh-1', status: 'confirmed', alertedAt: iso(2 * 3600e3), draft: { subject: 'Breaking: fresh event', text: 'body', html: '<body>x</body>' } }, // ✓ (2h old)
-    { alertKey: 'old-1', status: 'confirmed', alertedAt: iso(72 * 3600e3), draft: { subject: 'old', text: 'b', html: '<body>o</body>' } },                       // excluded (72h > 48h)
-    { alertKey: 'sent-1', status: 'sent', alertedAt: iso(1 * 3600e3), draft: { subject: 'already', text: 'b', html: '<body>s</body>' } },                        // excluded (status)
+    { alertKey: 'fresh-1', status: 'confirmed', alertedAt: iso(2 * 3600e3), draft: { subject: 'Breaking: fresh event', text: 'body', html: '<body>x</body>' } },
+    { alertKey: 'old-1', status: 'confirmed', alertedAt: iso(72 * 3600e3), draft: { subject: 'old', text: 'b', html: '<body>o</body>' } },
+    { alertKey: 'sent-1', status: 'sent', alertedAt: iso(1 * 3600e3), draft: { subject: 'already', text: 'b', html: '<body>s</body>' } },
   ];
   store.marker = {};
 }
 
-// ── fake SDK ─────────────────────────────────────────────────────────────────
 class Cmd { constructor(input) { this.input = input || {}; } }
 class ScanCommand extends Cmd {}
 class GetCommand extends Cmd {}
@@ -90,7 +72,7 @@ function fakeSend(cmd) {
     return Promise.resolve({});
   }
   if (name === 'UpdateCommand') {
-    if (String(p.Key.PK).startsWith('EMAILLOG#')) { // the weekly marker: SET weekOf/recipients/sentAt ADD sentTo
+    if (String(p.Key.PK).startsWith('EMAILLOG#')) {
       const v = p.ExpressionAttributeValues; const m = store.marker[p.Key.PK] || { PK: p.Key.PK, SK: p.Key.SK };
       store.marker[p.Key.PK] = { ...m, weekOf: v[':w'], recipients: v[':r'], sentAt: v[':t'], sentTo: new Set([...(m.sentTo || []), ...v[':s']]) };
     }
@@ -120,14 +102,12 @@ Module._load = function (request, parent, isMain) {
   return origLoad.apply(this, arguments);
 };
 
-// ── fetch capture (for the real-send path) ───────────────────────────────────
 let fetchCalls = [];
 global.fetch = async (url, opts) => {
   fetchCalls.push({ url, body: JSON.parse(opts.body) });
   return { ok: true, status: 200, text: async () => JSON.stringify({ id: 'fake-id' }) };
 };
 
-// ── test runner ──────────────────────────────────────────────────────────────
 let pass = 0; let fail = 0;
 function check(name, cond) { if (cond) { pass++; console.log(`  ✓ ${name}`); } else { fail++; console.log(`  ✗ ${name}`); } }
 
@@ -145,7 +125,6 @@ function loadSender(env) {
 }
 
 (async () => {
-  // 1) WEEKLY dry-run — audience filtering + render
   console.log('\n[weekly] dry-run audience + render');
   resetStore(); fetchCalls = [];
   let h = loadSender({ EMAIL_SEND_DRY_RUN: 'true' });
@@ -155,8 +134,6 @@ function loadSender(env) {
   check('DRY_RUN sends no email (no fetch)', fetchCalls.length === 0);
   check('result flagged dryRun', r.dryRun === true);
 
-  // 2) WEEKLY idempotency — a present marker skips (dry-run doesn't WRITE the marker
-  // by design, so seed it explicitly; the real-send scenario #3 proves it's written).
   console.log('\n[weekly] idempotency');
   resetStore();
   store.marker['EMAILLOG#weekly#2026-06-28'] = { PK: 'EMAILLOG#weekly#2026-06-28', SK: 'EMAIL_LOG', weekOf: '2026-06-28' };
@@ -166,7 +143,6 @@ function loadSender(env) {
   r = await h({ mode: 'weekly', force: true });
   check('force:true overrides marker → sends again', r.sent === 1);
 
-  // 3) WEEKLY real send — fetch body + List-Unsubscribe header
   console.log('\n[weekly] real send path');
   resetStore(); fetchCalls = [];
   h = loadSender({ EMAIL_SEND_DRY_RUN: 'false' });
@@ -182,14 +158,12 @@ function loadSender(env) {
   check('no traffic-light tier colours in the weekly html', !/#b03328|#c2622a|#caa23a|#3f8f6b/i.test(fetchCalls[0].body.html));
   check('idempotency marker written after real send', !!store.marker['EMAILLOG#weekly#2026-06-28']);
 
-  // 4) TEST_RECIPIENT override
   console.log('\n[weekly] TEST_RECIPIENT override');
   resetStore(); fetchCalls = [];
   h = loadSender({ EMAIL_SEND_DRY_RUN: 'false', TEST_RECIPIENT: 'me@dev.test' });
   r = await h({ mode: 'weekly' });
   check('audience overridden to single test address', fetchCalls.length === 1 && fetchCalls[0].body.to[0] === 'me@dev.test');
 
-  // 5) BREAKING freshness gate + audience
   console.log('\n[breaking] freshness gate + audience');
   resetStore(); fetchCalls = [];
   h = loadSender({ EMAIL_SEND_DRY_RUN: 'false' });
@@ -203,14 +177,12 @@ function loadSender(env) {
   r = await h({ mode: 'breaking' });
   check('re-run sends nothing (already emailedAt)', r.alerts === 0 && r.sent === 0);
 
-  // 6) BREAKING dry-run sends nothing
   console.log('\n[breaking] dry-run');
   resetStore(); fetchCalls = [];
   h = loadSender({ EMAIL_SEND_DRY_RUN: 'true' });
   r = await h({ mode: 'breaking' });
   check('dry-run counts recipient but no fetch', r.sent === 1 && fetchCalls.length === 0);
 
-  // 7) UNSUBSCRIBE route (newsRecommend) — flag flip
   console.log('\n[unsubscribe] newsRecommend route');
   resetStore();
   const recIdx = path.join(__dirname, '..', '..', '..', 'read-api', 'newsRecommend', 'src', 'index.js');
@@ -226,11 +198,9 @@ function loadSender(env) {
   res = await recHandler({ requestContext: { http: { method: 'GET' } }, headers: {}, queryStringParameters: { action: 'unsubscribe', uid: 'ghost', token: 'x', kind: 'digest' } });
   check('unknown uid → not-recognized page', /Link not recognized/.test(res.body));
 
-  // 8) DRIFT EMAIL renderer — degradation ladder (scoring-model-v2 axes, SCORING_MODEL_V2_PLAN.md §12)
   console.log('\n[drift-email] degradation ladder');
   const { renderDriftEmail } = require('./renderDriftEmail');
 
-  // Level B — currentDimensions present (richest): lead axis + score + all 4 axes + breadth flag.
   const levelBNote = {
     asOf: '2026-07-08', since: '2026-07-01',
     currentDimensions: {
@@ -250,8 +220,6 @@ function loadSender(env) {
   check('Level B text shows breadth flag', /3\/4 elevated/.test(out.text));
   check('country link uses the canonical name', out.text.includes('https://globalperspective.net/weekly/country/DR%20Congo') && out.html.includes('/weekly/country/DR%20Congo'));
 
-  // Level A — changeDimensions present but NO currentDimensions (older note, post-corrector-
-  // upgrade but pre-Level-B-deploy shape) → per-axis pills, not the current-standing scorecard.
   const levelANote = {
     asOf: '2026-07-05', since: '2026-06-28',
     changeDimensions: {
@@ -265,7 +233,6 @@ function loadSender(env) {
   check('not a country -> no country link', !/weekly\/country/.test(out.html) && !/full living analysis/.test(out.text));
   check('Level A html does NOT show the old scalar phrasing', !/risk \d+ → \d+/.test(out.html));
 
-  // Fallback — only changeScore (pre-v2 note, no dimensions at all) → unchanged scalar behavior.
   const scalarNote = {
     asOf: '2026-07-02', since: '2026-06-25',
     changeScore: { from: 78, to: 82, delta: 4 },
@@ -274,13 +241,10 @@ function loadSender(env) {
   out = renderDriftEmail('Test Country B', [scalarNote], { siteUrl: 'https://globalperspective.net' });
   check('fallback shows unchanged scalar "risk 78 → 82"', /risk 78 → 82/.test(out.html) && /risk 78 → 82/.test(out.text));
 
-  // No-crash — a note with none of the three (changeLevel/changeScore/changeDimensions/
-  // currentDimensions all absent) still renders without throwing.
   const bareNote = { asOf: '2026-07-01', since: '2026-06-24' };
   out = renderDriftEmail('Test Country C', [bareNote], { siteUrl: 'https://globalperspective.net' });
   check('no-crash note falls back to "read revised"', /read revised/.test(out.html) && /read revised/.test(out.text));
 
-  // ── summary ──
   console.log(`\n${'─'.repeat(48)}\n${fail === 0 ? 'ALL PASS' : 'FAILURES'}: ${pass} passed, ${fail} failed`);
   process.exit(fail === 0 ? 0 : 1);
 })().catch((e) => { console.error('HARNESS ERROR', e); process.exit(2); });

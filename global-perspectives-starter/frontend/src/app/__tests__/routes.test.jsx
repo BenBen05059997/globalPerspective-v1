@@ -3,12 +3,10 @@ import { render } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import { AuthProvider } from '@/shared/contexts/AuthContext';
 
-// Mock Google Maps
 vi.mock('@googlemaps/react-wrapper', () => ({
   Wrapper: ({ children }) => <div data-testid="mock-map">{children}</div>,
 }));
 
-// Mock Firebase
 vi.mock('firebase/app', () => ({
   initializeApp: vi.fn(() => ({})),
   getApps: vi.fn(() => []),
@@ -24,7 +22,6 @@ vi.mock('firebase/auth', () => ({
   signOut: vi.fn(),
 }));
 
-// Import page components
 import Home from '@/features/home/Home';
 import AboutContact from '@/features/static/AboutContact';
 import Contact from '@/features/static/Contact';

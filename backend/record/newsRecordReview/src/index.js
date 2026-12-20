@@ -1,9 +1,5 @@
 'use strict';
 
-// newsRecordReview: the weekly review (decision 0039). For the ISO week that ended, every active story gets one
-// boxed model call; the answer is checked in code; accepted items become readings. Writes record/readings/YYYY-Www.jsonl,
-// record/runs/review-YYYY-Www.json and record/inbox/merges/YYYY-MM-DD.jsonl; it is the only writer of those keys. A run that does
-// not finish cleanly throws after writing its Run, so the schedule's Errors metric sees it.
 const {isWeek, lastEndedWeek} = require('./week');
 const {loadWorld, selectStories, assemble, latestEarlier} = require('./select');
 const {PROMPT_VERSION, MAX_TOKENS, buildMessages, parseAnswer} = require('./prompt');
@@ -13,7 +9,7 @@ const {readingLines, mergeWeekFile, inboxLines, SUBTYPES} = require('./readings'
 
 const producer = `newsRecordReview@${require('./package.json').version}`;
 const CONCURRENCY = 6;
-const SPARE_MS = 60000; // stop starting stories when less than this is left
+const SPARE_MS = 60000;
 const REJECTIONS_CAP = 500;
 const messageOf = (e) => (e && e.message) || String(e);
 
@@ -90,7 +86,7 @@ function makeHandler({store, chat, model, concurrency = CONCURRENCY, now = () =>
         const mine = assembled(row);
         const {system, user} = buildMessages(mine.bundle);
         const res = await chat({step: 'review', model, system, user, maxTokens: MAX_TOKENS, temperature: 0, json: true});
-        failIfCutOff(res, row.threadId); // half an answer is a failed story (its earlier readings stay), never read as "no readings"
+        failIfCutOff(res, row.threadId);
         const answer = parseAnswer(res.content);
         const {accepted, rejected} = checkAnswer(answer, {row, mine, world, assembleOther});
         const lines = readingLines({week, threadId: row.threadId, accepted, covers: mine.covers, runId: run.runId, model: res.model || model, promptVersion: PROMPT_VERSION, supersedable});

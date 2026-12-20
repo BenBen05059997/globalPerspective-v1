@@ -1,20 +1,6 @@
 #!/usr/bin/env node
 'use strict';
 
-/**
- * backend/distribution/cli/weekly/review.js — one-click human approval for the Weekly Intelligence Brief.
- *
- * newsWeeklyBrief auto-publishes: it writes a `status:'published'` WEEKLY_BRIEF#{weekKey} record
- * (the public weekly_brief action serves only 'published'). This script is now a spot-check /
- * retraction tool: it walks any record still at status 'draft' (e.g. one the operator held back
- * by hand) and publishes it (status → 'published'), or holds/rejects. No public auth
- * surface — AWS CLI, no npm deps. Mirrors backend/distribution/cli/breaking/review.js.
- *
- * Usage:
- *   node backend/distribution/cli/weekly/review.js            # interactive: walk draft briefs
- *   node backend/distribution/cli/weekly/review.js --list     # just list drafts
- */
-
 const { execSync } = require('child_process');
 const readline = require('readline');
 
@@ -85,7 +71,6 @@ function show(b) {
       b.watch.forEach((w, i) => console.log(`  ${i + 1}. ${w.event}${w.date ? ` (${w.date})` : ''} — ${w.stake || ''}`));
     }
   } else {
-    // older prose format
     console.log(`HEADLINE: ${b.headline || ''}`);
     if (b.dek) console.log(`DEK: ${b.dek}`);
     console.log('\n' + (b.brief || '(no body)'));

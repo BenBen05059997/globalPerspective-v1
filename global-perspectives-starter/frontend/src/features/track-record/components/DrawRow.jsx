@@ -5,12 +5,8 @@ import Button from '@/shared/ui/Button.jsx';
 import Card from '@/shared/ui/Card.jsx';
 import '@/features/track-record/components/DrawRow.css';
 
-// DrawRow — "This week's draw": the seed commitment published BEFORE the week, the seed revealed
-// after it closed, and a "Verify this draw" control that recomputes the ranking in the browser.
-// Everything comes from questions.weeks[]; with no commitment yet, the caller does not render it.
 const short = (h) => (h ? `${String(h).slice(0, 8)}…${String(h).slice(-6)}` : '');
 
-// A week's "Verify this draw" needs its `draw` ({ K, pool, picked }) from the record view; a drawn week without one has no verify control.
 export default function DrawRow({ weeks = [], now = new Date() }) {
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);

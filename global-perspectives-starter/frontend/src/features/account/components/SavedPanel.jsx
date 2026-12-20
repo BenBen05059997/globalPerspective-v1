@@ -6,10 +6,6 @@ import Card from '@/shared/ui/Card.jsx';
 import Chip from '@/shared/ui/Chip.jsx';
 import '@/features/account/components/SavedPanel.css';
 
-// Saved list (A3 · K1 "SAVED"). Extracted from Account.jsx so both the account shell and the
-// Desk panel (A4) can render it without a circular import between the two. Every item type is
-// drawn the same neutral way; the type is the word on the tag, not a colour.
-
 const TYPE_LABELS = {
   thread: 'Story',
   country: 'Country',
@@ -144,11 +140,6 @@ export function SavedPanel({ savedItems, savedLoading, onUnsave }) {
 
   return (
     <div>
-      {/* F2.21: the filter chips (including "All") used to disappear once savedItems.length hit
-          1 or 0 — including while a non-"all" filter was still active, e.g. after unsaving items
-          down to a count where the filtered view shows nothing and there is no visible way back
-          to "All". Keep the row (at least the "All" chip) whenever a filter is active, regardless
-          of how many items are left. */}
       {(savedItems.length > 1 || filter !== 'all') && (
         <div className="saved-filters">
           <Chip selected={filter === 'all'} onClick={() => setFilter('all')} count={savedItems.length}>All</Chip>

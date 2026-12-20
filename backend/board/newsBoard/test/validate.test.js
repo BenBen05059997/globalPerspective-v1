@@ -9,7 +9,6 @@ const examples = path.join(__dirname, '../../schema/examples');
 const schemaPath = path.join(__dirname, '../../schema/board.schema.json');
 const load = (f) => JSON.parse(fs.readFileSync(path.join(examples, f), 'utf8'));
 
-// ajv is the frontend's (the board schema test borrows it too); skipped when its node_modules are not installed.
 let ajvValidate = null;
 try {
   const req = require('module').createRequire(path.join(__dirname, '../../../../global-perspectives-starter/frontend/package.json'));

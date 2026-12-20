@@ -1,9 +1,3 @@
-// MapAbout — "How we read the world" + the "Elsewhere" teasers + the active-situations index. On
-// phones this still sits below the map (the page scrolls there); on the desktop full-bleed console
-// (R4a) the map is the whole page, so the same content opens from a small "About this map" control
-// as a drawer instead — nothing was dropped, it moved. Every date is computed by the caller.
-// The "?" page (SPEC §5) puts the site first: the promise sentence (decision 0064), the three kinds, the leave-out line and what
-// each tab holds; then "Read today's stories →", which keeps /today reachable from the map (decision 0029) beside the Today tab.
 import { Link } from 'react-router';
 import SectionHeader from '@/shared/ui/SectionHeader.jsx';
 import { TIER_LABEL, iso3Name } from '@/shared/lib/situationLabels.js';
@@ -15,8 +9,6 @@ import SiteGuide from '@/shared/ui/SiteGuide.jsx';
 import HowWeRead from '@/shared/ui/HowWeRead.jsx';
 import { plusMore } from '@/shared/lib/plusMore.js';
 
-
-// The first three affected countries, each linked to its country page, then how many more there are.
 function AffectedNames({ codes }) {
   const shown = (codes || []).slice(0, 3);
   return (

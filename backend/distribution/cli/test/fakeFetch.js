@@ -1,7 +1,4 @@
 'use strict';
-// Preloaded with `node --require` by cliHarness.js: replaces globalThis.fetch so a CLI can never reach Resend. Not a test file.
-//   FAKE_FETCH_LOG   path of the request log (JSON lines: url, method, headers, parsed body)
-//   FAKE_FETCH_STATUS  HTTP status to answer (default 200)
 const fs = require('node:fs');
 
 globalThis.fetch = async (url, opts = {}) => {

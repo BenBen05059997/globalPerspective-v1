@@ -15,7 +15,7 @@ describe('estimateAccuracyWindow', () => {
 
   it('a smaller weekly sample moves the date later; a larger one earlier', () => {
     const at = (K) => estimateAccuracyWindow({ sampled: [], weeks: weeks(1), target: 150, now: new Date('2026-10-01T00:00:00Z'), plannedK: K }).earliest;
-    expect(at(18) > at(22)).toBe(true); // dates land on Mondays, so 20 and 22 can share one
+    expect(at(18) > at(22)).toBe(true);
     expect(at(25) < at(22)).toBe(true);
   });
 
@@ -35,7 +35,6 @@ describe('estimateAccuracyWindow', () => {
       { state: 'awaiting', deadline: '2026-11-19', issuedAt: '2026-10-06' },
     ];
     const est = estimateAccuracyWindow({ sampled, weeks: [{ weekId: 'a', weekStart: '2026-10-05', drawn: true, picked: 150 }], target: 150, now: new Date('2026-11-10T00:00:00Z'), voidHigh: 0, plannedK: 0 });
-    // deadline Thu 2026-11-19 + 3 = Sun 11-22 -> Monday 2026-11-23 (149 resolved + 1 = 150)
     expect(est.earliest).toBe('2026-11-23');
   });
 

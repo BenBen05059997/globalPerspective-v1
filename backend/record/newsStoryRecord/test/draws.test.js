@@ -1,5 +1,4 @@
 'use strict';
-// Decision 0043: the weekly question draws in the record (question_commit, question_draw) and the sample state on the story views.
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const F = require('../src/facts');
@@ -13,7 +12,6 @@ const {makeHandler} = require('../src/index');
 const commitLine = (o = {}) => ({schemaVersion: 1, type: 'commit', weekId: '2026-W43', weekStart: '2026-10-19', weekEnd: '2026-10-25', commitHash: 'a'.repeat(64), rule: 'v1', committedAt: '2026-10-15T10:30:00.000Z', sourceKey: 'inbox:draws/2026-10-15#1', ...o});
 const drawLine = (o = {}) => ({schemaVersion: 1, type: 'draw', weekId: '2026-W43', rule: 'v1', K: 22, eligible: 5, clusters: 2, seedHex: 'b'.repeat(64), picked: [{qid: 'q1', hash: 'h', clusterKey: 'thread-1'}], drawnAt: '2026-10-26T10:30:00.000Z', sourceKey: 'inbox:draws/2026-10-26#1', ...o});
 
-// ---- facts ----
 test('commit and draw lines become week facts (threadId null) with eventId sha1(kind + weekId); another line number or run is the same fact', () => {
   const c = F.inboxDrawFact(commitLine(), 'r1');
   assert.deepEqual([c.kind, c.eventId, c.threadId, c.at, c.date, c.precision, c.iso3, c.actorIds, c.sourceIds], ['question_commit', R.sha1('question_commit2026-W43'), null, '2026-10-15T10:30:00.000Z', '2026-10-15', 'exact', [], [], []]);
@@ -30,17 +28,15 @@ test('a malformed draws line throws (bad week, unknown type, short hash, no pick
   }
 });
 
-// ---- handler ----
 const P = 'record/shadow/';
 const putLines = (f, key, lines) => f.objs.set(key, {body: lines.map((l) => `${JSON.stringify(l)}\n`).join(''), etag: `"l${key}"`});
 const emptyDay = {async load(date) { return {date, dayRow: {date, source: 'archive', entries: []}, entries: [], births: {}, snapshots: []}; }};
 const make = (f) => makeHandler({store: emptyDay, s3json: f.s3json, manifest: f.manifest, now: () => '2026-10-26T12:00:00.000Z'});
-// a day with no entries is thin, which fails the Run; the draws are still written (tolerated here by catching the thin failure)
 const runDay = (f, ev = {}) => make(f)({date: '2026-10-26', strict: false, ...ev}).catch(() => null);
 
 test('draws inbox lines become facts on the day of commit / draw; a re-run appends nothing; the inbox reaches back 7 days', async () => {
   const f = fakeS3();
-  putLines(f, `${P}inbox/draws/2026-10-15.jsonl`, [commitLine()]); // 11 days back: outside the window
+  putLines(f, `${P}inbox/draws/2026-10-15.jsonl`, [commitLine()]);
   putLines(f, `${P}inbox/draws/2026-10-22.jsonl`, [commitLine({weekId: '2026-W44', weekStart: '2026-10-26', weekEnd: '2026-11-01', committedAt: '2026-10-22T10:30:00.000Z'})]);
   putLines(f, `${P}inbox/draws/2026-10-26.jsonl`, [drawLine()]);
   await runDay(f);
@@ -50,7 +46,7 @@ test('draws inbox lines become facts on the day of commit / draw; a re-run appen
   await runDay(f);
   assert.equal(f.lines(`${P}facts/2026-10-26.jsonl`).filter((x) => x.kind === 'question_draw').length, 1);
   assert.equal(f.lines(`${P}facts/2026-10-22.jsonl`).filter((x) => x.kind === 'question_commit').length, 1);
-  await runDay(f, {inboxFrom: '2026-10-01'}); // a backfill reads the old day too
+  await runDay(f, {inboxFrom: '2026-10-01'});
   assert.equal(f.lines(`${P}facts/2026-10-15.jsonl`).filter((x) => x.kind === 'question_commit').length, 1);
 });
 
@@ -63,7 +59,6 @@ test('a bad draws line is a draw failure on the Run and the good line is kept', 
   assert.equal(run.counts.question_draw, 1);
 });
 
-// ---- views ----
 const day = '2026-10-20';
 const issue = (fork, branches, o = {}) => [
   X.entry('t', `${day}T04:00:00.000Z`, 'x'),
@@ -99,7 +94,7 @@ test('a legacy branch (no question id) has scoring and state null', () => {
 });
 
 test('week boundary: an issue day belongs to its ISO week (Sunday, Monday) and a draw of another week does not count', () => {
-  const fork = 'PRED#T/2026-10-25'; // Sunday of 2026-W43
+  const fork = 'PRED#T/2026-10-25';
   const facts = [X.entry('t', '2026-10-25T04:00:00.000Z', 'x'), X.forecast('t', '2026-10-25T05:00:00.000Z', fork, [X.branch('b', '2026-11-20')]),
     F.inboxDrawFact(commitLine({weekId: '2026-W43'}), 'r'), F.inboxDrawFact(drawLine({weekId: '2026-W44', picked: []}), 'r')];
   assert.deepEqual(branchesOf(facts).map((b) => b.scoring), ['awaiting_draw']);

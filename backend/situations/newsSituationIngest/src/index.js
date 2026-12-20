@@ -1,14 +1,5 @@
 'use strict';
 
-// newsSituationIngest — the NEWS producer (S3, DATA_STRATEGY.md). Hourly:
-//   1. fetch RSS headlines (world news)
-//   2. classify each in batches on the model in GROK_MODEL (live: Claude Haiku since 2026-11-16) → iso3/latlon/axis/severity
-//   3. deterministically cluster into STORIES (outlets, velocity, spread)
-//   4. write corpus/YYYY/MM/DD/HH.jsonl (classified articles) + stories/state/<id>.json + stories/index.json
-// The tracker (S3·T3) reads stories/index and opens situations for significant stories → the map's
-// conflict/political/economic hues. Decoupled from the 4h editorial run. Articles classified in an
-// earlier run are reused from stories/classify-cache.json (2026-10-05), so only new ones cost a call.
-
 const core = require('./classifier-core');
 const { chat, failIfCutOff, providerKey } = require('./_shared/llm');
 const { parseRssXml, decodeEntities } = require('./_shared/rss');
@@ -16,17 +7,15 @@ const { buildMessages, parseClassification, normalizeClassified, clusterStories,
 
 const REGION = process.env.AWS_REGION || 'ap-northeast-1';
 const BUCKET = process.env.WORLD_BUCKET || 'globalperspective-world-280362093938';
-const MODEL = process.env.GROK_MODEL || 'deepseek-flash'; // fallback only; the live env sets GROK_MODEL
+const MODEL = process.env.GROK_MODEL || 'deepseek-flash';
 const API_KEY = providerKey(MODEL, { env: process.env }).key;
 const BATCH = Number(process.env.CLASSIFY_BATCH) || 35;
-const MAX_BATCHES = Number(process.env.MAX_BATCHES_PER_RUN) || 12; // ≤ ~420 articles/run
-const CONCURRENCY = Number(process.env.CLASSIFY_CONCURRENCY) || 4; // parallel LLM calls (else 300s timeout)
-// One batch call's limit, retry included: the waves of calls (12 batches, 4 at a time = 3 waves) must end inside the 300 s function,
-// with time for the feeds before them and the writes after them. Raising MAX_BATCHES_PER_RUN or lowering the concurrency needs a shorter limit.
+const MAX_BATCHES = Number(process.env.MAX_BATCHES_PER_RUN) || 12;
+const CONCURRENCY = Number(process.env.CLASSIFY_CONCURRENCY) || 4;
 const BATCH_TIMEOUT_MS = 80000;
 const MAX_AGE_H = Number(process.env.MAX_AGE_HOURS) || 36;
-const CACHE_KEY = 'stories/classify-cache.json'; // classification memory, see classifier-core nextCache
-const CACHE_KEEP_H = Number(process.env.CACHE_KEEP_HOURS) || 48; // > MAX_AGE_H and GDELT's 24h timespan
+const CACHE_KEY = 'stories/classify-cache.json';
+const CACHE_KEEP_H = Number(process.env.CACHE_KEEP_HOURS) || 48;
 const METRIC_NS = 'GlobalPerspective/Situations';
 
 const RSS_FEEDS = [
@@ -44,7 +33,6 @@ const RSS_FEEDS = [
   { name: 'CNA', url: 'https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml', source: 'channelnewsasia.com' },
   { name: 'Reuters(GN)', url: 'https://news.google.com/rss/search?q=when:24h+world&hl=en-US&gl=US&ceid=US:en', source: 'news.google.com' },
   { name: 'ABC Australia', url: 'https://www.abc.net.au/news/feed/2942460/rss.xml', source: 'abc.net.au' },
-  // Regional / non-Western (fixes the Anglophone blind spot; en_title translates non-English titles).
   { name: 'Times of India', url: 'https://timesofindia.indiatimes.com/rssfeedstopstories.cms', source: 'timesofindia.indiatimes.com' },
   { name: 'Al Arabiya', url: 'https://english.alarabiya.net/tools/rss', source: 'alarabiya.net' },
   { name: 'Moscow Times', url: 'https://www.themoscowtimes.com/rss/news', source: 'themoscowtimes.com' },
@@ -62,19 +50,12 @@ let _s3, _cw;
 function s3() { if (!_s3) { const { S3Client } = require('@aws-sdk/client-s3'); _s3 = new S3Client({ region: REGION }); } return _s3; }
 function cw() { if (!_cw) { const { CloudWatchClient } = require('@aws-sdk/client-cloudwatch'); _cw = new CloudWatchClient({ region: REGION }); } return _cw; }
 
-// ── RSS (shared parser: RSS 2.0, RDF/RSS 1.0 and Atom; hex and decimal entities) ─────────────────
-// Adapter keeps this Lambda's article shape: {title, url, description (<=220), source, ageH, publishedAt}.
-// An undated item has ageH 0 (treated as fresh) and publishedAt null.
 function parseRss(xml, source) {
   return parseRssXml(xml, source).map((a) => ({
     title: a.title, url: a.url, description: a.description.slice(0, 220).trim(), source,
     ageH: a.publishedAt ? (Date.now() - Date.parse(a.publishedAt)) / 3.6e6 : 0, publishedAt: a.publishedAt,
   }));
 }
-// ── GDELT DOC 2.0 — DISABLED by default: unreliable from Lambda (shared egress IPs are IP-throttled
-// / connection-refused / 429'd by GDELT; verified 2026-09-09). Global coverage is instead achieved by
-// the regional RSS feeds above (reliable). Left as opt-in (GDELT_ENABLED=true) if ever routed via the
-// Cloudflare Worker's IPs. ────────────────────────────────────────────────────────────────────────
 const GDELT_ENABLED = process.env.GDELT_ENABLED === 'true';
 const GDELT_QUERIES = [
   '(airstrike OR shelling OR offensive OR clashes OR militants OR insurgents)',
@@ -88,15 +69,14 @@ async function fetchGdelt() {
   if (!GDELT_ENABLED) return [];
   const out = [];
   for (let i = 0; i < GDELT_QUERIES.length; i++) {
-    if (i > 0) await sleep(5200); // GDELT limit: 1 request / 5s
+    if (i > 0) await sleep(5200);
     const url = `https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(GDELT_QUERIES[i])}&mode=artlist&format=json&maxrecords=${GDELT_PER_QUERY}&timespan=24h&sort=datedesc`;
     try {
-      // the limit covers the whole call, the reply body included
       const r = await fetch(url, { headers: { 'User-Agent': 'globalperspective/1.0' }, signal: AbortSignal.timeout(12000) });
       if (!r.ok) { console.warn(`[ingest][gdelt] q${i} HTTP ${r.status}`); continue; }
       const txt = await r.text();
       let arts = [];
-      try { arts = (JSON.parse(txt).articles) || []; } catch { continue; } // GDELT sometimes returns HTML on overload
+      try { arts = (JSON.parse(txt).articles) || []; } catch { continue; }
       for (const a of arts) {
         if (a.url && a.title) out.push({ title: decodeEntities(a.title.trim()), url: a.url, description: '', source: a.domain || 'gdelt', ageH: 0, lang: a.language });
       }
@@ -109,7 +89,6 @@ async function fetchGdelt() {
 async function fetchRss() {
   const results = await Promise.allSettled(RSS_FEEDS.map(async (f) => {
     try {
-      // the limit covers the whole call, the feed's body included
       const r = await fetch(f.url, { headers: { Accept: 'application/rss+xml, application/xml, text/xml', 'User-Agent': 'GlobalPerspectives/1.0' }, signal: AbortSignal.timeout(10000) });
       if (!r.ok) return [];
       return parseRss(await r.text(), f.source).slice(0, 30);
@@ -120,8 +99,6 @@ async function fetchRss() {
   return all.filter((a) => a.ageH <= MAX_AGE_H && !seen.has(a.url) && seen.add(a.url));
 }
 
-// ── classify one batch via the GROK_MODEL model (shared llm.js; thinking off) ─────
-// An answer cut off at the token limit throws: the batch counts as a failed batch (its headlines are tried again next run), not as a batch with no rows.
 async function classifyBatch(articles, call = chat) {
   const r = await call({ step: 'classify_batch', model: MODEL, messages: buildMessages(articles), temperature: 0, json: true, maxTokens: 8192, timeoutMs: BATCH_TIMEOUT_MS });
   failIfCutOff(r);
@@ -134,7 +111,6 @@ async function classifyBatch(articles, call = chat) {
   }).filter(Boolean);
 }
 
-// ── I/O ──────────────────────────────────────────────────────────────────────
 async function getJson(key) {
   try { const { GetObjectCommand } = require('@aws-sdk/client-s3'); const r = await s3().send(new GetObjectCommand({ Bucket: BUCKET, Key: key })); return JSON.parse(await r.Body.transformToString()); }
   catch (e) { if (e.name === 'NoSuchKey' || e.$metadata?.httpStatusCode === 404 || e.$metadata?.httpStatusCode === 403) return null; throw e; }
@@ -152,7 +128,6 @@ function makeHandler(deps = {}) {
  const io = { fetchRss, fetchGdelt, classifyBatch, getJson, putObj, putMetric, now: () => new Date().toISOString(), apiKey: API_KEY, ...deps };
  return async () => {
   const now = io.now();
-  // Failure is a source-quality observation, not an empty successful snapshot.
   async function fail(reason, details = {}) {
     const prior = (await io.getJson('stories/index.json')) || {};
     const failure = { ok: false, status: 'failed', degraded: true, reason, attempted_at: now, ...details };
@@ -165,8 +140,6 @@ function makeHandler(deps = {}) {
   const seen = new Set();
   const articles = [...rss, ...gdelt].filter((a) => !seen.has(a.url) && seen.add(a.url));
   console.log(`[ingest] ${articles.length} fresh articles (${rss.length} RSS + ${gdelt.length} GDELT)`);
-  // Only articles not classified in an earlier run go to the model. A cache read failure falls
-  // back to classifying everything (the pre-2026-10-05 behaviour), never to an empty map.
   let cache = null;
   try { cache = await io.getJson(CACHE_KEY); } catch (e) { console.warn('[ingest] cache read failed, classifying all:', e.message); }
   const { hits, misses } = splitByCache(articles, cache);
@@ -176,7 +149,6 @@ function makeHandler(deps = {}) {
 
   const fresh = [];
   let llmCalls = 0; let failedBatches = 0;
-  // Parallel LLM calls (bounded) — sequential blew the 300s timeout.
   for (let i = 0; i < batches.length; i += CONCURRENCY) {
     const wave = batches.slice(i, i + CONCURRENCY);
     const settled = await Promise.allSettled(wave.map((b) => io.classifyBatch(b)));
@@ -190,8 +162,6 @@ function makeHandler(deps = {}) {
   try { await io.putObj(CACHE_KEY, nextCache(cache, fresh, now, CACHE_KEEP_H)); } catch (e) { console.warn('[ingest] cache write failed:', e.message); }
 
   const attempted = batches.reduce((n, batch) => n + batch.length, 0);
-  // More than half of attempted classifications missing means the input cannot
-  // establish that a story ended. Cache hits must not mask a fresh-model outage.
   if (!articles.length || (attempted > 0 && fresh.length * 2 < attempted)) {
     return fail(!articles.length ? 'no-articles' : 'classification-outage', {
       articles: articles.length, attempted, newlyClassified: fresh.length, cached: hits.length,
@@ -202,11 +172,8 @@ function makeHandler(deps = {}) {
   const prevById = {};
   for (const s of prevIndex.stories || []) prevById[s.storyId] = s;
   const allStories = clusterStories(classified, now, prevById);
-  // Persist only stories worth surfacing (≥2 outlets or severity ≥3); the rest stay in corpus.
-  // Keeps stories/state bounded and gives the tracker a clean significant set.
   const stories = allStories.filter((s) => s.outlets >= 2 || s.max_severity >= 3).slice(0, 80);
 
-  // corpus (append-only hourly), stories/state, stories/index
   const hk = now.slice(0, 13).replace(/[:T-]/g, '/');
   await io.putObj(`corpus/${hk.slice(0, 10)}/${now.slice(11, 13)}.jsonl`, classified.map((c) => JSON.stringify(c)).join('\n'), 'application/x-ndjson');
   await Promise.all(stories.map((s) => io.putObj(`stories/state/${storyKey(s.storyId)}.json`, s)));
@@ -222,4 +189,4 @@ function makeHandler(deps = {}) {
 exports.makeHandler = makeHandler;
 exports.handler = makeHandler();
 
-exports._internal = { parseRss, storyKey, classifyBatch, decodeEntities, fetchRss, fetchGdelt, getJson, putObj }; // for tests
+exports._internal = { parseRss, storyKey, classifyBatch, decodeEntities, fetchRss, fetchGdelt, getJson, putObj };

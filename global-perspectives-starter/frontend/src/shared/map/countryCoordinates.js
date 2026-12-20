@@ -1,4 +1,3 @@
-// ISO-2 code -> { lat, lng, name } map position for every catalogue country.
 export const COUNTRY_COORDINATES = {
   'AF': { lat: 33.9391, lng: 67.7100, name: 'Afghanistan' },
   'AL': { lat: 41.1533, lng: 20.1683, name: 'Albania' },

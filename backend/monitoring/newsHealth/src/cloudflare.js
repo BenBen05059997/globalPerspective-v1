@@ -1,7 +1,5 @@
 'use strict';
 
-// Cloudflare Web Analytics (the RUM beacon already on the site) through the GraphQL analytics API. The only network code of the
-// readers panel; `fetchFn` is injected so tests run offline. Facts only: no token -> not_connected, any failure -> error, never a guess.
 const { READERS } = require('./config');
 
 const errText = (e) => String((e && e.message) || e).slice(0, 200);
@@ -24,7 +22,6 @@ const QUERY = `query Readers($accountTag: string!, $host: string!, $from: Time!,
 
 const n = (v) => Number(v) || 0;
 
-/** The GraphQL response body -> rows. An `errors` array, or no account in the answer, is an error (an empty group list is a real zero). */
 function parseGraphql(body) {
   if (body && Array.isArray(body.errors) && body.errors.length) throw new Error(`Cloudflare GraphQL: ${errText(body.errors[0].message)}`);
   const acct = body && body.data && body.data.viewer && body.data.viewer.accounts && body.data.viewer.accounts[0];
@@ -36,13 +33,8 @@ function parseGraphql(body) {
   };
 }
 
-// Time limit of the pull, reply body included: longer than a whole healthy run takes and far below the function limit (120 s).
 const PULL_TIMEOUT_MS = 30000;
 
-/**
- * -> { pages:[{date,path,views,visits}], referrers:[{host,views,visits}], countries:[{country,views,visits}] }.
- * Throws with the API's own message on an HTTP, GraphQL or shape failure, and when the API has not answered within the time limit.
- */
 async function pullCloudflare({ token, days, now, fetchFn = fetch }) {
   const from = `${days[0]}T00:00:00Z`;
   const to = new Date(now).toISOString().replace(/\.\d+Z$/, 'Z');

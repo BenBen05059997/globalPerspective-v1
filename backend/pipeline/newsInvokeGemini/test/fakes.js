@@ -1,6 +1,4 @@
 'use strict';
-// Test doubles: an S3 client that models ETags and conditional writes (like backend/shared s3json tests), and
-// a handler harness that runs src/index.js with a fixed clock, fixture feeds, a fake model and a fake DynamoDB.
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadIndex } = require('./load');
@@ -36,11 +34,6 @@ class FakeS3 {
 const FIXTURES = path.join(__dirname, 'fixtures', 'feeds');
 const NOW = '2026-10-22T12:00:00.000Z';
 
-/**
- * Runs the handler once. opts: env, s3 (FakeS3), failPuts, topics(urls, prompt) -> model topics, archive: {[date]: [title | entry]},
- * archiveError (every archive read throws), seen: [titles], feedReply(feed, fetchOptions) -> a fetch response for that feed in place of
- * its fixture (undefined = the fixture). -> { result, events, prompts, written, reads (the DynamoDB keys read), s3 }.
- */
 async function runHandler({ feedXml, feedReply, env = {}, s3 = new FakeS3(), topics, archive = {}, archiveError, seen = [], modelError } = {}) {
   const events = s3.events;
   const { client, GetObjectCommand, PutObjectCommand } = s3.makeClient();

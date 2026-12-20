@@ -1,7 +1,3 @@
-// ThreadPage must render both stored rootCauseChain shapes: a plain string, and the
-// three-layer object {proximate, medium_term, deeper_structural} that crashed the page
-// (React error #31) when "Root cause" was opened.
-
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
@@ -40,8 +36,6 @@ async function renderPage() {
       <Routes><Route path="/weekly/thread/:threadId" element={<ThreadPage />} /></Routes>
     </MemoryRouter>,
   );
-  // S2.1: story mode is now the default story page — "Read in full" reaches the long page this
-  // test exercises (root-cause rendering lives there, unchanged).
   fireEvent.click(screen.getAllByRole('button', { name: /read in full/i })[0]);
   fireEvent.click(screen.getByRole('button', { name: /root cause/i }));
 }

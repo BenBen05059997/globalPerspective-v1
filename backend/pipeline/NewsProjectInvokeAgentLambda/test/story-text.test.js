@@ -1,5 +1,4 @@
 'use strict';
-// story-text.js: the agent's text steps as functions of their inputs (decision 0061 lifted them out of the handler for the recovery script).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const T = require('../src/story-text');

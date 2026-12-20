@@ -1,9 +1,5 @@
 'use strict';
 
-// Region presets: for each region, up to PRESET_THREADS highest-risk threads as thread pins, with ours-strings
-// between them taken from WEB#INDEX (causal links, then shared-actor pairs). Every string is 'inferred'
-// (slice 1 rule: the web's own strength is shown at read time, never stored as confirmed).
-
 const { normalizeBoard } = require('./_shared/record');
 const { regionOf, presetIdOf } = require('./_shared/regions');
 const world = require('./world');
@@ -14,8 +10,6 @@ const PRESET_TTL_MS = 10 * 60 * 1000;
 
 const pinIdAt = (i) => `p${String(i + 1).padStart(2, '0')}`;
 
-// The web lists a pair once per country web that judged it, in no fixed order (WEB#INDEX keeps the run's, the record's view sorts by story id):
-// oldest first, so the newest judgement is the later string, which normalizeBoard keeps, whichever store answered.
 const keyOf = (x) => [x.generatedAt || '', x.country || '', x.from || x.a, x.to || x.b].join('|');
 const oldestFirst = (list) => list.slice().sort((x, y) => (keyOf(x) < keyOf(y) ? -1 : keyOf(x) > keyOf(y) ? 1 : 0));
 
@@ -30,8 +24,6 @@ async function computePresets(store, env, nowMs) {
   const byRegion = new Map();
   for (const [id, a] of rows) {
     if (a.riskScore === null) continue;
-    // a story belongs to every region its countries fall in (a place involved is a place affected), so the order of iso3 never matters;
-    // hence the name "Stories touching <Region>" (board look 2026-11-20, decision 5)
     const regions = new Set(world.threadIso3(a, index.threads[id], topicOf.get(id)).map(regionOf).filter(Boolean));
     const title = a.title || (index.threads[id] && index.threads[id].title) || (topicOf.get(id) && topicOf.get(id).title) || id;
     for (const region of regions) {
@@ -52,12 +44,10 @@ async function computePresets(store, env, nowMs) {
       const actors = (s.actors || []).slice(0, 4).join(', ');
       strings.push({ a: pinOf.get(s.a), b: pinOf.get(s.b), owner: 'ours', strength: 'inferred', ...(actors ? { mechanism: `Shared actors: ${actors}`.slice(0, 280) } : {}) });
     }
-    for (const l of oldestFirst(index.links)) { // after the shared pairs: normalizeBoard keeps the later string, which has the mechanism
+    for (const l of oldestFirst(index.links)) {
       if (!pinOf.has(l.from) || !pinOf.has(l.to)) continue;
       strings.push({ a: pinOf.get(l.from), b: pinOf.get(l.to), owner: 'ours', strength: 'inferred', ...(l.mechanism ? { mechanism: String(l.mechanism).slice(0, 280) } : {}) });
     }
-    // read-time only (board look 2026-11-20, QUESTIONS 3): the judged links with their direction and strength, and the shared-name pairs,
-    // apart, so a region board can draw them like a theme board. `strings` stay as they were (what a fork stores).
     const judged = new Map();
     for (const l of oldestFirst(index.links)) if (pinOf.has(l.from) && pinOf.has(l.to) && l.from !== l.to) judged.set(`${l.from}|${l.to}`, { from: pinOf.get(l.from), to: pinOf.get(l.to), strength: l.confidence ?? null, judgedAt: l.generatedAt ?? null });
     const pairOf = (a, b) => [pinOf.get(a), pinOf.get(b)].sort().join('|');
@@ -80,7 +70,6 @@ async function computePresets(store, env, nowMs) {
   return presets.sort((x, y) => (x.region < y.region ? -1 : 1));
 }
 
-/** A cached reader: one computation per PRESET_TTL_MS per handler instance. */
 function presetCache(store, env, now) {
   let at = 0;
   let value = null;

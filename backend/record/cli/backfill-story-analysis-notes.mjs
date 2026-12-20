@@ -1,14 +1,3 @@
-// Backfill story analysis notes (decision 0042): every current SummarizeAndPredict item PK THREAD#<threadId>, SK THREAD_ANALYSIS
-// becomes one story_analysis note through shared notes.js (storyAnalysisNote). `cites` = the eventIds of the thread's archive
-// entries the analysis was built from, so the NewsCache archive#DAY rows for the days the record has facts for are read and
-// indexed by threadId. A note whose thread has no story in record/views/index/all.json is reported and not written; a re-run
-// appends nothing (same noteId). Only the current analysis exists: THREAD_HISTORY# rows are scalar snapshots (no storyArc,
-// watch questions or actors; 60-day TTL; no model), too thin for a story_analysis note, so they are not backfilled.
-//
-//   node backfill-story-analysis-notes.mjs [--live] [--dry] [--prefix record/<name>/] [--table T] [--bucket B]
-//   default writes under record/shadow/ and reads the views and facts of record/; --live writes record/; --prefix reads the views and facts of that
-//   prefix and writes its notes there (a rehearsal of the history copy, 0047). Run it after the history facts and their views exist: the 202 stories
-//   from before 2026-09-05 are matched then. SDK: see sdk.mjs (RECORD_SDK_DIR).
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -18,7 +7,6 @@ const require = createRequire(import.meta.url);
 const { makeS3Json } = require('../../shared/src/s3json.js');
 const N = require('../../shared/src/notes.js');
 
-/** Pure: stored THREAD_ANALYSIS items + archive rows {date, entries} + the record's story threadIds -> {notes, unmatched, failed}. */
 export function planStoryAnalysisNotes({ items, rows, storyIds, producer }) {
   const byThread = new Map();
   for (const { date, entries } of rows) {

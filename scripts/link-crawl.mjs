@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-/**
- * Site-wide link-integrity crawler (the generalization of the /economy
- * story-arc bug). From each "hub" page it collects every internal link, then
- * visits each destination and decides HEALTHY / DEGRADED / DEAD by inspecting
- * the client-rendered DOM (this is an SPA — HTTP status is always 200/404.html,
- * so "dead" must be judged from rendered text, not the status code).
- *
- * Usage: node scripts/link-crawl.mjs
- *        SMOKE_BASE=https://globalperspective.net node scripts/link-crawl.mjs
- */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,15 +9,11 @@ const { chromium } = await import(path.join(FE, 'node_modules/playwright/index.m
 const BASE = (process.env.SMOKE_BASE || 'https://globalperspective.net').replace(/\/$/, '');
 const T = 15000;
 
-// Hub pages = aggregate/index pages that link OUT to detail entities. Depth-1
-// crawl from these covers the "aggregate → detail across a rolling window"
-// dangling-reference class everywhere it can occur.
 const HUBS = [
   '/', '/today', '/weekly', '/weekly/countries', '/board', '/track-record',
   '/briefings?mode=read', '/about', '/contact', '/privacy', '/disclosures', '/whitepaper',
 ];
 
-// Hard dead-ends: the user landed somewhere broken.
 const DEAD_PATTERNS = [
   /Page not found/i,
   /That URL doesn't lead anywhere/i,
@@ -37,8 +23,6 @@ const DEAD_PATTERNS = [
   /No brief found for/i,
   /Something went wrong/i,
 ];
-// Degraded: page renders, but the primary content was unavailable (a softer
-// failure worth surfacing — e.g. a thread whose timeline aged past 90 days).
 const DEGRADED_PATTERNS = [
   /aged out of the \d+-day window/i,
 ];
@@ -93,8 +77,7 @@ async function classify(page, p) {
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
 
-  // depth-1: collect every internal link off each hub
-  const linkedFrom = new Map(); // destPath -> Set(hubs)
+  const linkedFrom = new Map();
   for (const hub of HUBS) {
     process.stdout.write(`  collecting links from ${hub} ... `);
     let links = [];

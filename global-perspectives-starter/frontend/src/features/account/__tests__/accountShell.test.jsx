@@ -1,5 +1,3 @@
-// Account shell (A3 · K1): left-rail sections, ?tab= URL compatibility, aria-current, and the
-// signed-out console screen. Follows the mocking pattern from app/__tests__/layout.test.jsx.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -34,11 +32,7 @@ vi.mock('@/shared/api/restProxy', () => ({
   fetchMembership: vi.fn(() => Promise.resolve(null)),
   billingConfigured: () => false,
   fetchCountryHistory: vi.fn(() => Promise.resolve({ success: true, snapshots: [], driftNotes: [], driftNotesTotal: 0, driftNotesGated: false })),
-  // F1.4 (review R2): the Alerts panel now computes the weekly-brief note from real data —
-  // both a fresh brief and no analysis pause by default, so other sections' assertions are
-  // unaffected.
   fetchDailyBrief: dailyBriefMock,
-  // Batch 3 / B: useDailyBrief() (no date) now calls fetchLatestDailyBrief; the same mock controls both.
   fetchLatestDailyBrief: (...args) => dailyBriefMock(...args),
   fetchWeeklyBrief: vi.fn(() => Promise.resolve({ data: null })),
 }));
@@ -57,12 +51,7 @@ function renderAccount(path = '/account') {
 
 beforeEach(() => {
   authUser = { uid: 'u1', email: 'reader@example.com', isAnonymous: false, metadata: {} };
-  // useDailyBrief keeps a module-level (localStorage-backed) cache keyed by date — clear it so
-  // each test's fetchDailyBrief mock is actually consulted instead of a previous test's cache hit.
   try { localStorage.clear(); } catch { /* ignore */ }
-  // usePreferences short-circuits to its "email delivery isn't live yet" state unless this is set
-  // (mirrors docs/config.js in prod) — needed so the Alerts panel tests below exercise the real,
-  // per-channel wording rather than the endpoint-missing placeholder.
   window.USER_PREFS_ENDPOINT = true;
 });
 
@@ -75,12 +64,10 @@ describe('Account — signed out', () => {
     const signIn = screen.getByRole('link', { name: /sign in/i });
     expect(signIn).toHaveAttribute('href', '/signin');
 
-    // Only true-today claims — no membership/paid-only wording.
     const body = document.body.textContent.toLowerCase();
     expect(body).not.toMatch(/member[- ]?only/);
-    // Following is a member feature (FollowButton gates on isMember): never listed as a free-account benefit.
     expect(body).not.toMatch(/Following countries, so/);
-    expect(body).not.toMatch(/\$\d/); // no invented prices
+    expect(body).not.toMatch(/\$\d/);
   });
 });
 
@@ -142,14 +129,13 @@ describe('Account — Alerts & email real per-channel state (F1.4)', () => {
     const breakingSwitch = screen.getByRole('switch', { name: /Breaking news alerts/i });
     expect(breakingSwitch).toBeDisabled();
     expect(breakingSwitch).toHaveAttribute('aria-checked', 'false');
-    // No leftover contradicting "email delivery is live" header.
     const body = document.body.textContent;
     expect(body).not.toMatch(/Email delivery is live/i);
   });
 
   it('adds a "no edition since <date> while analysis is paused" note to the weekly brief when analysis is paused', async () => {
     const restProxy = await import('@/shared/api/restProxy');
-    const oldGeneratedAt = new Date(Date.now() - 40 * 60 * 60 * 1000).toISOString(); // 40h — past the 36h pause threshold
+    const oldGeneratedAt = new Date(Date.now() - 40 * 60 * 60 * 1000).toISOString();
     restProxy.fetchDailyBrief.mockResolvedValue({ data: { generatedAt: oldGeneratedAt } });
     restProxy.fetchWeeklyBrief.mockResolvedValue({ data: { weekOf: '2026-09-06' } });
     renderAccount('/account?tab=alerts');

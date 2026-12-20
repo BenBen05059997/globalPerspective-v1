@@ -1,14 +1,11 @@
-/* Design tokens — single source of truth */
 @import '@/shared/styles/tokens.css';
 
-/* Layout container (app/layout/Layout.jsx, threads/ThreadPage.jsx) */
 .container {
   max-width: 1200px;
   margin: 0 auto;
   padding: 0 1rem;
 }
 
-/* Typography */
 h1, h2, h3, h4, h5, h6 {
   color: var(--text-head);
   font-weight: 600;
@@ -57,17 +54,12 @@ p {
   }
 }
 
-/* Touch: native selects get a 44px target on coarse pointers */
 @media (hover: none) and (pointer: coarse) {
   select {
     min-height: var(--tap-min);
   }
 }
 
-/* Default link colour: the browser's own blue/purple is unreadable on the dark surfaces, so a bare
-   <a> reads the accent. Anything with a class sets its own colour (this is element-level, so it
-   loses to every class rule). */
 a { color: var(--accent); }
 
-/* The deck.gl map surface (thread page) is focusable; it had no visible focus ring (P5 keyboard sweep). */
-.deck-events-root:focus-visible { outline: 2px solid var(--focus-ring) !important; outline-offset: -2px; } /* !important: deck.gl sets `outline: none` inline (see SituationHome.css) */
+.deck-events-root:focus-visible { outline: 2px solid var(--focus-ring) !important; outline-offset: -2px; }

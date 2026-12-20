@@ -18,8 +18,6 @@ try {
 } catch (err) {
   console.warn('country_facts.json not found — editorial context disabled');
 }
-// Per-run merged facts (verified operator entries + auto-fetched Wikidata/ACLED). Reset per invocation so warm
-// containers never carry stale auto-loaded fields across runs, and unverified JSON entries never enter.
 function verifiedEditorial(countryName) {
   const entry = RAW_EDITORIAL_FACTS[countryName];
   return entry && typeof entry === 'object' && entry.verified === true ? entry : null;
@@ -34,7 +32,7 @@ function resetEditorialFacts() {
 resetEditorialFacts();
 
 const REGION = process.env.AWS_REGION || 'ap-northeast-1';
-const GROK_MODEL = process.env.GROK_MODEL || 'deepseek-v4-pro'; // fallback only; the env sets the live model
+const GROK_MODEL = process.env.GROK_MODEL || 'deepseek-v4-pro';
 const { varName: GROK_KEY_VAR, key: GROK_KEY } = providerKey(GROK_MODEL, { env: process.env });
 const MAX_TOKENS = parseInt(process.env.MAX_TOKENS || '5000', 10);
 const TEMPERATURE = Number(process.env.TEMPERATURE || '0.3');
@@ -62,7 +60,7 @@ async function mapWithConcurrency(items, limit, worker) {
 }
 const COUNTRY_TTL_DAYS = 90;
 const TOP_THREAD_IDS = 10;
-const MAX_COUNTRIES = 20; // default of COUNTRY_TOP_N, the policy's topN (below)
+const MAX_COUNTRIES = 20;
 const WORLD_LATEST_URL = process.env.WORLD_LATEST_URL || 'https://globalperspective.net/data/world/latest.json';
 const POLICY_CFG = {
   baselineHours: Number(process.env.COUNTRY_BASELINE_HOURS || refreshPolicy.DEFAULT_CFG.baselineHours),
@@ -73,8 +71,6 @@ const POLICY_CFG = {
   maxExtras: Number(process.env.COUNTRY_MAX_ALERT_EXTRAS || refreshPolicy.DEFAULT_CFG.maxExtras),
 };
 
-// Public world file (the same object the site reads). Any failure => no alerts: the weekly baseline
-// still works, an outage of the file can never stop briefings.
 async function loadWorld() {
   try {
     const res = await fetch(WORLD_LATEST_URL, { signal: AbortSignal.timeout(10000), headers: { 'User-Agent': 'gp-country-intel/1.0' } });
@@ -85,25 +81,20 @@ async function loadWorld() {
   }
 }
 const ARCHIVE_DAYS = 30;
-// Where the archive window is read from (decision 0035 step 5d): ddb (default) | inbox (record/inbox/entries/ under ENTRIES_INBOX_PREFIX) | compare.
 const ENTRIES_INBOX_PREFIX = process.env.ENTRIES_INBOX_PREFIX || '';
 const ARCHIVE_READS = process.env.ARCHIVE_READS;
 
 const ddbClient = new DynamoDBClient({ region: REGION });
 const ddb = DynamoDBDocumentClient.from(ddbClient, { marshallOptions: { removeUndefinedValues: true } });
 
-// ─── Handler ─────────────────────────────────────────────────────────────────
-
-let RUN_ID = new Date().toISOString(); // reset per invocation in the handler
-// NOTES_READS (decision 0053): the story analyses, the previous briefing, the recent corrections and the country facts are read from
-// SummarizeAndPredict (ddb, default), the record's notes (notes), or DynamoDB with differences logged [notes-compare] (compare).
+let RUN_ID = new Date().toISOString();
 const src = NR.lambdaSource();
 const iso3Of = (name) => { const r = resolveIso3(name); return r && r.iso3; };
 
 exports.handler = async (event = {}) => {
   RUN_ID = new Date().toISOString();
   resetEditorialFacts();
-  src.reset(); // a run reads the notes as its previous run left them
+  src.reset();
   const dryRun = Boolean(event && event.dryRun);
   console.log(`Country intelligence started${dryRun ? ' (DRY RUN: no LLM, no writes)' : ''}`);
 
@@ -123,7 +114,6 @@ exports.handler = async (event = {}) => {
   console.log(`Loaded ${Object.keys(threadAnalyses).length} thread analyses`);
 
   const grouped = groupByCountry(entries, threadAnalyses);
-  // R1b: region / aggregate keys are not briefed (existing records stay untouched)
   const countries = grouped.filter((c) => refreshPolicy.isCountryName(c.countryName));
   const excluded = grouped.filter((c) => !refreshPolicy.isCountryName(c.countryName));
   console.log(`Found ${grouped.length} keys with 2+ articles: ${countries.length} countries, ${excluded.length} excluded as regions / aggregates (${excluded.map((c) => c.countryName).join(', ') || 'none'})`);
@@ -180,8 +170,6 @@ exports.handler = async (event = {}) => {
   return { statusCode: 200, body: summary };
 };
 
-// ─── Data loading ────────────────────────────────────────────────────────────
-
 function readArchiveEntries(days) {
   return archive.readArchiveEntries({
     days,
@@ -225,14 +213,10 @@ async function loadThreadAnalyses(entries) {
   return analyses;
 }
 
-// ─── Country grouping ────────────────────────────────────────────────────────
-
 function groupByCountry(entries, threadAnalyses) {
   const countryMap = {};
 
   for (const entry of entries) {
-    // Records are keyed by the canonical short name ("USA" and "United States" are one record, "West Bank"
-    // is Palestine); regions / aggregates keep their raw name and are filtered out by isCountryName.
     const keys = new Set((entry.regions || []).map((region) => resolveIso3(region)?.name || region));
     for (const region of keys) {
       if (!countryMap[region]) {
@@ -294,8 +278,6 @@ function groupByCountry(entries, threadAnalyses) {
     .sort((a, b) => b.totalArticles - a.totalArticles);
 }
 
-// ─── Existing analysis check ─────────────────────────────────────────────────
-
 async function readExisting(countryName) {
   try {
     return await src.via(`readExisting ${countryName}`, async () => {
@@ -314,9 +296,6 @@ async function readExisting(countryName) {
   }
 }
 
-// Feed-forward (living-analysis 1b.5): recent GROUNDED drift notes written by
-// newsDriftCorrector, so the next read builds on its own corrections (continuity) rather
-// than re-discovering them. Low authority — informational trajectory, update on new evidence.
 async function buildDriftBlock(countryName) {
   try {
     const Items = await src.via(`recentDrift ${countryName}`, async () => {
@@ -346,10 +325,6 @@ async function buildDriftBlock(countryName) {
   }
 }
 
-// ─── AI generation ───────────────────────────────────────────────────────────
-
-// Load automated facts from DDB (written by newsCountryFactsUpdater) and merge into
-// EDITORIAL_FACTS. JSON operator entries always take precedence over DDB auto-entries.
 async function loadAndMergeDDBFacts(countryName) {
   try {
     const record = await src.via(`countryFacts ${countryName}`, async () => {
@@ -369,7 +344,7 @@ async function loadAndMergeDDBFacts(countryName) {
       currentLeadership: record.leadershipString,
       _autoSource: 'wikidata',
       _autoUpdatedAt: record.lastUpdatedAt,
-      ...(verified || {}), // only operator-verified JSON fields win
+      ...(verified || {}),
     };
     if (record.acledData && !(verified && Array.isArray(verified.activeConflicts) && verified.activeConflicts.length)) {
       const acled = record.acledData;
@@ -382,8 +357,6 @@ async function loadAndMergeDDBFacts(countryName) {
   }
 }
 
-// Operator-verified facts (only entries with verified: true) are kept separate from auto-fetched Wikidata/ACLED data
-// so unverified or automated facts are never labelled "OPERATOR-VERIFIED, HIGHEST AUTHORITY".
 function buildEditorialBlock(countryName) {
   const verified = verifiedEditorial(countryName);
   const merged = EDITORIAL_FACTS[countryName];
@@ -531,17 +504,12 @@ Return ONLY valid JSON. No markdown fences, no commentary, no extra keys.`;
   return { ...parsed, modelId, latencyMs };
 }
 
-// ─── Write to DynamoDB ───────────────────────────────────────────────────────
-
 async function writeAnalysis(countryName, analysis, country) {
   const now = new Date();
   const ttl = Math.floor(now.getTime() / 1000) + COUNTRY_TTL_DAYS * 86400;
   const generatedAt = now.toISOString();
   const dateKey = generatedAt.slice(0, 10);
 
-  // Scoring v2: derive the legacy scalar (riskScore/riskLevel) from the dimensions
-  // vector — the WORST axis. Fall back to a legacy riskScore/riskLevel if a
-  // transitional model response omits dimensions, so a rollout can never write null.
   const dimensions = normalizeDimensions(analysis.dimensions);
   let { riskScore, riskLevel, lead } = deriveRisk(dimensions);
   if (riskScore == null && typeof analysis.riskScore === 'number') {
@@ -584,7 +552,6 @@ async function writeAnalysis(countryName, analysis, country) {
     Item: { PK: `${COUNTRY_PK_PREFIX}${countryName}`, SK: COUNTRY_SK, ...coreItem },
   }));
 
-  // Write daily snapshot for sparkline / riskDelta
   await ddb.send(new PutCommand({
     TableName: SUMMARY_TABLE,
     Item: {
@@ -607,12 +574,10 @@ async function writeAnalysis(countryName, analysis, country) {
   await writeCountryNote({ countryName, item: coreItem, runId: RUN_ID });
 }
 
-// ─── Grok API ────────────────────────────────────────────────────────────────
-
 async function invokeGrok(prompt, item) {
   const r = await chat({ step: 'country_intel', model: GROK_MODEL, user: prompt, maxTokens: MAX_TOKENS, temperature: TEMPERATURE, topP: TOP_P, json: true });
-  failIfCutOff(r, item); // half a briefing is a failed country (its stored briefing stays), not a parse error
+  failIfCutOff(r, item);
   return { modelId: r.model, content: r.content, latencyMs: r.latencyMs };
 }
 
-exports.reads = { loadThreadAnalyses, readExisting, buildDriftBlock, loadAndMergeDDBFacts, buildEditorialBlock, resetEditorialFacts, editorialFacts: () => EDITORIAL_FACTS }; // for tests
+exports.reads = { loadThreadAnalyses, readExisting, buildDriftBlock, loadAndMergeDDBFacts, buildEditorialBlock, resetEditorialFacts, editorialFacts: () => EDITORIAL_FACTS };

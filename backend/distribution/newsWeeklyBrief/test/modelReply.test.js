@@ -1,7 +1,4 @@
 'use strict';
-// newsWeeklyBrief: the prompt, what is done with the model's reply, and what is stored. The brief auto-publishes (status 'published'), so the key
-// property pinned here is that an unusable reply never reaches the table. Offline: shared llm.chat is a fake (the other llm.js helpers stay the real ones),
-// DynamoDB is an in-memory fake via shared/test/stubAws.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -34,7 +31,6 @@ function makeStore() {
     if (cmd === 'PutCommand') { if (s.putThrows) throw new Error('put denied'); s.puts.push(input); return {}; }
     throw new Error(`unexpected ${cmd}`);
   };
-  // thr-A: 3 entries (2 today, 1 yesterday) in Iran, analysed at risk 80; thr-B: 1 entry, no analysis, Iran (country risk 60); thr-C: 1 entry, no analysis, no regions.
   s.today = [entry('thr-A', 1), entry('thr-A', 2), entry('thr-B', 1), entry('thr-C', 1, { regions: [] })];
   s.earlier[YDAY] = [entry('thr-A', 3, { archivedAt: iso(1) })];
   s.rows['THREAD#thr-A|THREAD_ANALYSIS'] = { threadTitle: 'The A thread', storyArc: 'A arc', trajectory: 'escalating', watchQuestions: ['q1', 'q2'], riskScore: 80 };
@@ -57,7 +53,6 @@ const goodReply = (extra = {}) => ({
   ...extra,
 });
 
-// `reply` is the model content as a string (or a function of the chat args); `chatExtra` adds fields to the chat result (e.g. model).
 async function withHandler({ env = {}, fill = () => {}, reply, chatExtra = {} }, fn) {
   const store = makeStore();
   fill(store);
@@ -77,8 +72,6 @@ async function withHandler({ env = {}, fill = () => {}, reply, chatExtra = {} },
   }
 }
 const noop = {};
-
-// ── pure helpers ────────────────────────────────────────────────────────────
 
 test('riskLevelFromScore: the four tiers at their boundaries, and null (no chip) for a score that is not a number', async () => {
   await withHandler({ reply: {} }, ({ riskLevelFromScore: f }) => {
@@ -100,9 +93,9 @@ test('groupByThread: biggest thread first, regions merged, sources de-duplicated
     const big = out[0];
     assert.equal(big.latestTitle, 'Newest');
     assert.equal(big.latestDate, '2026-11-02');
-    assert.equal(big.category, 'first'); // the earliest entry's category
+    assert.equal(big.category, 'first');
     assert.deepEqual(big.regions, ['Iran', 'Iraq']);
-    assert.deepEqual(big.sources.map((s) => s.url), ['https://e/1', 'https://e/3', 'https://e/4', 'https://e/5']); // oldest entry first, deduped, capped at 4
+    assert.deepEqual(big.sources.map((s) => s.url), ['https://e/1', 'https://e/3', 'https://e/4', 'https://e/5']);
   });
 });
 
@@ -115,7 +108,7 @@ test('prompt: carries the week, one numbered block per signal with its exact thr
     const p = buildSignalsPrompt('2026-11-02', ctx);
     assert.match(p, /week ending 2026-11-02/);
     assert.match(p, /SIGNAL 1 \[threadId: thr-A\] — The A thread\n {2}Latest development: Latest A \(as of 2026-11-02\)\n {2}Story arc: A arc\n {2}Trajectory \(already assessed\): escalating\n {2}Watch questions: q1 \| q2\n {2}Covered by: Reuters, Only a title/);
-    assert.match(p, /SIGNAL 2 \[threadId: thr-B\] — Latest B\n {2}Latest development: Latest B \(as of 2026-11-01\)(?!\n {2}Story arc)/); // no analysis: the latest title stands in, no arc lines
+    assert.match(p, /SIGNAL 2 \[threadId: thr-B\] — Latest B\n {2}Latest development: Latest B \(as of 2026-11-01\)(?!\n {2}Story arc)/);
     assert.doesNotMatch(p.split('SIGNAL 2')[1], /Story arc|Trajectory|Watch questions|Covered by/);
     assert.match(p, /Return ONLY valid JSON, no code fences/);
     assert.match(p, /using its exact threadId/);
@@ -132,8 +125,6 @@ test('parseJson: accepts a fence and trailing commas; anything else throws "Fail
     assert.throws(() => parseJson(long), (e) => e.message.endsWith(`Raw: ${'x'.repeat(200)}`));
   });
 });
-
-// ── handler: prompt sent to the model ───────────────────────────────────────
 
 test('the model is asked once, with json mode, the configured model and limits, and a prompt built from the week\'s threads (biggest first, with analysis)', async () => {
   await withHandler({ reply: goodReply(), env: { WEEKLY_TOP_THREADS: '2' } }, async (mod, { chats }) => {
@@ -156,8 +147,6 @@ test('mode "grounded" and the default "free" send the same prompt and store the 
   assert.equal('mode' in grounded.item, false);
 });
 
-// ── handler: reply → stored row ─────────────────────────────────────────────
-
 test('stored row: published WEEKLY_BRIEF#<week>, signals sorted by deterministic risk, with risk, region, iso3, as-of and sources from our data, not the model', async () => {
   const reply = goodReply();
   reply.signals[0].riskLevel = 'low'; reply.signals[0].riskScore = 1; reply.signals[0].sources = [{ url: 'https://invented' }]; reply.signals[0].iso3 = ['XXX'];
@@ -176,11 +165,11 @@ test('stored row: published WEEKLY_BRIEF#<week>, signals sorted by deterministic
     assert.equal(item.model, 'served-model-id');
     assert.deepEqual(item.threadIds, ['thr-A', 'thr-B', 'thr-C']);
     assert.ok(item.ttl >= before + 180 * 86400 - 2 && item.ttl <= before + 180 * 86400 + 5);
-    assert.deepEqual(item.signals.map((s) => s.threadId), ['thr-A', 'thr-B', 'thr-C']); // risk 80, 60 (Iran), none
+    assert.deepEqual(item.signals.map((s) => s.threadId), ['thr-A', 'thr-B', 'thr-C']);
     const [a, b, c] = item.signals;
-    assert.deepEqual([a.riskScore, a.riskLevel], [80, 'high']); // the thread's own analysis wins over the model's "1 / low"
-    assert.deepEqual([b.riskScore, b.riskLevel], [60, 'elevated']); // no analysis: the max of its regions' country risk
-    assert.deepEqual([c.riskScore, c.riskLevel], [null, null]); // nothing known: no chip, not 0
+    assert.deepEqual([a.riskScore, a.riskLevel], [80, 'high']);
+    assert.deepEqual([b.riskScore, b.riskLevel], [60, 'elevated']);
+    assert.deepEqual([c.riskScore, c.riskLevel], [null, null]);
     assert.equal(a.region, 'Iran');
     assert.deepEqual(a.iso3, ['IRN']);
     assert.equal(a.asOf, TODAY);
@@ -197,7 +186,7 @@ test('model text is trimmed, kind defaults to threat unless exactly "development
   await withHandler({ reply }, async (mod, { store }) => {
     await mod.handler({ weekKey: 'w' });
     const byId = Object.fromEntries(store.puts[0].Item.signals.map((s) => [s.threadId, s]));
-    assert.equal(byId['thr-A'].kind, 'threat'); // "DEVELOPMENT" is not the literal string, so it is shown as a threat
+    assert.equal(byId['thr-A'].kind, 'threat');
     assert.equal(byId['thr-A'].lede, 'Padded lede');
     assert.equal(byId['thr-A'].fact, 'Fact.');
     assert.equal(byId['thr-A'].soWhat, 'So what.');
@@ -270,8 +259,6 @@ test('the model name stored falls back to the configured one when the model call
     assert.equal(store.puts[0].Item.model, 'test-model');
   });
 });
-
-// ── handler: nothing unusable is published ──────────────────────────────────
 
 const REPLIES = [
   ['text instead of JSON', 'Here is the weekly brief you asked for.', /Failed to parse JSON/],

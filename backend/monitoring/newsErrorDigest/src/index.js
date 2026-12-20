@@ -1,21 +1,5 @@
 'use strict';
 
-// newsErrorDigest — the alerting/triage layer on top of the passive client-error
-// sink (newsClientErrors). The sink CAPTURES + groups errors into DynamoDB
-// counter rows; reading them back was manual-only (`scripts/errors.mjs`). This
-// scheduled Lambda turns capture into a push alert.
-//
-// Each run it scans GlobalPerspectiveClientErrors, folds rows to a per-fingerprint
-// total, and diffs against the prior run's totals (stored in one DIGEST#STATE row
-// in the same table). It alerts via SNS ONLY on:
-//   • NEW fingerprints (never seen in the last state), or
-//   • SPIKING fingerprints (count grew by >= SPIKE_MIN_DELTA since last run).
-// Alerting only on new/spiking is deliberate — a digest that fires every run on
-// the same known errors is alert fatigue, which trains the operator to ignore it.
-//
-// No fake reassurance: a quiet run sends nothing (silence = nothing new), it never
-// emits an "all clear" that could be mistaken for a health guarantee.
-
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
 const { DynamoDBDocumentClient, ScanCommand, GetCommand, PutCommand } = require('@aws-sdk/lib-dynamodb');
 const { SNSClient, PublishCommand } = require('@aws-sdk/client-sns');
@@ -61,7 +45,6 @@ exports.handler = async () => {
 
   const rows = await scanAll();
 
-  // Fold day#hash rows into per-fingerprint totals + keep the freshest sample.
   const byFp = new Map();
   for (const r of rows) {
     if (typeof r.errKey === 'string' && r.errKey.startsWith('DIGEST#')) continue;
@@ -77,12 +60,10 @@ exports.handler = async () => {
     byFp.set(fp, cur);
   }
 
-  // Load prior state.
   const prior = await ddb().send(new GetCommand({ TableName: ERRORS_TABLE, Key: { errKey: STATE_KEY } }));
   const lastCounts = (prior.Item && prior.Item.counts) || {};
   const firstEverRun = !prior.Item;
 
-  // Classify new vs spiking.
   const newOnes = [];
   const spiking = [];
   for (const [fp, v] of byFp) {
@@ -94,7 +75,6 @@ exports.handler = async () => {
     }
   }
 
-  // Persist current totals as the new baseline.
   const counts = {};
   for (const [fp, v] of byFp) counts[fp] = v.total;
   await ddb().send(new PutCommand({
@@ -107,8 +87,6 @@ exports.handler = async () => {
     },
   }));
 
-  // First run only establishes the baseline — alerting on every pre-existing
-  // error would be noise. Subsequent runs diff against it.
   if (firstEverRun) {
     console.info('newsErrorDigest baseline established', { fingerprints: byFp.size });
     return { ok: true, baseline: true, fingerprints: byFp.size };

@@ -26,8 +26,6 @@ function prefersReducedMotion() {
   } catch { return false; }
 }
 
-// PhoneBriefingMode — P1 + PH: SLIDES default (swipeable slides), MAP tab (lazy-loads the map),
-// EDITIONS tab (the strip as a full list). Same dark console surface as PhoneStoryMode.
 export default function PhoneBriefingMode({
   mode, onModeChange,
   dailyBrief, weeklyBrief,

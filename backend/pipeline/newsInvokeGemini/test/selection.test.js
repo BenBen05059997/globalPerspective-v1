@@ -1,5 +1,4 @@
 'use strict';
-// selection.js: the selector's steps as functions of their inputs (decision 0061 lifted them out of the handler for the recovery script).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const S = require('../src/selection');
@@ -73,8 +72,6 @@ test('the feed list is exported for the replay (feed name -> source domain)', ()
   assert.equal(S.RSS_FEEDS.find((f) => f.name === 'BBC World').source, 'bbc.com');
 });
 
-// ---- the stories we follow ---------------------------------------------------------------------------------------------------------------
-
 const quietly = (fn) => { const orig = [console.log, console.warn]; const out = []; console.log = console.warn = (...a) => out.push(a.join(' ')); try { return { value: fn(), out }; } finally { [console.log, console.warn] = orig; } };
 const entry = (date, threadId, title, archivedAt) => ({ date, threadId, title, ...(archivedAt ? { archivedAt } : {}) });
 
@@ -140,8 +137,6 @@ test('followedStories: the cap of 350 cuts the oldest single-entry stories first
   assert.deepEqual(out, ['FOLLOWED: 350 stories listed, 60 cut']);
 });
 
-// ---- the answer: follows and measure ---------------------------------------------------------------------------------------------------
-
 const followed = [
   { key: 'S1', threadId: 'thread-quake', lastDate: '2026-11-14', count: 3, title: 'Quake Hits Chile Coast' },
   { key: 'S2', threadId: 'thread-kenya', lastDate: '2026-11-13', count: 1, title: 'Kenya Budget Passes First Reading' },
@@ -198,8 +193,6 @@ test('selectionRequest puts the followed list in the prompt', () => {
   assert.match(value.prompt, /^S1 · 2026-11-14 · 3 · Quake Hits Chile Coast$/m, 'no firstTitle: no began part');
   assert.match(value.prompt, /^S2 · 2026-11-13 · 1 · Kenya Budget Passes First Reading$/m);
 });
-
-// ---- the whole handler: archive -> followed list -> prompt -> answer -> staging -------------------------------------------------------------
 
 const { runHandler } = require('./fakes');
 

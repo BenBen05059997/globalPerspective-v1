@@ -1,5 +1,3 @@
-// The sheet title wraps to at most 2 lines (CSS line-clamp) instead of a one-line ellipsis, since
-// phones have no hover tooltip to reveal the rest.
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
 import { readFileSync } from 'node:fs';

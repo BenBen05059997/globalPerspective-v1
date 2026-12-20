@@ -3,11 +3,6 @@ import PageLine from '@/shared/ui/PageLine.jsx';
 import Tabs from '@/shared/ui/Tabs.jsx';
 import { ROUTE } from '@/shared/lib/links.js';
 
-// StoriesHeader — the top of /weekly: Stories | Countries (a plain link to the countries page), a one-line count of open stories by
-// tier (computed from the loaded archive, never typed: scored tiers first, then a dim "N not yet
-// scored"), and the view switch (List | Board | Timeline | Map | Web). Phone (<900px) swaps it for READ / MAP /
-// TIMELINE tabs (READ default; the changed-since-last-visit section lives inside READ, and READ carries a
-// List | Board | Web toggle).
 const TIER_WORD = { high: 'High', elevated: 'Elevated', moderate: 'Moderate', low: 'Low' };
 const SCORED = ['high', 'elevated', 'moderate', 'low'];
 
@@ -24,21 +19,18 @@ const PHONE_TABS = [
   { key: 'timeline', label: 'Timeline' },
 ];
 
-// READ's own List | Board | Web toggle (phone): Board and Web are reachable without a fourth tab (the phone keeps READ / MAP / TIMELINE).
 const READ_VIEWS = [
   { key: 'list', label: 'List' },
   { key: 'board', label: 'Board' },
   { key: 'web', label: 'Web' },
 ];
 
-// `?view=changes` is the old CHANGES tab: it now opens READ (scrolled to the changed section).
-// `?view=board` and `?view=web` are also READ (the board and the story web are ways of reading the list).
 function viewToTab(view) {
   return view === 'map' ? 'map' : view === 'timeline' ? 'timeline' : 'read';
 }
 
 export default function StoriesHeader({ view, setView, isPhone, counts = null, windowPhrase = 'last 30 days', scoresUnavailable = false }) {
-  const shownView = view === 'changes' ? 'list' : view; // the old CHANGES view is the list
+  const shownView = view === 'changes' ? 'list' : view;
   return (
     <header className="sf-head">
       <PageLine>Every story we follow, most recently moved first.</PageLine>

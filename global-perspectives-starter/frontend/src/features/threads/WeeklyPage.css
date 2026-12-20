@@ -1,7 +1,3 @@
-/* Story-entry blocks shared by the thread page (Timeline tab) and the /weekly Map view's thread panel.
-   Role and scale tokens only (tokens.css). Only threads reads these classes. */
-
-/* ===== CHEVRON (CompactTimeline rows) ===== */
 .story-card-chevron {
   flex-shrink: 0;
   font-size: var(--text-sm);
@@ -10,11 +6,9 @@
 }
 .story-card-chevron.open { transform: rotate(180deg); }
 
-/* ===== THREAD INTELLIGENCE (Map view thread panel) ===== */
 .thread-intelligence { margin-bottom: var(--space-4); }
 .thread-intelligence .story-entry-toolbar { margin-top: 0; padding-top: 0; border-top: none; }
 
-/* ===== COMPACT TIMELINE ===== */
 .compact-timeline { display: flex; flex-direction: column; }
 .compact-timeline-entry { position: relative; display: flex; gap: var(--space-3); }
 .compact-timeline-entry:not(.last)::before {
@@ -79,7 +73,6 @@
 .compact-timeline-meta { flex-shrink: 0; font-size: var(--text-xs); white-space: nowrap; color: var(--text-dim); }
 .compact-timeline-expanded { margin-top: var(--space-2); animation: ai-fade-in var(--base) var(--ease); }
 
-/* ===== ENTRY CARD ===== */
 .story-entry-card {
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--hairline);
@@ -107,7 +100,6 @@
 }
 .story-entry-source-tag a { color: inherit; }
 
-/* ===== AI ACTIONS (quiet Buttons) + the text they open ===== */
 .story-entry-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -131,7 +123,6 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* ===== WATCH QUESTIONS ===== */
 .watch-questions { margin-bottom: var(--space-3); }
 .watch-questions-list { display: flex; flex-direction: column; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
 .watch-question-item {
@@ -144,5 +135,4 @@
   color: var(--text-body);
 }
 
-/* ===== WEEKLY PAGE v2 — EditorialShell layout ===== */
 .wp-shell { min-height: calc(100vh - 90px); }

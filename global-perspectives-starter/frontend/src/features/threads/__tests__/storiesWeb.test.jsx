@@ -1,6 +1,3 @@
-// P7b (2026-10-02): the WEB view (?view=web). (Header copied from storiesBoard.) P6: Stories rows carry a one-line summary and a "Watching" line only when the data has
-// them; the right rail / phone READ hide "Changed since your last visit" until a baseline exists;
-// header counts put scored tiers first with a dim "N not yet scored"; phone tabs are READ / MAP / TIMELINE.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -66,7 +63,7 @@ describe('Stories WEB (?view=web)', () => {
     expect(nodes).toHaveLength(3);
     for (const n of nodes) expect(n.getAttribute('href')).toMatch(/^\/weekly\/thread\//);
     expect(screen.getByTestId('web-twin')).toBeTruthy();
-    expect(document.querySelectorAll('.sw-link')).toHaveLength(2); // A->B (merged) and B->C; C->A is older than 30 days
+    expect(document.querySelectorAll('.sw-link')).toHaveLength(2);
   });
   it('the merged A->B row: strongest word, 2 analyses, each analysis\'s own word, mechanism labelled model judgment, dated cite; never "caused"', () => {
     renderAt('/weekly?view=web');

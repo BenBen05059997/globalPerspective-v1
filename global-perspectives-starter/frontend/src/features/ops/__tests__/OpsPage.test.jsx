@@ -77,7 +77,7 @@ describe('OpsPage money panel', () => {
     expect(within(money).getByText(/from 1 Nov, 4 days of data/)).toBeTruthy();
     const table = within(money).getByRole('table', { name: /AI models by Lambda/ });
     expect(within(table).getByText('newsSituationIngest')).toBeTruthy();
-    expect(within(table).getAllByText('unpriced').length).toBeGreaterThan(0); // the jev model has no price
+    expect(within(table).getAllByText('unpriced').length).toBeGreaterThan(0);
     expect(within(money).getByRole('table', { name: /Unit costs/ })).toBeTruthy();
     expect(within(money).getByText(/Weekly review spend: 2026-W45/)).toBeTruthy();
     expect(within(money).getByRole('figure', { name: /Daily cost, last 14 days/ }).querySelectorAll('.ops-bars__day').length).toBe(14);

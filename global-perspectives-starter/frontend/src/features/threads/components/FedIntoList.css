@@ -1,6 +1,3 @@
-/* fi-* — FedIntoList / FedIntoToggle: one rendering of a story-link row, wherever it shows (story
-   mode's FED INTO slide, Read in full's Why section and Timeline "Show linked news"). Strength is
-   the bars and the word, never a colour; "older analysis" is the one amber (stale) mark. */
 .fi-list { list-style: none; margin: 0; padding: 0; }
 .fi-row { position: relative; padding: var(--space-2) 0; border-bottom: 1px solid var(--hairline); }
 .fi-row.fi-older { filter: var(--fresh-older-filter); }

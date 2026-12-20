@@ -1,13 +1,9 @@
-// trackRecordView — one pure view-model for /track-record and /track-record/text, so both pages
-// show the same facts with the same wording. Input: the track-record data of `useTrackRecord`
-// (legacy pilot fields + `questions`). Nothing here fetches; `now` is passed in.
 import { splitPilot } from '@/features/track-record/lib/pilotExclusion.js';
 import { stageWording } from '@/features/track-record/lib/stageWording.js';
 import { accuracyProgress } from '@/features/track-record/lib/accuracyLock.js';
 import { estimateAccuracyWindow } from '@/features/track-record/lib/accuracyEstimate.js';
 import { statusNotes, accuracyNotReady, calibrationNotReady, boardStatus, drawShort, pilotNote } from '@/features/track-record/lib/notReadyCopy.js';
 
-// "better than" only when the 95% interval excludes 0 (the ruling); never a word like strong / weak.
 export function skillWords(scoring) {
   if (!scoring || scoring.skill == null) return null;
   if (!scoring.ci) return 'interval not available yet';
@@ -45,7 +41,6 @@ export function buildTrackRecordView(data, now = new Date()) {
     drawNotes: (q?.weeks || []).map((w) => drawShort(w, K)).filter(Boolean),
     pilotLine: pilotNote(lastResolvedAt, pilotCount),
     counts,
-    // The same split on both pages: tiles on the page, list items on the text version.
     countRows: [
       [counts.locked, 'Questions locked in samples'],
       [counts.resolved, `Resolved (${counts.yes} happened, ${counts.no} not reported)`],

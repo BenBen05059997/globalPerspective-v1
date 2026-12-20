@@ -1,4 +1,3 @@
-// The link sign on the story page's feeds-into / fed-by list: on a medium or strong link only; a weak link keeps its words and no sign.
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';

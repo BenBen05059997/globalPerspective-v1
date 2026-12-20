@@ -61,7 +61,6 @@ export default function BoardPage() {
   const { boardId } = useParams();
   const navigate = useNavigate();
   const { search } = useLocation();
-  // every move between boards keeps the query (the dev harness lives in it)
   const goTo = useCallback((id, opts) => navigate({ pathname: boardHref(id), search }, opts), [navigate, search]);
   const isPhone = useIsPhone();
   const member = useMember();
@@ -92,9 +91,7 @@ export default function BoardPage() {
   const records = useStoryViews(pins);
   const recordThrough = useRecordFactsThrough();
   const today = todayUTC();
-  // the visit date the session started with: the server moves lastVisitedAt on as soon as the arrivals are read
   const counts = useWeekCounts(today, state.visitedAt, !!board?.recordAvailable);
-  // retired pins are greyed: their stories stay out of the due strip, the rail, the weekly and the counts
   const liveStories = useMemo(() => {
     const refs = new Set(pins.filter((p) => !p.retiredAt).map((p) => p.refId));
     return Object.fromEntries(Object.entries(records.stories).filter(([id]) => refs.has(id)));
@@ -108,12 +105,10 @@ export default function BoardPage() {
 
   useEffect(() => { document.title = 'Board | Global Perspectives'; }, []);
 
-  // With no board in the address, open the newest one.
   useEffect(() => {
     if (live && !boardId && boards.settled && boards.boards.length) goTo(boards.boards[0].boardId, { replace: true });
   }, [live, boardId, boards.settled, boards.boards, goTo]);
 
-  // A different board starts with a clean selection and no open panel.
   useEffect(() => { setPanel(null); setSelected([]); setResults([]); setNotice(''); setConfirmDelete(false); setWeekPick(null); }, [boardId]);
 
   const connectSeq = useRef(0);
@@ -155,7 +150,6 @@ export default function BoardPage() {
     state.edit((b) => addPin(b, ref).board);
   };
 
-  // Dropping a connection forgets its verdict: a "no link" line and label drawn for it go with it.
   const dropVerdict = () => {
     const pairKey = panel?.result?.pairKey;
     if (pairKey) setResults((prev) => prev.filter((r) => r.pairKey !== pairKey));
@@ -194,7 +188,7 @@ export default function BoardPage() {
   const addActor = (name) => addToBoard({ kind: 'actor', refId: name });
   const views = ['map', 'graph'];
   const mapView = view === 'map';
-  const coverage = board?.coverage || null; // per-day coverage and kept weeks: the live board feed does not carry it yet
+  const coverage = board?.coverage || null;
 
   if (!available) return <div className="board-page"><p className="board-line">The board is not available yet.</p></div>;
   if (member.loading) return <div className="board-page" aria-busy="true" />;
@@ -212,7 +206,6 @@ export default function BoardPage() {
   const pickedKey = pickedString ? pairKey(pickedString.a, pickedString.b) : null;
   const detailPin = panel?.type === 'pin' ? pinById[panel.pinId] : null;
 
-  // The open story pin's tree: in the bottom sheet on a phone, full width under the graph on a desktop.
   const storyTree = detailPin?.kind === 'thread'
     ? <StoryTree key={detailPin.refId} story={records.stories[detailPin.refId]} loading={records.loading} error={records.errors[detailPin.refId]} today={today} recordThrough={recordThrough} /> : null;
 
@@ -278,7 +271,6 @@ export default function BoardPage() {
     )
   ) : null;
 
-  // On the map the rail starts collapsed; an open panel (a pin, a string) or its arrow opens it.
   const thinRail = mapView && !railOpen && !(sheet && !isPhone);
   const empty = boards.settled && !boards.boards.length && !boardId;
 

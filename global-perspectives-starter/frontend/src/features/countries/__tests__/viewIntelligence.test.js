@@ -1,8 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { intelligenceFromCountryView } from '@/features/countries/lib/viewIntelligence.js';
 import { fetchCountryBriefing } from '@/features/countries/hooks/useCountryIntelligence.js';
-// Captured live 2026-10-31 (read-only, anonymous): for 8 countries the `country_intelligence` action response and the
-// country view's `intelligence`, unmodified. Every one of the 48 countries with a view was equal when checked.
 import live from './fixtures/countryIntelligenceLive.json';
 
 vi.mock('@/shared/api/restProxy.js', () => ({ fetchCountryIntelligence: vi.fn() }));

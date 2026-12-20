@@ -8,7 +8,7 @@ import storyA from '../dev/recordViews/story-a.json';
 import storyB from '../dev/recordViews/story-b.json';
 import storyC from '../dev/recordViews/story-c.json';
 afterEach(cleanup);
-const TODAY = '2026-10-18'; // the day storyC's facts run to
+const TODAY = '2026-10-18';
 const show = (story, today = TODAY, recordThrough = '2026-10-18') => render(<MemoryRouter><StoryTree story={story} today={today} recordThrough={recordThrough} /></MemoryRouter>);
 const rung = (n) => screen.getByRole('button', { name: new RegExp(`^Level ${n},`) });
 
@@ -57,7 +57,7 @@ describe('story tree zoom ladder', () => {
   it('rung 2 shows chapter cards stamped with the reading week; opening one scopes rung 3 to that chapter', () => {
     show(storyC);
     fireEvent.click(rung(2));
-    expect(screen.getAllByText('written week of 12 Oct · never rewritten')).toHaveLength(3); // reading week 2026-W42
+    expect(screen.getAllByText('written week of 12 Oct · never rewritten')).toHaveLength(3);
     expect(screen.getByText('present · 18 Oct')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Harassment' }));
     expect(rung(3)).toHaveAttribute('aria-pressed', 'true');
@@ -80,7 +80,7 @@ describe('story tree zoom ladder', () => {
     expect(svg).toHaveAttribute('aria-hidden', 'true');
     expect(svg.textContent).toContain('PRESENT · 18 OCT');
     const widths = [...svg.querySelectorAll('path.st-branch')].map((p) => Number(p.getAttribute('stroke-width')));
-    expect(widths).toEqual([22, 12]); // only the newest open fork is drawn, and its 15% branch starts folded
+    expect(widths).toEqual([22, 12]);
     expect(screen.getByRole('button', { name: '1 branch under 20% folded ▸' })).toBeInTheDocument();
     expect(svg.querySelectorAll('path.st-branch--late')).toHaveLength(0);
     expect(screen.getByText(/OURS · PROVISIONAL/)).toBeInTheDocument();
@@ -153,7 +153,7 @@ describe('facts date: the record\'s, not the quiet story\'s', () => {
     fireEvent.click(rung(2));
     const marked = [...document.querySelectorAll('.story-tree__card--now')];
     expect(marked).toHaveLength(1);
-    expect(marked[0].textContent).toContain('Quiet weeks'); // the chapter holding 4 Nov, not the one holding the story's own 18 Oct
+    expect(marked[0].textContent).toContain('Quiet weeks');
   });
   it('an unreadable manifest falls back to the story\'s own stamp and says so', () => {
     render(<MemoryRouter><StoryTree story={quiet} today="2026-11-05" recordThrough="" /></MemoryRouter>);
@@ -188,8 +188,8 @@ describe('storyTree helpers', () => {
     expect(shown).toHaveLength(4);
     expect(folded).toEqual({ before: '2026-09-21', events: 1, branches: 0, taken: 0 });
     expect(foldTrunk(storyC.entries.slice(1), storyC.forks, '2026-10-18').folded).toBeNull();
-    expect(foldTrunk(storyC.entries, storyC.forks).folded).toBeNull(); // no present: nothing folds
-    expect(foldTrunk(storyC.entries, storyC.forks, '2027-01-01').shown.map((e) => e.date)).toEqual(['2026-10-16']); // all old: the newest stays
+    expect(foldTrunk(storyC.entries, storyC.forks).folded).toBeNull();
+    expect(foldTrunk(storyC.entries, storyC.forks, '2027-01-01').shown.map((e) => e.date)).toEqual(['2026-10-16']);
     const c = inChapter(storyC, storyC.chapters[2]);
     expect(c.entries.map((e) => e.eventId)).toEqual(['c4', 'c5']);
     expect(c.forks.map((f) => f.forkId)).toEqual(['cf2', 'cf3']);
@@ -241,7 +241,7 @@ describe('the drawn tree for a dense story', () => {
     const spy = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(4000);
     const { container } = render(<StoryTreeDrawing shown={shown} branches={[]} present="2026-10-21" />);
     const svg = container.querySelector('svg');
-    expect(Number(svg.getAttribute('width'))).toBeGreaterThanOrEqual(20 * 100); // about 20 steps wide, not the column's width
+    expect(Number(svg.getAttribute('width'))).toBeGreaterThanOrEqual(20 * 100);
     expect(container.querySelector('.story-tree__scroll').scrollLeft).toBe(4000);
     expect(svg.querySelectorAll('.st-node')).toHaveLength(20);
     expect(svg.querySelector('.st-present')).not.toBeNull();

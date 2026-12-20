@@ -1,4 +1,3 @@
-/* StoryLife — the story page's top (SPEC §4). Tokens only. */
 .sl { margin: 0 0 var(--space-6); }
 .sl-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--space-8); align-items: start; }
 .sl-since { margin: 0 0 var(--space-2); font-family: var(--mono); font-size: var(--text-xs); color: var(--text-muted); }
@@ -9,7 +8,6 @@
 .sl-where .gp-kind { margin-right: 0; }
 .sl-board { margin: var(--space-2) 0 var(--space-4); }
 .sl-steps { list-style: none; margin: 0; padding: 0 0 0 var(--space-3); border-left: 1px solid var(--hairline); }
-/* One flowing line per step: the date stays inline before the text, never on a line of its own (design review 5). */
 .sl-step { display: block; padding: var(--space-1) 0; font-size: var(--text-ui); line-height: 1.5; color: var(--text-dim); }
 .sl-step b { color: var(--text-muted); font-weight: var(--weight-semibold); }
 .sl-step--now { color: var(--text-body); }
@@ -26,7 +24,6 @@
   .sl-cols { grid-template-columns: 1fr; gap: var(--space-4); }
   .sl-title { font-size: var(--text-2xl); }
 }
-/* Touch: the place links reach 44 px without spacing the line apart (tester round 6). */
 @media (pointer: coarse) {
   .sl-where a { display: inline-block; padding-block: calc((var(--tap-min) - 1lh) / 2); margin-block: calc((var(--tap-min) - 1lh) / -2); }
 }

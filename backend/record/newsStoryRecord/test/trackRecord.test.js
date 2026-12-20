@@ -1,5 +1,4 @@
 'use strict';
-// record/views/track-record.json (decision 0044): built from facts.
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
@@ -16,7 +15,6 @@ const requireFrontend = createRequire(resolve(process.env.FRONTEND_NODE_MODULES 
 const Ajv = requireFrontend('ajv');
 const validate = new Ajv({allErrors: true, strict: false}).compile(JSON.parse(readFileSync(resolve(__dirname, '../schema/views/track-record.schema.json'), 'utf8')));
 
-// ---- one history, written as facts ----
 const THREAD = {a: 'thread-a', b: 'thread-b', c: 'thread-c', d: 'thread-d'};
 const issue = {a: '2026-10-06', b: '2026-10-06', c: '2026-10-07', d: '2026-10-14'};
 const due = {a: '2026-10-20', b: '2026-10-20', c: '2026-11-30', d: '2026-11-20'};
@@ -45,7 +43,6 @@ const draws = [
 for (const d of draws) {
   facts.push(F.inboxDrawFact({type: 'draw', weekId: d.weekId, rule: 'v1', K: 22, eligible: d.eligible, clusters: d.clusters, seedHex: 'ab', picked: d.picked, drawnAt: d.at}, 'r'));
 }
-// q-a: yes, then corrected to no; q-b: void; q-c: none yet; q-d: none yet; q-old is not in a sample
 const verdictLine = (qid, k, result, revision, at, extra = {}) => ({qid, threadId: THREAD[k], branchId: `${k}-0`, result, revision, decidedAt: at, decidedBy: 'agent', evidence: extra.evidence ?? null, voidReason: extra.voidReason ?? null, reason: null});
 const verdicts = [
   [verdictLine('q-a', 'a', 'yes', 1, '2026-10-26T09:00:00.000Z', {evidence: {quote: 'a quote', url: 'https://x.test'}})],
@@ -161,12 +158,11 @@ test('the state words come from the shared rule', () => {
   assert.equal(Q.outcomeState({sampled: true, result: null, deadline: '2026-10-20', today: '2026-10-21'}), 'past_deadline_unchecked');
 });
 
-// ---- decision 0052: the draw's pool is rebuilt from the forecast facts, and published only when it reproduces the draw ----
 const P = require('../src/_shared/questionPool');
 function drawWorld({ tamper = false } = {}) {
   const SEED = 'ab'.repeat(32);
   const fx = [];
-  const specs = [['p', '2026-10-06', 30], ['q', '2026-10-07', 40], ['r', '2026-10-08', 5], ['s', '2026-10-08', 50]]; // r has a 5-day lead: not eligible
+  const specs = [['p', '2026-10-06', 30], ['q', '2026-10-07', 40], ['r', '2026-10-08', 5], ['s', '2026-10-08', 50]];
   for (const [k, day, lead] of specs) {
     const fc = X.forecast(`thread-${k}`, `${day}T05:00:00.000Z`, `PRED#Story ${k}-1/${day}`, [X.branch(`${k}-0`, P.addDays(day, lead), { qid: `q-${k}`, p: 50, trigger: `Will ${k}` })]);
     fc.payload.topicId = `Story ${k}-1`;

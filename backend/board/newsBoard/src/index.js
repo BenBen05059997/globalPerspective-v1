@@ -1,12 +1,5 @@
 'use strict';
 
-// newsBoard — the member's personal board (pins, strings, follows) behind a Lambda Function URL.
-// POST body {action, ...}. Every action needs a Firebase JWT except list_presets. See README.md.
-//
-// CORS is set on the Function URL config; this Lambda must NOT emit Access-Control-* headers (CLAUDE.md).
-// Rule from slice 1: every ours-string is stored with strength 'inferred' (the web's own strength is shown
-// from WEB#INDEX at read time, never stored as confirmed).
-
 const crypto = require('crypto');
 const { pinBudgetOk, PIN_BUDGET, normalizeBoard, normalizeActor } = require('./_shared/record');
 const { validateBoard, PIN_FIELDS } = require('./validate');
@@ -17,7 +10,7 @@ const { arrivals } = require('./arrivals');
 
 const MAX_FOLLOWS = 300;
 const MAX_NAME = 80;
-const MAX_BOARDS = 20; // boards per member
+const MAX_BOARDS = 20;
 const ISO3 = /^[A-Z]{3}$/;
 
 const httpReply = (statusCode, body) => ({ statusCode, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -28,7 +21,6 @@ const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
 const publicBoard = ({ savedKey, kind, ...board }) => board; // eslint-disable-line no-unused-vars
 
-/** Server-side rules on a normalised board: budget, schema, ours = inferred, strings join pins on the board. */
 function boardProblem(board) {
   if (!pinBudgetOk(board)) return { error: `Pin budget exceeded: a board holds at most ${PIN_BUDGET} pins`, code: 'pin_budget_exceeded', budget: PIN_BUDGET };
   const v = validateBoard(board);
@@ -54,7 +46,7 @@ function createHandler({ store, verify, records = {active: async () => null, all
   async function ownBoard(uid, boardId) {
     if (!str(boardId)) return null;
     const item = await store.getBoard(uid, boardId.trim());
-    return item && item.uid === uid ? item : null; // another member's data is never returned
+    return item && item.uid === uid ? item : null;
   }
 
   async function saveNew(uid, name, extra) {
@@ -92,7 +84,6 @@ function createHandler({ store, verify, records = {active: async () => null, all
     async visit_board(uid, body) {
       const item = await ownBoard(uid, body.boardId);
       if (!item) return fail(404, 'Board not found');
-      // Store visit metadata only; it is not an editorial board change.
       const stamp = iso();
       try { await store.setLastVisited(uid, item.boardId, stamp); }
       catch (e) { if (e.name === 'ConditionalCheckFailedException') return fail(404, 'Board not found'); throw e; }
@@ -114,15 +105,11 @@ function createHandler({ store, verify, records = {active: async () => null, all
       if (incoming) {
         delete incoming.recordAvailable;
         delete incoming.lastVisitedAt;
-        // Only the stored pin fields come in: the board feed decorates pins with more (risk, title, coverage ...),
-        // and the client echoes them back.
         if (Array.isArray(incoming.pins)) incoming.pins = incoming.pins.map((p) => (isObj(p) ? Object.fromEntries(Object.entries(p).filter(([k]) => PIN_FIELDS.includes(k))) : p));
       }
       if (!isObj(incoming)) return fail(400, 'board is required');
       if (incoming.uid !== undefined && incoming.uid !== uid) return fail(400, 'uid cannot change', { code: 'immutable_field' });
       if (incoming.boardId !== undefined && incoming.boardId !== stored.boardId) return fail(400, 'boardId cannot change', { code: 'immutable_field' });
-      // Optimistic concurrency: a client that says which version it last saw is refused when the board has moved on
-      // (another tab or device). A client that sends none (the older frontend) saves unconditionally.
       const expected = typeof body.expectedUpdatedAt === 'string' ? body.expectedUpdatedAt : null;
       if (expected && expected !== stored.updatedAt) return staleBoard();
       const board = normalizeBoard({ ...incoming, ...(stored.lastVisitedAt ? {lastVisitedAt: stored.lastVisitedAt} : {}), boardId: stored.boardId, uid, createdAt: stored.createdAt, updatedAt: iso() });
@@ -210,7 +197,7 @@ function createHandler({ store, verify, records = {active: async () => null, all
   return async function handler(event) {
     try {
       const method = event.requestContext?.http?.method || event.httpMethod;
-      if (method === 'OPTIONS') return { statusCode: 200, headers: { 'Content-Type': 'application/json' }, body: '' }; // preflight is the URL config's job
+      if (method === 'OPTIONS') return { statusCode: 200, headers: { 'Content-Type': 'application/json' }, body: '' };
       let body;
       try {
         const raw = event.isBase64Encoded && typeof event.body === 'string' ? Buffer.from(event.body, 'base64').toString('utf8') : event.body;

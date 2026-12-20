@@ -4,12 +4,7 @@ import { mostLikelyScenario } from '@/features/threads/lib/storyMode.js';
 import { chipFor } from '@/shared/lib/questionChips.js';
 import data from './fixtures/viewForecast.json';
 
-// Fixtures captured live on 2026-10-31 (curl, outside the tests): the story view from /data/record/views/stories/<id>.json
-// (forks and entry topic ids kept) and the page's own call, `prediction_snapshot` asked with the story's topic ids.
-// `expect`: equal = same snapshot; equalNull = both give nothing; fallback = the view cannot answer (null, the hook asks
-// the action); foreignThread = the action returned a forecast filed under ANOTHER story's thread id (the archive moved
-// the topic to this story), which the view, keyed by thread, does not carry.
-const NOT_IN_VIEW = ['title', 'status', 'questionSchema', 'threadId']; // the view carries none of these
+const NOT_IN_VIEW = ['title', 'status', 'questionSchema', 'threadId'];
 
 function comparable(s) {
   if (!s) return s;
@@ -33,7 +28,6 @@ describe('forecastFromView against live captures', () => {
       expect(got).not.toBeNull();
       expect(comparable(got)).toEqual(comparable(f.action));
       expect(got.threadId).toBe(f.view.threadId);
-      // what the story page reads from it
       expect(mostLikelyScenario(got)).toEqual(mostLikelyScenario(f.action));
       const triggers = (s) => s.scenarios.flatMap((sc) => sc.triggers);
       expect(triggers(got).map(chipFor)).toEqual(triggers(f.action).map(chipFor));
@@ -58,7 +52,7 @@ describe('forecastFromView against live captures', () => {
       expect(f.action.threadId).not.toBe(f.threadId);
       expect(f.action.threadId).not.toBe(f.view.threadId);
       const got = viewForecast(f.view, { topicIds: f.topicIds });
-      if (got) expect(got.generatedAt < f.action.generatedAt).toBe(true); // the story's own, older forecast
+      if (got) expect(got.generatedAt < f.action.generatedAt).toBe(true);
     });
   }
 });
@@ -116,7 +110,6 @@ describe('viewForecast rules', () => {
 });
 
 describe('the forecasts view (decision 0052)', () => {
-  // the fork list of a story, with no entries: the forecasts view
   const fork = (topic, day, n = 0, extra = {}) => ({
     forkId: `PRED#${topic}/${day}`, drawnAt: `${day}T05:00:00.000Z`,
     branches: [{ branchId: `PRED#${topic}/${day}/0-${n}`, text: 'Most Likely', p: 40, trigger: `t ${topic}`, resolutionSource: 'R', due: '2026-12-01', verdict: null, question: true, qid: `q-${topic}-${day}`, scenarioP: 60, scoring: 'sampled', state: 'awaiting', ...extra }],

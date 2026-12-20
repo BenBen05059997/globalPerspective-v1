@@ -1,8 +1,3 @@
-// HudBriefPanel — the console's situation brief. R4a (top-left): the computed
-// lede line, the LEAD item (the top-ranked open situation, else the first story in the latest
-// stories feed, honestly dated), its reading link and map action, and the tier breakdown. Zero-count tiers
-// are shown dimmed, never hidden (an honest "0 high" reads better than a missing row that looks
-// like the data didn't load). The tier dots use the legend's size steps + HIGH double ring.
 import { useId } from 'react';
 import { createPortal } from 'react-dom';
 import { usePeek } from '@/shared/hooks/usePeek.js';
@@ -14,11 +9,6 @@ import SectionHeader from '@/shared/ui/SectionHeader.jsx';
 
 const TIERS = ['high', 'elevated', 'moderate', 'low'];
 
-/**
- * lead: { kicker, title, href?, onOpen?, older? } | null
- *   href   → a real story page (threadId) — rendered as a link;
- *   onOpen → select it on the map.
- */
 export default function HudBriefPanel({ counts, lede = null, lead = null, heading = 'Situation brief', readingFallback = null }) {
   const tipId = useId();
   const tip = usePeek({ peekHeight: 200 });

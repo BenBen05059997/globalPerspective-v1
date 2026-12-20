@@ -1,4 +1,3 @@
-// Bootstrap REST proxy configuration from window globals
 import { configureProxy } from '@/shared/api/restProxy.js'
 
 (() => {

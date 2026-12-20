@@ -1,5 +1,4 @@
 'use strict';
-// Drift notes (decision 0042): a stored country DRIFT# item becomes one drift note about the ISO3; the writer is injected.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { writeDriftNote } = require('../src/recordNotes');
@@ -21,7 +20,7 @@ test('a country name becomes its ISO3 subject; the trigger story is the thread; 
   assert.deepEqual(note.producer, { lambda: 'newsDriftCorrector', runId: 'run-1' });
   assert.equal(note.payload.countryName, 'Iran');
   assert.equal('generatedAt' in note.payload, false);
-  assert.equal('directionFlag' in note.payload, false); // undefined fields are not stored
+  assert.equal('directionFlag' in note.payload, false);
 }));
 
 test('a country with no ISO3 is skipped (logged); a failing writer never throws', quiet(async () => {

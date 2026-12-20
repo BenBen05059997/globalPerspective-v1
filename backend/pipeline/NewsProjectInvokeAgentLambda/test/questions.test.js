@@ -1,8 +1,5 @@
 'use strict';
 
-// M2 (Batch 4 phase A): per-question gates G7-G12, qid, and the regression that the OLD model
-// output shape (no p / no source) is still logged exactly as before, only marked question:false.
-
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const q = require('../src/questions');

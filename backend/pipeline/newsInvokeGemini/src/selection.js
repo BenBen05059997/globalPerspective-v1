@@ -1,9 +1,5 @@
 'use strict';
 
-// The topic selector's own rules, apart from the handler: the feed list, the selection prompt, the model-answer parsing and validation, the
-// source enrichment call, the filters, the seen-today list (the repeat drop) and the stories we follow. No AWS client and no clock of its own (`nowMs` is an argument), so the handler
-// (index.js) and the one-off recovery script (backend/record/cli/recover-late-slots.mjs, decision 0061) run the same code.
-
 const { collapseSameEvent, dropRepeatTopics, newestPerFeed } = require('./dedupe');
 const { applyEnrichment, annotateSourcesWithMetadata, sourceWithPublication } = require('./source_enrichment');
 const { resolveIso3, iso3List } = require('./_shared/resolveIso3');
@@ -14,15 +10,10 @@ function canonicalIso3(values, log = console.warn) {
   return iso3List(codes).slice(0, 4);
 }
 
-
-// Allowed categories for topic filtering
 const VALID_CATEGORIES = [
   'politics', 'economy', 'military', 'conflict', 'disaster', 'technology', 'health',
   'climate', 'science', 'business', 'society', 'energy',
 ];
-// Words Flash returns that are not in the list but mean one of its categories (deepseek-flash returned
-// `diplomacy` for 2 of 50 topics in the 2026-11-04 test; the prompt defines politics as including
-// "diplomatic relations"). Mapped in the filter instead of dropping a real topic.
 const CATEGORY_ALIASES = { diplomacy: 'politics' };
 
 function slugifyTitle(title) {
@@ -33,13 +24,10 @@ function slugifyTitle(title) {
     .substring(0, 100);
 }
 
-// Fetch up to 25 items per feed so raw capture sees them all (decision 0040 answer 2); the model's candidate pool
-// stays at the previous size: the newest 8 per feed (PROMPT_POOL_PER_FEED), chosen after dedupe.
 const FEED_FETCH_CAP = 25;
 const PROMPT_POOL_PER_FEED = 8;
 
 const RSS_FEEDS = [
-  // --- Existing (global / Asia / South Asia) ---
   { name: 'BBC World', url: 'http://feeds.bbci.co.uk/news/world/rss.xml', source: 'bbc.com' },
   { name: 'Al Jazeera', url: 'https://www.aljazeera.com/xml/rss/all.xml', source: 'aljazeera.com' },
   { name: 'France24', url: 'https://www.france24.com/en/rss', source: 'france24.com' },
@@ -49,37 +37,29 @@ const RSS_FEEDS = [
   { name: 'Dawn', url: 'https://www.dawn.com/feeds/home', source: 'dawn.com' },
   { name: 'Japan Times', url: 'https://www.japantimes.co.jp/feed/', source: 'japantimes.co.jp' },
 
-  // --- Americas ---
   { name: 'NPR World', url: 'https://feeds.npr.org/1004/rss.xml', source: 'npr.org' },
   { name: 'CBC World', url: 'https://rss.cbc.ca/lineup/world.xml', source: 'cbc.ca' },
 
-  // --- Europe (moved from Brave Search) ---
   { name: 'The Guardian', url: 'https://www.theguardian.com/world/rss', source: 'theguardian.com' },
   { name: 'DW English', url: 'https://rss.dw.com/rdf/rss-en-all', source: 'dw.com' },
   { name: 'EuroNews', url: 'https://www.euronews.com/rss', source: 'euronews.com' },
 
-  // --- Africa ---
   { name: 'AllAfrica', url: 'https://allafrica.com/tools/headlines/rdf/latest/headlines.rdf', source: 'allafrica.com' },
   { name: 'Daily Maverick', url: 'https://www.dailymaverick.co.za/dmrss/', source: 'dailymaverick.co.za' },
   { name: 'The East African', url: 'https://www.theeastafrican.co.ke/rss.xml', source: 'theeastafrican.co.ke' },
 
-  // --- Middle East (Al-Monitor moved from Brave Search) ---
   { name: 'Middle East Eye', url: 'https://www.middleeasteye.net/rss', source: 'middleeasteye.net' },
   { name: 'Al-Monitor', url: 'https://www.al-monitor.com/rss', source: 'al-monitor.com' },
 
-  // --- Asia additions ---
   { name: 'CNA', url: 'https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml', source: 'channelnewsasia.com' },
   { name: 'Nikkei Asia', url: 'https://asia.nikkei.com/rss/feed/nar', source: 'asia.nikkei.com' },
   { name: 'Bangkok Post', url: 'https://www.bangkokpost.com/rss/data/most-recent.xml', source: 'bangkokpost.com' },
 
-  // --- Oceania ---
   { name: 'ABC Australia', url: 'https://www.abc.net.au/news/feed/2942460/rss.xml', source: 'abc.net.au' },
 
-  // --- Climate & Environment ---
   { name: 'Inside Climate News', url: 'https://insideclimatenews.org/feed/', source: 'insideclimatenews.org' },
   { name: 'Grist', url: 'https://grist.org/feed/', source: 'grist.org' },
 
-  // --- Technology & Science ---
   { name: 'Ars Technica', url: 'https://feeds.arstechnica.com/arstechnica/index', source: 'arstechnica.com' },
   { name: 'MIT Technology Review', url: 'https://www.technologyreview.com/feed/', source: 'technologyreview.com' },
 ];
@@ -112,9 +92,6 @@ function extractJson(text) {
     const objStr = text.slice(startObj, endObj + 1);
     try { return JSON.parse(objStr); } catch (_) { }
   }
-  // Last resort: the model output was truncated mid-stream (json_object +
-  // max_tokens cutoff), so the trailing object/array bracket never arrived and
-  // every parse above fails. Salvage every COMPLETE topic object up to the cut.
   const salvaged = salvageTruncatedTopics(text);
   if (salvaged && salvaged.topics.length) {
     console.warn(`extractJson: salvaged ${salvaged.topics.length} topics from truncated output`);
@@ -123,9 +100,6 @@ function extractJson(text) {
   throw new Error('Failed to parse JSON from model output');
 }
 
-// Walk the `"topics": [ ... ]` array and collect only fully-closed objects,
-// stopping at the first incomplete one. Handles strings/escapes so braces
-// inside values don't confuse depth tracking. Returns null if nothing usable.
 function salvageTruncatedTopics(text) {
   const keyIdx = text.indexOf('"topics"');
   const arrStart = text.indexOf('[', keyIdx === -1 ? 0 : keyIdx);
@@ -154,8 +128,6 @@ function salvageTruncatedTopics(text) {
   return items.length ? { topics: items } : null;
 }
 
-// Source URLs are compared after one pass of HTML-entity decoding and a trim, on both sides: the model
-// sometimes turns `&amp;` into `&` (or the reverse), and feeds carry either form.
 function normalizeSourceUrl(u) {
   return String(u || '')
     .replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (m, e) => {
@@ -171,9 +143,6 @@ function normalizeSourceUrl(u) {
     .trim();
 }
 
-// The same checks for every model reply, whole or salvaged from a truncated one: the category must be
-// allowed (aliases mapped) and the topic needs a source. Pure; the handler passes topics that already
-// carry validated sources.
 function filterTopics(topics) {
   const kept = [];
   for (const t of topics) {
@@ -193,8 +162,6 @@ function filterTopics(topics) {
   return kept;
 }
 
-// The model can overshoot the limit (a truncated reply once salvaged 30 topics against 13): keep the
-// first `limit`, in the model's order.
 function capTopics(topics, limit) {
   if (topics.length <= limit) return topics;
   console.warn(`TOPIC LIMIT: kept the first ${limit} of ${topics.length} topics`);
@@ -229,8 +196,6 @@ function shouldFilterArticle(article) {
   return false;
 }
 
-// The rules part of the selection prompt: who uses the topics, the three kinds of event that get in, each rule with its reason, then the
-// stories we follow (decision 0062 rules; story-kinds plan 2026-11-18). `stories` = followedStories(...).stories.
 function selectionRules(limit, stories = []) {
   return [
     'HOW YOUR TOPICS ARE USED: each topic becomes one entry on a story page in a record that readers follow over days and weeks. A story is a line of entries about one situation. A reader sees each entry\'s title and a short summary, never these articles. So the first question for every event is: does it START a story, or MOVE a story we already follow? The list STORIES WE FOLLOW below holds every story with an entry in the last 14 days, newest first.',
@@ -266,26 +231,15 @@ function selectionRules(limit, stories = []) {
   ];
 }
 
-// ---- the stories we follow ------------------------------------------------------------------------------------------------------------
-
-/** One list line: `S2 · 2026-11-17 · 3 · <newest title> (began: <oldest title>)`; the began part only when the two titles differ. */
 const followedLine = (s) => `${s.key} · ${s.lastDate} · ${s.count} · ${s.title}${s.firstTitle && s.firstTitle !== s.title ? ` (began: ${s.firstTitle})` : ''}`;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const FOLLOWED_DAYS = 14;  // the list holds every story with an entry today or in the 14 days before
-const FOLLOWED_CAP = 350;  // lines; about 314 stories had an entry in 14 days (active.json, 2026-11-18)
+const FOLLOWED_DAYS = 14;
+const FOLLOWED_CAP = 350;
 
-/**
- * The stories we follow, from the archive entries ({date, title, threadId, archivedAt?}) of today and the FOLLOWED_DAYS before `nowMs`
- * (UTC days). One line per threadId: a run-local number (S1, S2...), the last entry date, the entries in the window, the newest entry's
- * title and the oldest entry's title (`firstTitle`; the line shows it only when it differs). Stories with 2 or more entries first, then single-entry ones, newest first inside each group; the cap cuts from the end, so the
- * oldest single-entry stories go first. An entry without a threadId or title is not listed. Pure.
- * -> { stories: [{ key, threadId, lastDate, count, title, firstTitle }], cut }.
- */
 function followedStories(entries, nowMs) {
   const today = new Date(nowMs).toISOString().slice(0, 10);
   const from = new Date(nowMs - FOLLOWED_DAYS * DAY_MS).toISOString().slice(0, 10);
-  // an entry's place in time: its day, then its archive time, then its place in the input (the rows are oldest generation first)
   const later = (a, b) => (a.date !== b.date ? a.date > b.date : a.at !== b.at ? a.at > b.at : a.i > b.i);
   const byThread = new Map();
   (entries || []).forEach((e, i) => {
@@ -306,7 +260,6 @@ function followedStories(entries, nowMs) {
   return { stories, cut };
 }
 
-// The selection prompt for one run. Pure: all inputs are arguments, so tests can read the text. `stories` = followedStories(...).stories.
 function buildSelectionPrompt({ articles, limit, stories = [] }) {
   const articlesText = articles
     .map((a, i) => `${i + 1}. ${a.title}\n   Source: ${a.source}\n   Published: ${a.age}\n   URL: ${a.url}\n   ${a.description}`)
@@ -362,15 +315,8 @@ function buildSelectionPrompt({ articles, limit, stories = [] }) {
   ].join('\n');
 }
 
-
-// ============================================================
-// THE SELECTION STEPS the handler runs around its one model call, as functions of their inputs (no AWS, no clock of their own: `nowMs`
-// is an argument), so the one-off recovery script (backend/record/cli/recover-late-slots.mjs) runs exactly these for a missed slot.
-// ============================================================
-
 const SEEN_TOPICS_TTL_HOURS = 24;
 
-/** The articles with a url, the first of each url kept (the run's one list; also the pool the source urls are validated against). */
 function dedupeByUrl(articles) {
   const seen = new Set();
   return articles.filter((article) => {
@@ -380,24 +326,17 @@ function dedupeByUrl(articles) {
   });
 }
 
-/** The seen-today entries still inside the 24 h window at `nowMs`. */
 function freshSeen(entries, nowMs) {
   const cutoff = nowMs - (SEEN_TOPICS_TTL_HOURS * 60 * 60 * 1000);
   return entries.filter((e) => e.seenAt > cutoff);
 }
 
-/** The seen-today list after a run: the earlier entries whose fingerprint this run did not write again, then this run's topics. */
 function nextSeenEntries(seenEntries, topics, nowMs) {
   const newEntries = topics.map((t) => ({ fingerprint: slugifyTitle(t.title), title: t.title, seenAt: nowMs }));
   const newFingerprints = new Set(newEntries.map((e) => e.fingerprint));
   return [...seenEntries.filter((e) => !newFingerprints.has(e.fingerprint)), ...newEntries];
 }
 
-/**
- * The prompt of one run from the fetched pool: one prompt row per event (same-event collapse), the newest PROMPT_POOL_PER_FEED per feed. The full
- * pool stays with the caller for URL validation and source enrichment. With no article at all: the "X trends" fallback prompt.
- * -> { prompt, collapsed, promptCount }.
- */
 function selectionRequest({ articles, limit, stories = [] }) {
   if (articles && articles.length > 0) {
     const { items: collapsedArticles, collapsed } = collapseSameEvent(articles);
@@ -423,7 +362,6 @@ function selectionRequest({ articles, limit, stories = [] }) {
   return { prompt, collapsed: 0, promptCount: 0 };
 }
 
-/** The options of the selection call (shared llm.js chat, thinking off). 2 transport retries match the OpenAI SDK default this replaced. */
 function selectionChatOptions({ prompt, model }) {
   return {
     step: 'topic_selection',
@@ -432,32 +370,18 @@ function selectionChatOptions({ prompt, model }) {
     user: prompt,
     json: true,
     temperature: 0.5,
-    // 16000 (story-kinds plan 2026-11-18): answers reached 10,800 tokens live and 11,098 in testing under the old 12000, and a cut
-    // reply loses its last topics. The cap costs nothing unless used.
     maxTokens: 16000,
-    // the whole call, retries included: 8 of newsIngest's 10 minutes, the rest for the feeds before it and the writes after it
     timeoutMs: 480000,
     retries: 2,
   };
 }
 
-// Phase 1b event-fingerprint vocabulary (shared with the map classifier's event types), plus `measure`: a measured change (an official
-// figure or a major study), the picking rules' kind C.
 const EVENT_TYPES = new Set(['war', 'unrest', 'diplomacy', 'election', 'policy', 'economy', 'markets', 'disaster', 'health', 'tech', 'measure', 'other']);
 
-/**
- * The model's answer -> the run's topics: parse, validate the source urls against the pool, build each topic with its event fingerprint,
- * map its `follows` number to the followed story (`continues_thread` = the story's thread id, `continues_topic` = its listed title),
- * enrich the sources from the pool, filter the category, drop repeats of the last 24 h, cap to `limit`. `env` carries the SOURCE_ENRICH_* switches.
- * `stories` = the list the prompt carried (followedStories(...).stories); `archiveEntries` = the archive entries ({date, title}) it was built from.
- * -> { topics, normalizedCount } (normalizedCount = topics before the filters).
- */
 function processSelection({ text, articles: allArticles, seenEntries = [], archiveEntries = [], stories = [], limit, nowMs, env = process.env }) {
   const parsed = extractJson(text);
   const topics = Array.isArray(parsed) ? parsed : (parsed?.topics || []);
 
-  // SOURCE VALIDATION: Filter out hallucinated URLs
-  // normalised URL -> the pool's own URL, so a decoded/encoded variant still validates and the kept source carries the real one
   const validUrls = new Map(allArticles.map(a => [normalizeSourceUrl(a.url), a.url]));
   let totalSourcesBefore = 0;
   let totalSourcesAfter = 0;
@@ -481,7 +405,6 @@ function processSelection({ text, articles: allArticles, seenEntries = [], archi
     });
     totalSourcesAfter += validatedSources.length;
 
-    // the followed story this topic moves: only a listed number counts; the model never names a title itself
     const follows = t?.follows == null ? '' : String(t.follows).trim();
     const story = follows ? storyByKey.get(follows.toUpperCase()) : undefined;
     if (follows && !story) console.warn(`FOLLOWS: unknown "${follows.substring(0, 20)}" for: ${title.substring(0, 40)}`);
@@ -490,7 +413,6 @@ function processSelection({ text, articles: allArticles, seenEntries = [], archi
       ? String(t.urgency).toLowerCase()
       : 'medium';
 
-    // Phase 1b — event fingerprint (additive; validated, never trusts raw LLM output).
     const iso3 = canonicalIso3(t?.iso3);
     const countryNames = new Set([
       ...(Array.isArray(t?.regions) ? t.regions : []),
@@ -534,10 +456,6 @@ function processSelection({ text, articles: allArticles, seenEntries = [], archi
     console.warn(`SOURCE VALIDATION: Filtered ${filteredOut} hallucinated sources`);
   }
 
-  // SOURCE ENRICHMENT: post-LLM Jaccard match against the full article pool.
-  // Re-attaches matching articles the LLM dropped due to its "one article per
-  // topic" exclusivity rule + output-token economy. See SOURCE_DIVERSITY_PLAN.md.
-  // Wrapped in try/catch so a bug here never blocks topic publishing.
   try {
     if (String(env.SOURCE_ENRICH_ENABLED || 'true').toLowerCase() !== 'false') {
       const threshold = Number(env.SOURCE_ENRICH_THRESHOLD) || 0.20;
@@ -555,11 +473,8 @@ function processSelection({ text, articles: allArticles, seenEntries = [], archi
     console.error('SOURCE ENRICHMENT failed (continuing with LLM-only sources):', err);
   }
 
-  // TOPIC FILTERING: category (aliases mapped) + sources; the limit is applied after the dedupe below
   let filtered = filterTopics(normalized);
 
-  // DEDUPE (code, not prompt): drop a topic that repeats an entry of the last 24h runs, today or yesterday,
-  // unless its title carries a number the earlier title lacks.
   const yesterday = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const earlierTitles = [
     ...seenEntries.map(e => e.title),
@@ -576,7 +491,6 @@ function processSelection({ text, articles: allArticles, seenEntries = [], archi
 
   console.log(`TOPIC FILTER: ${filtered.length} topics passed (${normalized.length - filtered.length} filtered)`);
 
-  // Log final summary
   console.log('Final topics:', JSON.stringify(filtered.map(t => ({
     title: t.title?.substring(0, 40),
     category: t.category,

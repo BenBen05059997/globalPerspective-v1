@@ -1,15 +1,5 @@
 'use strict';
 
-// The pipeline panel: one row per stage per UTC day, facts only. Every row names its source and the time of that source.
-// A source that cannot be read gives status 'nodata' with the error text, never a made-up value.
-// Statuses: ok | thin (degraded) | missing | failed | nodata | recovered (the agent row only: a day rebuilt from public records, phase 4) | late (the
-// agent row only: the day holds stories written after their slot from the saved articles, decision 0061).
-//
-// Ports (all injected, so tests run offline):
-//   readText(key)                  -> { text, at } | null (no such key); throws on any other failure
-//   resolverStatus()               -> the resolver's {action:'status'} reply; throws on failure
-//   lambdaErrors(days)             -> { [fn]: { [day]: n } }; throws on failure
-//   compareCounts(days)            -> { [fn]: { [day]: n } } (DIFFER lines); throws on failure
 const { CONFIG, KEYS, STAGES } = require('./config');
 const { lastDays, isClosed, isSunday } = require('./days');
 const { readJson, readLines, readEntryLines, errText } = require('./healthRead');
@@ -18,7 +8,6 @@ const { healFacts, ledgerKey } = require('./heal');
 const row = (stage, status, { facts = {}, source, at = null, error = null, note = null } = {}) => ({ stage, status, facts, source, at, error, note });
 const nodata = (stage, source, { error = null, note = null } = {}) => row(stage, 'nodata', { source, error, note });
 
-/** A day still open cannot be judged missing or thin. */
 const open = (stage, source, facts) => row(stage, 'nodata', { facts, source, note: 'day in progress' });
 
 function ingestRow(day, closed, run) {
@@ -37,14 +26,12 @@ function agentRow(day, closed, entries, heal = null) {
   const L = heal && heal.json ? heal.json : null;
   const hf = healFacts(L);
   if (hf) facts.heal = hf;
-  // A day the self-healing rebuilt from public records: raw articles only, no entries and no forecasts (decision 0040). Never 'ok'.
   if (L && L.outcome === 'recovered' && n < CONFIG.entries.thin) {
     return row('agent', 'recovered', { facts, source: `${source} + ${ledgerKey(day)}`, at: L.outcomeAt || null,
       note: `Recovered from public records: ${L.recovered && L.recovered.articles != null ? `${L.recovered.articles} raw articles` : 'raw articles'} (GDELT GKG, Wayback); the model did not run for this day, so there are no story entries and no forecasts.` });
   }
   const healNote = L ? `Self-healing: ${L.outcome ? `${L.outcome}${L.why ? `, ${L.why}` : ''}` : 'in progress'}.`
     : heal && heal.error && n < CONFIG.entries.thin ? `Self-healing ledger unreadable: ${heal.error}` : null;
-  // Stories written late (0061): the model did not run at the slot; the day's entries include stories written afterwards from the saved articles. Never 'ok'.
   if (entries.late > 0 && n >= CONFIG.entries.thin) {
     facts.lateEntries = entries.late;
     return row('agent', 'late', { facts, source, at: entries.at || null,
@@ -101,7 +88,6 @@ function situationsRow(world, now) {
   return row('situations', status, { facts, source, at: w.generated_at || world.at });
 }
 
-/** The row for the day of the resolver's last tick (the heartbeat object `h`); `status` (the live status reply) only for today. */
 function resolverRow(h, status) {
   const source = `${KEYS.heartbeat} + resolver status action`;
   const due = status && typeof status.due === 'number' ? status.due : null;
@@ -122,7 +108,6 @@ function briefsRow(day, closed, daily, weekly) {
   return closed ? row('briefs', 'missing', { facts, source }) : open('briefs', source, facts);
 }
 
-/** Per-function counts for the days, folded to one row per day. */
 function countRows(stage, byFn, days, { thinAt, failedAt }, source) {
   const out = {};
   for (const day of days) {
@@ -137,11 +122,6 @@ function countRows(stage, byFn, days, { thinAt, failedAt }, source) {
   return out;
 }
 
-/**
- * Build health.json. `prev` is the previous health.json (or null): snapshot stages (resolver, situations) cannot be
- * recomputed for a past day, so a closed day keeps the row last written for it.
- * Returns { health, raw } where raw[day] holds the facts the money panel needs (run counts, country notes, brief).
- */
 async function buildHealth(ports, now, prev = null) {
   const days = lastDays(now, CONFIG.days);
   const today = days[days.length - 1];

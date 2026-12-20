@@ -83,7 +83,7 @@ describe('unsettled zone', () => {
     cleanup(); const { container } = zone({ '2026-10-21': null });
     expect(container.textContent).toBe('');
     cleanup(); const failed = zone({}, { error: true });
-    expect(failed.container.textContent).toBe(''); // a failed read fails empty
+    expect(failed.container.textContent).toBe('');
   });
   it('new entries since the last visit appear only when there are some', () => {
     zone({ '2026-10-21': counts }, { since: ['2026-10-21'], visit: '2026-10-20' });

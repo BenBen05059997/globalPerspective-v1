@@ -1,7 +1,4 @@
 'use strict';
-// newsRecommend: the public one-click unsubscribe that every email links to (the token is the only auth). The `digest` happy path, a wrong
-// token and an unknown uid are already checked by newsEmailSender/src/test-sender.js (which no script runs); this file covers the other
-// kinds, the request shapes (GET link, RFC 8058 POST, JSON POST), missing params, and the exact fields written.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { harness, get, noCors, fb } = require('./harness');
@@ -16,7 +13,6 @@ const user = { uid: 'u-abc', email: 'me@example.com', unsubToken: 'tok-1', break
 const link = (kind, extra = {}) => ({ action: 'unsubscribe', uid: 'u-abc', token: 'tok-1', ...(kind === undefined ? {} : { kind }), ...extra });
 const isHtml = (res) => { assert.equal(res.statusCode, 200); assert.equal(res.headers['Content-Type'], 'text/html; charset=utf-8'); noCors(res); };
 
-// The flags a single UpdateItem sets, read from its placeholders (`#k0 = :v0`), plus the raw input.
 function written() {
   const updates = h.sent.filter((s) => s.name === 'UpdateCommand');
   assert.equal(updates.length, 1, 'exactly one UpdateItem');

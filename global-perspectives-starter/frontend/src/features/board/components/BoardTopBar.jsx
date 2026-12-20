@@ -38,8 +38,6 @@ function NameField({ name, onRename }) {
   );
 }
 
-// The board's top bar: "Studio board", the board's name (click to rename), the view switch (only when the board has
-// more than one view), the pin count, the week the board reads to, and the Add pin button.
 export default function BoardTopBar({ board, pinCount, saving, views, view, onView, weekEnd, addOpen, onAdd, onRename }) {
   return (
     <div className="board-head">

@@ -1,7 +1,4 @@
 'use strict';
-// The newsDriftCorrector handler, offline: fake DynamoDB (daily HISTORY# / THREAD_HISTORY# snapshots, archive rows, already-written notes),
-// a scripted model and fake S3. The DRIFT# rows are what the country page's "what changed" band and the email sender read, so the
-// tests pin: when a note is written (and when it is not), the two rows per note, and that a move is never noted twice.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -26,7 +23,6 @@ const JAPAN_ARCHIVE = () => ({
   4: [ev('j-1', 'BOJ surprises with a rate hike', ['Japan'], { threadId: 'thr-j' }), ev('f-1', 'French strike', ['France'])],
   3: [ev('j-2', 'Yen slides after the hike', ['Japan']), ev('j-1', 'BOJ surprises with a rate hike', ['Japan'], { threadId: 'thr-j' })],
 });
-// Japan rose from 40 (4 days ago) to 60 (3 days ago): one material move, with Japan and French events inside the window
 const JAPAN_MOVE = () => [
   hist('Japan', 4), hist('Japan', 3, { riskLevel: 'elevated', riskScore: 60, headline: 'Japan under strain' }),
   ...archiveRows(JAPAN_ARCHIVE()),
@@ -36,8 +32,6 @@ const run = (opts, event, body) => withLambda(INDEX, { env: { ...ENV, ...(opts.e
 const country = (out, name) => out.countries.find((c) => c.country === name);
 const noteRows = (ddb, pk, asOf) => ({ drift: ddb.store.get(`${pk}|DRIFT#${asOf}`), log: ddb.store.get(`${pk}|DRIFTLOG#${asOf}`) });
 
-// ─── countries: processCountry / writeNote / putDriftNote ───────────────────────────
-
 test('a material move is noted: DRIFT# (60 day TTL) and DRIFTLOG# (no TTL) rows with the same grounded fields, plus the record note', async () => {
   const ddb = fakeDdb(JAPAN_MOVE());
   const llm = fakeLlm(answer({ triggerEventNumber: 2 }));
@@ -45,7 +39,6 @@ test('a material move is noted: DRIFT# (60 day TTL) and DRIFTLOG# (no TTL) rows 
     assert.deepEqual(out.threads, []);
     assert.deepEqual(country(out, 'Japan'), { country: 'Japan', status: 'noted', moves: 1, noted: 1, skipped: 0, triggers: ['Yen slides after the hike'] });
 
-    // the model is asked once, for this move, with the Japan events of the window only (numbered, deduplicated)
     assert.equal(llm.calls.length, 1);
     assert.equal(llm.calls[0].step, 'drift_note');
     assert.match(llm.calls[0].user, /PRIOR \(.*\): risk moderate\/40/);
@@ -77,7 +70,6 @@ test('a material move is noted: DRIFT# (60 day TTL) and DRIFTLOG# (no TTL) rows 
     assert.equal(drift.directionFlag, undefined);
     assert.ok(Date.parse(drift.generatedAt) > Date.now() - 60000);
 
-    // the record's copy of the DRIFT# row (shadow prefix by default)
     const files = s3.keys('record/shadow/notes/drift/').filter((k) => k.endsWith('.jsonl'));
     assert.equal(files.length, 1, s3.keys().join());
     const [note] = s3.lines(files[0]);
@@ -129,8 +121,8 @@ test('no history, one snapshot, no material move, or a move older than the lookb
   const cases = [
     ['no-history', []],
     ['no-history', [hist('Japan', 3)]],
-    ['no-recent-drift', [hist('Japan', 4), hist('Japan', 3, { riskScore: 44 })]], // +4 is below the 8 point threshold
-    ['no-recent-drift', [hist('Japan', 40), hist('Japan', 30, { riskScore: 90 }), hist('Japan', 3, { riskScore: 90 })]], // the jump is outside 10 days of the latest snapshot
+    ['no-recent-drift', [hist('Japan', 4), hist('Japan', 3, { riskScore: 44 })]],
+    ['no-recent-drift', [hist('Japan', 40), hist('Japan', 30, { riskScore: 90 }), hist('Japan', 3, { riskScore: 90 })]],
   ];
   for (const [status, rows] of cases) {
     const ddb = fakeDdb(rows);
@@ -195,7 +187,6 @@ test('a note that contradicts the stored numbers is retried once, then stored as
   const rows = [hist('Iran', 4, { riskLevel: 'high', riskScore: 80, dimensions: dims(80, 90) }), hist('Iran', 3, { riskLevel: 'high', riskScore: 80, dimensions: dims(80, 70) }),
     ...archiveRows({ 4: [ev('i-1', 'UAE announces indefinite trade embargo on Iran', ['Iran'])] })];
   const ddb = fakeDdb(rows);
-  // the cited event is said to WORSEN humanitarian risk although the score FELL by 20
   const contradiction = answer({ whyChanged: 'The embargo shifts the humanitarian score down.', axisEffects: { humanitarian: 'worsens' } });
   await run({ ddb, s3: fakeS3(), llm: fakeLlm(contradiction) }, { country: 'Iran' }, ({ llm }) => {
     assert.equal(llm.calls.length, 2);
@@ -218,7 +209,6 @@ const JOB = { AWS_LAMBDA_FUNCTION_NAME: 'newsDriftCorrector' };
 const cutOffLines = (logs) => logs.warn.filter((l) => l.startsWith('[llm]'));
 
 test('an answer cut off at the token limit fails that move with the fixed [llm] cut-off line: no note, the status of a move that got none, the move is tried again next run', async () => {
-  // half an answer, and a whole one that still ended at the limit: neither is stored
   for (const content of [answer().slice(0, 40), answer()]) {
     const ddb = fakeDdb(JAPAN_MOVE());
     await run({ ddb, s3: fakeS3(), llm: fakeLlm(cutOff(content)), env: JOB }, { country: 'Japan' }, ({ logs, s3, llm }, out) => {
@@ -232,7 +222,6 @@ test('an answer cut off at the token limit fails that move with the fixed [llm] 
 });
 
 test('a cut-off answer fails only its own move: the later moves of the same country are still noted, and the next run asks for the missed one again', async () => {
-  // two moves in the window: 40 to 60 (as of 4 days ago), then 60 to 80 (as of 3 days ago)
   const ddb = fakeDdb([
     hist('Japan', 5), hist('Japan', 4, { riskLevel: 'elevated', riskScore: 60 }), hist('Japan', 3, { riskLevel: 'high', riskScore: 80 }),
     ...archiveRows({ 5: [ev('j-0', 'Early event', ['Japan'])], 4: [ev('j-1', 'Hike', ['Japan'])], 3: [ev('j-2', 'Crash', ['Japan'])] }),
@@ -325,8 +314,6 @@ test('a failed record-note write is logged [notes] and the DynamoDB rows stay', 
   });
   assert.ok(noteRows(ddb, 'COUNTRY#Japan', D(3)).log);
 });
-
-// ─── threads: processThread / discoverThreadIds ─────────────────────────────────────
 
 const THREAD_MOVE = (id = 'thr-g') => [
   thist(id, 4), thist(id, 3, { riskScore: 70, threadTitle: 'Gaza ceasefire collapses amid strikes' }),
@@ -449,8 +436,6 @@ test('the default country list is used when the event names none', async () => {
   });
 });
 
-// ─── ARCHIVE_READS (decision 0035 step 5d): the archive days and `latest` from the entries inbox ───────────────────────────────────────────
-
 const INBOX_ENV = { ARCHIVE_READS: 'inbox', ENTRIES_INBOX_PREFIX: 'record/' };
 const noArchiveRead = (ddb) => !ddb.sent.some((c) => c.name === 'GetCommand' && c.input.TableName === 'topics');
 
@@ -479,7 +464,6 @@ test('ARCHIVE_READS=inbox: a story\'s events come from the inbox too', async () 
   assert.ok(noArchiveRead(ddb));
 });
 
-// today's day file with a run of two topics: `of` = how many topics the run's staging item had
 const latestFile = (of) => {
   const batch = `${today}T04:50:00.000Z`;
   const topics = { 'g-1': { threadId: 'thr-g' }, 'q-1': { threadId: 'thr-q' } };

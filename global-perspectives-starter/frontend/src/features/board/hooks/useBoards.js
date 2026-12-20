@@ -2,8 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { reportFetchError } from '@/shared/api/errorSink';
 import { callBoard } from '@/features/board/lib/boardApi.js';
 
-// The member's boards ([{boardId, name, pinCount, updatedAt}], newest first) and the create / delete calls.
-// Fails empty: a failed list is an empty list plus a report to the error sink.
 export function useBoards(enabled) {
   const [boards, setBoards] = useState([]);
   const [loading, setLoading] = useState(false);

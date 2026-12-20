@@ -1,5 +1,3 @@
-// composeTopicsLede: the deterministic "Today's lede". Every number is a real tally of the input and the
-// headline is verbatim one of the topic titles; no topics -> empty (the band renders nothing).
 import { describe, it, expect } from 'vitest';
 import { composeTopicsLede } from '@/features/home/lib/composeTopicsLede';
 

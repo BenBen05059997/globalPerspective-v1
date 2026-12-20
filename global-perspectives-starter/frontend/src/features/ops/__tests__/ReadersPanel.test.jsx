@@ -27,12 +27,12 @@ describe('OpsPage readers panel', () => {
     expect(stat('Page views, 14 days')).toBe('1,122');
     expect(stat('Views of /ops, left out')).toBe('61');
     const bars = within(readers).getByRole('region', { name: 'Views per page family' });
-    expect(within(bars).getAllByRole('img').length).toBe(7); // map, stories, countries, briefings, track record, board, other (ops is apart)
+    expect(within(bars).getAllByRole('img').length).toBe(7);
     expect(within(bars).getByRole('img', { name: /^Map, 14 days: 22, 31/ })).toBeTruthy();
     expect(bars.querySelectorAll('tbody tr:first-child .ops-spark__day').length).toBe(14);
     const stories = within(readers).getByRole('table', { name: /Top stories/ });
     expect(within(stories).getByText("Delhi Air Quality Worsens to 'Very Poor' Ahead of Diwali")).toBeTruthy();
-    expect(within(stories).getByText('thread-untitled-0001')).toBeTruthy(); // no title: the id, not a made-up one
+    expect(within(stories).getByText('thread-untitled-0001')).toBeTruthy();
     expect(within(readers).getByRole('table', { name: /Top country pages/ })).toBeTruthy();
     expect(within(within(readers).getByRole('table', { name: /Top referrers/ })).getByText('news.ycombinator.com')).toBeTruthy();
     const own = within(readers).getByLabelText('Our own data');
@@ -40,7 +40,7 @@ describe('OpsPage readers panel', () => {
     expect(within(own).getByText(/thread 14 · country 5 · daily 2/)).toBeTruthy();
     const att = within(readers).getByRole('table', { name: /Attention vs effort/ });
     expect(within(att).getByText('newsCountryIntelligence $0.18')).toBeTruthy();
-    expect(within(att).getByText('no data')).toBeTruthy(); // Board: no spend data
+    expect(within(att).getByText('no data')).toBeTruthy();
     expect(within(readers).getByText(/no way to exclude it in this source/)).toBeTruthy();
     expect(within(readers).queryByText(/Not connected/)).toBeNull();
   });

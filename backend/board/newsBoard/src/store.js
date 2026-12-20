@@ -1,13 +1,5 @@
 'use strict';
 
-// The DynamoDB access newsBoard needs, behind one small interface so tests inject an in-memory store.
-//   store.getBoards(uid) -> item[]            store.getBoard(uid, boardId) -> item | null
-//   store.putBoard(item, expectedUpdatedAt?)                      store.deleteBoard(uid, boardId)
-//   store.getFollows(uid) -> {followedThreads, followedActors}
-//   store.setFollows(uid, {followedThreads?, followedActors?})   SET on exactly the attributes given
-//   store.getItem(table, key) -> item | null  store.batchGet(table, keys) -> item[]
-//   store.query(table, pk, skPrefix, pkName='PK', skName='SK') -> item[]
-
 const BOARD_PREFIX = 'board#';
 
 function makeStore(env = process.env) {
@@ -17,7 +9,6 @@ function makeStore(env = process.env) {
   return makeStoreOn((cmd) => ddb.send(cmd), { GetCommand, PutCommand, DeleteCommand, QueryCommand, UpdateCommand, BatchGetCommand }, env);
 }
 
-// Split from makeStore so a test can pass a fake `send` and read the command inputs.
 function makeStoreOn(send, C, env = process.env) {
   const SAVED = env.SAVED_ITEMS_TABLE;
   const PREFS = env.USER_PREFS_TABLE;
@@ -50,8 +41,6 @@ function makeStoreOn(send, C, env = process.env) {
         UpdateExpression:'SET lastVisitedAt = :stamp', ExpressionAttributeValues:{':stamp':stamp},
         ConditionExpression:'attribute_exists(uid) AND attribute_exists(savedKey)'}));
     },
-    // With `expectedUpdatedAt` the put only happens while the stored board still carries that updatedAt
-    // (ConditionalCheckFailedException otherwise): a save made from an older copy cannot overwrite a newer one.
     async putBoard(item, expectedUpdatedAt) {
       await send(new C.PutCommand({
         TableName: SAVED, Item: item,
@@ -64,7 +53,6 @@ function makeStoreOn(send, C, env = process.env) {
       const it = out.Item || {};
       return { followedThreads: it.followedThreads || [], followedActors: it.followedActors || [] };
     },
-    // SET only the attributes given: followedCountries, the opt-ins and everything else stay untouched.
     async setFollows(uid, fields) {
       const keys = Object.keys(fields).filter((k) => k === 'followedThreads' || k === 'followedActors');
       if (!keys.length) return;

@@ -4,13 +4,11 @@ import { MemoryRouter, Routes, Route, useNavigate } from 'react-router';
 import { useEffect } from 'react';
 import { PageViewBridge } from '@/app/pageViews';
 
-// a page that names itself on mount, as the feature pages do
 function Page({ title }) {
   useEffect(() => { if (title) document.title = title; }, [title]);
   return null;
 }
 
-// MemoryRouter leaves window.location alone, which the page_view reads (BrowserRouter keeps them equal), so the tests move both
 let go;
 function Nav() {
   const navigate = useNavigate();
@@ -45,7 +43,7 @@ describe('GA page_view', () => {
     document.title = 'Static shell title';
   });
   afterEach(() => {
-    act(() => { vi.advanceTimersByTime(5000); }); // settle anything pending
+    act(() => { vi.advanceTimersByTime(5000); });
     vi.useRealTimers();
     delete window.gtag;
   });

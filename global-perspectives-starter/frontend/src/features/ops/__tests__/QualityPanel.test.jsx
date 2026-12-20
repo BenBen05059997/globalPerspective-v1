@@ -44,7 +44,7 @@ describe('OpsPage quality panel', () => {
     const voids = part(q, 'Forecast voids by reason');
     expect(within(voids).getByText('38 of 38 forecasts settled void on 3 Nov')).toBeTruthy();
     const rows = within(within(voids).getByRole('table')).getAllByRole('row');
-    expect(rows[1].textContent).toContain('record gap');   // record gap first
+    expect(rows[1].textContent).toContain('record gap');
     const cov = part(q, 'Coverage gaps per day');
     expect(within(cov).getByText('3 days of 14 cannot support a "no" verdict')).toBeTruthy();
     expect(within(cov).getByText('archive day thin:15')).toBeTruthy();

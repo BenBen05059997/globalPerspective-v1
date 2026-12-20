@@ -1,5 +1,4 @@
 'use strict';
-// recordReads (decision 0054): the flag, the row-shaped mappers, the freshness rule, and compare/record behaviour of readBy.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const R = require('../src/recordReads');

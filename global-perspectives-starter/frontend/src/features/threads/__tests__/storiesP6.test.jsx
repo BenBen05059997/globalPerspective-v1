@@ -1,6 +1,3 @@
-// P6 (2026-10-01): Stories rows carry a one-line summary and a "Watching" line only when the data has
-// them; the right rail / phone READ hide "Changed since your last visit" until a baseline exists;
-// header counts put scored tiers first with a dim "N not yet scored"; phone tabs are READ / MAP / TIMELINE.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';

@@ -1,6 +1,3 @@
-// useWeeklyBrief reads the record's weekly brief first (decision 0048). The newest one is the record's while the views are fresh (they
-// are rebuilt right after the Sunday brief, decision 0050); views older than 9 hours send it to the action and the newer of the two wins.
-// Fixtures: live captures of 2026-10-31 (shared/api/__tests__/fixtures/briefs.json).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import fx from '@/shared/api/__tests__/fixtures/briefs.json';
@@ -16,7 +13,7 @@ import { clearBriefsIndexCache } from '@/shared/api/briefViews.js';
 import { reportFetchError } from '@/shared/api/errorSink.js';
 import { clearViewsFreshCache } from '@/shared/api/viewsFresh.js';
 
-const live = fx.action.weekly.data; // weekOf 2026-10-25
+const live = fx.action.weekly.data;
 const built = (ageMs) => ({ builtAt: new Date(Date.now() - ageMs).toISOString() });
 const setNow = (iso) => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(iso)); };
 const load = async (week) => {
@@ -73,7 +70,7 @@ describe('useWeeklyBrief', () => {
     expect(api.fetchWeeklyBrief).not.toHaveBeenCalled();
     localStorage.clear();
     api.fetchWeeklyBrief.mockResolvedValue({ success: true, data: null });
-    expect((await load('2026-06-21')).brief).toBeNull(); // a draft: nothing is published for it
+    expect((await load('2026-06-21')).brief).toBeNull();
     expect(api.fetchWeeklyBrief).toHaveBeenCalledWith('2026-06-21');
   });
 

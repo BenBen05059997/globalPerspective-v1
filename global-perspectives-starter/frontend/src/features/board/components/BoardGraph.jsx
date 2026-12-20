@@ -7,33 +7,23 @@ import CategoryTag from '@/shared/ui/CategoryTag.jsx';
 import { layoutPins, layoutColumns, ghostPosition, placeLabels, KIND_WORD } from '@/features/board/lib/boardOps.js';
 import { pinTypeLine, pinCountParts, stringLabel, shortHead } from '@/features/board/lib/graphText.js';
 
-// The graph view: pins and strings in plain SVG. Pin positions come from layoutPins (an ellipse; pins joined by a
-// string sit next to each other), so they stay put between renders. Strings are drawn by stringTexture: dashed
-// (ours, inferred), dashed-alt (yours), cut (faint), solid (ours with a strength); thickness follows the strength.
-// Drag a pin onto another to test the pair; or select two pins (click / Enter) and use Connect (or press "c").
-// Optional parts, each drawn only when the board holds the data: `ghosts` (suggested pins: actors on two or more of
-// your pins that you do not follow), `failed` (tests that found no link) and `coverageGap` (a day with no archive).
 const WIDE_W = 1080;
 const WIDE_H = 660;
-const STAGE_MIN = 760; // the wide drawing's narrowest frame (.board-stage min-width); a narrower frame gets the columns
+const STAGE_MIN = 760;
 const PIN_W = 190;
 const PIN_H = 136;
 const COL_GAP = 12;
-const NARROW_W = 2 * PIN_W + 3 * COL_GAP; // two columns of cards
-const NARROW_STEP = PIN_H + 16; // one column's card-to-card distance; the other column sits half a step lower
+const NARROW_W = 2 * PIN_W + 3 * COL_GAP;
+const NARROW_STEP = PIN_H + 16;
 const GHOST_W = 150;
 const GHOST_H = 72;
 const LABEL_W = 190;
 const LABEL_H = 52;
-const SMALL_W = 130; // a label with no free room at full size shows only its short tag
+const SMALL_W = 130;
 const SMALL_H = 24;
-const PIN_MARGIN = { x: PIN_W / 2 + 12, y: PIN_H / 2 + 12 }; // pin centres stay a card's half-size (and a gap) inside the edges
+const PIN_MARGIN = { x: PIN_W / 2 + 12, y: PIN_H / 2 + 12 };
 const DRAG_PX = 6;
 
-// True when the frame is narrower than the wide drawing (a phone): the pins then go down two columns and the drawing
-// fits the frame's width, instead of a wide drawing scrolled sideways with pins cut off at the edge.
-// Returns [ref callback for the frame, narrow]: a callback ref, so a frame that first appears later (an empty board
-// gaining its first pin) is still measured.
 function useNarrow() {
   const [el, setEl] = useState(null);
   const [narrow, setNarrow] = useState(false);
@@ -49,7 +39,6 @@ function useNarrow() {
   return [setEl, narrow];
 }
 
-// `at` is { x, y, small } from placeLabels. The full text stays in the string's <title> and the string list.
 export function StringLabel({ at, head, body, ghost = false }) {
   if (!at) return null;
   const w = at.small ? SMALL_W : LABEL_W;
@@ -64,8 +53,6 @@ export function StringLabel({ at, head, body, ghost = false }) {
   );
 }
 
-// Only the line styles drawn on this board (board look review 1): a strength width where a solid string has it, and
-// each texture present; "cut, or no link" also covers the failed tests drawn as cut lines.
 function Legend({ strings, failed }) {
   const textures = new Set(strings.map(stringTexture));
   const strengths = new Set(strings.filter((s) => stringTexture(s) === 'solid').map((s) => s.strength));
@@ -89,7 +76,7 @@ export default function BoardGraph({ pins, strings, info, selected = [], pickedK
   const [frameRef, narrow] = useNarrow();
   const suppressClick = useRef(false);
   const [drag, setDragState] = useState(null);
-  const dragRef = useRef(null); // the handlers read the ref: a fast press-move-release can arrive before a re-render
+  const dragRef = useRef(null);
   const setDrag = (d) => { dragRef.current = d; setDragState(d); };
   const { pos, W, H } = useMemo(() => {
     if (!narrow) return { pos: layoutPins(pins, WIDE_W, WIDE_H, strings, PIN_MARGIN), W: WIDE_W, H: WIDE_H };
@@ -109,7 +96,6 @@ export default function BoardGraph({ pins, strings, info, selected = [], pickedK
       ...failed.map((f) => ({ id: `f:${pairKey(f.a, f.b)}`, ...ends(f.a, f.b) })),
       ...ghosts.map((g) => ({ id: `g:${g.name}`, a: ghostAt[g.name], b: pos[g.pins[0]] || ghostAt[g.name] })),
     ].filter((it) => it.a);
-    // a label with no clear spot is left off (its string's title and the string list carry the text) rather than drawn over another
     return placeLabels(items, cards, W, H, { w: LABEL_W, h: LABEL_H }, { w: SMALL_W, h: SMALL_H }, { dropBlocked: true });
   }, [pins, strings, failed, ghosts, pos, ghostAt, W, H]);
 
@@ -119,14 +105,13 @@ export default function BoardGraph({ pins, strings, info, selected = [], pickedK
   };
 
   const onPinDown = (e, pinId) => {
-    if (!onConnect || e.button > 0 || e.pointerType === 'touch') return; // touch pans the graph and page; connect by selecting two pins + Connect
+    if (!onConnect || e.button > 0 || e.pointerType === 'touch') return;
     setDrag({ from: pinId, ...toSvg(e), sx: e.clientX, sy: e.clientY, moved: false });
   };
   const onMove = (e) => {
     const drag = dragRef.current;
     if (!drag) return;
     const moved = drag.moved || Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > DRAG_PX;
-    // Capture only once it is a drag: capturing on press would send the click to the svg, not the pin.
     if (moved && !drag.moved) svgRef.current?.setPointerCapture?.(e.pointerId);
     setDrag({ ...drag, ...toSvg(e), moved });
   };
@@ -137,7 +122,7 @@ export default function BoardGraph({ pins, strings, info, selected = [], pickedK
     svgRef.current?.releasePointerCapture?.(e.pointerId);
     if (!d.moved) return;
     suppressClick.current = true;
-    setTimeout(() => { suppressClick.current = false; }, 0); // the click after a drag may land elsewhere
+    setTimeout(() => { suppressClick.current = false; }, 0);
     const el = typeof document.elementFromPoint === 'function' ? document.elementFromPoint(e.clientX, e.clientY) : null;
     const target = el?.closest?.('[data-pin-id]')?.getAttribute('data-pin-id');
     if (target && target !== d.from) onConnect(d.from, target);

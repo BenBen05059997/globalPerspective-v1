@@ -1,14 +1,8 @@
-// storyMode — pure logic for the story-mode slide deck.
-// Everything here is a pure function of real data (entries / analysis / forecast / links): no
-// invented dates, no placeholder copy. Freshness gating reuses the shared freshnessState ramp
-// (live <24h · plain 1–7d · older 7–30d amber · hidden 30d+) so this file, the map and the feed
-// never disagree about what "older" or "too old to show" means.
 import { freshnessState } from '@/shared/lib/freshness.js';
 import { resolveCountry } from '@/shared/lib/countries.js';
 
 const MAX_CHAPTERS = 4;
 
-/** ageDays(iso, now) — real elapsed days, clamped to 0 for clock-skew futures. Null when unparsable. */
 function ageDays(iso, now = Date.now()) {
   if (!iso) return null;
   const t = new Date(iso).getTime();
@@ -16,11 +10,6 @@ function ageDays(iso, now = Date.now()) {
   return Math.max(0, (now - t) / 86400000);
 }
 
-/**
- * analysisTextState(generatedAt) -> 'fresh' | 'older' | 'hidden' | 'unknown'
- * Amber "older" label after 7 days; the AI text itself is hidden after 30 days (the computed
- * date is still shown so the page stays honest about when the analysis was last run).
- */
 export function analysisTextState(generatedAt, now = Date.now()) {
   const days = ageDays(generatedAt, now);
   if (days == null) return 'unknown';
@@ -37,18 +26,12 @@ function shortDate(iso) {
 }
 export { shortDate };
 
-/**
- * rawDateLabel(dateStr) -> "Fri, Sep 4" — like formatDateLabel, but never collapses a date that
- * happens to equal today/yesterday to the word "Today"/"Yesterday". Used for the story's overall
- * date SPAN (BRIEF header), where "Today" would misstate a fixed historical range as still-live.
- */
 export function rawDateLabel(dateStr) {
   const d = new Date(dateStr + 'T00:00:00Z');
   if (Number.isNaN(d.getTime())) return dateStr;
   return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
-/** mostFrequent(list) -> the most common non-empty value, ties broken by first occurrence. */
 function mostFrequent(list) {
   const counts = new Map();
   for (const v of list) { if (!v) continue; counts.set(v, (counts.get(v) || 0) + 1); }
@@ -57,13 +40,6 @@ function mostFrequent(list) {
   return best;
 }
 
-/**
- * buildChapters(entries, entryShortTitles, inflectionTopicId) ->
- *   [{ key, label, from, to, country, iso3, mentionCount, entries, isInflection, inflectionDate }]
- * `entries` must be sorted OLDEST-FIRST (chronological chapters). Splits into up to
- * MAX_CHAPTERS contiguous, roughly-even groups — a thin story (1–3 entries) gets 1–3 chapters,
- * never an empty one (no empty slides, chapters included).
- */
 export function buildChapters(entries, entryShortTitles, inflectionTopicId) {
   if (!Array.isArray(entries) || entries.length === 0) return [];
   const shortTitleMap = {};
@@ -104,10 +80,6 @@ export function buildChapters(entries, entryShortTitles, inflectionTopicId) {
   return chapters;
 }
 
-/**
- * buildScrubberDays(entries) -> [{ date, count }] sorted ascending — real per-day news counts,
- * the scrubber's "news per day" bars. `entries` in any order.
- */
 export function buildScrubberDays(entries) {
   if (!Array.isArray(entries)) return [];
   const counts = new Map();
@@ -118,10 +90,6 @@ export function buildScrubberDays(entries) {
   return [...counts.entries()].map(([date, count]) => ({ date, count })).sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/**
- * buildSlides(...) -> [{ key, label }] — the horizontal slide order: BRIEF, CH1..CHn (n<=4),
- * FED INTO (only when the story feeds into or is fed by a linked story), WATCH (only when there are real deadlines).
- */
 export function buildSlides({ chapters = [], fedInto = [], fedFrom = [], deadlines = [] }) {
   const slides = [{ key: 'brief', label: 'BRIEF' }];
   chapters.forEach((c, i) => slides.push({ key: c.key, label: `CH${i + 1}` }));
@@ -130,11 +98,6 @@ export function buildSlides({ chapters = [], fedInto = [], fedFrom = [], deadlin
   return slides;
 }
 
-/**
- * scrubberRange(fromDate, toDate, deadlines, now) -> { startMs, endMs } — the scrubber's date
- * span. Extends past the story's newest entry to the furthest real forecast deadline (so ◆ marks
- * are reachable), and always includes "today" (TODAY is a real fact even for a quiet story).
- */
 export function scrubberRange(fromDate, toDate, deadlines = [], now = Date.now()) {
   const startMs = fromDate ? new Date(fromDate).getTime() : now;
   let endMs = toDate ? new Date(toDate).getTime() : now;
@@ -143,11 +106,10 @@ export function scrubberRange(fromDate, toDate, deadlines = [], now = Date.now()
     const t = new Date(d.deadline).getTime();
     if (Number.isFinite(t)) endMs = Math.max(endMs, t);
   }
-  if (endMs <= startMs) endMs = startMs + 86400000; // never a zero-width range
+  if (endMs <= startMs) endMs = startMs + 86400000;
   return { startMs, endMs };
 }
 
-/** pctForDate(dateStr, startMs, endMs) -> 0..100, clamped — position along the scrubber track. */
 export function pctForDate(dateStr, startMs, endMs) {
   const t = new Date(dateStr).getTime();
   if (!Number.isFinite(t) || endMs <= startMs) return 0;
@@ -157,12 +119,6 @@ export function pctForDate(dateStr, startMs, endMs) {
 const DAY_MS = 86400000;
 const NICE_STEPS_DAYS = [1, 2, 5, 7, 14, 30, 60, 90, 180, 365];
 
-/**
- * buildScrubberTicks(startMs, endMs, targetCount) -> [{ ms, label }] — date ticks for the
- * scrubber axis so the track is readable (review fix #4: "the scrubber can't be read"). Always
- * includes the start and end of the range; fills in with a "nice" day step (1/2/5/7/14/30/60/90d)
- * closest to `targetCount` intermediate ticks.
- */
 export function buildScrubberTicks(startMs, endMs, targetCount = 5) {
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return [];
   const spanDaysN = (endMs - startMs) / DAY_MS;
@@ -184,16 +140,6 @@ export function buildScrubberTicks(startMs, endMs, targetCount = 5) {
   return ticks.sort((a, b) => a.ms - b.ms);
 }
 
-/**
- * mostLikelyScenario(forecast) -> { name, probability, lead } | null — the forecast's own highest-
- * probability scenario (real `probability` field from the v1 prediction snapshot, never a
- * guess). Null when there's no forecast or no scenario carries a probability (never
- * invent a "most likely" label the data doesn't support).
- *   name  the scenario's own name, or null when it is only the rank ("Most Likely"): printing it
- *         after "Most likely:" read "Most likely: Most Likely (60%)"
- *   lead  the text of the scenario's earliest dated trigger (what would show it playing out), or null.
- *         The snapshot carries no scenario description, so this is the only real short text it has.
- */
 export function mostLikelyScenario(forecast) {
   if (!forecast?.scenarios?.length) return null;
   let best = null;
@@ -209,12 +155,6 @@ export function mostLikelyScenario(forecast) {
   return { name: label && !/^most likely$/i.test(label) ? label : null, probability: best.probability, lead };
 }
 
-/**
- * viewFrom(entries) -> { byCountry: [{ code, count }], byType: [{ type, count }], total,
- *   unknownCount } | null — coverage by outlet country/type from the story's own `sources[]`
- *   metadata. Null when no source carries this metadata at all (hide the drawer rather than
- *   show an empty shell).
- */
 export function viewFrom(entries) {
   if (!Array.isArray(entries)) return null;
   const byCountry = new Map();

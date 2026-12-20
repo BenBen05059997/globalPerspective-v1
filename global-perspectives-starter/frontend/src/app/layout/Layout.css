@@ -1,4 +1,3 @@
-/* ── Layout shell ────────────────────────────────────────── */
 .gp-app {
   min-height: 100vh;
   background: var(--bg);
@@ -6,7 +5,6 @@
   font-family: var(--sans);
 }
 
-/* ── Primary nav — the console bar, on every page (one token set, 2026-10-01) ───────── */
 .gp-nav {
   display: flex;
   align-items: center;
@@ -21,7 +19,6 @@
   z-index: 100;
 }
 
-/* Brand */
 .gp-brand { flex: none; }
 .gp-brand-link {
   display: inline-flex;
@@ -62,7 +59,6 @@
   vertical-align: super;
 }
 
-/* Nav links */
 .gp-nav-links {
   display: flex;
   flex: none;
@@ -94,7 +90,6 @@
 .gp-help:focus-visible,
 .gp-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 
-/* Right section */
 .gp-nav-right {
   display: flex;
   flex: none;
@@ -103,11 +98,9 @@
   justify-content: flex-end;
   margin-left: auto;
 }
-/* The right side never shrinks: "?", Board, Ops and the account button keep their size, the brand gives way (600px block). */
 .gp-nav-right > * { flex-shrink: 0; }
 .gp-btn-account-initial { display: none; }
 
-/* "?": opens the help panel (HelpPanel); a link to /?about=1 underneath */
 .gp-help {
   display: inline-flex;
   align-items: center;
@@ -124,15 +117,12 @@
 }
 .gp-help:hover { border-color: var(--hairline-strong); color: var(--text-head); }
 
-/* The bell (NotificationBell, features/breaking) sits in the bar at the same 44px size. It is unmounted since
-   2026-11-06 (see features/breaking/README.md); this rule waits for it. */
 .gp-nav .gp-bell {
   width: var(--tap-min); height: var(--tap-min); background: transparent;
   border-color: var(--hairline); color: var(--text-muted);
 }
 .gp-nav .gp-bell:hover { background: var(--accent-wash); }
 
-/* Nav buttons */
 .gp-btn {
   padding: 7px 14px;
   background: transparent;
@@ -156,27 +146,18 @@
 .gp-btn-primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
 .gp-btn-primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
 
-
-/* ── Status strip ────────────────────────────────────────── */
-/* Site-wide computed "paused since" line (N1/DS1) — renders the HudStatusLine console component
-   (shared with /map) so the wording and look match everywhere it appears. Height is no longer
-   fixed at --strip-h: HudStatusLine's own padding decides it, and the strip renders nothing (no
-   empty bar) when analysis is fresh. */
 .gp-strip {
   padding: 6px 24px;
   background: var(--panel-2);
   border-bottom: 1px solid var(--hairline);
   overflow: hidden;
 }
-/* ── Main content ────────────────────────────────────────── */
 .gp-main {
   min-height: calc(100vh - var(--nav-h) - var(--strip-h) - var(--footer-h));
   padding: 2rem 0;
 }
-/* Phone Map: no empty band above the map (tester round 9); the map keeps its own small top gap. */
 .gp-main--phonemap { padding-top: 0; }
 
-/* ── Footer (26px status bar) ────────────────────────────── */
 .gp-footer {
   min-height: var(--footer-h);
   display: flex;
@@ -201,8 +182,6 @@
   color: var(--text-muted);
   text-decoration: none;
   transition: color var(--fast);
-  /* The footer's font stays small (26px status-bar look), but each link's tap target grows to
-     >=44px via padding, not by inflating the visible text. */
   display: inline-flex;
   align-items: center;
   min-height: var(--tap-min);
@@ -211,10 +190,6 @@
 .gp-footer-links a:hover { color: var(--accent); }
 .gp-footer-ver { flex-shrink: 0; color: var(--text-dim); }
 
-/* ── Phone tab bar (P1/A2) ───────────────────────────────────
-   Fixed bottom bar under 900px, replacing the old hamburger dropdown for the main nav
-   items. Dark like the rest of the shell (one token set, tokens.css).
-   58px matches the phone-pattern frame (TASK_2026-09-26_remaining_design.md Phase P). */
 .gp-tabbar {
   position: fixed;
   left: 0;
@@ -230,9 +205,7 @@
 }
 .gp-tabbar-link {
   flex: 1;
-  min-width: 0; /* S2.2 phone-overflow fix: without this, the unbreakable flex items (min-width:
-                   auto by default) sized past the bar's own fixed 390px width and spilled 145px
-                   of visible overflow into the document's scrollable area on every phone page. */
+  min-width: 0;
   min-height: 44px;
   display: flex;
   flex-direction: column;
@@ -254,23 +227,14 @@
   overflow-wrap: break-word;
 }
 @media (min-width: 900px) {
-  /* Defense in depth: Layout.jsx already gates rendering on the same 900px breakpoint (useIsPhone),
-     so this bar is never in the DOM at desktop widths — this rule just guards a resize race. */
   .gp-tabbar { display: none; }
 }
 
-/* Keeps the footer (and /map's own bottom sheet — see SituationHome.css) clear of the fixed
-   bar; applied to the whole app shell (not just `.gp-main`) so the footer, which renders after
-   main, is pushed down below the bar too (F1.8: footer was hidden under the tab bar). Only
-   added when the bar is actually rendered (isPhone). */
 .gp-app-tabbar { padding-bottom: calc(58px + env(safe-area-inset-bottom, 0px)); }
 
-/* Keyboard focus and in-page anchors scroll clear of the sticky top bar and (phone) the fixed tab bar,
-   so a focused row is never parked underneath them (P5 sweep: Tab on the phone Stories list). */
 html { scroll-padding-top: calc(var(--nav-h) + 8px); }
 html:has(.gp-app-tabbar) { scroll-padding-bottom: calc(58px + 12px + env(safe-area-inset-bottom, 0px)); }
 
-/* ── Mobile responsive ───────────────────────────────────── */
 @media (max-width: 899.98px) {
   .gp-nav { padding: 0 16px; gap: 8px; }
   .gp-nav-links { display: none; }
@@ -279,15 +243,11 @@ html:has(.gp-app-tabbar) { scroll-padding-bottom: calc(58px + 12px + env(safe-ar
 }
 
 @media (max-width: 600px) {
-  /* Bell + help + Sign in + the logo overflowed a 390px bar by 6px once the bell is configured (prod). */
   .gp-nav { padding: 0 12px; }
   .gp-nav-right { gap: 6px; }
-  /* The logo and name give way first: the brand shrinks (name ellipsis), the buttons on the right keep their size. */
   .gp-brand { flex: 0 1 auto; min-width: 0; }
   .gp-brand-link { max-width: 100%; }
   .gp-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  /* Signed in: the account button is a square tap target showing the first letter of the name (the full name
-     stays in its aria-label), never a clipped label. */
   .gp-btn-account { justify-content: center; width: var(--tap-min); padding: 0; }
   .gp-btn-account-name { display: none; }
   .gp-btn-account-initial { display: inline; font-size: var(--text-ui); font-weight: 600; }
@@ -302,10 +262,6 @@ html:has(.gp-app-tabbar) { scroll-padding-bottom: calc(58px + 12px + env(safe-ar
   .gp-footer-links { flex-wrap: wrap; justify-content: center; gap: 10px; }
 }
 
-/* ── R4a · desktop `/` full-bleed console shell ─────────────
-   Only when Layout.jsx sets `.gp-app-console` (path `/`, >=900px). The map is the page: the
-   shell is exactly one viewport tall and never scrolls; the one nav bar (same everywhere) hosts
-   the map's one-line status (#gp-console-status). */
 .gp-app-console {
   height: 100vh;
   height: 100dvh;
@@ -317,8 +273,6 @@ html:has(.gp-app-tabbar) { scroll-padding-bottom: calc(58px + 12px + env(safe-ar
 .gp-app-console .gp-main > .container { max-width: none; margin: 0; padding: 0; height: 100%; }
 .gp-app-console .gp-nav { flex: none; }
 
-/* The status slot: one line, never wraps; truncates with an ellipsis (full text in its title and
-   still read in full by screen readers via role=status). */
 .gp-nav-status { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; }
 .gp-nav-status .hud-status-line {
   margin: 0; min-height: 30px; padding: 4px 10px; min-width: 0; max-width: 100%;
@@ -327,6 +281,5 @@ html:has(.gp-app-tabbar) { scroll-padding-bottom: calc(58px + 12px + env(safe-ar
 .gp-nav-status .hud-status-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (max-width: 1380px) {
-  /* Room for the status line on the map home: the logo alone carries the brand on narrower desktops. */
   .gp-app-console .gp-name { display: none; }
 }

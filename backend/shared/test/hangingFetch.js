@@ -1,9 +1,4 @@
 'use strict';
-// For the time-limit tests of the outbound calls (no network). A hung call is a fetch that never answers: it ends only when the
-// caller's own AbortSignal fires, so a call site without a time limit fails the test at once instead of hanging it.
-//   const asked = shortTimeouts(t);        // every AbortSignal.timeout(ms) now fires after 5 ms; `asked` collects the ms the code asked for
-//   globalThis.fetch = hangingFetch();     // or pass it where the code takes a fetch
-//   ... run the code, assert its own failure path, and that every limit in `asked` is below the function's Lambda timeout
 
 function hangingFetch() {
   const f = async (url, init = {}) => {
@@ -18,11 +13,6 @@ function hangingFetch() {
   return f;
 }
 
-/**
- * Makes AbortSignal.timeout(ms) fire after `after` ms for the test `t` (restored when it ends), with the reason the real one gives
- * (a DOMException named TimeoutError). -> the list of ms values asked for, in call order. The real one's timer does not keep the
- * process alive, so a test waiting on it alone would end early; this one's does.
- */
 function shortTimeouts(t, after = 5) {
   const asked = [];
   t.mock.method(AbortSignal, 'timeout', (ms) => {

@@ -11,7 +11,6 @@ const ctx = (n) => ({
 });
 const verdict = (country, asOf) => { const n = get(country, asOf); return dc.checkDrift({ whyChanged: n.whyChanged }, ctx(n)); };
 
-// Real stored notes (SummarizeAndPredict DRIFTLOG#, 2026-09-30). Contradictions must flag ...
 test('Iran 2026-08-19 (the operator example): "shifts the humanitarian score down as trade disruption worsens civilian conditions" flags', () => {
   const v = verdict('Iran', '2026-08-19');
   assert.equal(v.ok, false);
@@ -31,7 +30,6 @@ test('Russia 2026-08-21: "escalates the humanitarian toll, reducing the humanita
 test('China 2026-08-12: "disrupted logistics ... lowers the economic score" flags', () => {
   assert.equal(verdict('China', '2026-08-12').ok, false);
 });
-// ... consistent notes and the old false positives must pass.
 test('consistent notes pass: Iran 07-28 (de-escalation lowers risk), Iran 08-06 (escalation raises it)', () => {
   assert.equal(verdict('Iran', '2026-07-28').ok, true);
   assert.equal(verdict('Iran', '2026-08-06').ok, true);

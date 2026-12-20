@@ -1,4 +1,3 @@
-// node selection-core.test.mjs
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 const core = createRequire(import.meta.url)('./selection-core.js');

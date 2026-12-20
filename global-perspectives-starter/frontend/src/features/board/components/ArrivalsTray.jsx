@@ -13,13 +13,7 @@ import { strongestArrivals } from '@/features/board/lib/folding.js';
 import { livePinCount } from '@/features/board/lib/boardOps.js';
 import '@/features/board/panels.css';
 
-// Arrivals as a clue pool (artboard 5): stories born in the last 14 days that are linked to your pins wait face down
-// until you turn them over; nothing is on the board until you keep it, and a card stays until you keep or dismiss it
-// (or it ages out). "Unseen" counts the cards born since your last visit that you have not turned over this session.
-// A failed read shows nothing. Not built: dragging a card onto the board, the landed-on-string fact (no strength
-// history), a count on the pin.
 const DIRECTION = { drives: 'drives', driven_by: 'driven by', shared_cause: 'shared cause' };
-/** 'Via X: mechanism (driven by)': a missing mechanism is left out, and the direction with it (it only qualifies the mechanism). */
 export const viaText = (v, label) => `Via ${label}${v.mechanism ? `: ${v.mechanism}${DIRECTION[v.direction] ? ` (${DIRECTION[v.direction]})` : ''}` : ''}`;
 const FADE_MS = 1200;
 
@@ -35,7 +29,6 @@ export default function ArrivalsTray({ board, labelOf, onDismiss, onKeep }) {
     callBoard('arrivals', {boardId:board.boardId}).then(async (out) => {
       if (!live) return;
       setState(out);
-      // Advance only after a successful read; the response retains the previous visit for this session.
       try { await callBoard('visit_board', {boardId:board.boardId}); }
       catch (err) { reportFetchError('board-visit', err); }
     }).catch((err) => { reportFetchError('board-arrivals', err); if(live)setState({error:true}); });
@@ -47,10 +40,10 @@ export default function ArrivalsTray({ board, labelOf, onDismiss, onKeep }) {
     timers.current.push(setTimeout(() => setFading((f) => Object.fromEntries(Object.entries(f).filter(([k]) => k !== id))), FADE_MS));
   };
   const { shown: cards } = strongestArrivals((state.arrivals || []).filter((c) => (!board.dismissed.includes(c.threadId) || fading[c.threadId]) && !board.pins.some((p) => p.kind === 'thread' && p.refId === c.threadId)));
-  const isUnseen = (c) => c.unseen !== false && !fading[c.threadId] && !seen.has(c.threadId); // the header count and the card labels share this
+  const isUnseen = (c) => c.unseen !== false && !fading[c.threadId] && !seen.has(c.threadId);
   const unseen = cards.filter(isUnseen).length;
-  if (state.error || (!state.loading && !state.recordAvailable)) return null; // read failed, or no story record yet: nothing to show
-  const viaLabel = (v) => (labelOf ? labelOf(v.pinId) : v.threadId); // the pin's name as the board shows it
+  if (state.error || (!state.loading && !state.recordAvailable)) return null;
+  const viaLabel = (v) => (labelOf ? labelOf(v.pinId) : v.threadId);
   return <Card as="section" aria-label="Arrivals"><SectionHeader label="Clue pool" hint={cards.length ? `${unseen} unseen` : null} as="h2" />
     {state.loading ? <p className="board-line">Checking new stories against your board.</p> : cards.length ? <>
       <p className="board-note">Cards wait here. Nothing is on the board until you place it.</p>

@@ -1,16 +1,10 @@
-/* ── Thread page (/weekly/thread/:id) — role and scale tokens only (tokens.css) ── */
-
 .tp-page {
   max-width: 1200px;
   margin: 0 auto;
   padding: 0 var(--space-6) var(--space-20);
 }
-/* Story mode (S2.1) fills the viewport itself (StoryMode.jsx measures the space under this
-   page's own header/breadcrumbs) — the long-page's bottom breathing room would otherwise
-   push the page past 100vh and force a page scroll under a console that already fits. */
 .tp-page-story { padding-bottom: var(--space-4); }
 
-/* ── Fallback (no timeline, analysis only) + not found ── */
 .tp-fallback { max-width: 760px; padding-top: var(--space-12); padding-bottom: var(--space-16); }
 .tp-fallback-crumbs {
   margin-bottom: var(--space-3);
@@ -43,7 +37,6 @@
 .tp-notfound-p { margin: 0 0 var(--space-6); color: var(--text-body); }
 .tp-notfound-link { font-family: var(--mono); font-size: var(--text-sm); color: var(--accent); }
 
-/* ── Topbar breadcrumbs ───────────────────────────────────── */
 .tp-topbar {
   display: flex;
   align-items: center;
@@ -72,7 +65,6 @@
 }
 .tp-topbar-right .tp-analyze-link:hover { color: var(--accent-strong); text-decoration: underline; }
 
-/* ── Thread header ────────────────────────────────────────── */
 .tp-hd { margin-bottom: var(--space-5); padding: var(--space-6) 0 var(--space-5); border-bottom: 1px solid var(--hairline); }
 .tp-hd-kicker {
   display: flex;
@@ -117,7 +109,6 @@
 }
 .tp-hd-meta b { font-weight: var(--weight-medium); color: var(--text-head); }
 
-/* ── Stats row ────────────────────────────────────────────── */
 .tp-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2); margin-bottom: var(--space-5); }
 .tp-stat { padding: var(--space-3) var(--space-4); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--panel-2); }
 .tp-stat-k {
@@ -137,11 +128,9 @@
   letter-spacing: -0.015em;
   color: var(--text-head);
 }
-/* Thread risk: the neutral TierChip (word + ring weight), never a tier colour. */
 .tp-stat-v--chip { font-family: var(--sans); font-size: var(--text-base); line-height: var(--leading-tight); letter-spacing: normal; }
 .tp-stat-d { margin-top: var(--space-1); font-family: var(--mono); font-size: var(--text-xs); letter-spacing: 0.02em; color: var(--text-muted); }
 
-/* Watch questions (Overview) */
 .tp-watch-list { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .tp-watch-list li {
   position: relative;
@@ -163,7 +152,6 @@
   color: var(--text-dim);
 }
 
-/* Timeline rows (no analysis yet) */
 .tp-tl { position: relative; }
 .tp-tl-row {
   display: grid;
@@ -196,7 +184,6 @@
   border-radius: 50%;
   background: var(--text-muted);
 }
-/* the turning point: a hollow, brighter node with a ring (a flag, not a selection or a status) */
 .tp-tl-node.inflect { border-color: var(--text-head); background: var(--panel-2); box-shadow: 0 0 0 3px var(--hairline-strong); }
 .tp-tl-hl { font-family: var(--serif); font-size: var(--text-md); font-weight: var(--weight-medium); line-height: 1.35; letter-spacing: -0.005em; color: var(--text-head); }
 .tp-tl-srcs {
@@ -212,7 +199,6 @@
 .tp-tl-srcs b { font-weight: var(--weight-medium); color: var(--text-body); }
 .tp-tl-sec { margin-left: var(--space-1); font-family: var(--mono); font-size: var(--text-2xs); color: var(--text-dim); }
 
-/* ── Right rail: Live Signals ─────────────────────────────── */
 .tp-ai-rail {
   display: flex;
   flex-direction: column;
@@ -258,20 +244,16 @@
   color: var(--text-dim);
 }
 
-/* Living-analysis "What changed" block (Phase 3). */
 .tp-ai-drift { padding-left: var(--space-2); border-left: 3px solid var(--hairline-strong); }
 .tp-ai-drift-because { margin: 2px 0 var(--space-1); font-size: var(--text-ui); color: var(--text-body); }
 .tp-ai-drift-because b { color: var(--text-head); }
 
-
-/* Grounding source cards */
 .tp-grounding-card { padding: var(--space-2) 0; border-bottom: 1px solid var(--hairline); }
 .tp-grounding-card:last-child { border-bottom: none; }
 .tp-grounding-title { font-size: var(--text-ui); font-weight: var(--weight-medium); line-height: 1.35; color: var(--text-head); }
 .tp-grounding-snippet { margin-top: 2px; font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--text-muted); }
 .tp-grounding-meta { margin-top: var(--space-1); font-family: var(--mono); font-size: var(--text-2xs); letter-spacing: 0.04em; color: var(--text-dim); }
 
-/* ---- Phase 4: Living forecast board (ThreadForecast) ---- */
 .tp-fc { padding-left: var(--space-2); border-left: 3px solid var(--hairline-strong); }
 .tp-fc-intro { margin: 0 0 var(--space-3); font-size: var(--text-sm); line-height: 1.55; color: var(--text-body); }
 .tp-fc-k { font-family: var(--mono); font-size: var(--text-xs); white-space: nowrap; }
@@ -316,7 +298,6 @@
 .tp-fc-foot { margin-top: var(--space-3); }
 .tp-fc-foot a { font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--accent); text-decoration: none; }
 .tp-fc-foot a:hover { text-decoration: underline; text-underline-offset: 2px; }
-/* trigger states: happened = a passed check, awaiting check = needs attention */
 .tp-fc-item.fired .tp-fc-mark { color: var(--ok); }
 .tp-fc-item.notfired .tp-fc-mark { color: var(--text-muted); }
 .tp-fc-item.notfired .tp-fc-text { color: var(--text-muted); text-decoration: line-through; }
@@ -324,7 +305,6 @@
 .tp-fc-item.awaiting .tp-fc-mark { color: var(--warn); }
 .tp-fc-item.pending .tp-fc-mark { color: var(--text-muted); }
 
-/* ── Left rail ────────────────────────────────────────────── */
 .tp-left { padding: var(--space-1) 0; }
 .tp-left-crumbs {
   display: flex;
@@ -357,16 +337,13 @@
 .tp-related-title { font-size: var(--text-ui); line-height: 1.3; letter-spacing: -0.003em; color: var(--text-head); }
 .tp-related-meta { margin-top: 3px; font-family: var(--mono); font-size: var(--text-2xs); color: var(--text-dim); }
 
-/* ── Content tabs (shared <Tabs>; this only spaces them) ─── */
 .tp-views { margin-bottom: var(--space-5); }
-/* Phone: the four tabs share the row (no sideways scroll, "Sources 15" not clipped). */
 @media (max-width: 600px) {
   .tp-views { gap: 0; }
   .tp-views .gp-tabs__tab { flex: 1 1 auto; min-width: 0; padding: 0 var(--space-1); gap: var(--space-1); }
 }
 .tp-tabpanel:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 
-/* ── Overview tab: sectioned synthesis ── */
 .tp-overview { display: flex; flex-direction: column; }
 .tp-ov-sec { border-bottom: 1px solid var(--hairline); }
 .tp-ov-sec:last-child { border-bottom: none; }
@@ -435,11 +412,9 @@
 .tp-ov-prov + .tp-ov-prov { margin-top: 2px; }
 .tp-ov-asof { display: block; margin: 0 0 var(--space-2); }
 
-/* Timeline "Show linked news" (chapters web) */
 .tp-chapters-web { margin-top: var(--space-5); }
 .tp-chapters-note { margin: 0 0 var(--space-2); font-size: var(--text-sm); font-style: italic; color: var(--text-muted); }
 
-/* ── Actor cards (Actors tab) ─────────────────────────────── */
 .tp-actors-list { display: flex; flex-direction: column; gap: var(--space-2); }
 .tp-actor-card {
   display: grid;
@@ -490,7 +465,6 @@
 }
 .tp-actor-count b { font-size: var(--text-xl); font-weight: var(--weight-medium); line-height: 1; color: var(--text-body); }
 
-/* ── Sources tab ──────────────────────────────────────────── */
 .tp-sources-list { display: flex; flex-direction: column; }
 .tp-sources-hd {
   margin-bottom: var(--space-3);
@@ -513,7 +487,6 @@
 .tp-source-row:last-child { border-bottom: none; }
 .tp-source-name { font-weight: var(--weight-medium); color: var(--text-head); }
 .tp-source-count { font-family: var(--mono); font-size: var(--text-xs); color: var(--text-muted); }
-/* primary vs secondary: a neutral word tag (brighter for primary), not an accent fill */
 .tp-source-tier {
   padding: 2px var(--space-1);
   border: 1px solid var(--hairline-strong);
@@ -526,7 +499,6 @@
 }
 .tp-source-tier.sec { border-color: var(--hairline); color: var(--text-muted); }
 
-/* sa-* — "Shares actors with" (SharedActorsList.jsx) in the Why section. */
 .sa-caption { margin: 0 0 var(--space-2); font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--text-muted); }
 .sa-list { margin: 0; padding: 0; list-style: none; }
 .sa-row { display: flex; flex-direction: column; gap: 2px; padding: var(--space-2) 0; border-bottom: 1px solid var(--hairline); }
@@ -536,7 +508,6 @@
 .sa-meta { font-size: var(--text-xs); color: var(--text-muted); }
 .sa-more { margin-top: var(--space-2); }
 
-/* ── Mobile ───────────────────────────────────────────────── */
 @media (max-width: 900px) {
   .tp-stats { grid-template-columns: repeat(2, 1fr); }
   .tp-hd-h1 { font-size: var(--text-3xl); }
@@ -548,16 +519,11 @@
   .tp-hd-h1 { font-size: var(--text-2xl); }
   .tp-tl-row { grid-template-columns: 64px 14px 1fr; gap: var(--space-2); }
 
-  /* S2.2 phone-overflow fix: at 390px this row (breadcrumbs + Map/Share/Copy/Save/toggle)
-     used to force ~165px of horizontal scroll. Wrap the right-hand controls onto their own row
-     instead of forcing one long line, and let the breadcrumb text itself wrap. */
   .tp-topbar { flex-wrap: wrap; row-gap: var(--space-1); }
   .tp-topbar-current { overflow-wrap: anywhere; }
   .tp-topbar-right { flex-wrap: wrap; justify-content: flex-start; width: 100%; margin-left: 0; }
   .tp-topbar-right .share-buttons { flex-wrap: wrap; }
   .tp-topbar-right .copy-briefing-btn { white-space: normal; }
-  /* The Read-in-full status strip wraps instead of swiping sideways (shared atoms.css scrolls it, which hides the
-     "updated" stamp at 390px). Scoped here because shared/ui/atoms.css is not edited from this page. */
   .tp-page .ss-strip { height: auto; min-height: 34px; flex-wrap: wrap; overflow-x: visible; padding: var(--space-2) var(--space-4); gap: var(--space-1) var(--space-3); }
   .tp-page .ss-strip > * { flex: 0 1 auto; }
   .tp-page .ss-stat:has(+ .ss-stat)::after { margin-left: var(--space-3); }

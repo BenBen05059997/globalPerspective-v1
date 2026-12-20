@@ -1,6 +1,3 @@
-// PublicDiagram: a public board as a drawing ("Show as a diagram" or "Map", board look SPEC §2.10): the live BoardGraph
-// or BoardMap, then the board's Pins and Strings lists as before. The SPEC drops those two lists from the public
-// preview; that removal is not approved, so they stay here, under the drawing.
 import BoardGraph from '@/features/board/components/BoardGraph.jsx';
 import BoardMap from '@/features/board/components/BoardMap.jsx';
 import RecordPinDetails from '@/features/board/components/RecordPinDetails.jsx';

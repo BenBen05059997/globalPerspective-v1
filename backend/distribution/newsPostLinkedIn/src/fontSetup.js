@@ -3,10 +3,6 @@
 const fs = require('fs');
 const path = require('path');
 
-// Install the bundled TTF fonts to /tmp for librsvg/fontconfig (shared by mapImageGenerator and storyCardImage).
-// librsvg ignores @font-face/woff2. It only uses system TTF/OTF via fontconfig.
-// Lambda has no /usr/share/fonts, so we bundle TTFs and configure fontconfig.
-// Must run BEFORE sharp renders anything. Safe to call more than once.
 let done = false;
 
 function setupFonts(label = 'fontSetup') {
@@ -19,7 +15,6 @@ function setupFonts(label = 'fontSetup') {
     fs.mkdirSync(configDir, { recursive: true });
     fs.mkdirSync('/tmp/fontconfig-cache', { recursive: true });
 
-    // Copy bundled TTF fonts to /tmp
     const srcFonts = path.join(__dirname, 'fonts');
     if (fs.existsSync(srcFonts)) {
       for (const file of fs.readdirSync(srcFonts)) {
@@ -32,7 +27,6 @@ function setupFonts(label = 'fontSetup') {
       }
     }
 
-    // Write fontconfig pointing to /tmp/fonts
     const fontsConf = `<?xml version="1.0"?>
 <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
 <fontconfig>

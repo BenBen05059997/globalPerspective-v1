@@ -17,16 +17,15 @@ test('a PRED# row whose topic is not among the day\'s entries still becomes a fo
   const c = fakeClient();
   c.put('NewsCache', {id: `archive#${date}`, entries: Array.from({length: 20}, (_, n) => entry(n))});
   c.put('NewsCache', {id: 'archive#2026-10-05', entries: [{...entry(99), topicId: 'Older topic-3', threadId: 'thread-old'}]});
-  c.put('GlobalPerspectivePredictionLog', pred('T 1-1')); // in the day's entries
-  c.put('GlobalPerspectivePredictionLog', pred('Elsewhere-1', {threadId: 'thread-own'})); // not in the entries: the row names its thread
-  c.put('GlobalPerspectivePredictionLog', pred('Older topic-3', {questionSchema: undefined})); // not in the day's entries: an older entry gives the thread
-  c.put('GlobalPerspectivePredictionLog', pred('Nowhere-2')); // no thread anywhere: skipped
+  c.put('GlobalPerspectivePredictionLog', pred('T 1-1'));
+  c.put('GlobalPerspectivePredictionLog', pred('Elsewhere-1', {threadId: 'thread-own'}));
+  c.put('GlobalPerspectivePredictionLog', pred('Older topic-3', {questionSchema: undefined}));
+  c.put('GlobalPerspectivePredictionLog', pred('Nowhere-2'));
   const f = fakeS3();
   const handler = makeHandler({store: makeStore(c), s3json: f.s3json, manifest: f.manifest, now: () => `${date}T05:45:00.000Z`});
   await handler({date});
   const drawn = f.lines('record/shadow/facts/2026-10-10.jsonl').filter((x) => x.kind === 'forecast_drawn');
   assert.deepEqual(drawn.map((x) => [x.payload.topicId, x.threadId]).sort(), [['Elsewhere-1', 'thread-own'], ['Older topic-3', 'thread-old'], ['T 1-1', 'thread-x']]);
-  // a second run of the same day is the same facts (eventId rule unchanged)
   await handler({date});
   assert.equal(f.lines('record/shadow/facts/2026-10-10.jsonl').filter((x) => x.kind === 'forecast_drawn').length, 3);
 });

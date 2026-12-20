@@ -3,7 +3,6 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { resolveStoryThreadId, resolveStoryThreadIds, linkCountryToWatch } = require('../src/threadLinks');
 
-// Real 2026-09-30 titles (daily brief topStories vs archive entries).
 const ENTRIES = [
   { title: 'US Supreme Court Allows Third-Country Deportations to Resume', threadId: 'thread-scotus-c1602d' },
   { title: 'Trump Claims Iran War Will End \'Very Soon\' Without Details', threadId: 'thread-trump-iran-442c7f' },

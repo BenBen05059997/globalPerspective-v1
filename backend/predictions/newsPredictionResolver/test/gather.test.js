@@ -7,7 +7,7 @@ const gather = require('../src/gather');
 const { fakeFacts, entryFact } = require('./helpers');
 
 const TODAY = '2026-11-10';
-const Q = { qid: 'q', threadId: 'tA', issuedAt: '2026-10-20T05:00:00.000Z', deadline: '2026-11-02' }; // window 10-21 .. 11-05
+const Q = { qid: 'q', threadId: 'tA', issuedAt: '2026-10-20T05:00:00.000Z', deadline: '2026-11-02' };
 const e = (thread, date, title = `T ${date}`) => entryFact(thread, date, { payload: { title, summary: `S ${date}` } });
 const bundle = async (files, q = Q, today = TODAY) => {
   const loaded = await gather.loadEntries(fakeFacts(files), [q], today);
@@ -16,21 +16,21 @@ const bundle = async (files, q = Q, today = TODAY) => {
 
 test('bundle: own-thread entries written at or after the draw time and up to due + 3, oldest first', async () => {
   const b = await bundle({
-    '2026-10-19': [e('tA', '2026-10-19')], // before the draw day: excluded
+    '2026-10-19': [e('tA', '2026-10-19')],
     '2026-10-20': [{ ...e('tA', '2026-10-20', 'BEFORE THE DRAW TIME'), at: '2026-10-20T04:59:59.000Z' }, { ...e('tA', '2026-10-20', 'ON THE DRAW DAY, LATER'), at: '2026-10-20T05:00:00.000Z' }],
     '2026-10-25': [e('tA', '2026-10-25'), e('tB', '2026-10-25', 'OTHER THREAD')],
     '2026-10-22': [e('tA', '2026-10-22')],
-    '2026-11-05': [e('tA', '2026-11-05')], '2026-11-06': [e('tA', '2026-11-06')], // due + 3 is the last day; 11-06 is past it
+    '2026-11-05': [e('tA', '2026-11-05')], '2026-11-06': [e('tA', '2026-11-06')],
   });
   assert.deepEqual(b.entries.map((x) => x.date), ['2026-10-20', '2026-10-22', '2026-10-25', '2026-11-05']);
-  assert.equal(b.entries[0].title, 'ON THE DRAW DAY, LATER'); // the draw day counts from the draw time on (0069)
+  assert.equal(b.entries[0].title, 'ON THE DRAW DAY, LATER');
   assert.ok(b.entries.every((x) => x.title !== 'OTHER THREAD' && x.title !== 'BEFORE THE DRAW TIME'));
   assert.equal(b.complete, true);
   assert.deepEqual(Object.keys(b.entries[0]).sort(), ['at', 'date', 'eventId', 'summary', 'title', 'url']);
 });
 
 test('bundle: an entry without a publish time (precision day) on the draw day is never after the draw; a day-only draw date makes the whole day before it', async () => {
-  const undated = { ...e('tA', '2026-10-20', 'NO PUBLISH TIME'), at: '2026-10-20T20:26:38.000Z', precision: 'day' }; // `at` is then the archive time, not a publish time
+  const undated = { ...e('tA', '2026-10-20', 'NO PUBLISH TIME'), at: '2026-10-20T20:26:38.000Z', precision: 'day' };
   assert.deepEqual((await bundle({ '2026-10-20': [undated], '2026-10-21': [{ ...undated, eventId: 'next', date: '2026-10-21', at: '2026-10-21T20:26:38.000Z' }] })).entries.map((x) => x.eventId), ['next']);
   const dayOnly = { ...Q, issuedAt: '2026-10-20' };
   assert.deepEqual((await bundle({ '2026-10-20': [{ ...e('tA', '2026-10-20'), at: '2026-10-20T23:00:00.000Z' }], '2026-10-21': [e('tA', '2026-10-21')] }, dayOnly)).entries.map((x) => x.date), ['2026-10-21']);
@@ -57,7 +57,7 @@ test('bundle: facts days are read once for many questions, from the first window
   const facts = { async getLines(key) { keys.push(key); return { lines: [] }; } };
   await gather.loadEntries(facts, [Q, { ...Q, qid: 'q2' }], TODAY);
   assert.equal(new Set(keys).size, keys.length);
-  assert.ok(keys.includes('record/facts/2026-10-19.jsonl') && keys.includes('record/facts/2026-10-20.jsonl') && keys.includes('record/facts/2026-11-05.jsonl')); // the day before the draw and the draw day are read (0069)
+  assert.ok(keys.includes('record/facts/2026-10-19.jsonl') && keys.includes('record/facts/2026-10-20.jsonl') && keys.includes('record/facts/2026-11-05.jsonl'));
   assert.ok(!keys.includes('record/facts/2026-10-18.jsonl') && keys.includes('record/facts/2026-11-06.jsonl') && keys.includes('record/facts/2026-11-10.jsonl'));
 });
 
@@ -71,10 +71,9 @@ test('no network module is imported anywhere in src (no search, fetch, http)', (
   }
 });
 
-// ---- COVERAGE GUARD: a `no` needs a healthy Run on every day from the draw day to the due day ----
 const { okRun } = require('./helpers');
 const { draftQuestion } = require('../src/draft');
-const CQ = { ...Q, issuedAt: '2026-10-30T05:00:00.000Z', deadline: '2026-11-02', storyTitle: 's', question: 'x' }; // coverage days 10-30 (the draw day), 10-31, 11-01, 11-02
+const CQ = { ...Q, issuedAt: '2026-10-30T05:00:00.000Z', deadline: '2026-11-02', storyTitle: 's', question: 'x' };
 const NOW_NO = '2026-11-10T10:30:00.000Z';
 const covBundle = async (runs, q = CQ) => {
   const loaded = await gather.loadEntries(fakeFacts({}, runs), [q], TODAY);
@@ -144,14 +143,13 @@ test('coverage: the real s3json reader (plain object, null on 404) yields no gap
   assert.deepEqual(b.coverageGaps, [{ day: '2026-11-01', why: 'no run' }]);
 });
 
-// ---- ASSIGNED ARTICLES, REASSIGNED ENTRIES, MERGES (lane AK) ----
 const { buildPrompt } = require('../src/draft');
 const art = (id, date, extra = {}) => ({ kind: 'article', eventId: id, threadId: null, date, at: `${date}T00:00:00.000Z`, payload: { title: `Headline ${id} announces the ceasefire`, snippet: null, url: `https://ex.com/${id}`, recoveredAt: '2026-10-20T00:00:00Z', recoveredFrom: 'gkg' }, ...extra });
 const asg = (entryId, threadId, at, by = 'operator') => ({ kind: 'assignment', eventId: `as-${entryId}-${threadId}-${by}-${at}`, threadId, at, payload: { entryId, threadId, by } });
 
 test('assigned recovered article reaches the bundle as the story\'s own; an unassigned one only through the pick (none here: the question has no words)', async () => {
   const b = await bundle({ '2026-10-25': [art('a1', '2026-10-25'), art('a2', '2026-10-25')], '2026-11-08': [asg('a1', 'tA', '2026-11-08T09:00:00.000Z')] });
-  assert.deepEqual(b.entries.map((x) => x.eventId), ['a1']); // the assignment sits on a later day than the article
+  assert.deepEqual(b.entries.map((x) => x.eventId), ['a1']);
   assert.deepEqual([b.entries[0].kind, b.entries[0].recovered, b.entries[0].summary, b.entries[0].url], ['article', true, '', 'https://ex.com/a1']);
 });
 
@@ -183,7 +181,7 @@ test('a story merged away: a question on it gathers the survivor, and the surviv
   assert.deepEqual((await bundle(files)).entries.map((x) => x.title), ['SURVIVOR', 'FROM']);
   assert.equal((await bundle(files, { ...Q, threadId: 'tS' })).entries.length, 2);
   const loaded = await gather.loadEntries(fakeFacts(files), [Q], TODAY);
-  assert.ok(gather.movedThreads(loaded, '2026-10-26').has('tA')); // the survivor moved, so the merged-away story counts as moved
+  assert.ok(gather.movedThreads(loaded, '2026-10-26').has('tA'));
   const cancelled = { ...files, '2026-11-02': [{ kind: 'story_split', eventId: 's1', at: '2026-11-02T00:00:00.000Z', payload: { from: 'tA', into: 'tS' } }] };
   assert.deepEqual((await bundle(cancelled)).entries.map((x) => x.title), ['FROM']);
 });
@@ -216,8 +214,6 @@ test('coverage guard: a recovered day (no archive) still blocks a no, even with 
   assert.deepEqual([d.verdict, d.reason], ['not_yet', 'coverage_gap']);
 });
 
-// ---- the articles of ALL feeds (decision 0069): picked by shared words, never assigned to the story ----
-// The two cases of the check of 2026-12-15, with the titles and publish times our record holds.
 const { articleFact } = require('./helpers');
 const noise = (day, n = 40) => Array.from({ length: n }, (_, i) => articleFact(`n${day}${i}`, `${day}T09:${String(i).padStart(2, '0')}:00.000Z`, `Markets close mixed in quiet trading session number${i}`));
 const COURT = { qid: 'court', threadId: 'tCourt', issuedAt: '2026-11-02T20:25:49.236Z', deadline: '2026-11-09',
@@ -246,18 +242,17 @@ const picks = (b) => b.entries.map((x) => [x.eventId, Boolean(x.picked), Boolean
 
 test('all feeds: an article no story holds reaches the bundle when it shares words with the question; the draw day is cut by the draw TIME', async () => {
   const b = await bundle(COURT_FILES, COURT, '2026-12-04');
-  // the story has no entry of its own since the draw: the old rule wrote `no` here without a look
   assert.deepEqual(picks(b), [['tooEarly', true, true], ['undated', true, true], ['asks', true, true], ['rejects', true, false]]);
   assert.equal(b.complete, true);
   const rejects = b.entries.find((x) => x.eventId === 'rejects');
   assert.deepEqual([rejects.kind, rejects.date, rejects.at, rejects.url], ['article', '2026-11-02', '2026-11-02T23:18:00.000Z', 'https://feed.example/rejects']);
-  assert.match(rejects.summary, /had appealed to the Supreme Court/); // the feed snippet is the text the judge quotes from
+  assert.match(rejects.summary, /had appealed to the Supreme Court/);
 });
 
 test('all feeds: the window runs from the day before the draw to due + 3; an article without a publish time on the draw day counts as before it', async () => {
   const b = await bundle(COURT_FILES, COURT, '2026-12-04');
-  assert.ok(!b.entries.some((x) => x.eventId === 'tooLate')); // 11-13 is past due + 3 (11-12)
-  assert.ok(b.entries.some((x) => x.eventId === 'tooEarly' && x.before)); // 11-01 is the day before the draw: read, marked before
+  assert.ok(!b.entries.some((x) => x.eventId === 'tooLate'));
+  assert.ok(b.entries.some((x) => x.eventId === 'tooEarly' && x.before));
   assert.ok(!(await bundle({ ...COURT_FILES, '2026-10-31': [articleFact('older', '2026-10-31T12:00:00.000Z', 'Supreme Court asked to block California ballots')] }, COURT, '2026-12-04')).entries.some((x) => x.eventId === 'older'));
   assert.equal(b.entries.find((x) => x.eventId === 'undated').before, true);
 });
@@ -288,7 +283,6 @@ test('all feeds: a hand-made record without articles (scripts/claude-compare.js)
   assert.deepEqual(gather.buildBundle(MACYS, loaded, '2026-12-06').entries, []);
 });
 
-// ---- one report, one item; nothing is cut (review of 2026-12-15) ----
 const RETURNS_URL = 'https://feed.example/returns';
 const ownReturns = (extra = {}) => entryFact('tMacys', '2026-11-28', { eventId: 'ownEntry', at: '2026-11-28T19:54:16.000Z', payload: { title: 'Macy\'s Parade Returns After Historic Postponement', summary: null },
   sources: [{ outlet: 'Feed', url: RETURNS_URL, title: 'Macy\'s Thanksgiving Day Parade returns for 100th year after historic postponement' }], ...extra });
@@ -299,7 +293,6 @@ const RETURNS_TEXT = 'After being delayed because of the weather, the parade mad
 test('twin: the article behind one of the story\'s own entries (the same address, another eventId) is not shown a second time; its title and text are shown under the entry', async () => {
   const files = { ...MACYS_FILES, '2026-11-28': [...MACYS_FILES['2026-11-28'], ownReturns()] };
   const b = await bundle(files, MACYS, '2026-12-06');
-  // without the rule the report was two items: the entry (a title, no text) and the picked article `returns`
   assert.deepEqual(picks(b), [['pushed', true, true], ['takesPlace', true, false], ['ownEntry', false, false]]);
   const entry = b.entries.find((x) => x.eventId === 'ownEntry');
   assert.equal(entry.summary, `${RETURNS_TITLE}: ${RETURNS_TEXT}`);
@@ -312,12 +305,11 @@ test('twin: a phrase that stands only in the folded article\'s title can be read
   const files = { ...MACYS_FILES, '2026-11-28': [...MACYS_FILES['2026-11-28'], ownReturns()] };
   const b = await bundle(files, MACYS, '2026-12-06');
   const entry = b.entries.find((x) => x.eventId === 'ownEntry');
-  const phrase = 'returns for 100th year'; // in the article's title only: not in the entry's own title, not in the article's text
+  const phrase = 'returns for 100th year';
   assert.ok(!entry.title.includes(phrase) && !RETURNS_TEXT.includes(phrase));
   assert.ok(buildPrompt(MACYS, b.entries, '2026-12-06').includes(`[ownEntry] Macy's Parade Returns After Historic Postponement (2026-11-28)\n${RETURNS_TITLE}: ${RETURNS_TEXT}`));
   const yes = validateDraft({ verdict: 'yes', quote: 'Parade returns for 100th year after historic postponement', event_id: 'ownEntry' }, b.entries, '2026-12-06', MACYS.deadline, b);
   assert.deepEqual([yes.verdict, yes.eventId], ['yes', 'ownEntry']);
-  // the entry carries the article's own title (case and punctuation aside): only the text is added
   const same = ownReturns({ payload: { title: RETURNS_TITLE.toUpperCase(), summary: null } });
   const b2 = await bundle({ ...MACYS_FILES, '2026-11-28': [...MACYS_FILES['2026-11-28'], same] }, MACYS, '2026-12-06');
   assert.equal(b2.entries.find((x) => x.eventId === 'ownEntry').summary, RETURNS_TEXT);
@@ -328,14 +320,12 @@ test('twin: the address of any source of the entry counts, not only the first; a
     sources: [{ outlet: 'Other', url: 'https://other.example/x', title: 'Parade day in New York' }, { outlet: 'Feed', url: RETURNS_URL, title: 'x' }, { outlet: 'Feed', url: 'https://feed.example/takesPlace', title: 'y' }] });
   const b = await bundle({ ...MACYS_FILES, '2026-11-28': [...MACYS_FILES['2026-11-28'], own] }, MACYS, '2026-12-06');
   assert.deepEqual(picks(b), [['pushed', true, true], ['ownEntry', false, false]]);
-  // `takesPlace` has a title and no text, `returns` has both: each is a line under the entry's own text, nothing the judge could read is lost
   const lines = b.entries[1].summary.split('\n');
   assert.equal(lines[0], 'Our own line.');
   assert.deepEqual(lines.slice(1).sort(), [`${RETURNS_TITLE}: ${RETURNS_TEXT}`, 'New York City: Macy’s 100th Thanksgiving Day Parade takes place after historic weather delay'].sort());
 });
 
 test('twin: a source article published BEFORE the draw stays an item of its own, marked before issue; its text never goes under an entry that counts as written since the draw', async () => {
-  // the entry is stored at 19:54 on the 28th, but one of its sources was published before the draw of the 26th at 04:26
   const own = ownReturns({ sources: [{ outlet: 'Feed', url: 'https://feed.example/pushed', title: 'x' }] });
   const pushed = articleFact('pushed', '2026-11-26T00:52:56.000Z', 'Storms push Macy’s Thanksgiving Day Parade in New York City to Saturday', 'The parade got a last-minute rain check.');
   const b = await bundle({ '2026-11-26': [pushed, ...noise('2026-11-26')], '2026-11-28': [own] }, MACYS, '2026-12-06');
@@ -343,11 +333,10 @@ test('twin: a source article published BEFORE the draw stays an item of its own,
   assert.equal(b.entries[1].summary, '');
 });
 
-// 3 entries of the story, 30 matching articles since the draw, 9 from before it
 const busy = () => {
   const title = (i) => `Supreme Court weighs California ballots, hearing ${i}`;
   const after = Array.from({ length: 29 }, (_, i) => articleFact(`a${String(i).padStart(2, '0')}`, `2026-11-0${3 + (i % 5)}T${String(i % 24).padStart(2, '0')}:00:00.000Z`, title(i)));
-  const strong = articleFact('strong', '2026-11-09T12:00:00.000Z', 'Supreme Court asked again to block California ballots count'); // the latest of all, the strongest match
+  const strong = articleFact('strong', '2026-11-09T12:00:00.000Z', 'Supreme Court asked again to block California ballots count');
   const before = Array.from({ length: 9 }, (_, i) => articleFact(`b${i}`, `2026-11-02T1${i}:00:00.000Z`, `Supreme Court asked to block California ballots, filing ${i}`));
   const own = [4, 5, 6].map((d) => entryFact('tCourt', `2026-11-0${d}`, { eventId: `own${d}`, payload: { title: `Court update ${d}`, summary: '' } }));
   return { '2026-11-01': noise('2026-11-01', 60), '2026-11-02': before, '2026-11-05': [...after, strong, ...own] };
@@ -358,11 +347,11 @@ test('pages: nothing is cut. The first page holds the story\'s entries (never co
   const own = b.entries.filter((x) => !x.picked);
   assert.deepEqual(own.map((x) => x.eventId), ['own4', 'own5', 'own6']);
   assert.deepEqual([b.entries.filter((x) => x.picked && !x.before).length, b.entries.filter((x) => x.before).length], [12, 4]);
-  assert.ok(b.entries.some((x) => x.eventId === 'strong')); // the strongest match is on the first page, although it is the latest
-  assert.deepEqual(b.more.map((p) => p.length), [16, 7]); // 18 more since the draw and 5 more from before it
+  assert.ok(b.entries.some((x) => x.eventId === 'strong'));
+  assert.deepEqual(b.more.map((p) => p.length), [16, 7]);
   const all = [...b.entries, ...b.more.flat()];
-  assert.equal(new Set(all.map((x) => x.eventId)).size, 3 + 30 + 9); // every candidate is on exactly one page
-  for (const page of [b.entries, ...b.more]) assert.deepEqual(page.map((x) => x.at), page.map((x) => x.at).sort()); // each page oldest first
+  assert.equal(new Set(all.map((x) => x.eventId)).size, 3 + 30 + 9);
+  for (const page of [b.entries, ...b.more]) assert.deepEqual(page.map((x) => x.at), page.map((x) => x.at).sort());
   assert.ok(b.more.flat().every((x) => x.picked && Boolean(x.before) === (x.at < COURT.issuedAt)));
 });
 
@@ -374,7 +363,7 @@ test('pages: a copy of a report the story already holds, from another feed, take
     { ...articleFact('copy', '2026-11-07T11:00:00.000Z', wire, 'The second feed\'s own text.'), payload: { title: wire, snippet: 'The second feed\'s own text.', url: 'https://b.example/w', outlet: 'Wire B', recoveredAt: null, recoveredFrom: null } },
   );
   const b = await bundle(files, COURT, '2026-12-04');
-  assert.ok(!b.entries.some((x) => x.eventId === 'copy')); // by strength alone it would be on the first page
+  assert.ok(!b.entries.some((x) => x.eventId === 'copy'));
   const last = b.more[b.more.length - 1];
   assert.ok(last.some((x) => x.eventId === 'copy' && x.summary === 'The second feed\'s own text.'));
 });

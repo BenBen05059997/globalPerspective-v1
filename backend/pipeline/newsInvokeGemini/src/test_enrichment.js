@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// Local test for source_enrichment.js
-// Run: node test_enrichment.js
-// No DDB, no LLM. Pure logic + tiny fixture.
 
 const {
   tokenize, jaccard, scoreMatch,
@@ -57,15 +54,10 @@ const topic = {
   ],
 };
 const allArticles = [
-  // already attached — should be ignored
   { url: 'https://example.com/a', source: 'reuters.com', title: 'Existing primary', snippet: 'iran hormuz strait' },
-  // strong match, new outlet
   { url: 'https://example.com/b', source: 'aljazeera.com', title: 'Iran Hormuz strait new authority announced', snippet: 'Iran forms new body for Hormuz' },
-  // another strong match, different outlet
   { url: 'https://example.com/c', source: 'bbc.com', title: 'Iran Strait of Hormuz body created amid US tensions', snippet: 'Hormuz authority Iran' },
-  // off-topic
   { url: 'https://example.com/d', source: 'koreaherald.com', title: 'Samsung union talks', snippet: 'wage' },
-  // same outlet as existing — should still be added if it matches
   { url: 'https://example.com/e', source: 'reuters.com', title: 'Iran Hormuz tensions rise as US warns', snippet: 'Iran Hormuz strait' },
 ];
 const enriched = enrichSourcesForTopic(topic, allArticles, new Set(['https://example.com/a']), { threshold: 0.2 });

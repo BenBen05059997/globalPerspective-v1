@@ -1,9 +1,4 @@
 #!/usr/bin/env node
-// Renders the pipeline block into every backend group and frontend feature README from the one source,
-// project-docs/architecture/pipeline.json. The block sits between <!-- pipeline:begin --> and <!-- pipeline:end -->
-// (inserted after the intro paragraph when missing) and replaces the older one-line "Timeline:" line.
-//   node scripts/gen-pipeline-blocks.mjs          # write blocks
-//   node scripts/gen-pipeline-blocks.mjs --check  # exit 1 if any block is missing or stale (used by check_docs)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,7 +42,7 @@ export function run({ check = false } = {}) {
   const problems = [];
   for (const folder of Object.keys(spec.folders)) {
     const file = readmePath(folder);
-    if (!fs.existsSync(file)) continue; // a folder that does not exist yet (e.g. backend/record before its merge)
+    if (!fs.existsSync(file)) continue;
     const text = fs.readFileSync(file, 'utf8');
     const next = apply(text, renderBlock(spec, folder));
     if (next === text) continue;

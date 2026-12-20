@@ -1,23 +1,6 @@
 #!/usr/bin/env node
 'use strict';
 
-/**
- * backend/distribution/cli/breaking/review.js — human confirmation queue for breaking-news alerts.
- *
- * The newsBreakingAlert Lambda detects a significant story each cycle and writes a
- * `status: 'proposed'` row to GlobalPerspectiveBreakingAlerts. With DRY_RUN=false (live) it
- * also emails the operator and flips the row to `status: 'sent'`. Neither status is public:
- * the site bell and strip (newsRecommend list_alerts) show only `confirmed` rows.
- * This script walks every `proposed` and `sent` row (anything not yet confirmed or rejected),
- * lets the operator optionally add their own words (an editor note that leads the stored
- * draft), and either CONFIRM it (status → 'confirmed', which publishes it to readers) or
- * REJECT it. AWS CLI, no public auth surface, no npm deps.
- *
- * Usage:
- *   node backend/distribution/cli/breaking/review.js            # interactive: walk unconfirmed (proposed/sent) alerts
- *   node backend/distribution/cli/breaking/review.js --list     # just list what's awaiting review
- */
-
 const { execSync } = require('child_process');
 const readline = require('readline');
 
@@ -31,7 +14,6 @@ function aws(args) {
   return execSync(`aws ${args}`, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 }
 
-// Minimal DynamoDB (un)marshal — S/N/BOOL/NULL/L/M.
 function unmarshal(av) {
   if (av == null) return null;
   if ('S' in av) return av.S;
@@ -77,7 +59,6 @@ function scanProposed() {
     if (!page.NextToken) break;
     startKey = page.NextToken;
   }
-  // Highest-scoring first.
   return items.sort((a, b) => (b.score || 0) - (a.score || 0));
 }
 
@@ -137,8 +118,6 @@ async function main() {
         const note = (await ask('Your words (one line, leads the email; Enter to skip):\n> ')).trim();
         if (note) {
           item.editorNote = note;
-          // Put the note at the top of the stored draft: newsEmailSender sends the
-          // stored draft as is, so the confirmed record is exactly what will send.
           item.draft = item.draft || {};
           item.draft.text = `${note}\n\n${item.draft.text || ''}`.trim();
         }

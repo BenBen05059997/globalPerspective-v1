@@ -1,10 +1,3 @@
-// DEV ONLY. An in-memory stand-in for the newsBoard Lambda, used when window.BOARD_ENDPOINT is unset in a dev
-// build (lib/boardApi.js imports it dynamically behind import.meta.env.DEV, so production builds drop it).
-// It implements the same actions and reply shapes. Thread ids and titles come from today's live topics when the
-// topics call works (so titles and risk numbers resolve through the normal path); otherwise from a small fixture
-// with plausible ids that the live site does not know (titles then come from the preset's own pins). Connect
-// grounds are computed from the topics' actors, places and outlets; there is no score history here, so no
-// co-movement ground ever appears. State lives in this tab's sessionStorage.
 import { devRecordIndex } from './fakeRecordViews.js';
 import { dayFromNow, devArrivals, devVerdict } from './panelFixtures.js';
 import { DEV_GRAPH_ID, devGraphBoard, decorateDevGraph, devGraphFacts } from './devGraphBoard.js';
@@ -45,8 +38,6 @@ const persist = () => { try { sessionStorage.setItem(STORE_KEY, JSON.stringify(d
 const pinIdAt = (i) => `p${String(i + 1).padStart(2, '0')}`;
 const fail = (status, error, extra = {}) => Object.assign(new Error(error), { status, ...extra });
 
-// The live record indexes by plain GET (null when unreachable), so the dev presets carry `links` and `shared` like
-// newsBoard's list_presets: judged links from the story web, directed and in pin ids; shared-name pairs apart.
 async function liveIndex(name) {
   try {
     const res = await fetch(`/data/record/views/index/${name}.json`, { headers: { Accept: 'application/json' } });
@@ -79,7 +70,7 @@ async function presets() {
     return withLinks({ presetId: `dev-preset-${gi + 1}`, name: gi === 0 ? 'Dev set A: the first five stories today' : 'Dev set B: the next stories today', region: 'Dev', pins, strings }, web?.links, web?.shared);
   });
   const theme = themes?.themes?.[0];
-  if (theme) { // a linked group, so a dev region board shows judged links
+  if (theme) {
     const pins = theme.stories.slice(0, 8).map((t, i) => ({ pinId: pinIdAt(i), kind: 'thread', refId: t.threadId, title: t.title, riskScore: t.riskScore ?? undefined }));
     out.push(withLinks({ presetId: 'dev-preset-linked', name: 'Dev set C: one linked group', region: 'Dev', pins, strings: [] }, theme.links, theme.shared || web?.shared));
   }
@@ -159,7 +150,7 @@ const MAX_NAME = 80;
 const newId = () => `dev-${Math.random().toString(36).slice(2, 10)}`;
 
 export async function fakeBoardAction(action, body = {}) {
-  await new Promise((r) => setTimeout(r, 120)); // a little latency so loading states are seen
+  await new Promise((r) => setTimeout(r, 120));
   const now = new Date().toISOString();
   const boardOf = (id) => { const b = db.boards[id]; if (!b) throw fail(404, 'Board not found'); return b; };
   const mode = new URLSearchParams(window.location.search).get('devRecord');

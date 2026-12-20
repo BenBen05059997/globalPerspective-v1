@@ -1,4 +1,3 @@
-/* Sheet blocks on the country page: layout only; marks are ClaimTag, headers SectionHeader, buttons Button. */
 .cs-block { margin-top: var(--space-6); }
 .cs-links, .cs-unknowns, .cs-cited { list-style: none; margin: 0; padding: 0; }
 .cs-links > li { padding: var(--space-3) 0; border-bottom: 1px solid var(--hairline); font-size: var(--text-ui); color: var(--text-body); }
@@ -24,7 +23,6 @@ textarea.cs-input { display: block; width: 100%; margin-top: var(--space-1); res
 
 .cs-footer { margin: var(--space-6) 0 0; font-size: var(--text-xs); color: var(--text-dim); }
 
-/* Print: one clean column in system colours (the site tokens are dark); controls and maps stay on screen. */
 @media print {
   html, body { background: Canvas !important; }
   .gp-nav, .gp-footer, .gp-tabbar, .cpg-map-hero, .cpg-phonehead, .cpg-hd-actions, .cpg-views, .es-left, .es-strip,

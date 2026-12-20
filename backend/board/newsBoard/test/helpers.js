@@ -1,5 +1,4 @@
 'use strict';
-// An in-memory store with the same interface as src/store.js, plus world fixtures shaped like the live rows.
 
 const { createHandler } = require('../src');
 
@@ -7,7 +6,7 @@ const ENV = { SAVED_ITEMS_TABLE: 'saved', USER_PREFS_TABLE: 'prefs', SUMMARIZE_P
 const NOW = Date.parse('2026-10-20T12:00:00.000Z');
 
 function fakeStore() {
-  const rows = new Map(); // `${table}|${pk}|${sk}` -> item
+  const rows = new Map();
   const calls = [];
   const k = (t, pk, sk) => `${t}|${pk}|${sk}`;
   const store = {
@@ -34,7 +33,7 @@ function fakeStore() {
     async setFollows(uid, fields) {
       calls.push(['setFollows', Object.keys(fields)]);
       const key = k('prefs', uid, '');
-      rows.set(key, { ...(rows.get(key) || { uid }), ...fields }); // SET on the given attributes only
+      rows.set(key, { ...(rows.get(key) || { uid }), ...fields });
     },
     async getItem(table, key) { return rows.get(k(table, key.PK || key.id, key.SK || '')) || null; },
     async batchGet(table, keys) { return keys.map((key) => rows.get(k(table, key.PK, key.SK))).filter(Boolean); },
@@ -64,7 +63,6 @@ function setup({ withWorld = true, now = NOW } = {}) {
   return { store, call, handler, setNow: (t) => { clock = t; } };
 }
 
-// Three Middle East threads (two share actors, two are linked), one Europe thread, one thread with no region.
 function seedWorld(store) {
   const day = (n) => new Date(NOW - n * 86400000).toISOString().slice(0, 10);
   store.put('world', 'WEB#INDEX', 'LATEST', {
@@ -84,14 +82,13 @@ function seedWorld(store) {
   const analysis = (id, risk, extra = {}) => store.put('world', `THREAD#${id}`, 'THREAD_ANALYSIS', { PK: `THREAD#${id}`, SK: 'THREAD_ANALYSIS', threadId: id, threadTitle: `Title ${id}`, riskScore: risk, lead: 'conflict', keyActors: [], ...extra });
   analysis('thread-hormuz', 80, { iso3: ['IRN'], keyActors: [{ name: 'Strait of Hormuz', mentionCount: 5 }, { name: 'Iran' }] });
   analysis('thread-oil', 60, { iso3: ['SAU'], keyActors: [{ name: 'OPEC' }, { name: 'iran' }] });
-  analysis('thread-gaza', 70, {}); // older row: no iso3 attribute, region from the web's places
+  analysis('thread-gaza', 70, {});
   analysis('thread-eu', 50, { iso3: ['FRA'] });
   analysis('thread-nowhere', 90, {});
   store.put('news', 'latest', '', { id: 'latest', topics: [
     { threadId: 'thread-hormuz', title: 'Tanker hit near Hormuz', actors: ['Iran'], iso3: ['IRN'], sources: [{ source: 'reuters.com' }, { source: 'bbc.com' }] },
     { threadId: 'thread-oil', title: 'Oil spikes', actors: [], iso3: ['SAU'], sources: [{ source: 'reuters.com' }, { source: 'ft.com' }] },
   ] });
-  // Daily scores: hormuz and oil move together twice (lag 1 day).
   const series = (id, scores) => scores.forEach(([d, s]) => store.put('world', `THREAD#${id}`, `THREAD_HISTORY#${day(d)}`, { dateKey: day(d), riskScore: s }));
   series('thread-hormuz', [[10, 40], [8, 55], [4, 56], [3, 70]]);
   series('thread-oil', [[10, 30], [7, 45], [4, 46], [2, 60]]);

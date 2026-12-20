@@ -1,9 +1,5 @@
-// shareApi — reads and deletes shared runs (newsSharedAnalysis Function URL). Runs can no longer be created from
-// the site (the Studio retired 2026-10-20); links already out there keep working. The page is hidden while
-// window.NEWS_SHARE_ENDPOINT is unset (docs/config.js, operator-owned).
 import { currentAuthToken } from '@/shared/api/restProxy';
 
-// Defence in depth: the server already stores only http(s) links, and the page never renders anything else.
 export function httpOnly(url) {
   return typeof url === 'string' && /^https?:\/\//i.test(url) ? url : null;
 }
@@ -14,14 +10,12 @@ export function shareConfigured() {
 
 const base = () => String(window.NEWS_SHARE_ENDPOINT).replace(/\/$/, '');
 
-// Words for a refused delete (never "something went wrong").
 function shareErrorMessage(status, body) {
   if (status === 401) return 'Sign in to delete a shared analysis.';
   if (body && body.message) return body.message;
   return `The share service answered with an error (HTTP ${status}).`;
 }
 
-// Public read; the token is sent only so the owner gets `owner: true`.
 export async function fetchShare(id) {
   const token = await currentAuthToken();
   const res = await fetch(`${base()}?id=${encodeURIComponent(id)}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });

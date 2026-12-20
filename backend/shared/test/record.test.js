@@ -63,7 +63,6 @@ test('normalizeBoard orders strings, collapses duplicate pairs, dedupes pins, do
   assert.notStrictEqual(out.pins[0], board.pins[0]);
 });
 
-// Daily series with moves (>= 8 points) on the given day offsets from 2026-10-01.
 function series(moveDays, len = 20) {
   let score = 40;
   return Array.from({ length: len }, (_, i) => {
@@ -133,7 +132,6 @@ test('cheapGrounds: moves further apart than the lag do not pair', () => {
   assert.deepStrictEqual(r.grounds, []);
 });
 
-// ---- content IDs for the facts (decision 0036 section 3) ----
 test('canonicalUrl: utm/fbclid/gclid stripped, fragment dropped, trailing slash and www removed, query sorted, default port dropped', () => {
   const c = R.canonicalUrl;
   assert.strictEqual(c('https://www.Example.com/A/b/?utm_source=x&b=2&a=1&fbclid=z&gclid=q#frag'), 'https://example.com/A/b?a=1&b=2');
@@ -174,7 +172,6 @@ test('sourceIdOf: the registrable domain, www/m/amp dropped, two-level suffixes 
   assert.strictEqual(R.actorIdOf('  Vladimir \t PUTIN '), 'name:vladimir putin');
   assert.strictEqual(R.actorIdOf('  '), null);
   assert.strictEqual(R.factId('verdict', 'Q#1|VERDICT'), R.sha1('verdictQ#1|VERDICT'));
-  // noteId (0042): every part of the key changes the id; the same note always gets the same id
   const at = '2026-10-31T04:20:00.000Z';
   assert.strictEqual(R.noteId('entry', 'e1', 'summary', at), R.sha1(`note|entry|e1|summary|${at}`));
   assert.notStrictEqual(R.noteId('entry', 'e1', 'summary', at), R.noteId('entry', 'e1', 'cause', at));

@@ -1,7 +1,5 @@
 'use strict';
 
-// Reading S3 objects through the readText port for health.js and heal.js. A key that does not exist is { missing: true }; any other
-// failure is { error } (never thrown, never turned into a value).
 const { lateMarker } = require('./_shared/entriesInbox');
 const errText = (e) => String((e && e.message) || e).slice(0, 200);
 
@@ -21,7 +19,6 @@ async function readLines(ports, key) {
   } catch (e) { return { error: errText(e) }; }
 }
 
-/** The lines of an entries inbox day and how many of them carry a valid written-late marker (decision 0061, shared lateMarker). A line that does not parse counts as a line, not as late. */
 async function readEntryLines(ports, key) {
   try {
     const r = await ports.readText(key);

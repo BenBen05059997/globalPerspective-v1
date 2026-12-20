@@ -1,14 +1,8 @@
-/* ── Country page ──────────────────────────────────────────────
-   Tabs, chips, rows, buttons, tier chips and section labels are the shared blocks (Tabs, Chip,
-   StoryRow, Button, TierChip, SectionHeader). This file keeps layout and the page's own text. */
-
 .cpg-page { min-height: 100vh; }
 
-/* ── Map hero ────────────────────────────────────────────── */
 .cpg-map-hero {
   position: relative;
-  height: 200px;          /* Phase 2 IA: was 52vh (up to 480px) — a compact locator band, not a
-                             fold-eating hero. Reclaims above-the-fold for the verdict + what-changed. */
+  height: 200px;
   min-height: 160px;
   max-height: 220px;
   overflow: hidden;
@@ -16,12 +10,8 @@
   border-bottom: 1px solid var(--hairline);
 }
 
-/* The embedded map is sized for the Stories map view (100vh - 160px); inside this 200px band that left
-   the band showing the top (far north) of a 700px-tall map. It fills the band instead, so the country
-   framing (WeeklyMap frameBounds) is computed against what is actually visible. */
 .cpg-map-hero .wmap-page.embedded { height: 100%; border: 0; border-radius: 0; }
 
-/* The header bar over the map: HUD surfaces (--panel) so it reads over any map tile. */
 .cpg-map-overlay {
   position: absolute;
   top: 0;
@@ -69,7 +59,6 @@
   cursor: pointer;
 }
 
-/* direction = glyph + word in neutral ink */
 .cpg-traj {
   display: inline-flex;
   align-items: center;
@@ -82,7 +71,6 @@
   color: var(--text-body);
 }
 
-/* ── Country header ──────────────────────────────────────── */
 .cpg-hd {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -149,7 +137,6 @@
   padding-top: var(--space-1);
 }
 
-/* ── Stats strip ─────────────────────────────────────────── */
 .cpg-stats { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--hairline); }
 .cpg-stat { padding: var(--space-4) var(--space-5); border-right: 1px solid var(--hairline); }
 .cpg-stat:last-child { border-right: none; }
@@ -170,7 +157,6 @@
   margin-top: var(--space-2);
   color: var(--text-head);
 }
-/* Tier word as the value (vs a number) — the TierChip sits where the number would. */
 .cpg-stat-v--chip { font-size: var(--text-xl); padding-top: var(--space-1); }
 .cpg-stat-num { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .cpg-stat-d {
@@ -182,7 +168,6 @@
 }
 .cpg-spark { display: inline-block; vertical-align: middle; margin-right: var(--space-1); color: var(--text-body); }
 
-/* ── Views (Situation / Story Arcs / Coverage) ───────────── */
 .cpg-views { padding: 0 var(--space-6); }
 .cpg-view { padding: var(--space-1) var(--space-6) var(--space-12); }
 
@@ -220,7 +205,6 @@
 .cpg-nocov h3 { font-family: var(--serif); font-size: var(--text-3xl); margin: 0 0 var(--space-3); color: var(--text-head); }
 .cpg-nocov p { color: var(--text-body); }
 
-/* "What to Watch" (Situation view) */
 .cpg-watch-list { margin: var(--space-2) 0 var(--space-1); padding-left: 0; list-style: none; }
 .cpg-watch-list li {
   position: relative; padding: var(--space-2) 0 var(--space-2) var(--space-6); font-size: var(--text-base); line-height: var(--leading-normal);
@@ -229,7 +213,6 @@
 .cpg-watch-list li:last-child { border-bottom: none; }
 .cpg-watch-list li::before { content: '⚡'; position: absolute; left: 0; top: var(--space-2); font-size: var(--text-sm); opacity: .7; }
 
-/* Story Arcs: filter bar + rows */
 .cpg-arc-filters {
   display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: center;
   margin: var(--space-1) 0 var(--space-4); padding-bottom: var(--space-3); border-bottom: 1px solid var(--hairline);
@@ -252,7 +235,6 @@
   border-radius: var(--r-xs);
 }
 
-/* ── Left rail ───────────────────────────────────────────── */
 .cpg-left-crumbs {
   font-family: var(--mono);
   font-size: var(--text-2xs);
@@ -284,7 +266,6 @@
   flex-shrink: 0;
 }
 
-/* ── Right rail ──────────────────────────────────────────── */
 .cpg-right { display: flex; flex-direction: column; }
 .cpg-rail-section { padding: var(--space-4) 0; }
 
@@ -323,11 +304,8 @@
 .cpg-evidence-snippet { color: var(--text-muted); margin-top: var(--space-1); }
 .cpg-evidence-src { font-family: var(--mono); font-size: var(--text-2xs); color: var(--text-dim); margin-top: var(--space-1); }
 
-/* ── Shell customizations ────────────────────────────────── */
 .cpg-shell .es-center { padding: 0; }
 
-/* S4: the CountryCardV2 wrap on the public country page — a max-width band under the map hero,
-   above the deep-dive tabs/rails. */
 .cpg-card-v2-wrap {
   max-width: 720px;
   margin: 0 auto;
@@ -336,7 +314,6 @@
   background: var(--panel-2);
 }
 
-/* ── Mobile ──────────────────────────────────────────────── */
 @media (max-width: 960px) {
   .cpg-stats { grid-template-columns: repeat(2, 1fr); }
   .cpg-hd { grid-template-columns: 1fr; gap: var(--space-4); padding: var(--space-5) var(--space-4) var(--space-4); }
@@ -348,9 +325,6 @@
 
 @media (max-width: 600px) {
   .cpg-hd-h1 { font-size: var(--text-3xl); }
-  /* H1 (Batch 3): the overlay (back link + country select + risk pill + trajectory pill) was one
-     non-wrapping flex row, 533px wide at 390px, and the hero clips its overflow, so the pills were
-     invisible. Wrap it: select row first, pills on their own row; the hero grows to keep the map visible. */
   .cpg-map-hero { height: 190px; min-height: 170px; }
   .cpg-map-overlay { flex-wrap: wrap; align-content: flex-start; gap: var(--space-2); padding: var(--space-2) var(--space-4); }
   .cpg-map-overlay-left { flex: 1 1 100%; min-width: 0; gap: var(--space-2); }
@@ -358,8 +332,6 @@
   .cpg-map-overlay-right { flex: 1 1 100%; flex-wrap: wrap; min-width: 0; }
 }
 
-/* Phone P1 (READ / MAP): the header bar becomes a flat row on READ (no map is loaded there), and the
-   MAP tab gives the map a real height instead of the 190px locator band. */
 .cpg-map-overlay--flat {
   position: static; background: none; pointer-events: auto; padding: 0 0 var(--space-3); z-index: auto;
 }
@@ -367,10 +339,7 @@
 .cpg-map-overlay--flat .cpg-country-select { min-height: var(--tap-min); }
 .cpg-map-hero--phone, .cpg-map-hero.cpg-map-hero--phone { height: min(64vh, 520px); min-height: 320px; max-height: none; }
 
-/* The country page manages its own gutters (full-bleed map, card, shell): no extra container padding, so the
-   phone tab row + header bar get an explicit 16px gutter and the MAP tab is full width like the desktop hero. */
 .gp-main:has(.cpg-page) > .container { max-width: 100%; padding: 0; }
 .cpg-phonehead { padding: 0 var(--space-4); }
 
-/* A one-line mark note above a model-written block ("model score, not a measurement"). */
 .cpg-mark-note { margin: var(--space-3) 0; font-size: var(--text-xs); color: var(--text-muted); }

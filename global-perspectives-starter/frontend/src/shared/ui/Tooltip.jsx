@@ -1,25 +1,10 @@
 import '@/shared/ui/primitives.css';
 
-// Tooltip — the one hover/focus preview card (StoryPeek is this card fed from peekData()). Nothing
-// inside is clickable: the card is role="tooltip" and the trigger points at it with aria-describedby.
-// Every line is optional except the title; a line without data is not drawn.
-//   id        element id (the trigger's aria-describedby)
-//   kicker    small mono line above the title (e.g. the crisis type); `dot` = its colour (a crisis hue)
-//   title     the headline
-//   meta      array of short facts on one line (falsy entries are dropped)
-//   note      one dim line (e.g. "updated 3h ago")
-//   hint      one italic line (e.g. "Click to open")
-// Placement, one of:
-//   style     a ready position (usePeek().style: position fixed next to a DOM trigger)
-//   at        { x, y } a point inside a positioned container (a map marker's screen position);
-//             with `bounds` { width, height } (the container size) the card flips / clamps to stay inside
 export const TIP_WIDTH = 280;
 const TIP_HEIGHT = 140;
 const GAP = 12;
 const MARGIN = 8;
 
-// placeTooltip — pure: the card's { left, top } for a point, to the right of it (left when it would
-// overflow), vertically centred on it, clamped inside `bounds`.
 export function placeTooltip({ x, y }, { bounds, width = TIP_WIDTH, height = TIP_HEIGHT } = {}) {
   let left = x + GAP;
   let top = y - height / 2;

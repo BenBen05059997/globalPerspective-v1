@@ -1,14 +1,4 @@
-// StatusStrip — mono "LIVE · N threads · updated Xm ago" bar used at top of editorial pages.
-// Props:
-//   label:       left-side all-caps label (default: "LIVE" — only shown when data is fresh, see
-//                STALE_THRESHOLD_MS below; a caller-supplied non-"LIVE" label always wins)
-//   stats:       array of { value, unit } pairs rendered as  N unit  segments
-//   updatedAt:   ISO string or ms timestamp for "updated Xm ago" badge
-
-// Freshness cutoff for the "LIVE" chip: 6 hours. The news intake that feeds most StatusStrip
-// callers (newsIngest, schedule InvokeGoogleGemini) runs every 8 hours at 04:15, 12:15 and
-// 20:15 UTC (live schedule read 2026-11-17). Named constant so the threshold is easy to tune.
-const STALE_THRESHOLD_MS = 6 * 60 * 60 * 1000; // 6 hours
+const STALE_THRESHOLD_MS = 6 * 60 * 60 * 1000;
 
 function timeAgo(ts) {
   if (!ts) return null;
@@ -23,10 +13,6 @@ function timeAgo(ts) {
 
 export default function StatusStrip({ label = 'LIVE', stats = [], updatedAt }) {
   const ago = timeAgo(updatedAt);
-  // Only ever claim "LIVE" when we actually know the data is fresh. If the caller passed an
-  // explicit non-default label, respect it unconditionally (some callers may want a different
-  // fixed label regardless of age). If the default "LIVE" is in effect but `updatedAt` is
-  // missing or older than the threshold, drop the freshness claim rather than asserting it.
   const isDefaultLive = label === 'LIVE';
   const isFresh = updatedAt != null && (Date.now() - new Date(updatedAt).getTime()) < STALE_THRESHOLD_MS;
   const effectiveLabel = isDefaultLive ? (isFresh ? 'LIVE' : null) : label;

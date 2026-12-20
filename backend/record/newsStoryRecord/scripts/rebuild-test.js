@@ -1,16 +1,4 @@
 'use strict';
-// Rebuild test (decision 0035): rebuild every view from a local copy of record/ (facts, inbox, operator, readings) in memory and
-// compare with a local copy of the live views. Nothing is written anywhere but memory, except to --out when given. Not a test file.
-//
-//   node rebuild-test.js RECORD_DIR LIVE_VIEWS_DIR TODAY [--ignore field,field] [--out DIR]
-//   RECORD_DIR      a copy of s3://<world bucket>/record/ without views/ (aws s3 sync ... --exclude 'views/*')
-//   LIVE_VIEWS_DIR  a copy of s3://<world bucket>/record/views/
-//   TODAY           the day the live views were built for (views/manifest.json factsThrough)
-//   --ignore        extra top-level or story fields to drop before comparing (e.g. a field the deployed code no longer writes)
-//   --out DIR       also write every rebuilt view to DIR (same paths as under record/views/), so two builders can be run on the same copy
-//                   of live data and their DIRs diffed (decision 0058 "Open checks", shadow comparison); the only thing written to disk
-//
-// builtAt and runId are always ignored. Exit 1 when any view differs, is missing, or is extra.
 const fs = require('node:fs');
 const path = require('node:path');
 const {fakeS3} = require('../test/fake-s3');
@@ -47,7 +35,7 @@ const strip = (v) => {
   }
   const live = new Map(files(liveDir).map((n) => [n, fs.readFileSync(path.join(liveDir, n), 'utf8')]));
   const counts = (k) => k.startsWith('counts/');
-  const missing = [...live.keys()].filter((k) => !rebuilt.has(k) && !counts(k)); // counts are rewritten only for recent days
+  const missing = [...live.keys()].filter((k) => !rebuilt.has(k) && !counts(k));
   const extra = [...rebuilt.keys()].filter((k) => !live.has(k));
   const differ = [];
   for (const [k, body] of rebuilt) {

@@ -1,4 +1,3 @@
-// errorSink noise rule: automation, hidden tabs and leaving pages do not report network failures.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { APP_VERSION } from '@/shared/lib/appVersion.js';
 

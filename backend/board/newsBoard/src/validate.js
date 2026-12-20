@@ -1,12 +1,5 @@
 'use strict';
 
-// A small JSON Schema (draft-07 subset) validator for the board schema, so the Lambda ships no ajv. The schema
-// file is the single source (src/board.schema.json is a symlink to backend/board/schema/board.schema.json).
-// Supported keywords: type, enum, required, properties, additionalProperties (false | schema), items, $ref
-// (#/definitions/..), minLength, maxLength, minItems, maxItems, maxProperties, minimum, maximum, format date-time. Anything
-// else in the schema is ignored, and the test (validate.test.js) checks this agrees with ajv on the examples
-// and on mutated boards, so a new keyword in the schema that is not handled here shows up there.
-
 const SCHEMA = require('./board.schema.json');
 
 const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
@@ -61,14 +54,12 @@ function walk(schema, value, path, errors, root) {
   }
 }
 
-/** validateBoard(board) -> { ok, errors: string[] } against board.schema.json. */
 function validateBoard(board) {
   const errors = [];
   walk(SCHEMA, board, '', errors, SCHEMA);
   return { ok: errors.length === 0, errors };
 }
 
-/** The stored fields of a pin, read from the schema: anything else on an incoming pin is dropped before validation. */
 const PIN_FIELDS = Object.keys(SCHEMA.definitions.pin.properties);
 
 module.exports = { validateBoard, PIN_FIELDS };

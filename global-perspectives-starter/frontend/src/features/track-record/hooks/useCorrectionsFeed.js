@@ -3,7 +3,7 @@ import { reportFetchError } from '@/shared/api/errorSink.js';
 import { useAuth } from '@/shared/contexts/AuthContext';
 import { useCachedQuery } from '@/shared/api/useCachedQuery.js';
 
-const CACHE_TTL = 30 * 60 * 1000; // 30 minutes
+const CACHE_TTL = 30 * 60 * 1000;
 
 async function loadFeed(limit) {
   try {
@@ -16,17 +16,6 @@ async function loadFeed(limit) {
   }
 }
 
-/**
- * useCorrectionsFeed — the site-wide "corrections ledger": recent grounded drift notes
- * across all countries + threads (the living-analysis loop's aggregate view).
- * Returns: { notes, total, gated, loading, error, refetch } — the server caps `notes` for non-members
- * and reports the honest full `total` + `gated`, so /track-record can show "Showing n of N".
- * A failed read is `error` (notes stays [] for old callers), never an empty ledger.
- * The server's cap follows the sign-in, so the cache is keyed by `limit` and by who is signed in
- * (uid, or anonymous): a member's full ledger is never served to the next reader.
- * note shape: { scope('country'|'thread'), name, threadId, asOf, changeLevel{from,to}?,
- *   changeScore{from,to}?, triggerEvent{title,date}?, whyChanged?, noSingleDriver }
- */
 export function useCorrectionsFeed(limit = 40) {
   const { user } = useAuth();
   const key = `gp_corrections_feed:${limit}:${user?.uid || 'anon'}`;

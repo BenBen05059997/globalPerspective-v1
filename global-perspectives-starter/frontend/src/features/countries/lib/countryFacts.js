@@ -1,13 +1,3 @@
-// Fact rows for the country card (C1 fact rule): leader / capital / population from the
-// stored Wikidata facts, shown ONLY when the value has a source AND an as-of date AND that date is
-// recent. Nothing is ever guessed or shown undated:
-//   - every row carries `source` and `checkedAt` (when we last verified it) - a row without both is dropped;
-//   - the weekly facts job stamps `checkedAt`; older than FACTS_MAX_AGE_DAYS means the job is not
-//     running, so the row is hidden rather than shown as current (the table TTL is disabled, so a dead
-//     job would otherwise show stale leaders forever);
-//   - population also carries its DATA year and is hidden if that year is older than POP_MAX_AGE_YEARS.
-// Precedence (operator JSON > Wikidata FACTS# > search): the card reads FACTS# only; the operator JSON
-// feeds the briefing prompts, and only Iran is operator-verified (it agrees with Wikidata).
 export const FACTS_MAX_AGE_DAYS = 10;
 const POP_MAX_AGE_YEARS = 8;
 
@@ -18,12 +8,9 @@ const isFresh = (iso, now) => {
 };
 const sourceLabel = (s) => (s ? String(s).charAt(0).toUpperCase() + String(s).slice(1) : null);
 
-/** The day a fact was checked, as the UTC date the stored stamp carries (YYYY-MM-DD): the one date the card and Copy as text both print. */
 export const checkedDay = (iso) => String(iso).slice(0, 10);
-/** checkedDay as the card shows it ("Nov 1"), read in UTC so it names the same day as checkedDay. */
 export const checkedLabel = (iso) => new Date(`${checkedDay(iso)}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-/** compactPopulation - 84,900,000 -> "84.9M"; 1,404,890,000 -> "1.40B"; 5,261,372 -> "5.3M". */
 export function compactPopulation(n) {
   const v = Number(n);
   if (!Number.isFinite(v) || v <= 0) return null;
@@ -33,10 +20,6 @@ export function compactPopulation(n) {
   return String(Math.round(v));
 }
 
-/**
- * factRows(facts, now) -> [{ key, label, value, since?, dataYear?, source, checkedAt }]
- * `facts` is one country's entry from `country_facts`. Pure.
- */
 export function factRows(facts, now = Date.now()) {
   if (!facts || typeof facts !== 'object') return [];
   const rows = [];
@@ -53,9 +36,6 @@ export function factRows(facts, now = Date.now()) {
     }
   }
   const C = facts.capital;
-  // Only a single, unambiguous capital is shown (operator 2026-09-30). Wikidata lists several for
-  // some countries (e.g. Israel, Pakistan, Indonesia, Yemen, South Africa), which is contested or
-  // misleading as a one-line fact, so the row is omitted rather than picking one.
   if (C && C.source && Array.isArray(C.names) && C.names.length === 1 && isFresh(C.checkedAt, now)) {
     rows.push({ key: 'capital', label: 'Capital', value: C.names[0], source: sourceLabel(C.source), checkedAt: C.checkedAt });
   }

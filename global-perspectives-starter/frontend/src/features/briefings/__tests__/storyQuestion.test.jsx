@@ -1,5 +1,3 @@
-// Briefings: a top story with a threadId shows its next dated question with its own %; with no
-// question (or no threadId) the slide shows nothing extra.
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';

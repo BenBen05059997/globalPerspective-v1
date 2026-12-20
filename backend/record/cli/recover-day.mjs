@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// Recovery of a missed day's raw articles from public records, no model (decision 0040 rule 2). Operator script:
-// runs from a laptop with AWS CLI credentials (only for --merge / --write). Dry-run by default: it fetches and writes
-// local files only. See README.md in this folder.
 import fs from 'node:fs';
 import { requireSdk, REGION } from './sdk.mjs';
 import path from 'node:path';
@@ -16,7 +13,6 @@ const { makeS3Json } = require('../../shared/src/s3json.js');
 const INBOX = 'record/inbox/articles';
 const SHADOW = 'record/shadow/inbox/articles';
 
-// The fetcher and the per-source recoveries live in the newsRecover Lambda (one copy); re-exported for the tests.
 const { makeFetcher, recoverGkg, recoverGdelt, gdeltSummary, recoverWayback } = createRequire(import.meta.url)('../newsRecover/src/recover.js');
 export { makeFetcher, recoverGkg, recoverGdelt, gdeltSummary, recoverWayback };
 
@@ -43,7 +39,7 @@ export async function main(argv = process.argv.slice(2), { fetchText: injected, 
     },
   });
   if (!v.day) throw new Error('usage: recover-day.mjs --day YYYY-MM-DD [--to YYYY-MM-DD] [--out dir] [--merge] [--write] [--shadow] [--bucket name]');
-  if (v['gdelt-only']) v['no-wayback'] = true; // re-run the GDELT half of a day whose Wayback half is already in
+  if (v['gdelt-only']) v['no-wayback'] = true;
   const days = dayRange(v.day, v.to || v.day);
   const out = path.resolve(v.out || 'recovery-out');
   fs.mkdirSync(out, { recursive: true });
@@ -64,7 +60,6 @@ export async function main(argv = process.argv.slice(2), { fetchText: injected, 
     const g = !docOn ? { lines: [], failures: [], perDomain: {}, gdelt: { status: 'skipped', domainsOk: 0, domainsZero: 0, domainsFailed: 0 } } : await recoverGdelt({ targets, day, fetchText, now, englishOnly: !v['all-languages'], split: !v['no-split'], ...(sleepImpl ? { sleepImpl } : {}) });
     const w = v['no-wayback'] ? { lines: [], failures: [], perFeed: {} } : await recoverWayback({ feeds, day, fetchText, now });
     const existing = s3 ? (await s3.getLines(`${prefix}/${day}.jsonl`)).lines : [];
-    // Priority wayback > gkg > doc: Wayback carries the feed's own publishedAt, GDELT only when it saw the article. The day file holds the day's lines (UTC publishedAt).
     const onDay = (l) => !l.publishedAt || l.publishedAt.slice(0, 10) === day;
     const { lines, dupes } = dedupeLines([w.lines.filter(onDay), gk.lines.filter(onDay), g.lines.filter(onDay)], existing);
     const failures = [...gk.failures, ...g.failures, ...w.failures];

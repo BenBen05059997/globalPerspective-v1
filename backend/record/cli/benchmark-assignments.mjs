@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-// Turns the gap benchmark's T1 continuations ("this recovered article continues that story") into assignment inbox lines.
-// Local files only: it never touches S3. The operator uploads the output as record/inbox/assignments/DAY.jsonl.
-//
-//   node backend/record/cli/benchmark-assignments.mjs --t1 'gap-benchmark/out/T1-s*.json' --inbox-dir ./inbox-articles \
-//     [--merges merges.jsonl] [--at 2026-10-24T12:00:00.000Z] --out assignments.jsonl
-//
-// --t1 may be repeated or a comma list; a trailing `*` in the file name is expanded in that directory. --inbox-dir holds local copies of
-// record/inbox/articles/DAY.jsonl (the recovered lines). --merges is JSONL of {from, into}: a T1 story merged away is placed on its survivor.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -22,8 +14,6 @@ const ID_LEN = 12;
 
 const readJsonl = (file) => fs.readFileSync(file, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l));
 
-/** inbox-dir/*.jsonl -> Map(benchmark id -> article fact eventId). The id is the first 12 chars of rawId (= sha1 of the canonical url);
- *  the eventId comes from facts.js inboxArticleFact, the same function the record uses. A line the fact builder rejects is counted, not fatal. */
 export function articleIndex(dir) {
   const index = new Map();
   let lines = 0;
@@ -40,16 +30,11 @@ export function articleIndex(dir) {
   return { index, lines, rejected };
 }
 
-/** {from, into} lines -> a function giving the survivor of a story (chains followed, a cycle stops where it closes). */
 export function survivorOf(merges) {
   const into = new Map(merges.filter((m) => m && m.from && m.into && m.from !== m.into).map((m) => [m.from, m.into]));
   return (threadId) => { const seen = new Set(); let at = threadId; while (into.has(at) && !seen.has(at)) { seen.add(at); at = into.get(at); } return at; };
 }
 
-/**
- * T1 results (arrays of {threadId, continues:[{id, why}]}) -> {lines, unmapped, conflicts}. One line per article: when two stories cite the
- * same article the first wins and the other is listed in `conflicts` (the operator decides; nothing is guessed).
- */
 export function buildAssignments(t1, index, { survivor = (t) => t, at }) {
   const lines = [];
   const unmapped = [];

@@ -1,5 +1,3 @@
-/* Story tree (artboards 6 and 11): the zoom ladder, the chapter cards and the drawn tree. Tokens only.
-   Dashed = judged, solid = reported; colour never carries a risk tier. */
 .board-tree.story-tree { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); align-items: start; }
 .story-tree__body { display: grid; gap: var(--space-3); min-width: 0; }
 
@@ -22,7 +20,7 @@
 .story-tree__ours { margin: 0; display: flex; align-items: center; gap: var(--space-2); font-family: var(--mono); font-size: var(--text-2xs); letter-spacing: var(--hud-label-tracking); color: var(--accent); }
 .story-tree__scroll { overflow-x: auto; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--panel-2); }
 .story-tree__scroll:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.story-tree__svg { display: block; max-width: none; flex: none; } /* drawn at its own size so labels keep their size; the box above scrolls */
+.story-tree__svg { display: block; max-width: none; flex: none; }
 .story-tree__legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
 .story-tree__legend li { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-xs); color: var(--text-dim); }
 .story-tree__swatch { display: inline-block; width: var(--space-6); border-top: 1px solid var(--text-head); }
@@ -34,7 +32,7 @@
 .st-present { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 4 4; }
 .st-now { fill: var(--accent); font-family: var(--mono); font-size: var(--text-2xs); letter-spacing: var(--hud-label-tracking); }
 .st-date { fill: var(--text-head); font-family: var(--mono); font-size: var(--text-sm); text-anchor: middle; }
-.st-label { fill: var(--text-body); font-size: var(--text-sm); text-anchor: middle; } /* never below the body small size */
+.st-label { fill: var(--text-body); font-size: var(--text-sm); text-anchor: middle; }
 .st-label--head, .st-label--dim, .st-label--late { text-anchor: start; }
 .st-label--head { fill: var(--text-head); }
 .st-label--dim { fill: var(--text-dim); }

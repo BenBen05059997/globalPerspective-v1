@@ -11,8 +11,6 @@ const PLANS = [
   { id: 'yearly', name: 'Annual', price: '$150', cadence: '/year', note: '2 months free vs. monthly.', best: true },
 ];
 
-// Only what is live today: the country change-alert emails are off (drift-email cron disabled),
-// so they are not listed until they send.
 const BENEFITS = [
   'The full self-correction history on every country page — how each read changed over time, not just the latest note',
   'The complete corrections ledger on the track record, not just the newest five',

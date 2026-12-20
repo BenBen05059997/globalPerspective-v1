@@ -2,13 +2,6 @@ import { useEffect, useRef } from 'react';
 import Button from '@/shared/ui/Button.jsx';
 import '@/shared/ui/BottomSheet.css';
 
-// BottomSheet — M7 phone MAP tab: the selected situation/story's detail opens here instead of
-// the desktop rail. Three stops (P1): peek (~128px, title up to 2 lines + category only), half (~45vh), full
-// (~85vh, role=dialog + aria-modal — the only stop that behaves as a true modal). A drag handle
-// AND explicit buttons move between stops (44px targets); Esc always closes; focus moves into
-// the sheet on open and returns to whatever had focus before it opened (WCAG 2.4.3).
-// Reduced motion = instant cuts (no slide transition) — CLAUDE.md / the phone pattern brief.
-
 const NEXT_UP = { peek: 'half', half: 'full', full: 'full' };
 const NEXT_DOWN = { full: 'half', half: 'peek', peek: 'peek' };
 const DRAG_THRESHOLD_PX = 36;
@@ -26,10 +19,6 @@ export default function BottomSheet({ stop, onStopChange, onClose, title, subtit
   const restoreFocusEl = useRef(null);
   const dragRef = useRef(null);
 
-  // Focus in on open, restore on close/unmount (the element that opened the sheet, e.g. a feed
-  // row or a map pin) — never assumed, always whatever was actually focused. F2.11: if that
-  // element unmounted while the sheet was open, fall back to the currently-active phone tab
-  // rather than leaving focus on `<body>`.
   useEffect(() => {
     restoreFocusEl.current = document.activeElement;
     closeBtnRef.current?.focus?.();
@@ -49,16 +38,11 @@ export default function BottomSheet({ stop, onStopChange, onClose, title, subtit
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  // F2.11: at the full stop the sheet is a true modal (role=dialog, aria-modal) — trap Tab /
-  // Shift+Tab inside it so focus can't escape to the page behind the scrim. Released automatically
-  // when the sheet leaves the full stop (collapse) since the effect re-runs on `isFull`.
   const isFull = stop === 'full';
   useEffect(() => {
     if (!isFull) return undefined;
     const node = sheetRef.current;
     if (!node) return undefined;
-    // Not filtered by layout visibility (e.g. `offsetParent`) — jsdom (tests) never computes
-    // layout, and the sheet doesn't render display:none focusable content at the full stop anyway.
     const getFocusable = () => Array.from(
       node.querySelectorAll('a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])')
     );

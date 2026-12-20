@@ -8,7 +8,7 @@ const { buildOps } = require('../src/ops');
 const { run } = require('../src/index');
 const prices = require('../src/prices.json');
 
-const NOW = Date.parse('2026-11-05T00:20:00Z');   // first run of the UTC day; the checked day is 2026-11-04
+const NOW = Date.parse('2026-11-05T00:20:00Z');
 const DAY = '2026-11-04';
 const jsonl = (rows) => rows.map((r) => JSON.stringify(r)).join('\n') + '\n';
 
@@ -18,7 +18,6 @@ const verdict = (o) => ({ qid: 'q', result: 'void', voidReason: 'record gap', re
 const runFile = (o = {}) => JSON.stringify({ date: 'x', status: 'ok', inputs: { archiveDay: 'present', rawDay: 'present' }, ...o });
 const mergeFile = (rules) => JSON.stringify({ at: `${DAY}T12:43:59Z`, merges: rules.map((rule) => ({ rule, isNew: true })) });
 
-/** A fake world with every run file present for the 14 closed days unless overridden. */
 function world(over = {}) {
   const files = {
     'world/latest.json': JSON.stringify({ generated_at: '2026-11-05T00:13:59Z', situations: [] }),
@@ -47,12 +46,11 @@ test('the check day is the last closed UTC day', () => {
   assert.equal(Q.qualityDay(Date.parse('2026-11-05T23:59:00Z')), DAY);
 });
 
-// ---- 1 ----
 test('duplicates: same normalised title and same country set among OPEN situations; closed, other countries and other titles are not duplicates', () => {
   const r = Q.findDuplicates({ generated_at: 'g', situations: [
     sit('a', 'Israel  Election Commission rejects claims', ['ISR']), sit('b', 'israel election commission rejects claims', ['ISR']),
-    sit('c', 'Israel election commission rejects claims', ['ISR', 'USA']),            // other country set
-    sit('d', 'Israel election commission rejects claims', ['ISR'], 'closed'),          // closed
+    sit('c', 'Israel election commission rejects claims', ['ISR', 'USA']),
+    sit('d', 'Israel election commission rejects claims', ['ISR'], 'closed'),
     sit('e', 'Quake hits Peru', ['PER']), sit('f', 'Quake hits Peru', ['PER'], 'cooling'),
     sit('g', 'Unique', ['FRA']),
   ] });
@@ -89,7 +87,6 @@ test('situations: world file missing is not_available; a failing list is an erro
   assert.deepEqual({ status: s.merged.status, error: s.merged.error, source: s.merged.source }, { status: 'error', error: 'AccessDenied', source: 'situations/merges/2026/11/04/' });
 });
 
-// ---- 2 ----
 test('self-describing summaries: matches the source-describing phrases, counts and caps examples, ignores ordinary words', () => {
   const entries = [
     entry('A', '- Vote result pending. The snippets do not report a result.'),
@@ -104,7 +101,7 @@ test('self-describing summaries: matches the source-describing phrases, counts a
   const r = Q.findSelfReference(entries);
   assert.equal(r.entries, 9);
   assert.equal(r.withSummary, 7);
-  assert.equal(r.matched, 5);                      // A B C F G; E ("the provided articles") and D (ordinary words) are not matched
+  assert.equal(r.matched, 5);
   assert.equal(r.examples.length, 5);
   assert.deepEqual(r.examples[0], { title: 'A', phrase: 'The snippets' });
   assert.deepEqual(r.examples[1], { title: 'B', phrase: 'According to the sources' });
@@ -125,7 +122,6 @@ test('self-describing summaries: reads the day\'s entries file, names source and
   assert.equal(n.day, DAY);
 });
 
-// ---- 3 ----
 test('pins outside their country: not available, and it names what is missing', () => {
   const r = Q.pinsPart(DAY);
   assert.equal(r.status, 'not_available');
@@ -134,7 +130,6 @@ test('pins outside their country: not available, and it names what is missing', 
   assert.match(r.why, /Missing: one counter/);
 });
 
-// ---- 4 ----
 test('forecast voids: by reason with record gap first, gap days named, corrections not counted as settlements', () => {
   const r = Q.countVoids([
     verdict({ voidReason: 'unclear after 3 drafts', reason: 'unclear after 3 drafts' }),
@@ -164,13 +159,13 @@ test('coverage gaps per day: the resolver\'s rule (run ok/partial, archive day a
   const files = world({
     'record/runs/2026-10-27.json': runFile({ status: 'failed' }),
     'record/runs/2026-10-30.json': runFile({ inputs: { archiveDay: 'missing' } }),
-    'record/runs/2026-11-01.json': runFile({ status: 'partial' }),                           // partial with the archive is covered
+    'record/runs/2026-11-01.json': runFile({ status: 'partial' }),
     'record/runs/2026-10-31.json': runFile({ inputs: { archiveDay: { thin: 15 } } }),
-    'record/runs/2026-11-02.json': runFile({ inputs: { archiveDay: 'present', rawDay: 'missing' } }),   // the day's articles were not saved (0069)
+    'record/runs/2026-11-02.json': runFile({ inputs: { archiveDay: 'present', rawDay: 'missing' } }),
     'record/runs/2026-11-03.json': runFile({ inputs: { archiveDay: 'present', rawDay: { thin: 8 } } }),
-    'record/runs/2026-11-04.json': runFile({ inputs: { archiveDay: 'present' } }),                        // a Run that does not say
+    'record/runs/2026-11-04.json': runFile({ inputs: { archiveDay: 'present' } }),
   });
-  delete files['record/runs/2026-10-25.json'];                                              // no run file
+  delete files['record/runs/2026-10-25.json'];
   const r = await Q.coveragePart(aws(files), DAY, NOW);
   assert.equal(r.status, 'ok');
   assert.equal(r.from, '2026-10-22');
@@ -188,9 +183,8 @@ test('coverage gaps: one unreadable run is a gap that says why; every run unread
   assert.deepEqual({ status: all.status, error: all.error }, { status: 'error', error: 'unreadable: AccessDenied' });
 });
 
-// ---- 5 ----
 const ts = (t) => `2026-11-04 ${t}`;
-const aline = (t, rob, verdictWord, title, id = 'e97f93d5-5876-43ea-a5d4-288463252a33') => ({ '@timestamp': ts(t), '@message': `2026-11-04T${t}Z\t${id}\tINFO\t[audit] ${rob.padEnd(12)} | ${verdictWord} | ${title}\n` });   // Insights keeps the log line's newline
+const aline = (t, rob, verdictWord, title, id = 'e97f93d5-5876-43ea-a5d4-288463252a33') => ({ '@timestamp': ts(t), '@message': `2026-11-04T${t}Z\t${id}\tINFO\t[audit] ${rob.padEnd(12)} | ${verdictWord} | ${title}\n` });
 
 test('the audit query selects the [audit] lines the Lambda logs', () => {
   assert.match(AUDIT_QUERY, /\\\[audit\\\]/);
@@ -228,7 +222,6 @@ test('source audit: no run in the window, or no log group, is not_available with
   assert.equal(group.deadOutlets.status, 'not_available');
 });
 
-// ---- 6 ----
 test('median is the middle value, or the mean of the two middle ones, null for none', () => {
   assert.equal(Q.median([3, 1, 2]), 2);
   assert.equal(Q.median([4, 1, 2, 3]), 2.5);
@@ -239,14 +232,13 @@ test('client errors by page: the day against the median of the 14 days before it
   const home = 'https://globalperspective.net/';
   const rows = [
     { day: DAY, count: 9, url: home },
-    { day: DAY, count: 2, url: 'https://globalperspective.net/?story=thread-x' },          // still the map family
+    { day: DAY, count: 2, url: 'https://globalperspective.net/?story=thread-x' },
     { day: DAY, count: 4, url: 'https://globalperspective.net/track-record' },
     { day: DAY, count: 1, url: '' },
-    { day: DAY, count: 1, url: 'not a url' },                                               // unparseable: unknown page
-    // Map baseline: 1, 1, 1, 5, 5, 5, 5 on seven of the 14 days before DAY, zero on the other seven: the middle pair is 0 and 1.
+    { day: DAY, count: 1, url: 'not a url' },
     ...['2026-10-21', '2026-10-22', '2026-10-23', '2026-10-24', '2026-10-25', '2026-10-26', '2026-10-27'].map((day, i) => ({ day, count: i < 3 ? 1 : 5, url: home })),
-    { day: '2026-10-20', count: 99, url: home },                                           // older than the window
-    { day: '2026-11-05', count: 99, url: home },                                           // after the checked day
+    { day: '2026-10-20', count: 99, url: home },
+    { day: '2026-11-05', count: 99, url: home },
   ];
   const r = Q.errorsByPage(rows, DAY);
   assert.equal(r.baselineFrom, '2026-10-21');
@@ -274,7 +266,6 @@ test('client errors: the scan projects three attributes only, and the result car
   assert.ok(!/sampleUa|sampleStack|message|uid|email/i.test(fn));
 });
 
-// ---- the section ----
 test('pull: six checks, each with its source; one failing check does not stop the others', async () => {
   const a = aws(world({ [`record/inbox/entries/${DAY}.jsonl`]: new Error('AccessDenied') }), { clientErrorRows: async () => { throw new Error('no scan'); }, auditLog: async () => [aline('11:30:00.000', 'single', 'OK', 'T')] });
   const p = await Q.pullQuality({ aws: a, now: NOW });
@@ -294,8 +285,8 @@ test('due: never built, a new UTC day, or a failed check; the retry reads only t
   const q = Q.buildQuality({ pull: healthy, prev: null, now: NOW });
   assert.equal(Q.qualityPullDue(null, NOW), true);
   assert.equal(Q.qualityPullDue({}, NOW), true);
-  assert.equal(Q.qualityPullDue({ quality: q }, NOW + 3600000), false);          // not_available is a fact, not a failure
-  assert.equal(Q.qualityPullDue({ quality: q }, NOW + 86400000), true);          // next UTC day
+  assert.equal(Q.qualityPullDue({ quality: q }, NOW + 3600000), false);
+  assert.equal(Q.qualityPullDue({ quality: q }, NOW + 86400000), true);
   const broken = JSON.parse(JSON.stringify(q)); broken.checks.situations.merged = { status: 'error', error: 'x' };
   assert.equal(Q.qualityPullDue({ quality: broken }, NOW + 3600000), true);
 
@@ -303,8 +294,8 @@ test('due: never built, a new UTC day, or a failed check; the retry reads only t
   const reads = [];
   const counting = { ...base, readText: async (k) => { reads.push(k); return base.readText(k); }, listKeys: async (p) => { reads.push(`list ${p}`); return []; } };
   const again = await Q.pullQuality({ aws: counting, now: NOW + 3600000, prev: broken });
-  assert.deepEqual(reads.filter((k) => k.startsWith('record/')), []);              // the healthy checks were kept as they were
-  assert.ok(reads.includes('world/latest.json'));                                  // the failed check was read again
+  assert.deepEqual(reads.filter((k) => k.startsWith('record/')), []);
+  assert.ok(reads.includes('world/latest.json'));
   assert.equal(again.checks.situations.merged.status, 'ok');
   assert.deepEqual(again.checks.selfReference, healthy.checks.selfReference);
 });

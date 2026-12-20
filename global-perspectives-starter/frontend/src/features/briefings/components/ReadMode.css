@@ -1,14 +1,9 @@
-/* ── /briefings read mode — the daily brief as a newspaper broadsheet ─────────
-   Section labels, category tags and tier chips are the shared SectionHeader / CategoryTag /
-   TierChip. Tokens only; trajectory is DirectionArrow + word in neutral ink. */
-
 .daily-page {
   max-width: 1120px;
   margin: 0 auto;
   padding: 0 var(--space-6) var(--space-20);
 }
 
-/* ── Topbar (date nav) ───────────────────────────────────── */
 .daily-topbar {
   display: flex;
   align-items: center;
@@ -26,7 +21,6 @@
 .daily-topbar a:hover { color: var(--text-head); }
 
 .daily-date-nav { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
-/* phone widths and touch: the day links are 44px tall tap targets (not 17px text) */
 @media (pointer: coarse), (max-width: 860px) {
   .daily-date-nav a, .daily-empty-links a { display: inline-flex; align-items: center; min-height: var(--tap-min); }
 }
@@ -34,7 +28,6 @@
 
 .daily-topbar-right { display: flex; align-items: center; gap: var(--space-2); }
 
-/* ── Masthead ────────────────────────────────────────────── */
 .daily-masthead { padding: var(--space-6) 0 var(--space-4); border-bottom: 1px solid var(--hairline-3); }
 .daily-masthead-h1 {
   font-family: var(--serif);
@@ -64,11 +57,9 @@
 }
 .daily-masthead-bar strong { color: var(--text-head); font-weight: var(--weight-semibold); }
 
-/* Section headers use shared/ui/SectionHeader (.gp-sec). */
 .daily-sec { margin-top: var(--space-10); }
 .daily-sec .gp-sec { margin-bottom: var(--space-4); }
 
-/* ── Verdict box (headline + trimmed lead) ───────────────── */
 .daily-verdict {
   border: 1px solid var(--hairline);
   border-radius: var(--r-md);
@@ -112,7 +103,6 @@
   margin: 0;
 }
 
-/* ── Callout (Key Takeaways) ─────────────────────────────── */
 .daily-callout {
   border: 1px solid var(--hairline);
   border-radius: var(--r-md);
@@ -154,7 +144,6 @@
 }
 .daily-tk-tag { color: var(--text-head); font-weight: var(--weight-semibold); text-transform: capitalize; }
 
-/* ── Stat cards ──────────────────────────────────────────── */
 .daily-statgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); }
 .daily-statcard { border: 1px solid var(--hairline); border-radius: var(--r-md); padding: var(--space-4); background: var(--panel-2); }
 .daily-stat-val {
@@ -174,7 +163,6 @@
   margin-top: var(--space-2);
 }
 
-/* ── Story list ──────────────────────────────────────────── */
 .daily-stories { display: grid; }
 .daily-story {
   display: grid;
@@ -224,7 +212,6 @@
 }
 .daily-story-pred p { font-family: var(--serif); font-size: var(--text-base); line-height: var(--leading-normal); margin: 0; color: var(--text-body); }
 
-/* region links + source count beside the CategoryTag */
 .daily-tag-region {
   font-family: var(--mono);
   font-size: var(--text-2xs);
@@ -245,7 +232,6 @@
   color: var(--text-dim);
 }
 
-/* ── The story to watch (rising thread) ──────────────────── */
 .daily-highlight {
   display: block;
   background: var(--panel-2);
@@ -290,7 +276,6 @@
   display: inline-block;
 }
 
-/* direction: glyph + word in neutral ink */
 .daily-traj {
   font-family: var(--mono);
   font-size: var(--text-xs);
@@ -302,8 +287,6 @@
 }
 .daily-traj--pill { padding: 0 var(--space-2); border: 1px solid var(--hairline); border-radius: var(--r-pill); }
 
-/* ── Country to watch ────────────────────────────────────── */
-/* The brief names no crisis type for this country, so the stripe stays neutral (no hue claim). */
 .daily-riskcard {
   display: flex;
   gap: var(--space-4);
@@ -331,7 +314,6 @@
 .daily-riskcard-top { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-1); flex-wrap: wrap; }
 .daily-riskcard-headline { font-size: var(--text-md); color: var(--text-body); line-height: var(--leading-normal); }
 
-/* ── Bar chart (category breakdown) ──────────────────────── */
 .daily-bars { display: grid; gap: var(--space-2); }
 .daily-bar-row { display: flex; align-items: center; gap: var(--space-3); }
 .daily-bar-label {
@@ -348,7 +330,6 @@
 .daily-bar-fill { height: 100%; border-radius: var(--r-sm); min-width: 2px; background: var(--bar-hue, var(--text-dim)); }
 .daily-bar-val { width: 30px; font-family: var(--mono); font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--text-head); }
 
-/* ── Full analysis (folded long-form) ────────────────────── */
 .daily-fullread { border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--panel-2); overflow: hidden; }
 .daily-fullread summary {
   cursor: pointer;
@@ -388,7 +369,6 @@
 }
 .daily-full-body strong { color: var(--text-head); font-weight: var(--weight-semibold); }
 
-/* ── Empty state ─────────────────────────────────────────── */
 .daily-empty { padding: var(--space-20) 0; text-align: center; }
 .daily-empty h1 { font-family: var(--serif); font-size: var(--text-3xl); font-weight: var(--weight-semibold); margin: 0 0 var(--space-3); color: var(--text-head); }
 .daily-empty p { color: var(--text-body); font-size: var(--text-md); margin-bottom: var(--space-5); }
@@ -396,7 +376,6 @@
 .daily-empty-links a { color: var(--accent); text-decoration: none; font-weight: var(--weight-medium); }
 .daily-empty-links a:hover { text-decoration: underline; }
 
-/* ── Mobile ──────────────────────────────────────────────── */
 @media (max-width: 860px) {
   .daily-story { grid-template-columns: 40px 1fr; }
   .daily-story-pred { display: none; }

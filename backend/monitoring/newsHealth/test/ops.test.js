@@ -12,7 +12,7 @@ const row = (o) => ({ hourIso: '2026-11-03T12:00:00.000Z', fn: 'newsAgent', step
 test('prices: aliases, validFrom and the unknown model', () => {
   assert.equal(priceFor(prices, 'deepseek-flash', '2026-11-04').model, 'deepseek-flash');
   assert.equal(priceFor(prices, 'deepseek-v4-flash', '2026-11-04').model, 'deepseek-flash');
-  assert.equal(priceFor(prices, 'deepseek-flash', '2026-01-01').model, 'deepseek-flash'); // before every validFrom: the earliest entry
+  assert.equal(priceFor(prices, 'deepseek-flash', '2026-01-01').model, 'deepseek-flash');
   assert.equal(priceFor(prices, 'jev-1.14.0', '2026-11-04'), null);
   const two = { prices: [{ model: 'm', validFrom: '2026-01-01', offPeak: { in: 1 } }, { model: 'm', validFrom: '2026-06-01', offPeak: { in: 2 } }] };
   assert.equal(priceFor(two, 'm', '2026-03-01').offPeak.in, 1);
@@ -20,11 +20,11 @@ test('prices: aliases, validFrom and the unknown model', () => {
 });
 
 test('peak window: Monday to Friday, 01-04 and 06-10 UTC', () => {
-  assert.equal(isPeak(prices, '2026-11-04T01:00:00.000Z'), true);   // Wednesday
+  assert.equal(isPeak(prices, '2026-11-04T01:00:00.000Z'), true);
   assert.equal(isPeak(prices, '2026-11-04T04:00:00.000Z'), false);
   assert.equal(isPeak(prices, '2026-11-04T09:00:00.000Z'), true);
   assert.equal(isPeak(prices, '2026-11-04T10:00:00.000Z'), false);
-  assert.equal(isPeak(prices, '2026-11-01T07:00:00.000Z'), false);  // Sunday
+  assert.equal(isPeak(prices, '2026-11-01T07:00:00.000Z'), false);
 });
 
 test('usage cost: off-peak, peak, cache hits at the hit price, unknown model is null', () => {
@@ -38,7 +38,7 @@ test('usage cost: off-peak, peak, cache hits at the hit price, unknown model is 
 
 test('usage cost: Claude models are priced, peak or not, with cache reads at the cache price', () => {
   const m = { promptTokens: 1000000, completionTokens: 1000000, cacheHitTokens: 0 };
-  for (const hourIso of ['2026-11-03T12:00:00.000Z', '2026-11-03T07:00:00.000Z']) { // off-peak and DeepSeek peak hour: the same
+  for (const hourIso of ['2026-11-03T12:00:00.000Z', '2026-11-03T07:00:00.000Z']) {
     near(usageUsd(prices, { model: 'claude-haiku-5-5', hourIso, ...m }), 0.1 + 0.5);
     near(usageUsd(prices, { model: 'claude-sonnet-5-5', hourIso, ...m }), 2 + 10);
   }
@@ -78,10 +78,10 @@ test('AWS pull is due once per UTC day', () => {
 
 const raw = { '2026-11-03': { counts: { entry: 40, forecast_drawn: 20 }, countryNotes: 4, dailyBrief: 1 } };
 const usage = { rows: [
-  row({ promptTokens: 1000000, completionTokens: 0 }),                                          // entry: 0.15
-  row({ step: 'trace_cause', promptTokens: 1000000, completionTokens: 0 }),                     // entry: 0.15
-  row({ step: 'forecast', model: 'deepseek-v4-pro', promptTokens: 1000000, completionTokens: 0 }), // forecast: 0.66
-  row({ fn: 'newsCountryIntelligence', step: 'country_intel', model: 'deepseek-v4-pro', promptTokens: 1000000, completionTokens: 0 }), // 0.66 / 4
+  row({ promptTokens: 1000000, completionTokens: 0 }),
+  row({ step: 'trace_cause', promptTokens: 1000000, completionTokens: 0 }),
+  row({ step: 'forecast', model: 'deepseek-v4-pro', promptTokens: 1000000, completionTokens: 0 }),
+  row({ fn: 'newsCountryIntelligence', step: 'country_intel', model: 'deepseek-v4-pro', promptTokens: 1000000, completionTokens: 0 }),
   row({ fn: 'newsPostDevTo', step: 'daily_brief', model: 'deepseek-v4-pro', promptTokens: 1000000, completionTokens: 0 }),
   row({ fn: 'newsRecordReview', step: 'review', model: 'deepseek-v4-pro', hourIso: '2026-11-02T12:00:00.000Z', promptTokens: 1000000, completionTokens: 0 }),
 ], error: null };
@@ -100,7 +100,6 @@ test('ops.json: yesterday, month to date, unit costs and the weekly review', () 
   assert.deepEqual(ops.unitCosts.weeklyReview, [{ week: '2026-W45', usd: 0.66 }]);
   assert.equal(ops.aws.yesterday.usd, 0.4);
   assert.deepEqual(ops.models.unpriced, []);
-  // a day with no usage line is no data, not a free day
   assert.equal(ops.models.days.find((d) => d.date === '2026-10-30').usd, null);
 });
 

@@ -4,8 +4,6 @@ import Card from '@/shared/ui/Card.jsx';
 import Tabs, { tabPanelProps } from '@/shared/ui/Tabs.jsx';
 import { tryParseJson } from '@/features/home/lib/topics.js';
 
-// Methodology-v1 triggers (2026-07-04) are structured { text, deadline } objects;
-// pre-v1 cached content has plain strings. Normalize both, drop anything else.
 function normalizeTrigger(t) {
   if (typeof t === 'string') return { text: t, deadline: null };
   if (t && typeof t === 'object' && typeof t.text === 'string') {
@@ -14,7 +12,6 @@ function normalizeTrigger(t) {
   return null;
 }
 
-// One scenario. Scenarios are peers, so they share one neutral look (no colour by position).
 function ScenarioCard({ scenario }) {
   const triggers = (scenario.triggers || []).map(normalizeTrigger).filter(Boolean);
   return (
@@ -45,7 +42,6 @@ function ScenarioCard({ scenario }) {
   );
 }
 
-// Winners / losers: the arrow glyph carries the direction; the text stays on the text ladder.
 function OutcomeList({ label, glyph, items }) {
   return (
     <div>
@@ -80,7 +76,6 @@ function JsonPredictionView({ data }) {
   );
 }
 
-/** PredictionDisplay — a story's scenario forecast (AiResultCard frame). */
 const PredictionDisplay = ({ prediction, isLoading, error, onRetry, onClear, isCollapsed = false, onToggleCollapse, lastActive }) => {
   const jsonData = useMemo(() => tryParseJson(prediction?.content), [prediction]);
   return (

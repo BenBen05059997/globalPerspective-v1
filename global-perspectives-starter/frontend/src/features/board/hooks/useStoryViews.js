@@ -2,8 +2,6 @@ import { useEffect, useState } from 'react';
 import { fetchStoryView, fetchLinksView } from '@/features/board/lib/recordViews.js';
 import { reportFetchError } from '@/shared/api/errorSink';
 
-// Story and links views of the pinned threads, fetched straight from /data/record/views (public, no sign-in).
-// A 404 is null ("not generated yet"); only other failures land in `errors` and the error sink.
 export function useStoryViews(pins) {
   const [state, setState] = useState({ stories: {}, links: {}, errors: {}, loading: false });
   const key = pins.filter((p) => p.kind === 'thread').map((p) => p.refId).sort().join(',');

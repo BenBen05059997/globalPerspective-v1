@@ -1,18 +1,11 @@
 'use strict';
 
-// The forecast DRAW stage (decision 0038), pure: no network, no clock, no model.
-// Cadence: a story is drawn only when it moved (decideReuse says generate) and no fork was drawn
-// for its thread in the last MIN_GAP_DAYS. Unit: the outcome, at most lib.MAX_OUTCOMES per draw.
-// index.js does the DynamoDB reads and the model call; everything decidable lives here so it is tested.
-
 const lib = require('./lib');
 const { daysBetween } = require('./questions');
 
 const MIN_GAP_DAYS = 7;
-const OPEN_LOOKBACK_DAYS = 90; // PRED# rows older than the horizon cannot hold an open branch
+const OPEN_LOOKBACK_DAYS = 90;
 
-// The text the forecast model is shown. G13 (lib.buildGatedScenarios) checks every date / named
-// scheduled event in the model's output against exactly this, so build it in one place.
 function forecastInputText(topic, v1 = {}) {
   const snippets = (topic.sources || []).map(s => `${s.source || ''} ${s.snippet || ''}`);
   return [topic.title, topic.description, ...snippets, v1.arcDigest, v1.premiseBlock].filter(Boolean).join('\n');
@@ -78,10 +71,6 @@ function buildPredictionPrompt(topic, generatedDate, generatedYear, v1 = {}, tod
   ].join('\n');
 }
 
-// The stored / logged shape. Readers (home PredictionDisplay, ThreadForecast, derive.branchesFromScenarios,
-// the sampler, LinkedIn) read scenarios[].{label, probability_range, horizon, rationale, triggers[]}, so each
-// outcome is written as a one-trigger scenario whose label IS the event text (branch.text = the event).
-// `unit: 'outcome'` marks it for logPredictionSnapshot (outcome-mode gates). Non-outcome content is returned as is.
 function outcomesToScenarios(parsed) {
   if (!parsed || !Array.isArray(parsed.outcomes)) return parsed;
   const { outcomes, ...rest } = parsed;
@@ -99,15 +88,12 @@ function outcomesToScenarios(parsed) {
   return { ...rest, unit: 'outcome', scenarios };
 }
 
-// Newest fork day among a thread's PRED# rows ({SK:'YYYY-MM-DD', scenarios}); null when none.
 function latestForkDay(rows) {
   let best = null;
   for (const r of rows || []) if (r && /^\d{4}-\d{2}-\d{2}$/.test(r.SK || '') && (!best || r.SK > best)) best = r.SK;
   return best;
 }
 
-// Texts of the thread's OPEN branches: any trigger of any PRED# row whose deadline has not passed.
-// (Resolved-early branches are not visible here; treating them as open only makes the duplicate gate stricter.)
 function openBranchTexts(rows, today) {
   const out = [];
   for (const r of rows || []) {
@@ -120,12 +106,6 @@ function openBranchTexts(rows, today) {
   return out;
 }
 
-/**
- * Draw or not. `decision` is lib.decideReuse(...): it says "generate" exactly when the story moved
- * (new, or its article set changed). A story that did not move, or whose thread was drawn in the last
- * MIN_GAP_DAYS, is not drawn again: it reuses the stored forecast when there is a usable one, else skips.
- * force (operator) bypasses the cadence. -> {draw:true,reason} | {draw:false, reuse:boolean, reason}
- */
 function drawDecision({ decision, existing, lastForkDay, today, force = false }) {
   if (force) return { draw: true, reason: 'force' };
   if (decision.reuse) return { draw: false, reuse: true, reason: decision.reason };

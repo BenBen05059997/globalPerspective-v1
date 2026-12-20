@@ -1,7 +1,4 @@
 'use strict';
-// Offline tests for newsGdeltConflict: a GDELT 2.0 export fixture (61-column TSV), fake fetch, fake S3.
-// adm-zip is replaced by a stub that "unzips" a plain-text buffer, so the aggregation runs without the dependency;
-// the real archive format is not exercised. Run: node --test index.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
@@ -43,7 +40,6 @@ function load(env = {}) {
   }
 }
 
-// One GDELT 2.0 export row: 61 tab-separated columns; only the ones the Lambda reads are filled.
 function row({ quad = '4', root = '19', mentions = 20, goldstein = -8, tone = -4, geo = '', cc = '', url = 'https://news.example/x', cols = 61 } = {}) {
   const c = Array(cols).fill('');
   c[28] = root; c[29] = quad; c[30] = String(goldstein); c[31] = String(mentions); c[34] = String(tone);
@@ -56,11 +52,11 @@ const EXPORT = [
   row({ geo: "Kharkiv, Kharkivs'ka Oblast, Ukraine", cc: 'UP', mentions: 50, goldstein: -9, tone: -5, root: '19', url: 'https://news.example/ua-top' }),
   row({ geo: 'Kyiv, Ukraine', cc: 'UP', mentions: 30, goldstein: -10, tone: -7.26, root: '18', url: 'https://news.example/ua-2' }),
   row({ geo: 'Khartoum, Sudan', cc: 'SU', mentions: 12, goldstein: -6.5, tone: -2, root: '20', url: 'https://news.example/sd' }),
-  row({ geo: '', cc: 'IS', mentions: 15, root: '17', url: 'https://news.example/il' }),          // no place name: falls back to the FIPS code
-  row({ geo: 'Gaza, Israel', mentions: 40, root: '14', url: 'https://news.example/unmapped' }),   // unmapped CAMEO root
-  row({ geo: 'Paris, France', quad: '3', mentions: 500 }),                                       // verbal conflict, not QuadClass 4
-  row({ geo: 'Lagos, Nigeria', mentions: 9 }),                                                    // below GDELT_MIN_MENTIONS (10)
-  row({ geo: 'Short, Row', cols: 40 }),                                                           // truncated row
+  row({ geo: '', cc: 'IS', mentions: 15, root: '17', url: 'https://news.example/il' }),
+  row({ geo: 'Gaza, Israel', mentions: 40, root: '14', url: 'https://news.example/unmapped' }),
+  row({ geo: 'Paris, France', quad: '3', mentions: 500 }),
+  row({ geo: 'Lagos, Nigeria', mentions: 9 }),
+  row({ geo: 'Short, Row', cols: 40 }),
   '',
 ].join('\n');
 
@@ -97,10 +93,10 @@ test('aggregates QuadClass 4 rows by country and writes the day snapshot to S3',
 
   assert.deepEqual(fetched, [
     'http://data.gdeltproject.org/gdeltv2/lastupdate.txt',
-    EXPORT_URL, // the .export.CSV.zip line is chosen, not mentions or gkg
+    EXPORT_URL,
   ]);
   assert.equal(out.ok, true);
-  assert.equal(out.conflictCountries, 4); // Ukraine, Sudan, IS (code fallback), Israel
+  assert.equal(out.conflictCountries, 4);
   assert.equal(out.stored, 4);
   assert.equal(out.corpus.key, 'corpus/gdelt/2026-10-31.json');
 
@@ -111,7 +107,7 @@ test('aggregates QuadClass 4 rows by country and writes the day snapshot to S3',
   assert.equal(body.day, '2026-10-31');
   assert.equal(body.generated_at, '2026-10-31T12:00:00.000Z');
   assert.equal(body.count, 4);
-  assert.deepEqual(body.countries.map((c) => c.country), ['Ukraine', 'Israel', 'IS', 'Sudan']); // by total mentions
+  assert.deepEqual(body.countries.map((c) => c.country), ['Ukraine', 'Israel', 'IS', 'Sudan']);
 
   const ua = body.countries[0];
   assert.deepEqual(ua, {
@@ -130,9 +126,9 @@ test('GDELT_TOP_N and GDELT_MIN_MENTIONS tune the snapshot', async () => {
   fakeFetch();
   const out = await load({ GDELT_TOP_N: '2', GDELT_MIN_MENTIONS: '40' }).handler();
   const body = JSON.parse(puts[0].Body);
-  assert.equal(out.conflictCountries, 2); // Ukraine (50) and Israel (40); Sudan 12 and 'IS' 15 fall below
+  assert.equal(out.conflictCountries, 2);
   assert.deepEqual(body.countries.map((c) => c.country), ['Ukraine', 'Israel']);
-  assert.equal(body.countries[0].totalMentions, 50); // the 30-mention Kyiv row is now below the threshold
+  assert.equal(body.countries[0].totalMentions, 50);
 });
 
 test('an export with no conflict rows still writes an empty snapshot', async () => {
@@ -160,21 +156,18 @@ test('fetch failures return ok:false with the reason and write nothing', async (
 
 test('a GDELT fetch that hangs ends at its 30 s limit, below the 120 s function limit: ok:false, nothing written', async (t) => {
   const hang = hangingFetch();
-  // the lastupdate file never answers
   let asked = shortTimeouts(t);
   globalThis.fetch = hang;
   let out = await load().handler();
   assert.deepEqual(asked, [30000]);
   assert.equal(out.ok, false);
   assert.match(out.error, /timeout/i);
-  // lastupdate answers, the export zip never does
   asked.length = 0;
   globalThis.fetch = async (url, init) => (String(url).includes('lastupdate') ? { ok: true, status: 200, text: async () => LASTUPDATE } : hang(url, init));
   out = await load().handler();
   assert.deepEqual(asked, [30000, 30000]);
   assert.equal(out.ok, false);
   assert.match(out.error, /timeout/i);
-  // the export answers and its body stalls
   asked.length = 0;
   globalThis.fetch = async (url, init) => (String(url).includes('lastupdate') ? { ok: true, status: 200, text: async () => LASTUPDATE } : { ok: true, status: 200, arrayBuffer: () => hang(url, init) });
   out = await load().handler();

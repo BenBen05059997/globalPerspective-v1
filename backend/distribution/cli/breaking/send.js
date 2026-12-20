@@ -1,29 +1,6 @@
 #!/usr/bin/env node
 'use strict';
 
-/**
- * backend/distribution/cli/breaking/send.js — send a REAL detected breaking alert (not the sample) to your inbox
- * via Resend, then mark it sent. This is the production sender the pipeline was missing:
- * the newsBreakingAlert Lambda detects + writes a `proposed` row (with a fully-rendered
- * draft {subject, html, text}); review.js confirms it; THIS sends the stored draft.
- *
- * Mirrors review.js: shells out to the AWS CLI (no npm deps), no public auth surface.
- *
- * Usage:
- *   RESEND_API_KEY=re_xxx node backend/distribution/cli/breaking/send.js <alertKey> [recipient] [from] [--force]
- *
- * Defaults:
- *   recipient = benlai310@gmail.com
- *   from      = onboarding@resend.dev   ← Resend's test sender: delivers ONLY to your
- *               Resend account email, zero domain setup. For a real audience, verify
- *               globalperspective.net and pass e.g.
- *               "Global Perspectives <alerts@globalperspective.net>" as [from].
- *
- * Safety: by default it refuses to send unless the proposal is status:'confirmed'
- * (run review.js first). Pass --force to send a 'proposed' row directly — handy for the
- * "just me first" end-to-end test.
- */
-
 const path = require('path');
 const { execFileSync } = require('child_process');
 const SRC = path.join(__dirname, '..', '..', 'newsBreakingAlert', 'src');
@@ -49,7 +26,6 @@ function fail(msg) { console.error('✗ ' + msg); process.exit(1); }
   if (!alertKey) fail('Usage: RESEND_API_KEY=re_xxx node backend/distribution/cli/breaking/send.js <alertKey> [recipient] [from] [--force]');
   if (!process.env.RESEND_API_KEY) fail('Set your key first:  RESEND_API_KEY=re_xxx node backend/distribution/cli/breaking/send.js ...');
 
-  // Read the proposal row.
   let item;
   try {
     const raw = aws(['dynamodb', 'get-item', '--table-name', TABLE, '--region', REGION,
@@ -85,7 +61,6 @@ function fail(msg) { console.error('✗ ' + msg); process.exit(1); }
   }
   console.log(`✓ Sent (id: ${result.id || 'n/a'}). Check ${to} (incl. spam if from the test sender).`);
 
-  // Mark it sent so it isn't re-sent and the in-app feed/list can reflect it.
   try {
     aws(['dynamodb', 'update-item', '--table-name', TABLE, '--region', REGION,
       '--key', JSON.stringify({ alertKey: { S: alertKey } }),

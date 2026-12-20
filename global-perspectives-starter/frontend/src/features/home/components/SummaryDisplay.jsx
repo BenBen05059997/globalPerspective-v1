@@ -1,15 +1,13 @@
 import AiResultCard from '@/features/home/components/AiResultCard';
 import Button from '@/shared/ui/Button.jsx';
 
-// Bullet renderer: "- " markers become a list; anything else is one paragraph.
 function SummaryContent({ text }) {
   if (!text) return null;
   const normalized = String(text)
-    .replace(/\*\*(.+?)\*\*/g, '$1') // drop bold markers
+    .replace(/\*\*(.+?)\*\*/g, '$1')
     .replace(/\r\n/g, '\n')
     .trim();
 
-  // Split on bullet markers "- " while keeping sentences intact.
   const parts = normalized
     .split(/\n?\s*-\s+/)
     .map(part => part.trim())
@@ -24,7 +22,6 @@ function SummaryContent({ text }) {
   );
 }
 
-/** SummaryDisplay — a story's AI key takeaways (AiResultCard frame). */
 const SummaryDisplay = ({ summary, isLoading, error, onRetry, onClear, isCollapsed = false, onToggleCollapse, lastActive }) => (
   <AiResultCard
     title="AI Key Takeaways" loadingText="Generating concise summary" what="Summary"

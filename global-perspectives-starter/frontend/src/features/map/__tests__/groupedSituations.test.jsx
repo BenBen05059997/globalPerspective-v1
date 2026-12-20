@@ -1,7 +1,3 @@
-// Grouped news situations (tracker NEWS_GROUPING): one situation carries the ids and threads of the
-// stories it absorbed (`aliases[]`, `threadIds[]`) and lists their other titles (`also_reported_as[]`).
-// Old ?focus= and ?story= links still land on it, the alert list shows it once, and the card shows
-// "Also reported as" collapsed by default (nothing when empty).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';

@@ -1,7 +1,3 @@
-// analysesFromIndex — the analyses index gives the Stories page what `thread_analysis` gave. Fixture captured live on
-// 2026-10-31 (curl, outside the tests): the action's answer for 6 stories and the record's index/analyses.json built from
-// a copy of the live record. Compared through the functions the page runs on an analysis (storySummary, watchingOf,
-// tierOf, the title). `newer` is the one documented difference: the action already had a newer analysis than the record's notes.
 import { describe, it, expect } from 'vitest';
 import { analysesFromIndex, analysesIndexUsable } from '@/features/threads/lib/analysesFromIndex.js';
 import { storySummary, watchingOf, tierOf } from '@/features/threads/lib/storyGroups.js';

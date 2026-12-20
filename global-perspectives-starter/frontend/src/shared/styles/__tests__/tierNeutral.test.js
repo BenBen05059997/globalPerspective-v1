@@ -1,6 +1,3 @@
-// Risk is a number + a tier word + ring weight, NOT a traffic-light
-// colour. The --tier-* tokens (and every JS spelling of them) must therefore be neutral greys that
-// get brighter with the tier: no red / orange / yellow / green may ever encode a risk tier.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -16,7 +13,6 @@ const parse = (v) => {
   const rgb = String(v).match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
   return rgb ? [1, 2, 3].map((i) => Number(rgb[i])) : null;
 };
-// Neutral = low saturation: the channels sit within 30 of each other (the greys here are slightly cool).
 const isNeutral = (v) => { const c = parse(v); return !!c && Math.max(...c) - Math.min(...c) <= 30; };
 const lum = (v) => { const c = parse(v); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
 

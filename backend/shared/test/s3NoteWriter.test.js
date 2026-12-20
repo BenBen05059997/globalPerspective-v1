@@ -1,5 +1,4 @@
 'use strict';
-// s3NoteWriter(prefix): the SDK is replaced, so the test sees which region, bucket and keys the writer uses.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
@@ -13,7 +12,6 @@ const item = {
   generatedAt: '2026-07-31T05:30:02.114Z',
 };
 
-// Replace @aws-sdk/client-s3 for one writer: nothing exists yet (GetObject -> NoSuchKey), every PutObject succeeds and is recorded.
 function withFakeSdk(fn) {
   const sent = []; const clients = [];
   const original = Module._load;
@@ -60,5 +58,5 @@ test('env WORLD_BUCKET and AWS_REGION are read when the writer is built', () => 
 })));
 
 test('the SDK is required when the writer is built, not when the module loads', () => {
-  assert.equal(typeof s3NoteWriter, 'function'); // this file loaded the module with no @aws-sdk installed or stubbed
+  assert.equal(typeof s3NoteWriter, 'function');
 });

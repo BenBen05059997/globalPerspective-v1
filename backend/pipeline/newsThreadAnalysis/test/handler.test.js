@@ -1,7 +1,4 @@
 'use strict';
-// The whole newsThreadAnalysis handler, offline: fake DynamoDB (archive rows + stored analyses), a scripted model reply, fake S3 for the
-// record note. What a reader of the site would notice: which stories get an analysis, the THREAD# row they read, the risk shown, and that one bad reply
-// never stops the others.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -15,7 +12,6 @@ const entry = (topicId, threadId, extra = {}) => ({
   topicId, threadId, title: `Headline ${topicId}`, regions: ['Ukraine'], category: 'conflict',
   sources: [{ source: 'Reuters', url: `https://www.reuters.com/${topicId}` }], ai: { summary: `Summary of ${topicId}` }, ...extra,
 });
-// thr-c is the newest thread (days 2 and 1), thr-a next (days 3 and 2), thr-b the oldest (days 5 and 4)
 const archive = () => archiveRows({
   1: [entry('c-2', 'thr-c', { regions: ['Japan'] })],
   2: [entry('a-2', 'thr-a'), entry('c-1', 'thr-c', { regions: ['Japan'] })],
@@ -43,7 +39,6 @@ test('a valid reply is stored as the THREAD# row the thread page reads, plus a d
   await run({ ddb, s3: fakeS3(), llm: fakeLlm(reply(GOOD)), env: { MAX_THREADS: '1' } }, {}, ({ llm }, out) => {
     assert.equal(out.statusCode, 200);
     assert.match(out.body, /1 generated, 2 skipped .*, 0 failed/);
-    // the model is asked once, for the newest thread, with JSON output and the entries in the prompt
     assert.equal(llm.calls.length, 1);
     assert.equal(llm.calls[0].step, 'thread_analysis');
     assert.equal(llm.calls[0].json, true);
@@ -62,8 +57,8 @@ test('a valid reply is stored as the THREAD# row the thread page reads, plus a d
   assert.deepEqual(row.iso3, ['JPN']);
   assert.equal(row.model, 'fake-model');
   assert.equal(row.latencyMs, 7);
-  assert.deepEqual(row.watchQuestions, ['Q1?', 'Q2?', 'Q3?']); // capped at 3
-  assert.equal(row.keyActors.length, 5);                       // capped at 5
+  assert.deepEqual(row.watchQuestions, ['Q1?', 'Q2?', 'Q3?']);
+  assert.equal(row.keyActors.length, 5);
   assert.equal(row.sentiment, -0.6);
   assert.ok(Math.abs(row.ttl - (Date.now() / 1000 + 90 * 86400)) < 60, 'row lives 90 days');
   assert.ok(Date.parse(row.generatedAt) > Date.now() - 60000);
@@ -158,7 +153,6 @@ test('a reply missing threadTitle or storyArc is refused (required fields), what
 });
 
 test('a cut-off answer (finish reason length) fails that thread with its own error: token count and sizes named, the fixed [llm] cut-off line, nothing stored', async () => {
-  // half an answer, and a whole one that still ended at the limit: neither is stored
   for (const content of ['{"threadTitle":"Half an ans', reply(GOOD)]) {
     const ddb = fakeDdb(archive());
     const cut = { content, finishReason: 'length', usage: { prompt_tokens: 30145, completion_tokens: 3500 } };
@@ -310,8 +304,6 @@ test('missing table config or API key answers 500 and reads nothing', async () =
     assert.equal(ddb.sent.length, 0);
   }
 });
-
-// ─── The record note ────────────────────────────────────────────────────────────
 
 test('the stored analysis is also written as one story_analysis note under NOTES_PREFIX (default record/shadow/), citing the thread entries', async () => {
   const ddb = fakeDdb(archive());

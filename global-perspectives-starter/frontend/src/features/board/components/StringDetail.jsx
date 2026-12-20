@@ -1,8 +1,6 @@
 import Button from '@/shared/ui/Button.jsx';
 import ClaimTag from '@/shared/ui/ClaimTag.jsx';
 
-// One string on the board: who drew it, its line or mechanism, and cut / restore. A cut string is faint, kept,
-// and can be restored; nothing is deleted.
 export default function StringDetail({ string, labelA, labelB, onCut, onRestore, onClose }) {
   const ours = string.owner === 'ours';
   return (

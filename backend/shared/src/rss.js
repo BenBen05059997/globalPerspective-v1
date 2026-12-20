@@ -1,11 +1,5 @@
 'use strict';
 
-// RSS / Atom / RDF item parser, shared by the selector (newsInvokeGemini) and the recovery script (record/cli/recover-day.mjs),
-// so a Wayback snapshot of a feed is read exactly as the live feed is. No dependencies. `nowMs` only feeds the `age` label.
-
-// Tag helpers. Feeds differ in markup: `<item xmlns:...>` (Dawn), `<item rdf:about=...>` (DW, Nikkei, RDF/RSS 1.0),
-// Atom `<entry>` with `<link href=.../>`, and `<dc:date>` instead of `<pubDate>`. Every opening tag may carry attributes.
-// Text of a feed field: CDATA removed, entities decoded (Dawn and CNA escape their HTML), tags dropped, spaces collapsed.
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', rsquo: '\u2019', lsquo: '\u2018', rdquo: '\u201d', ldquo: '\u201c', ndash: '\u2013', mdash: '\u2014' };
 const decodeEntities = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
   if (e[0] === '#') {
@@ -25,7 +19,6 @@ function tagText(block, name) {
 function itemLink(block) {
   const text = tagText(block, 'link');
   if (text && text.replace(/<!\[CDATA\[|\]\]>/g, '').trim()) return text.replace(/<!\[CDATA\[|\]\]>/g, '').trim();
-  // Atom: <link href="..." rel="alternate"/>; prefer alternate (or no rel) over self/enclosure.
   const tags = block.match(/<link\s[^>]*>/gi) || [];
   const href = (t) => { const m = t.match(/\shref\s*=\s*["']([^"']+)["']/i); return m ? m[1].trim() : ''; };
   const rel = (t) => { const m = t.match(/\srel\s*=\s*["']([^"']+)["']/i); return m ? m[1].toLowerCase() : 'alternate'; };
@@ -33,7 +26,6 @@ function itemLink(block) {
   return best ? href(best) : '';
 }
 
-/** The prompt's "Published" label of an item published at `pubTime` (ms) as of `nowMs`: Just now, N hours ago, N days ago. */
 function ageLabel(pubTime, nowMs) {
   const hoursAgo = Math.floor((nowMs - pubTime) / (1000 * 60 * 60));
   if (hoursAgo < 1) return 'Just now';
@@ -55,12 +47,10 @@ function parseRssXml(xml, sourceName, nowMs = Date.now()) {
     const title = stripMarkup(tagText(itemContent, 'title'));
     const url = itemLink(itemContent);
 
-    // Summary: RSS description, Atom summary, then content:encoded / Atom content as a last resort.
     const rawDesc = tagText(itemContent, 'description') ?? tagText(itemContent, 'summary')
       ?? tagText(itemContent, 'content:encoded') ?? tagText(itemContent, 'content');
     const description = stripMarkup(rawDesc).substring(0, 300).trim();
 
-    // Date: pubDate, then dc:date (RSS 1.0), then Atom published / updated.
     const rawDate = tagText(itemContent, 'pubDate') ?? tagText(itemContent, 'dc:date')
       ?? tagText(itemContent, 'published') ?? tagText(itemContent, 'updated');
     let age = '';

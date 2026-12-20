@@ -1,17 +1,8 @@
 'use strict';
 
-// Firebase ID-token check without firebase-admin, one copy for newsRecommend, newsSavedItems and newsSensitiveData:
-//   const verifyFirebaseToken = makeFirebaseVerifier({ projectId: process.env.FIREBASE_PROJECT_ID, logLabel: '...' });
-//   await verifyFirebaseToken('Bearer <jwt>')  -> the token's payload, or null
-// Checks: three-part token, exp, then (only when a projectId is given) aud and iss, then the RS256-style SHA256 signature against
-// Google's public securetoken certs (fetched with global fetch, kept 1 h per warm Lambda). With no projectId the aud and iss
-// checks are skipped, as they always were here; newsSharedAnalysis/src/auth.js is the strict variant (fails closed).
-// A parse or verify failure returns null; `logLabel`, when given, is printed with the error message (console.warn), else it is silent.
 const { createVerify } = require('crypto');
 
 const CERT_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
-// Time limit of the certs fetch, below the shortest Lambda timeout of the callers (newsRecommend, 15 s). A fetch past it throws inside
-// the verifier's try, so the token is refused (null) like any other verify failure and the request does not hang to the function limit.
 const CERT_TIMEOUT_MS = 10000;
 
 let _certCache = null;

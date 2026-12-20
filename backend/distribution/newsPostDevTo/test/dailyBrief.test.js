@@ -1,6 +1,4 @@
 'use strict';
-// newsPostDevTo daily brief: the prompt the model gets, what is done with its reply, the DAILY_BRIEF#<date> row that is stored, and the handler's skip paths.
-// Offline: the shared llm.chat is replaced with a fake (the other llm.js helpers stay the real ones), DynamoDB is an in-memory fake via shared/test/stubAws.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -44,7 +42,6 @@ const ENV = {
   RECORD_READS: undefined, NOTES_READS: undefined, NOTES_PREFIX: undefined,
 };
 
-// `reply` is the model's content (string) or a function (args) -> content, or -> the whole chat result ({ content, finishReason, usage }); a thrown error from it is the model failing.
 async function withHandler(env, fill, reply, fn) {
   const store = makeStore();
   fill(store);
@@ -64,15 +61,13 @@ async function withHandler(env, fill, reply, fn) {
 }
 const body = (r) => JSON.parse(r.body);
 
-// ── buildBriefPrompt ────────────────────────────────────────────────────────
-
 test('prompt: numbered headlines carry category label, regions, source count and a 120-char summary snippet', async () => {
   await withHandler({}, () => {}, '{}', ({ buildBriefPrompt }) => {
     const p = buildBriefPrompt([entry(1), entry(2, { regions: [], category: 'unknown-cat' })], {}, {}, 'November 2, 2026', '2026-11-02');
     assert.match(p, /Today is November 2, 2026 \(2026-11-02\)/);
     assert.match(p, /=== TODAY'S HEADLINES \(2 stories\) ===/);
     assert.match(p, new RegExp(`1\\. \\[[^\\]]+\\] Headline number 1 about the world \\(Iran, 2 sources\\) \\| S{120}\\n`));
-    assert.match(p, /2\. \[General\] Headline number 2 about the world \(Global, 2 sources\)/); // unknown category -> General, no regions -> Global
+    assert.match(p, /2\. \[General\] Headline number 2 about the world \(Global, 2 sources\)/);
     assert.doesNotMatch(p, /S{121}/);
     assert.match(p, /Return ONLY valid JSON/);
     for (const field of ['"headline"', '"summary"', '"topStories"', '"risingThread"', '"countryToWatch"', '"categoryBreakdown"']) assert.ok(p.includes(field), field);
@@ -100,7 +95,7 @@ test('prompt: only the first 20 titled entries are listed, an untitled entry is 
     const lines = p.split('\n').filter((l) => /^\d+\. \[/.test(l));
     assert.equal(lines.length, 20);
     assert.ok(!p.includes('Headline number 21 about'));
-    assert.match(p, /\(26 stories\)/); // the header counts all entries, the list is capped
+    assert.match(p, /\(26 stories\)/);
   });
   await withHandler({}, () => {}, '{}', ({ buildBriefPrompt }) => {
     const p = buildBriefPrompt([entry(1, { regions: ['A', 'B', 'C', 'D'] })], {}, {}, 'd', 'k');
@@ -121,7 +116,7 @@ test('prompt: thread arcs and country intelligence are included, risk-ordered an
     const block = p.split('=== COUNTRY INTELLIGENCE ===\n')[1].split('\n\n')[0].split('\n');
     assert.equal(block.length, 5);
     assert.equal(block[0], '- Iran [HIGH]: strikes');
-    assert.equal(block[1], '- Peru [ELEVATED]: protests'); // falls back to bluf
+    assert.equal(block[1], '- Peru [ELEVATED]: protests');
     assert.ok(block.some((l) => l === '- Cuba [MODERATE]: No headline'));
     assert.ok(!block.some((l) => l.includes('Laos')), 'the lowest-risk country falls off the cap of 5');
     const none = buildBriefPrompt([entry(1)], {}, {}, 'd', 'k');
@@ -129,8 +124,6 @@ test('prompt: thread arcs and country intelligence are included, risk-ordered an
     assert.match(none, /No country intelligence available today\./);
   });
 });
-
-// ── model reply → stored row ────────────────────────────────────────────────
 
 test('the stored row: DAILY_BRIEF#<date> keys, the model text, the real model name, stats from the entries and a 90-day ttl', async () => {
   await withHandler({}, () => {}, JSON.stringify(brief()), async (mod, { store, chats }) => {
@@ -148,7 +141,7 @@ test('the stored row: DAILY_BRIEF#<date> keys, the model text, the real model na
     assert.equal(item.headline, 'Talks collapse as the region braces');
     assert.equal(item.summary, 'A **flowing** overview paragraph.');
     assert.deepEqual(item.categoryBreakdown, { conflict: 2 });
-    assert.deepEqual(item.stats, { totalArticles: 2, sourceOutlets: 3, countriesCovered: 1 }); // outlets: A1, A2, Shared
+    assert.deepEqual(item.stats, { totalArticles: 2, sourceOutlets: 3, countriesCovered: 1 });
     assert.equal(item.model, 'test-model');
     assert.ok(Date.parse(item.generatedAt) <= Date.now());
     assert.ok(item.ttl >= before + 90 * 86400 - 2 && item.ttl <= before + 90 * 86400 + 5);
@@ -157,7 +150,7 @@ test('the stored row: DAILY_BRIEF#<date> keys, the model text, the real model na
     assert.equal(chats[0].model, 'test-model');
     assert.equal(chats[0].maxTokens, 4000);
     assert.equal(chats[0].temperature, 0.3);
-    assert.equal(chats[0].json, true); // an unreadable Anthropic answer is asked once more (llm.js)
+    assert.equal(chats[0].json, true);
     assert.match(chats[0].user, /Headline number 1 about the world/);
   });
 });
@@ -180,7 +173,7 @@ test('thread ids are never the model\'s: topStories and risingThread get the rea
     assert.equal(item.risingThread.threadId, 'thr-1', 'resolved by matching the title against the loaded thread analyses');
     assert.equal(item.countryToWatch.countryName, 'Iran');
     assert.deepEqual(item.countryToWatch.iso3, ['IRN']);
-    assert.equal(item.countryToWatch.threadId, 'thr-1'); // the thread with the most entries in that country (first seen wins a tie)
+    assert.equal(item.countryToWatch.threadId, 'thr-1');
   });
 });
 
@@ -216,8 +209,6 @@ test('topStories is capped at 8', async () => {
     assert.equal(store.puts[0].Item.topStories.length, 8);
   });
 });
-
-// ── bad model replies: nothing is stored, the handler answers 500 ───────────
 
 for (const [name, reply, message] of [
   ['an empty reply', '', /Empty Grok response/],
@@ -268,8 +259,6 @@ test('a failing DynamoDB Put is a 500 (the brief is not reported as stored)', as
   });
 });
 
-// ── handler skip paths ──────────────────────────────────────────────────────
-
 test('no entries archived today (empty archive, or only older entries): 200 skipped, the model is not called', async () => {
   for (const entries of [[], [entry(1, { archivedAt: new Date(Date.now() - 2 * DAY).toISOString() })]]) {
     await withHandler({}, (s) => { s.entries = entries; }, JSON.stringify(brief()), async (mod, { store, chats }) => {
@@ -281,7 +270,6 @@ test('no entries archived today (empty archive, or only older entries): 200 skip
   }
 });
 
-// A missing variable fails the run: the handler must reject (a returned 500 does not move the Lambda Errors metric).
 test('XAI_API_KEY unset: the handler rejects naming the variable, nothing is generated or stored', async () => {
   await withHandler({ XAI_API_KEY: undefined }, () => {}, JSON.stringify(brief()), async (mod, { store, chats }) => {
     await assert.rejects(mod.handler({}), (e) => /Missing required env vars: XAI_API_KEY$/.test(e.message));

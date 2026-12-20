@@ -47,9 +47,8 @@ describe('withLeadLighting', () => {
     expect(out.filter((e) => e.iso3 === 'PAK')).toHaveLength(1);
     const pak = byIso(out).PAK;
     expect(pak.lead).toBe(true);
-    expect(pak.crisisType).toBe('conflict'); // the lead's hue, not the politics story's
+    expect(pak.crisisType).toBe('conflict');
     expect(pak.top.threadId).toBe('t-mine');
-    // the other story shading Pakistan stays reachable in the group and the count
     expect(pak.stories.map((t) => t.threadId)).toEqual(['t-mine', 't-other']);
     expect(pak.count).toBe(2);
     expect(byIso(out).UKR).toBe(ukr);
@@ -72,7 +71,6 @@ describe('withLeadLighting', () => {
   it('builds a `top` that the hover preview and click-to-select both read', () => {
     const out = byIso(withLeadLighting([], LEAD));
     for (const e of Object.values(out)) {
-      // selectStory(entry.top) reads threadId || topicId
       expect(e.top.threadId || e.top.topicId).toBe('t-mine');
       const peek = peekData(e.top);
       expect(peek.headline).toBe('Militants attack Reko Diq mine');

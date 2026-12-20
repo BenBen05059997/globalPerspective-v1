@@ -39,15 +39,14 @@ describe('formatCountrySheet', () => {
     expect(t).toContain('BBC [');
     expect(t).toContain('FORECASTS [MODEL JUDGMENT] - our forecast, not reported fact');
     expect(t).toContain('COUNTRY FACTS [FACT]\n- Capital: Tokyo - Wikidata, checked 2026-10-18');
-    // each footnote is absolute, numbered once, in order
     const notes = t.split('LINKS\n')[1].split('\n');
     expect(notes[0]).toBe('[1] https://globalperspective.net/weekly/country/Japan');
     expect(notes.every((n) => /^\[\d+\] https?:\/\//.test(n))).toBe(true);
     expect(notes).toContain('[3] https://bbc.com/a'.replace('[3]', `[${notes.findIndex((n) => n.endsWith('bbc.com/a')) + 1}]`));
     expect(notes.some((n) => n.endsWith('/track-record?q=q9'))).toBe(true);
-    expect(notes.some((n) => n.includes('q=q10'))).toBe(false); // not on the board: no link
+    expect(notes.some((n) => n.includes('q=q10'))).toBe(false);
     expect(t).toContain('- Will the yen weaken?, by 2026-11-02\n');
-    expect(t.match(/\/weekly\/thread\/t-1/g)).toHaveLength(1); // same address, one footnote
+    expect(t.match(/\/weekly\/thread\/t-1/g)).toHaveLength(1);
   });
 
   it('a thin sheet shows thin: no empty section headings', () => {

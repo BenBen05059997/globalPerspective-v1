@@ -29,7 +29,7 @@ describe('links on a card', () => {
   const links = judgedLinks([
     { from: 'a', to: 'b', strength: 'medium', reason: 'A moved B (E12).', judgedAt: '2026-11-18T05:00:00Z' },
     { from: 'b', to: 'c', strength: 'odd', reason: 'B moved C.' },
-    { from: 'a', to: 'z', strength: 'weak' }, // z is not on the board
+    { from: 'a', to: 'z', strength: 'weak' },
   ], ['a', 'b', 'c']);
   it('keeps only links between the board\'s stories, with a known strength or none', () => {
     expect(links.map((l) => `${l.from}>${l.to}:${l.strength}`)).toEqual(['a>b:medium', 'b>c:null']);
@@ -52,9 +52,9 @@ describe('shared names', () => {
   const links = [{ from: 'a', to: 'b' }];
   it('a note only for a pair with no judged link either way and at least two names; on both cards', () => {
     const pairs = sharedPairs([
-      { a: 'b', b: 'a', actors: ['Iran', 'Oman'] }, // judged the other way: never a note
-      { a: 'a', b: 'c', actors: ['Iran'] }, // one name: no note
-      { a: 'c', b: 'b', actors: ['Oman'] }, { a: 'b', b: 'c', actors: ['Iran'] }, // two rows, two names: one note
+      { a: 'b', b: 'a', actors: ['Iran', 'Oman'] },
+      { a: 'a', b: 'c', actors: ['Iran'] },
+      { a: 'c', b: 'b', actors: ['Oman'] }, { a: 'b', b: 'c', actors: ['Iran'] },
     ], ['a', 'b', 'c'], links);
     expect(pairs).toEqual([{ a: 'b', b: 'c', names: ['Iran', 'Oman'] }]);
     expect(cardLinks('c', links, pairs).notes).toEqual([{ other: 'b', names: ['Iran', 'Oman'] }]);

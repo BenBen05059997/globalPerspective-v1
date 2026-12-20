@@ -1,6 +1,4 @@
 'use strict';
-// RECORD_READS (decision 0054) for the weekly email: the brief content comes from the weekly_brief view (record) or the WEEKLY_BRIEF# row (ddb, the
-// default); the sent marker and the recipients stay in DynamoDB. The rendered email is identical either way (the live weekly rows are the fixture).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -8,11 +6,11 @@ const { stubAws } = require('../../../shared/test/stubAws');
 const { renderWeeklyEmail } = require('../src/renderWeeklyEmail');
 const fixtures = require('../../../record/cli/fixtures/brief-rows.json');
 
-const SUNDAY = Date.parse('2026-10-25T14:00:00.000Z'); // the send time of the week of the newest fixture
+const SUNDAY = Date.parse('2026-10-25T14:00:00.000Z');
 const rows = fixtures.weekly;
 const published = rows.filter((r) => r.status === 'published').sort((a, b) => String(b.weekOf).localeCompare(String(a.weekOf)));
 const newest = published[0];
-const stored = ({ PK, SK, ttl, ...brief }) => brief; // what the weekly view's `brief` holds (briefViews.js adds iso3 to signals; the email does not read it)
+const stored = ({ PK, SK, ttl, ...brief }) => brief;
 const viewFiles = (builtAt = new Date(SUNDAY - 3600000).toISOString()) => ({
   'record/views/manifest.json': { builtAt },
   'record/views/index/briefs.json': { daily: [], weekly: published.map((r) => ({ weekOf: r.weekOf })) },
@@ -29,7 +27,7 @@ const run = async (mode, files, now = SUNDAY) => {
     files,
     ddb: (input, cmd) => {
       if (cmd === 'ScanCommand') return { Items: input.ExpressionAttributeValues[':sk'] === 'WEEKLY_BRIEF' ? rows.filter((r) => r.status === 'published') : [{ uid: 'u1', email: 'reader@example.com', digestOptIn: true, unsubToken: 'tok' }] };
-      return { Item: undefined }; // the sent marker: not sent yet
+      return { Item: undefined };
     },
   });
   try {

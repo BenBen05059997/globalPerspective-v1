@@ -1,9 +1,6 @@
 import { useId } from 'react';
 import '@/shared/ui/blocks.css';
 
-// FilterGroup — a labelled group of checkboxes (multi) or radios (single), 44px rows, real inputs.
-//   options  [{ value, label, count? }]
-//   type     'checkbox' (value = array, onChange(nextArray)) | 'radio' (value = string, onChange(next))
 export default function FilterGroup({ label, options = [], value, onChange, type = 'checkbox', name, className = '' }) {
   const auto = useId();
   const group = name || auto;

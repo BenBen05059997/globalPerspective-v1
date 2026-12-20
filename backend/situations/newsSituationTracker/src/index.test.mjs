@@ -1,4 +1,3 @@
-// Unit tests for the tracker's pure fold/assemble logic (no AWS). Run: node index.test.mjs
 import assert from 'node:assert';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -41,7 +40,6 @@ t('fold: raise across sweeps → escalating', () => {
 
 t('fold: disappearance → cools, then closes after N sweeps', () => {
   let states = foldSweep({}, [obs()], NOW, TTL).states;
-  // sweep with empty observations 3× (closeAfter default 3)
   let r;
   for (let i = 1; i <= 3; i++) r = foldSweep(states, [], `2026-09-08T0${i}:00:00.000Z`, TTL, { closeAfter: 3 }), states = r.states;
   assert.strictEqual(states['gdacs#FL#1'].state, 'closed');
@@ -52,7 +50,6 @@ t('fold: disappearance → cools, then closes after N sweeps', () => {
 t('fold: closed situation dropped after keepHours', () => {
   let states = foldSweep({}, [obs()], NOW, TTL).states;
   for (let i = 1; i <= 3; i++) states = foldSweep(states, [], `2026-09-08T0${i}:00:00.000Z`, TTL, { closeAfter: 3 }).states;
-  // closed_at ≈ 03:00; fold 2h later with a 1h keep window → dropped (and reported for archiving)
   const r2 = foldSweep(states, [], '2026-09-08T05:00:00.000Z', TTL, { keepHours: 1 });
   assert.ok(!('gdacs#FL#1' in r2.states), 'closed situation should be dropped from state');
   assert.deepStrictEqual(r2.dropped, ['gdacs#FL#1'], 'dropped id reported for archiving');
@@ -64,7 +61,7 @@ t('assembleWorld: shape + ranked order (high+escalating first)', () => {
   const w = assembleWorld(states, T1, { gdacs: T1 });
   assert.strictEqual(w.schema, 1);
   assert.strictEqual(w.stale, false);
-  assert.strictEqual(w.ranked[0].tier, 'high'); // Red cyclone outranks Orange flood
+  assert.strictEqual(w.ranked[0].tier, 'high');
   assert.ok(Array.isArray(w.systemic));
   assert.ok(w.lede.length > 0);
 });
@@ -79,7 +76,6 @@ t('deriveLede: empty → honest no-situations line', () => {
   assert.match(deriveLede([], []), /No critical situations/);
 });
 
-// ── news situations keyed by country + thread (L2 linking, 2026-10-19) ──
 const { planNewsSituations, summarize } = _internal;
 const story = (storyId, over = {}) => ({ storyId, title: storyId, axis: storyId.split('#')[0], max_severity: 4, outlets: 4, velocity: 1, spread_new_iso3: [], centroid: { lat: 49, lon: 32 }, iso3: [storyId.split('#')[1]], category: 'war', headlines: [], ...over });
 const ukr = [story('conflict#UKR#russia'), story('political#UKR#zelensky'), story('conflict#UKR#kharkiv'), story('conflict#FRA#macron')];
@@ -107,7 +103,7 @@ t('planNewsSituations: a prior situation latches its thread for its stories when
 
 t('planNewsSituations: an old per-story situation is absorbed into its group (life story kept)', () => {
   const old = buildStoryOld();
-  const prior = { 'news#conflict#UKR#russia': old }; // latched thread-war-1 before the re-key
+  const prior = { 'news#conflict#UKR#russia': old };
   const { groups, absorbed } = planNewsSituations(ukr.slice(0, 2), prior, { 'political#UKR#zelensky': { threadId: 'thread-war-1' } }, new Set());
   assert.strictEqual(groups.length, 1);
   assert.strictEqual(groups[0].id, 'news#UKR#thread-war-1');
@@ -116,11 +112,11 @@ t('planNewsSituations: an old per-story situation is absorbed into its group (li
   const built = { [groups[0].id]: core.buildStorySituation(groups[0].prev, core.mergeStories(groups[0].stories), T1, TTL, { threadId: groups[0].threadId, situationId: groups[0].id, aliases: groups[0].aliases }) };
   const foldPrior = { ...prior }; for (const id of absorbed) delete foldPrior[id];
   const { states } = foldSweep(foldPrior, [], T1, TTL, { extraBuilt: built });
-  assert.deepStrictEqual(Object.keys(states), ['news#UKR#thread-war-1']); // no cooling ghost under the old id
+  assert.deepStrictEqual(Object.keys(states), ['news#UKR#thread-war-1']);
   const s = states['news#UKR#thread-war-1'];
   assert.strictEqual(s.opened_at, old.opened_at);
   assert.ok(s.aliases.includes('news#conflict#UKR#russia'));
-  assert.deepStrictEqual(summarize(s).aliases, s.aliases); // world/latest.json carries the aliases
+  assert.deepStrictEqual(summarize(s).aliases, s.aliases);
 });
 function buildStoryOld() {
   return { ...core.buildStorySituation(null, ukr[0], NOW, TTL, { threadId: 'thread-war-1' }).item };
@@ -149,7 +145,7 @@ t('summarize and href: leadThreadId only when present; the row links the label\'
   const merged = summarize({ situationId: 'news#USA#thread-aid', source: 'news', threadId: 'thread-aid', leadThreadId: 'thread-meet' });
   assert.deepStrictEqual([merged.threadId, merged.leadThreadId], ['thread-aid', 'thread-meet']);
   assert.ok(situationHref(merged).includes('thread-meet'));
-  const old = summarize({ situationId: 'news#USA#thread-aid', source: 'news', threadId: 'thread-aid' }); // a state written before the field
+  const old = summarize({ situationId: 'news#USA#thread-aid', source: 'news', threadId: 'thread-aid' });
   assert.ok(!('leadThreadId' in old) && situationHref(old).includes('thread-aid'));
   assert.ok(!situationHref({ id: 'news#x' }).includes('thread'));
 });

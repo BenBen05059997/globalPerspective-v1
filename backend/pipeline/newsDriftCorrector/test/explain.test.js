@@ -1,5 +1,4 @@
 'use strict';
-// explainMove: validator + one retry + flag, with the LLM injected (no network) and the AWS SDK stubbed.
 const test = require('node:test');
 const assert = require('node:assert');
 const Module = require('node:module');
@@ -13,7 +12,7 @@ Module._load = orig;
 
 const snap = (dateKey, riskScore, dimensions) => ({ dateKey, riskScore, dimensions, riskLevel: 'high', headline: 'h' });
 const prior = snap('2026-08-18', 80, { conflict: 80, humanitarian: 90 });
-const cur = snap('2026-08-19', 80, { conflict: 80, humanitarian: 70 });      // humanitarian FELL 20
+const cur = snap('2026-08-19', 80, { conflict: 80, humanitarian: 70 });
 const drift = { prior, current: cur, moved: { axisMoves: [{ axis: 'humanitarian', from: 90, to: 70, delta: -20 }] } };
 const events = [{ topicId: 't1', title: 'UAE announces indefinite trade embargo on Iran', date: '2026-08-19' }];
 

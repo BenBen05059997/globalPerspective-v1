@@ -1,18 +1,4 @@
 #!/usr/bin/env node
-// backend/pipeline/cli/threads.mjs — inspect and repair story-thread joins (operator tool).
-//
-//   node backend/pipeline/cli/threads.mjs list-joins --since 2026-10-12 [--all]
-//   node backend/pipeline/cli/threads.mjs merge <fromThreadId> <intoThreadId> [--days 90] [--apply]
-//   node backend/pipeline/cli/threads.mjs split <threadId> <topicId...> [--days 90] [--apply]
-//   node backend/pipeline/cli/threads.mjs move <fromThreadId> <intoThreadId> <topicId...> [--days 90] [--apply]
-//
-// list-joins is read-only: for every archived topic since <date> that joined an existing thread it
-// prints the score and keyword-only score against the entry it joined, both titles, and the route
-// the current rule (NewsProjectInvokeAgentLambda/src/threading.js) gives it.
-// merge / split / move READ live state, then PRINT every DynamoDB / S3 change; they write only with --apply
-// (prod data: run --apply only with the operator's yes). Writes are conditional on the value read,
-// so a row the pipeline changed in between is skipped, not overwritten.
-// Uses the AWS CLI (no npm deps), like backend/distribution/cli/*.
 
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -32,8 +18,6 @@ const BUCKET = 'globalperspective-world-280362093938';
 const STORY_MAP_KEY = 'threads/story-map.json';
 const SITUATION_STATE_PREFIX = 'situations/state/';
 
-// Marshal original cache lists for compare-and-swap. Group all index edits on one row in a
-// single update: checking only a threadId can hit a different topic after a concurrent reorder.
 function marshal(v) {
   if (v === null) return { NULL: true };
   if (typeof v === 'string') return { S: v };
@@ -59,12 +43,8 @@ function consolidateCacheChanges(changes, snapshot) {
   }).concat(other);
 }
 
-// ── pure: planning (exported for tests) ──────────────────────────────────────
-
 const addDays = (day, n) => { const d = new Date(`${day}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
-// Lookback for an entry, as the agent builds it: same-day earlier generations, then the 7 prior
-// days, newest first.
 function lookbackFor(days, day, generationId) {
   const out = [];
   for (const e of (days[day] || []).slice().reverse()) if (String(e.generationId || '') < String(generationId || '')) out.push(e);
@@ -72,9 +52,6 @@ function lookbackFor(days, day, generationId) {
   return out;
 }
 
-// days: { 'YYYY-MM-DD': archive entries[] }. One row per archived topic since `since` that joined a
-// thread already in its lookback under a different title (a re-run of the same title is not a join),
-// or every row with `all`.
 function listJoins(days, since, { all = false } = {}) {
   const rows = [];
   const norm = threading.normalizeTitle;
@@ -97,15 +74,6 @@ function listJoins(days, since, { all = false } = {}) {
   return rows;
 }
 
-// A snapshot of every live record that names threads:
-//   cache:      [{ id, list: 'entries'|'topics', items: [] }]   NewsCache archive#/today-archive/latest
-//   topicRows:  [{ PK, SK, threadId }]                          SummarizeAndPredict TOPIC# rows
-//   predRows:   [{ PK, SK, threadId }]                          GlobalPerspectivePredictionLog rows
-//   pointers:   { threadId: item }                              THREAD#<id>/TOPICS
-//   storyMap:   { pairs: { storyId: { threadId, topic_id } } } | null
-//   situations: [{ key, state }]                                S3 situations/state/*.json
-// A change is { desc, op } with op { kind: 'ddb-update', table, key, update, cond?, values } or
-// { kind: 's3-put', key, body }.
 function retag(snapshot, pick, to) {
   const changes = [];
   for (const c of snapshot.cache) {
@@ -152,7 +120,6 @@ function planMerge(snapshot, from, into) {
   if (ids.length) {
     changes.push({ desc: `SummarizeAndPredict THREAD#${into} / TOPICS ADD topicIds ${ids.length} from ${from}`, op: { kind: 'ddb-update', table: SUMMARY_TABLE, key: { PK: { S: `THREAD#${into}` }, SK: { S: 'TOPICS' } }, update: 'SET threadId = :th ADD topicIds :ids', cond: 'attribute_not_exists(mergedInto)', values: { ':th': { S: into }, ':ids': { SS: ids } } } });
   }
-  // The old pointer stays as an alias (old /weekly/thread/<from> links can resolve it).
   changes.push({ desc: `SummarizeAndPredict THREAD#${from} / TOPICS SET mergedInto = ${into}`, op: { kind: 'ddb-update', table: SUMMARY_TABLE, key: { PK: { S: `THREAD#${from}` }, SK: { S: 'TOPICS' } }, update: 'SET threadId = :th, mergedInto = :into', cond: 'attribute_not_exists(mergedInto)', values: { ':th': { S: from }, ':into': { S: into } } } });
   return changes;
 }
@@ -166,8 +133,6 @@ function repairSourcePointer(snapshot, source, moving) {
   return [{ desc: `SummarizeAndPredict THREAD#${source} / TOPICS replace moved current topic pointer`, op: { kind: 'ddb-update', table: SUMMARY_TABLE, key: { PK: { S: `THREAD#${source}` }, SK: { S: 'TOPICS' } }, update: 'SET topicId = :nextTopic, title = :nextTitle', cond: 'topicId = :oldTopic', values: { ':nextTopic': { S: remaining.topicId || remaining.id }, ':nextTitle': { S: remaining.title || '' }, ':oldTopic': { S: ptr.topicId } } } }];
 }
 
-// The moved topics found a new thread, named (like any thread) from the founding title: the first
-// moved topic's earliest archived title.
 function planSplit(snapshot, threadId, topicIds) {
   if (!threadId || !topicIds.length) throw new Error('split needs a thread id and at least one topic id');
   const moving = new Set(topicIds);
@@ -187,7 +152,6 @@ function planSplit(snapshot, threadId, topicIds) {
   return { newId, changes };
 }
 
-// Move only named members into an existing clean thread; avoids merging an unrelated arc.
 function planMove(snapshot, from, into, topicIds) {
   if (!from || !into || from === into || !topicIds.length || new Set(topicIds).size !== topicIds.length) throw new Error('move needs different threads and unique topic ids');
   const present = new Set(snapshot.cache.flatMap(c => c.items).filter(it => it.threadId === from).map(it => it.topicId || it.id));
@@ -200,8 +164,6 @@ function planMove(snapshot, from, into, topicIds) {
   changes.push(...repairSourcePointer(snapshot, from, moving));
   return changes;
 }
-
-// ── I/O (AWS CLI) ────────────────────────────────────────────────────────────
 
 function aws(args) {
   const out = execFileSync('aws', [...args, '--region', REGION, '--output', 'json'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
@@ -255,7 +217,7 @@ function s3Json(key) {
     return JSON.parse(readFileSync(file, 'utf8'));
   } catch (e) {
     if (/NoSuchKey|Not Found|404/.test(String(e.stderr || e.message))) return null;
-    throw e; // permission/transport failures must not silently omit affected stores
+    throw e;
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 

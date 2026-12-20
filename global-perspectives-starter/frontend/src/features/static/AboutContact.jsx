@@ -8,8 +8,6 @@ import StaticPage, { StaticSection } from '@/features/static/StaticPage.jsx';
 export default function AboutContact() {
   useEffect(() => { document.title = 'About — Global Perspectives'; }, []);
 
-  // F4 (review R2): no fixed-rate claims ("hundreds of articles daily", "every hour"). The page says the
-  // pipeline runs on a schedule, and when analysis stops it adds a computed paused-since date.
   const { brief: latestBrief, loading: briefLoading, error: briefError } = useDailyBrief();
   const paused = useMemo(() => pausedSince({
     newestAnalysisAt: latestBrief?.generatedAt,

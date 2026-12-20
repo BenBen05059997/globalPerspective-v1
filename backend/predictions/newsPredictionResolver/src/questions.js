@@ -1,21 +1,12 @@
 'use strict';
 
-// Where the resolver finds its questions (decision 0052). Two jobs read PRED# rows today: the weekly draw (the questions issued in the week that pass the lead
-// rule) and the nightly WATCH (every question branch). QUESTIONS_SOURCE says where they come from:
-//   log      the PredictionLog `PRED#` rows with questionSchema (default; a Scan each, store.predRows / store.allQuestionPreds)
-//   record   the `forecast_drawn` facts of record/facts/DAY.jsonl, turned back into row-shaped objects and run through the SAME lib.eligibleQuestions /
-//            watch.questionsFromPreds, so the rules are not written twice. No table is read.
-//   compare  both are read, the LOG is used, and the difference is logged as [questions-compare].
-// The facts hold a forecast under the day of its `at`; a forecast drawn at 23:59:59 carries the next day's date, so the week's reads go one day past its end.
-// The fact-to-row conversion is _shared/questionPool.js (rowOfFact), the same one the track-record view uses.
-
 const lib = require('./lib');
 const { rowsOfFacts } = require('./_shared/questionPool');
 const watch = require('./watch');
 const { factsKey, runKey } = require('./gather');
 
 const MODES = ['log', 'record', 'compare'];
-const FACT_DAYS = 120; // WATCH reads this many days of facts: a question lives at most LEAD_MAX (90) days to its deadline plus its grace and re-draft days
+const FACT_DAYS = 120;
 
 const addDays = (d, n) => lib.addDays(d, n);
 const eachDay = (from, to) => { const out = []; for (let d = from; d <= to; d = addDays(d, 1)) out.push(d); return out; };
@@ -25,7 +16,6 @@ async function readFacts(facts, days) {
   return parts.flatMap((p) => p.lines);
 }
 
-/** The log source: what the resolver did before. */
 function logSource(store) {
   return {
     mode: 'log',
@@ -34,10 +24,6 @@ function logSource(store) {
   };
 }
 
-/**
- * The record source. `facts` = s3json-like ({getLines, getJson}). A week is drawn only when each of its days has a facts Run that is ok or partial with an archive
- * day (the nightly run really covered it), so a missed night postpones the draw (the tick tries again) instead of drawing from fewer forecasts than the log holds.
- */
 function recordSource(facts, {today} = {}) {
   return {
     mode: 'record',
@@ -59,7 +45,6 @@ function recordSource(facts, {today} = {}) {
 
 const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-/** Two question lists (log and record), per qid: on one side only, or on both with the fields that differ. Order does not matter. */
 function compareQuestions(log, record) {
   const a = new Map(log.map((q) => [q.qid, q]));
   const b = new Map(record.map((q) => [q.qid, q]));
@@ -73,7 +58,6 @@ function compareQuestions(log, record) {
   return { log: a.size, record: b.size, differing: differences.length, differences };
 }
 
-/** Both sources read, the log used; the difference is logged. A record read that throws is logged and does not stop the log's answer. */
 function compareSource(store, facts, {today, log = console} = {}) {
   const l = logSource(store);
   const r = recordSource(facts, {today});

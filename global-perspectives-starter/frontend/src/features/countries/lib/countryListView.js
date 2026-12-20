@@ -1,5 +1,3 @@
-// The country list's view of one block of countries: region filter, search, sort (the same for the briefed block and
-// the "Other countries" block). `intelOf(name)` is the country's briefing or undefined.
 export function applyListView(list, { region, query, sortBy }, intelOf = () => undefined) {
   const q = query.trim().toLowerCase();
   let out = region ? list.filter((c) => (c.region || 'World') === region) : list;

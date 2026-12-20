@@ -1,7 +1,4 @@
 'use strict';
-// Access control of the main read API: the CORS headers this Lambda emits in code, the OPTIONS preflight, and the member tier that
-// caps correction depth. Per CLAUDE.md, a function whose code emits Access-Control-Allow-Origin must have an EMPTY Function-URL CORS
-// config, so these tests pin exactly which origins get which headers: a change to the header logic has to change a test.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadProxy, invoke } = require('./helpers/proxyHarness');
@@ -16,7 +13,7 @@ const ALLOWED = [
   'http://127.0.0.1:5173',
   'http://127.0.0.1:5174',
 ];
-const FALLBACK = ALLOWED[0]; // what a caller from any other origin (or none) is answered with
+const FALLBACK = ALLOWED[0];
 const ACAO = 'Access-Control-Allow-Origin';
 
 const topicsOk = async () => ({ Item: { id: 'latest', updatedAt: new Date().toISOString(), topics: [] } });
@@ -98,9 +95,6 @@ test('rss is the deliberate exception: any origin (*), RSS content type, 30 minu
   assert.match(r.raw, /<title>Story<\/title>/);
 });
 
-// ── member tier (resolveTier) ─────────────────────────────────────────────────────────────────────────────────────────
-// Observed through country_history and corrections_feed: free callers get the newest correction plus the honest total, members get the
-// whole chain. The tier lookup is best-effort and never blocks: anything that goes wrong means free, still a 200.
 const note = (i) => ({ asOf: `2026-10-0${i}`, countryName: 'Japan', whyChanged: `w${i}`, changeScore: { from: 1, to: 2, delta: 1 } });
 const scanRows = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => ({ PK: 'COUNTRY#Japan', SK: `DRIFT#2026-10-0${i}`, ...note(i) }));
 const ddb = (usersGet) => async (name, input) => {

@@ -1,15 +1,9 @@
-/* =============================================================
-   TrackRecordPage — forecast calibration scoreboard. Surfaces are the shared <Card>; this file is
-   layout + type on tokens only.
-   ============================================================= */
-
 .tr-page {
   max-width: 880px;
   margin: 0 auto;
   padding: var(--space-10) var(--space-5) var(--space-16);
 }
 
-/* ── Header ───────────────────────────────────────── */
 .tr-head { margin-bottom: var(--space-10); }
 .tr-head h1 {
   font-family: var(--serif);
@@ -31,7 +25,6 @@
 .tr-textlink a { font-size: var(--text-sm); color: var(--accent); font-weight: var(--weight-semibold); text-decoration: none; }
 .tr-textlink a:hover { text-decoration: underline; }
 
-/* ── Status line (stage 0-3) ─────────────────────────── */
 .tr-status { margin-bottom: var(--space-10); }
 .tr-status-tag {
   display: inline-block;
@@ -62,7 +55,6 @@
 }
 .tr-status-note { margin: var(--space-2) 0 0; font-size: var(--text-sm); color: var(--text-body); line-height: var(--leading-normal); }
 
-/* ── Accuracy lock ────────────────────────────────────── */
 .tr-lock-bar { width: 100%; max-width: 320px; height: 8px; border-radius: var(--r-pill); background: var(--hairline-strong); overflow: hidden; }
 .tr-lock-fill { height: 100%; background: var(--accent); border-radius: var(--r-pill); transition: width var(--slow) var(--ease); }
 .tr-lock-label { font-family: var(--mono); font-size: var(--text-md); color: var(--text-head); margin: var(--space-3) 0 var(--space-2); }
@@ -78,7 +70,6 @@
   overflow-wrap: anywhere;
 }
 
-/* ── Stat cards ───────────────────────────────────── */
 .tr-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -100,7 +91,6 @@
   overflow-wrap: anywhere;
 }
 
-/* ── Brier (shown once accuracy unlocks) ──────────────── */
 .tr-brier-score {
   display: flex;
   align-items: baseline;
@@ -114,7 +104,6 @@
   color: var(--text-head);
   line-height: 1;
 }
-/* The skill words are a reading, not a tier: neutral. */
 .tr-brier-verdict {
   font-family: var(--mono);
   font-size: var(--text-sm);
@@ -139,7 +128,6 @@
   padding: var(--space-8) 0;
 }
 
-/* ── Sections (forecast record / board / log / ledger / methodology) ── */
 .tr-section { margin-bottom: var(--space-16); }
 .tr-section .gp-sec { margin-bottom: var(--space-6); }
 .tr-method h2 {
@@ -158,7 +146,6 @@
   max-width: 68ch; margin: 0 0 var(--space-6); overflow-wrap: anywhere;
 }
 
-/* Corrections ledger */
 .tr-cl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 .tr-cl-top { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-3); }
 .tr-cl-scope {
@@ -176,7 +163,6 @@
 .tr-cl-evdate { color: var(--text-muted); }
 .tr-cl-empty { font-size: var(--text-base); color: var(--text-muted); line-height: 1.6; max-width: 60ch; }
 
-/* Depth gate — corrections ledger "members see full history" affordance (P2). */
 .tr-cl-locked {
   display: block;
   margin-top: var(--space-4);
@@ -191,17 +177,14 @@
 .tr-cl-locked strong { color: var(--text-head); font-variant-numeric: tabular-nums; }
 .tr-cl-locked-cta { color: var(--accent); font-weight: var(--weight-semibold); }
 
-/* Methodology */
 .tr-method-list { margin: 0; padding-left: var(--space-6); display: flex; flex-direction: column; gap: var(--space-4); }
 .tr-method-list li { font-size: var(--text-base); line-height: 1.6; color: var(--text-body); overflow-wrap: anywhere; }
 .tr-method-list strong { color: var(--text-head); }
 
-/* July pilot examples */
 .tr-pilot-details { margin-top: var(--space-3); font-size: var(--text-sm); color: var(--text-body); }
 .tr-pilot-details summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
 .tr-pilot-list { margin: var(--space-2) 0 0; padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-1); }
 
-/* Funding CTA — reading is free; membership funds the accountability work (not a paywall). */
 .tr-support {
   margin-top: var(--space-8);
   padding: var(--space-4) var(--space-5);
@@ -213,11 +196,9 @@
 .tr-support a { color: var(--accent); font-weight: var(--weight-semibold); text-decoration: none; }
 .tr-support a:hover { text-decoration: underline; }
 
-/* plain links (e.g. each row's "source") read as links on the dark frame, not browser blue */
 .tr-page a:not([class]) { color: var(--accent); text-underline-offset: 2px; }
 .tr-page a:not([class]):hover { color: var(--accent-strong); }
 
-/* ── Mobile ───────────────────────────────────────── */
 @media (max-width: 640px) {
   .tr-page { padding: var(--space-6) var(--space-4) var(--space-12); max-width: 100%; box-sizing: border-box; }
   .tr-head h1 { font-size: var(--text-3xl); }

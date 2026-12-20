@@ -1,7 +1,4 @@
 'use strict';
-// newsPostLinkedIn: what is sent to LinkedIn and Bluesky, which topics are skipped as already posted, the daily/per-run caps, and the dedupe row written
-// after a post. Offline: DynamoDB is an in-memory fake (shared/test/stubAws), the map generator is stubbed, and global fetch is a fake of both platform APIs.
-// handler.test.js covers the alarm contract (every attempted post failing throws); this file does not repeat it.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -39,7 +36,6 @@ function makeStore() {
   return s;
 }
 
-// A fake of the LinkedIn and Bluesky APIs. `behave` can override a call: (url, call, opts) -> response | undefined.
 function fakeApis(behave = () => undefined) {
   const calls = [];
   const res = (status, body, headers = {}) => ({
@@ -91,8 +87,6 @@ const BSKY = only({ BLUESKY_IDENTIFIER: 'gp.bsky.social', BLUESKY_APP_PASSWORD: 
 const liPosts = (api) => api.calls.filter((c) => c.url === 'https://api.linkedin.com/rest/posts');
 const bskyRecords = (api) => api.calls.filter((c) => c.url.includes('createRecord'));
 
-// ── request shapes ──────────────────────────────────────────────────────────
-
 test('LinkedIn: a text post is a PUBLISHED, public post authored by the configured person, with the versioned API headers and no media when there is no image', async () => {
   await withHandler({ env: { ...LI, MAX_POSTS_PER_RUN: '1' } }, async (handler, { api }) => {
     await handler({});
@@ -109,9 +103,9 @@ test('LinkedIn: a text post is a PUBLISHED, public post authored by the configur
     assert.equal(body.lifecycleState, 'PUBLISHED');
     assert.equal(body.distribution.feedDistribution, 'MAIN_FEED');
     assert.equal('content' in body, false);
-    assert.match(body.commentary, /^\[[^\]]+\] Ceasefire collapses in Sudan\n\n/); // the high-significance topic goes first
+    assert.match(body.commentary, /^\[[^\]]+\] Ceasefire collapses in Sudan\n\n/);
     assert.match(body.commentary, /Read full analysis: https:\/\/site\.example\/weekly\/thread\/thr-sudan/);
-    assert.match(body.commentary, /#Sudan #Chad #conflict #GlobalPerspectives$/); // two regions at most, then category, then the brand tag
+    assert.match(body.commentary, /#Sudan #Chad #conflict #GlobalPerspectives$/);
     assert.ok(body.commentary.length <= 3000);
   });
 });
@@ -204,8 +198,6 @@ test('Bluesky: with a map image the blob is uploaded and embedded with alt text;
   });
 });
 
-// ── what is chosen: dedupe, order, caps ─────────────────────────────────────
-
 test('topics are posted high significance first, and MAX_POSTS_PER_RUN limits how many', async () => {
   await withHandler({ env: { ...LI, MAX_POSTS_PER_RUN: '2' } }, async (handler, { api }) => {
     const r = JSON.parse((await handler({})).body);
@@ -252,14 +244,11 @@ test('daily cap: at the cap nothing is posted; below it only the remaining slots
     const r = JSON.parse((await handler({})).body);
     assert.equal(r.platforms.LINKEDIN.posted, 1);
     assert.equal(liPosts(api).length, 1);
-    // the count is of this platform's posts in the last 24 hours
     assert.equal(store.scans[0].ExpressionAttributeValues[':prefix'], 'POSTED#LINKEDIN#');
     const since = Date.parse(store.scans[0].ExpressionAttributeValues[':since']);
     assert.ok(Math.abs(Date.now() - DAY - since) < 5000);
   });
 });
-
-// ── the dedupe row ──────────────────────────────────────────────────────────
 
 test('after a successful post a POSTED#<platform>#<fingerprint> row is written with the platform post id and a 30-day ttl; a failed post writes none', async () => {
   await withHandler({ env: { ...LI, MAX_POSTS_PER_RUN: '1' } }, async (handler, { store }) => {
@@ -296,8 +285,6 @@ test('the fingerprint folds case, accents and punctuation: a re-worded punctuati
   });
 });
 
-// ── skip paths ──────────────────────────────────────────────────────────────
-
 test('no platform configured, no topics, or a missing table env: 200 skipped, 200 skipped, 500 naming the variable', async () => {
   await withHandler({ env: only({}) }, async (handler, { api }) => {
     assert.deepEqual(JSON.parse((await handler({})).body), { status: 'skipped', reason: 'no platforms configured' });
@@ -320,8 +307,6 @@ test('LinkedIn needs both the token and the person id; Bluesky needs both the id
     assert.equal(JSON.parse((await handler({})).body).reason, 'no platforms configured');
   });
 });
-
-// ── the post picture ────────────────────────────────────────────────────────
 
 test('the picture is the story card of the topic\'s story, headed by the post\'s own title; the old map when the card cannot be read or drawn', async () => {
   const mapPng = Buffer.from('map');
@@ -359,16 +344,11 @@ test('Bluesky: the post carries our forecast and the story\'s own link, made cli
   });
 });
 
-// ── time limits ─────────────────────────────────────────────────────────────
-
-// The named call never answers; only the caller's own time limit ends it.
 function hangOn(part) {
   const hung = hangingFetch();
   return (url, call, opts) => (url.includes(part) ? hung(url, opts) : undefined);
 }
 
-// One run with up to three topics per platform and a picture for each. -> what the handler returned (or the error it threw), the calls, the store.
-// Every call must carry the 20 s limit.
 async function hungRun(t, env, behave) {
   const asked = shortTimeouts(t);
   return withHandler({ env: { ...env, MAX_POSTS_PER_RUN: '3' }, behave, image: Buffer.from('png') }, async (handler, { api, store }) => {
@@ -383,11 +363,11 @@ const LI_HOSTS = ['linkedin.com', 'upload.li.example'];
 
 test('a LinkedIn or Bluesky call that never answers ends that platform for the run: one call waits out the 20 s limit, no further call goes to that platform, nothing is recorded as posted, the run throws', { timeout: 5000 }, async (t) => {
   const cases = [
-    [LI, 'images?action=initializeUpload', 'LINKEDIN', 1], // the first call of the first topic
-    [LI, 'upload.li.example', 'LINKEDIN', 2],              // init answered, the picture upload hung: no text-only post either
-    [LI, 'rest/posts', 'LINKEDIN', 3],                     // picture uploaded, the post hung
+    [LI, 'images?action=initializeUpload', 'LINKEDIN', 1],
+    [LI, 'upload.li.example', 'LINKEDIN', 2],
+    [LI, 'rest/posts', 'LINKEDIN', 3],
     [BSKY, 'createSession', 'BLUESKY', 1],
-    [BSKY, 'uploadBlob', 'BLUESKY', 2],                    // signed in, the picture upload hung: no text-only post either
+    [BSKY, 'uploadBlob', 'BLUESKY', 2],
     [BSKY, 'createRecord', 'BLUESKY', 3],
   ];
   for (const [env, part, name, calls] of cases) {
@@ -409,7 +389,6 @@ test('LinkedIn and Bluesky both silent: each waits out one 20 s limit and gets n
 test('one platform silent, the other healthy: the healthy one posts every topic with its picture and records them, whichever comes first', { timeout: 5000 }, async (t) => {
   for (const [silent, name, other] of [['linkedin.com', 'LINKEDIN', 'BLUESKY'], ['bsky.social', 'BLUESKY', 'LINKEDIN']]) {
     const { out, api, store } = await hungRun(t, {}, hangOn(silent));
-    // posted 0 of 3 on the silent platform still makes the run throw; the healthy platform's posts are recorded before that
     assert.match(out.message, new RegExp(`^Every attempted post failed on ${name}$`));
     assert.equal(callsTo(api, silent).length, 1, name);
     assert.deepEqual(store.puts.map((p) => p.Item.platform), [other, other, other], name);

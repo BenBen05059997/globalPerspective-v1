@@ -1,5 +1,3 @@
-// ForecastLinks: the way back from one forecast. The story is a link only when the item carries a real
-// thread id; every country its text names links to its country page; nothing to link -> nothing rendered.
 import { describe, it, expect } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';

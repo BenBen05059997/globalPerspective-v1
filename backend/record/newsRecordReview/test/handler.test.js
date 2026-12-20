@@ -16,7 +16,7 @@ const load = (...p) => JSON.parse(readFileSync(resolve(__dirname, '../schema', .
 const validReading = ajv.compile(load('reading.schema.json'));
 const validRun = ajv.compile(load('review-run.schema.json'));
 
-const NOW = '2026-10-23T22:00:00.000Z'; // Friday; the week that ended before is 2026-W42
+const NOW = '2026-10-23T22:00:00.000Z';
 const answers = {
   'thread-a': {
     line: {text: 'The dispute ended; the border reopened.', cites: ['a2'], confidence: 'high'},
@@ -56,12 +56,10 @@ test('end to end with a stub model: readings, Run and the merge inbox are writte
     'thread-a:alias:alias_no_wikidata', 'thread-b:name:name_is_headline', 'thread-c:line:unknown_eventId']);
   assert.deepEqual(run.counts.readings, {line: 2, name: 1, chapter: 1, link: 0, merge_proposal: 2, alias: 0, assignment: 0});
   assert.deepEqual(run.skipped, []);
-  // both stories proposed the same merge: one inbox line, the older story (thread-a, born first) survives
   const inbox = f.lines(`${P}inbox/merges/2026-10-23.jsonl`);
   assert.equal(inbox.length, 1);
   assert.deepEqual([inbox[0].from, inbox[0].into, inbox[0].at, inbox[0].cites.sort()], ['thread-b', 'thread-a', NOW, ['a1', 'b1e']]);
   assert.ok(lines.filter((l) => l.subtype === 'merge_proposal').some((l) => l.readingId === inbox[0].readingId));
-  // nothing was written outside the shadow prefix, and only the review's own keys
   assert.ok(f.puts.every((p) => p.Key.startsWith(P)), 'no write outside record/shadow/');
   assert.deepEqual([...new Set(f.puts.map((p) => p.Key.replace(/\d{4}-W\d{2}|\d{4}-\d{2}-\d{2}/, 'X')))].sort(), [`${P}inbox/merges/X.jsonl`, `${P}readings/X.jsonl`, `${P}runs/review-X.json`]);
 });
@@ -113,7 +111,6 @@ test('a reading of a later week supersedes the earlier week\'s reading of the sa
   const w42 = f.lines(`${P}readings/${WEEK}.jsonl`)[0];
   assert.equal(w42.supersedes, w41.readingId);
   assert.notEqual(w42.readingId, w41.readingId);
-  // W42 fully read thread-a; the next run for the same week skips nothing, and a week with no new fact since is skipped
   f.put(`${P}views/manifest.json`, {...f.json(`${P}views/manifest.json`), factsThrough: '2026-10-25'});
   const w43 = await make(f, stub({}))({week: '2026-W43', threadIds: ['thread-a']});
   assert.deepEqual(f.json(`${P}runs/review-2026-W43.json`).skipped, [{threadId: 'thread-a', reason: 'no_new_fact', since: '2026-10-18'}]);
@@ -143,7 +140,6 @@ test('an answer cut off at the token limit fails only that story, with the fixed
   process.env.AWS_LAMBDA_FUNCTION_NAME = 'newsRecordReview';
   t.after(() => { delete process.env.AWS_LAMBDA_FUNCTION_NAME; });
   const message = 'answer cut off at the token limit (6000 tokens)';
-  // a whole answer that still ended at the limit, and an empty one (which parses as "no readings")
   for (const content of [JSON.stringify(answers['thread-b']), '']) {
     const f = mkWorld();
     const whole = stub();

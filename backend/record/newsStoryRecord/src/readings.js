@@ -1,24 +1,20 @@
 'use strict';
 
-// Readings (the weekly review's output, record/readings/YYYY-Www.jsonl) -> what the views take from them. Pure: lines in,
-// plain objects out. A reading is never trusted past its shape: a malformed line is skipped, never thrown on.
 const {addDays} = require('./_shared/world');
 
 const SUBTYPES = ['line', 'name', 'chapter', 'link', 'merge_proposal', 'alias'];
 const WEEK = /^\d{4}-W\d{2}$/;
 const WIKIDATA = /^Q\d+$/;
 
-/** ISO 8601 week label of a UTC day ('2026-10-19' -> '2026-W43'). */
 function isoWeekOf(day) {
   const d = new Date(`${day}T00:00:00Z`);
-  const dow = (d.getUTCDay() + 6) % 7; // Monday = 0
+  const dow = (d.getUTCDay() + 6) % 7;
   const thursday = new Date(d.getTime() + (3 - dow) * 86400000);
   const year = thursday.getUTCFullYear();
   const week = Math.floor((thursday.getTime() - Date.UTC(year, 0, 1)) / 86400000 / 7) + 1;
   return `${year}-W${String(week).padStart(2, '0')}`;
 }
 
-/** Every ISO week from the one holding `from` to the one holding `to`, oldest first (so no listing is needed to find the files). */
 function weeksBetween(from, to) {
   const weeks = [];
   for (let d = from; d <= to; d = addDays(d, 7)) weeks.push(isoWeekOf(d));
@@ -27,7 +23,6 @@ function weeksBetween(from, to) {
   return [...new Set(weeks)];
 }
 
-// What identifies "the same reading" across weeks: a re-reading of the same thing replaces the older one.
 const KEY = {
   line: () => '',
   name: () => '',
@@ -51,10 +46,6 @@ function valid(r) {
   }
 }
 
-/**
- * The readings that stand: valid ones, minus any that another reading supersedes, and per (threadId, subtype, key) only the
- * latest (week, then run, then readingId). Returned in a stable order.
- */
 function standing(lines) {
   const readings = (lines || []).filter(valid);
   const superseded = new Set(readings.map((r) => r.supersedes).filter(Boolean));
@@ -71,7 +62,6 @@ function standing(lines) {
 
 const maxWeek = (rs) => rs.reduce((m, r) => (m === null || r.week > m ? r.week : m), null);
 
-/** thread -> {line, name, chapters, links: [reading], week} from the standing readings. */
 function byThread(rs) {
   const out = new Map();
   for (const r of rs) {
@@ -88,16 +78,6 @@ function byThread(rs) {
 
 const cites = (r) => (Array.isArray(r.cites) ? r.cites.filter(text) : []);
 
-/**
- * actorId -> canonical actorId. The operator file (record/operator/aliases.json: {aliases:[{canonical, variants, wikidataId, generic}]})
- * is applied first and always wins. Then the review's alias readings, oldest first, each only if it carries a Wikidata Q-number and
- * does not conflict with what is already mapped (a variant already mapped to another canonical, or a canonical that is itself a
- * variant, or a variant that is another entry's canonical). A conflicting reading is a proposal and changes nothing.
- * Canonical id form (0040 answer 7): an entry with a wikidataId canonicalises to `wd:Q...` (its `canonical` name and variants all map
- * to it), else to `canonical` itself (`name:...`). An entry with `generic:true` (protesters, the government) is not an entity: it
- * never takes a wd: id, its variants map to its canonical, and that canonical is in `generic`, which the links rule excludes.
- * Returns {map, canon(id), generic: Set, isGeneric(id)}. Facts are never rewritten; this is applied to the views only.
- */
 function actorAliases(operator, rs) {
   const map = new Map();
   const canonicals = new Set();
@@ -110,7 +90,7 @@ function actorAliases(operator, rs) {
     const variants = (a.variants || []).filter(text);
     const isGeneric = a.generic === true;
     const target = targetOf(a.canonical, a.wikidataId, isGeneric);
-    if (map.has(a.canonical) || variants.some((v) => canonicals.has(v) || (map.has(v) && map.get(v) !== target))) continue; // inside the operator file, the first entry wins
+    if (map.has(a.canonical) || variants.some((v) => canonicals.has(v) || (map.has(v) && map.get(v) !== target))) continue;
     add(target, [a.canonical, ...variants], isGeneric);
   }
   for (const r of rs.filter((x) => x.subtype === 'alias')) {

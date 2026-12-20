@@ -83,12 +83,6 @@ function DrawerSheet({ drawerKey, onClose, whySteps, who, view, sources }) {
   );
 }
 
-// PhoneStoryMode — the phone default for the story
-// page. READ (default) shows the same slide deck as desktop, one slide at a time (swipe or ◀▶,
-// dots); MAP loads the WebGL/radar map only once this tab opens, with the active slide as a
-// BottomSheet; TIMELINE is the scrubber's chapters + deadlines as a vertical dated list, tapping
-// a row jumps to that slide in READ. Drawers open as a full BottomSheet from a row of buttons
-// under the slide. 44px targets; reduced motion = instant (no swipe transition class).
 export default function PhoneStoryMode({ thread, analysis, forecast, links, displayTitle, category, onReadFull }) {
   const entriesOldestFirst = useMemo(() => [...thread.entries].reverse(), [thread.entries]);
   const chapters = useMemo(
@@ -115,10 +109,8 @@ export default function PhoneStoryMode({ thread, analysis, forecast, links, disp
   }, [slides, goto]);
 
   const [tab, setTab] = useState('read');
-  // Opens at peek so the map itself is visible when the MAP tab opens; drag / Expand for more.
   const [mapSheetStop, setMapSheetStop] = useState('peek');
 
-  // Touch swipe (READ tab): a horizontal drag past a small threshold moves one slide.
   const touchRef = useRef(null);
   const onTouchStart = (e) => { touchRef.current = e.touches[0].clientX; };
   const onTouchEnd = (e) => {

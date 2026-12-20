@@ -4,9 +4,6 @@ import { dayMonth } from '@/shared/lib/branchWording.js';
 const DAY = 86400000;
 const t = (iso) => Date.parse(`${String(iso).slice(0, 10)}T00:00:00Z`);
 
-// Both pins' score moves on a shared date axis, with the lag between the first pair bracketed.
-// Input is the connect result's comovement detail: { lagDays, moves: { a: [date], b: [date] } }.
-// Without dated moves nothing is drawn (the plain pairing line stands in).
 export default function JointTrace({ labelA, labelB, detail }) {
   const a = (detail?.moves?.a || []).filter(Boolean);
   const b = (detail?.moves?.b || []).filter(Boolean);

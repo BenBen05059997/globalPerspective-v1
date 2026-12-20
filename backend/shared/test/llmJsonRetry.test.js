@@ -1,5 +1,4 @@
 'use strict';
-// One retry on unparseable JSON, Anthropic only (llm.js chat()).
 const test = require('node:test');
 const assert = require('node:assert');
 const { chat } = require('../src/llm');

@@ -60,7 +60,7 @@ describe('strings', () => {
     const cut = { ...base, strings: [{ ...base.strings[0], cutAt: '2026-10-20T02:00:00Z', mechanism: 'm' }] };
     const kept = keepString(cut, 'p01', 'p02', 'mine');
     expect(kept.strings).toEqual([{ a: 'p01', b: 'p02', owner: 'ours', strength: 'inferred', mechanism: 'm', cutAt: '2026-10-20T02:00:00Z', line: 'mine' }]);
-    expect(keepString(cut, 'p01', 'p02', '  ')).toBe(cut); // no line: nothing to add
+    expect(keepString(cut, 'p01', 'p02', '  ')).toBe(cut);
   });
   it('cut sets cutAt and deletes nothing; restore clears it', () => {
     const cut = cutString(base, 'p02', 'p01', '2026-10-20T02:00:00Z');
@@ -76,7 +76,7 @@ describe('strings', () => {
     expect(retired.strings).toEqual(lined.strings);
     const back = restorePin(retired, 'p01');
     expect(back.pins.find((p) => p.pinId === 'p01').retiredAt).toBeUndefined();
-    expect(retirePin(retired, 'p01', 'later').pins[0].retiredAt).toBe('2026-10-21T00:00:00Z'); // retiring twice keeps the first date
+    expect(retirePin(retired, 'p01', 'later').pins[0].retiredAt).toBe('2026-10-21T00:00:00Z');
   });
 });
 
@@ -130,7 +130,7 @@ describe('placeLabels', () => {
     const wall = [{ x: 120, y: 50, w: 400, h: 200 }];
     const item = [{ id: 's', a: { x: 100, y: 50 }, b: { x: 140, y: 50 } }];
     expect(placeLabels(item, wall, 240, 100, full, small, { dropBlocked: true })).toEqual({});
-    expect(placeLabels(item, wall, 240, 100, full, small).s.small).toBe(true); // the graph keeps its short tag
+    expect(placeLabels(item, wall, 240, 100, full, small).s.small).toBe(true);
   });
 });
 

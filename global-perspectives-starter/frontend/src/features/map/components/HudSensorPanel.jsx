@@ -1,10 +1,3 @@
-// HudSensorPanel — top-right HUD panel: one row per data source, in plain words, with a
-// freshness dot. Never says "live"/"updated" for a source that hasn't actually produced
-// anything fresh — CLAUDE.md: no placeholder/misleading UI, fail honest.
-//
-// Rows are pre-computed by the caller (SituationHome, which already owns fmtAgo/fmtIn and the
-// world bundle) and passed in as plain { text, ok } descriptors, so this component stays a pure
-// renderer and there is exactly one place in the app that turns timestamps into "N min ago".
 import Card from '@/shared/ui/Card.jsx';
 import SectionHeader from '@/shared/ui/SectionHeader.jsx';
 

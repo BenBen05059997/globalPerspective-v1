@@ -2,11 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { driftFromCountryView, combineDrift } from '@/features/countries/lib/viewDrift.js';
 import { clearMemoryCache } from '@/shared/api/useCachedQuery.js';
-// Captured live 2026-10-31 (read-only, anonymous): the `country_history` response for Iran, snapshots trimmed to
-// three, so the drift list is the one note an anonymous reader gets of 18 (driftNotesTotal 18, driftNotesGated true).
-// The country view is built from that same note the way backend/record/newsStoryRecord/src/views.js (countryViews)
-// writes it: the stored item plus generatedAt and model. `model` is the builder's field; its value here is a
-// stand-in, as the action does not return it.
 import history from './fixtures/countryHistoryAction.json';
 import iranView from './fixtures/countryViewIran.json';
 
@@ -14,7 +9,6 @@ const fetchCountryHistory = vi.fn();
 vi.mock('@/shared/api/restProxy.js', () => ({ fetchCountryHistory: (...a) => fetchCountryHistory(...a) }));
 import { useCountryHistory } from '@/features/countries/hooks/useCountryHistory.js';
 
-// What CountryWhatChanged / pickLatestChange / latestChange read off a note.
 const READ_FIELDS = ['asOf', 'changeDimensions', 'changeScore', 'currentDimensions', 'currentHeadline', 'currentLead', 'currentRiskLevel',
   'currentRiskScore', 'noSingleDriver', 'priorHeadline', 'since', 'triggerEvent', 'whyChanged', 'generatedAt', 'countryName'];
 

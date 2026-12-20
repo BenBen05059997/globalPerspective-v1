@@ -1,7 +1,3 @@
-// restProxy against a fake fetch: the request each client call really sends (URL, method, body, headers),
-// when the Authorization header is present, what a failing reply turns into, and the proxy's in-flight
-// de-dupe and 4-request concurrency cap. Module state (endpoint, auth provider, in-flight map, limiter)
-// is reset per test by re-importing the module.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const PROXY = 'https://proxy.test/read';

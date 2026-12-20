@@ -1,7 +1,3 @@
-// archiveRange: the 30-day archive from the record's weekly index, the `archive_range` action for the newest days and as the fallback.
-// Fixtures are live captures of 2026-10-31 (days 2026-10-26 to 2026-10-31), cut to the fields the readers use:
-//   archiveRangeAction.json  the action's answer (curl POST /proxy {"action":"archive_range","payload":{"days":6}}),
-//   weeklyIndex.json         index/weekly.json built by newsStoryRecord from the synced record facts of the same day (not yet published).
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import action from './fixtures/archiveRangeAction.json';
 import weekly from './fixtures/weeklyIndex.json';
@@ -24,7 +20,7 @@ beforeEach(() => {
   api.fetchArchiveRange.mockReset(); api.fetchArchiveRange.mockResolvedValue(action);
   rv.fetchWeeklyIndex.mockReset(); rv.fetchWeeklyIndex.mockResolvedValue(weekly);
   sink.reportFetchError.mockReset();
-  clearViewsFreshCache(); rv.fetchManifest.mockReset(); rv.fetchManifest.mockResolvedValue(built(0)); // fresh views unless a test says otherwise
+  clearViewsFreshCache(); rv.fetchManifest.mockReset(); rv.fetchManifest.mockResolvedValue(built(0));
 });
 
 describe('the index as the action\'s day map', () => {
@@ -44,7 +40,7 @@ describe('the index as the action\'s day map', () => {
       const byTopic = new Map(action.data[day].entries.map((e) => [e.topicId, e]));
       for (const e of d.entries) {
         const a = byTopic.get(e.topicId);
-        expect(a, `${day} ${e.topicId}`).toBeTruthy(); // the record has no entry the archive has not
+        expect(a, `${day} ${e.topicId}`).toBeTruthy();
         expect([e.title, e.category]).toEqual([a.title, a.category]);
         expect(e.sources.map((s) => s.url)).toEqual(a.sources.map((s) => s.url));
         matched++;
@@ -126,9 +122,9 @@ describe('loadArchiveDayMap', () => {
   it('reads the record for the recorded days and the action for the newest recorded day and after when the views are stale', async () => {
     rv.fetchManifest.mockResolvedValue(built(10 * 3600000));
     const out = await loadArchiveDayMap(NOW);
-    expect(api.fetchArchiveRange).toHaveBeenCalledWith(1); // newest recorded day 2026-10-31 is today: that day only
+    expect(api.fetchArchiveRange).toHaveBeenCalledWith(1);
     expect(Object.keys(out).sort()).toEqual(Object.keys(action.data).sort());
-    expect(out['2026-10-31']).toEqual(action.data['2026-10-31']); // the action's day, as it is
+    expect(out['2026-10-31']).toEqual(action.data['2026-10-31']);
     expect(out['2026-10-30'].source).toBe('record');
   });
 
@@ -138,8 +134,8 @@ describe('loadArchiveDayMap', () => {
     const behind = { ...weekly, days: Object.fromEntries(Object.entries(weekly.days).filter(([d]) => d <= '2026-10-29')) };
     rv.fetchWeeklyIndex.mockResolvedValue(behind);
     const out = await loadArchiveDayMap(NOW);
-    expect(api.fetchArchiveRange).toHaveBeenCalledWith(3); // 29th, 30th, 31st
-    expect(out['2026-10-29'].source).toBe('archive'); // the newest recorded day comes from the action once it answers
+    expect(api.fetchArchiveRange).toHaveBeenCalledWith(3);
+    expect(out['2026-10-29'].source).toBe('archive');
     expect(Object.keys(out)).toContain('2026-10-31');
   });
 

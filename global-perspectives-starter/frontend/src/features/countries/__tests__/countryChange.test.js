@@ -1,5 +1,3 @@
-// latestChange: the newest drift note that has BOTH a cited event title and a safe explanation. A flagged
-// (direction-contradicting) note is never used as a cause; a backfilled flag is rebuilt from numbers only.
 import { describe, it, expect } from 'vitest';
 import { latestChange } from '@/features/countries/lib/countryChange.js';
 

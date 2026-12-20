@@ -1,22 +1,13 @@
 'use strict';
 
-// newsSelectionShadow — shadow week for the layered story selector (plan P7, B2). Runs 5 min after each topic selection
-// (newsIngest, 04:15 / 12:15 / 20:15 UTC) and logs what the layered selector WOULD have picked next to what
-// was published. Writes only audit/selection-shadow/; nothing on the site reads it.
-//   1. candidates: story-scan corpus for the 8 hours before this run (same window as predictions/jev-backtest)
-//   2. GDACS Red/Orange events tag disaster stories outlets already report (situations/state/gdacs_*)
-//   3. Jev: impact + new-since-last-brief per story, done-or-said per headline (selection-core.js)
-//   4. select with the live run's slot count; skip what this job picked in the previous 24h
-// Rules live in selection-core.js (shared with the backtest). Needs env JEV_API_KEY.
-
 const core = require('./selection-core');
 
 const REGION = process.env.AWS_REGION || 'ap-northeast-1';
 const BUCKET = process.env.WORLD_BUCKET || 'globalperspective-world-280362093938';
 const JEV_KEY = process.env.JEV_API_KEY;
 const WINDOW_H = 8, DAY_MS = 864e5, FRESH_MS = 30 * 6e4;
-const MAX_JEV_CALLS = Number(process.env.MAX_JEV_CALLS) || 300; // ~40 stories x 2 calls a run; a guard, not a target
-const USD_PER_M = 0.042; // Jev input price per 1M tokens (output is free)
+const MAX_JEV_CALLS = Number(process.env.MAX_JEV_CALLS) || 300;
+const USD_PER_M = 0.042;
 
 let _s3;
 function s3() { if (!_s3) { const { S3Client } = require('@aws-sdk/client-s3'); _s3 = new S3Client({ region: REGION }); } return _s3; }
@@ -46,13 +37,11 @@ async function listKeys(prefix) {
   return out;
 }
 
-// One hourly story-scan snapshot (corpus/YYYY/MM/DD/HH.jsonl), [] when that hour is missing.
 async function corpusHour(t) {
   const iso = new Date(t).toISOString();
   const text = await getText(`corpus/${iso.slice(0, 10).replace(/-/g, '/')}/${iso.slice(11, 13)}.jsonl`);
   return text ? text.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
 }
-// Dated JSON files (<prefix>/YYYY-MM-DD/HHMM.json) from the 24h before `now`, oldest first.
 async function lastDay(prefix, now) {
   const days = [new Date(now - DAY_MS), new Date(now)].map((d) => d.toISOString().slice(0, 10));
   const keys = (await Promise.all(days.map((d) => listKeys(`${prefix}/${d}/`)))).flat();
@@ -64,7 +53,6 @@ exports.handler = async () => {
   if (!JEV_KEY) throw new Error('JEV_API_KEY not set');
   const now = Date.now();
 
-  // The live run this shadow run is compared with; no fresh run (selection failed) = nothing to compare, so skip.
   const capture = await getJson('audit/ingest-capture/latest.json');
   if (!capture || now - Date.parse(capture.runId) > FRESH_MS) {
     console.warn('[shadow] no topic-selection run in the last 30 min; skipped', capture && capture.runId);
@@ -75,19 +63,17 @@ exports.handler = async () => {
   const hourStart = Math.floor(now / 36e5) * 36e5;
   const hours = await Promise.all(Array.from({ length: WINDOW_H }, (_, i) => corpusHour(hourStart - (i + 1) * 36e5)));
   const byUrl = new Map();
-  for (const h of hours.slice().reverse()) for (const a of h) byUrl.set(a.url, a); // newest snapshot wins
+  for (const h of hours.slice().reverse()) for (const a of h) byUrl.set(a.url, a);
   const { cands, skip, events } = core.candidates([...byUrl.values()], new Set(hours[WINDOW_H - 1].map((a) => a.url)));
 
   const sitKeys = (await listKeys('situations/state/')).filter((k) => k.startsWith('situations/state/gdacs_'));
   core.attachAlerts(cands, (await Promise.all(sitKeys.map(getJson))).filter(Boolean), now);
 
-  // What we published in the previous 24h (Jev's new-since-last-brief) and what this job picked (24h self-dedup).
   const prevCaptures = (await lastDay('audit/ingest-capture', now)).filter((k) => !k.endsWith(`${capture.runId.slice(11, 13)}${capture.runId.slice(14, 16)}.json`) || now - Date.parse(capture.runId) > FRESH_MS);
   const covered = (await Promise.all(prevCaptures.map(getJson))).filter(Boolean).filter((c) => c.runId !== capture.runId).flatMap((c) => c.chosen.map((t) => t.title));
   const ownPrev = (await Promise.all((await lastDay('audit/selection-shadow', now)).map(getJson))).filter(Boolean).flatMap((r) => r.picks.map((p) => core.fromKey(p.key)));
   const seen = (c) => ownPrev.some((k) => core.same(c, k, skip));
 
-  // Jev: one impact/new call per story, one done-or-said call per distinct headline.
   const toScore = core.toScore(cands);
   const jobs = new Map();
   for (const c of toScore) { const s = core.stateOf(c, covered); jobs.set(s, [s, core.QUESTIONS]); const d = core.doneState(c.title); jobs.set(d, [d, core.DONE_Q]); }
@@ -99,7 +85,6 @@ exports.handler = async () => {
   const scored = toScore.map((c) => { const a = answers.get(core.stateOf(c, covered)); return { c, impact: a.impact, nw: a.nw, done: answers.get(core.doneState(c.title)).done }; });
   const picks = core.select(scored, n, seen);
 
-  // Same story as a published topic: a shared source url, or similar titles (the published title is rewritten, its sources often differ).
   const ourUrls = new Set(capture.chosen.flatMap((t) => t.sourceUrls || []).map(core.urlKey)), ourToks = capture.chosen.map((t) => core.tokens(t.title));
   const alsoPublished = (c) => [...c.urls].some((u) => ourUrls.has(u)) || c.toks.some((x) => ourToks.some((y) => core.jaccard(x, y) >= 0.3));
   const out = {

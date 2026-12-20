@@ -1,10 +1,3 @@
-// Backfill the weekly question draws (decision 0043): every PredictionLog SEED#<week>/COMMIT row becomes a `commit` line and every
-// SAMPLE#<week>/DRAW row (with the SEED#<week>/REVEAL seed) a `draw` line in the draws inbox, in the shape the resolver writes
-// (resolver inbox.js commitLine / drawLine), so newsStoryRecord turns them into question_commit / question_draw facts. PredictionLog is
-// read only. A week whose SECRET exists but has no REVEAL yet is a commit only. A re-run appends nothing (same sourceKey).
-//
-//   node backfill-question-draws.mjs [--dry] [--live] [--table T] [--bucket B]
-//   default writes under record/shadow/inbox/draws/; --live writes record/inbox/draws/. SDK: see sdk.mjs (RECORD_SDK_DIR).
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -16,7 +9,6 @@ const { commitLine, drawLine } = require('../../predictions/newsPredictionResolv
 
 const dayOf = (iso) => String(iso).slice(0, 10);
 
-/** Pure: PredictionLog rows ({PK, SK, ...} of SEED#* and SAMPLE#*) -> {lines: [{day, line}], skipped}. */
 export function planQuestionDraws(rows) {
   const by = (pk, sk) => new Map(rows.filter((r) => r.SK === sk && String(r.PK).startsWith(pk)).map((r) => [r.PK.slice(pk.length), r]));
   const commits = by('SEED#', 'COMMIT');

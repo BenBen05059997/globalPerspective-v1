@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-// situations-log.mjs — readable day-by-day digest of the situation tracker's history, for tuning
-// the cool/close rule (DATA_STRATEGY.md). Read-only.
-//
-//   node scripts/situations-log.mjs [--days 3] [--shadow]
-//
-// Reads situations/history/YYYY/MM/DD/HH/HHMM.json (or shadow/situations/history/… with --shadow)
-// and prints, per day, the transitions each situation went through (open→raise→spread→cool→close).
-// Via the AWS CLI (no SDK dependency — same creds/profile as scripts/errors.mjs).
 
 import { execFileSync } from 'node:child_process';
 
@@ -34,7 +26,7 @@ function getJson(key) {
 
 const cutoff = Date.now() - DAYS * 86400000;
 const keys = listKeys(PREFIX).sort();
-const prevState = new Map(); // id → "tier/state"
+const prevState = new Map();
 const byDay = new Map();
 
 for (const key of keys) {

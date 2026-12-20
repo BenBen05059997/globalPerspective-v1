@@ -1,14 +1,8 @@
 'use strict';
 
-// Pure helpers for the read API (teaser cap, drift-note and topic dedupe, briefs, country facts, linking).
-// No AWS calls, so it unit-tests standalone (node --test).
-
 const { resolveIso3, iso3List } = require('./_shared/resolveIso3');
-const { briefWithIso3, weeklyWithIso3 } = require('./_shared/briefs'); // shared with the record's brief views (decision 0048)
+const { briefWithIso3, weeklyWithIso3 } = require('./_shared/briefs');
 
-// Teaser cap: members get the whole (already newest-first) array; everyone else gets the
-// newest `teaser` items + the honest total, so the UI can show "+N earlier — Join to see all".
-// Never fabricates or blurs — real items + a real count (feedback_no_misinformation_fallback).
 function capForTier(arr, tier, teaser) {
   const list = Array.isArray(arr) ? arr : [];
   const n = Math.max(0, Number(teaser) || 0);
@@ -16,9 +10,6 @@ function capForTier(arr, tier, teaser) {
   return { items: list.slice(0, n), total: list.length, gated: list.length > n };
 }
 
-// Union drift notes from the permanent archive (DRIFTLOG#) + the live TTL'd notes (DRIFT#),
-// dedup by `asOf` date (first occurrence wins — pass archive first, it's the superset), newest
-// first. Empty archive ⇒ returns the live notes unchanged, so the on-page band is never affected.
 function dedupeByAsOf(items) {
   const byAsOf = new Map();
   for (const it of Array.isArray(items) ? items : []) {
@@ -27,17 +18,12 @@ function dedupeByAsOf(items) {
   return [...byAsOf.values()].sort((a, b) => String(b.asOf).localeCompare(String(a.asOf)));
 }
 
-// Batch 3 / A: the date a `latest` topics item really belongs to. Readers used to label it with
-// today's date whatever its age, which re-dated a stalled generation (13 Sep shown as 27 Sep).
-// Returns YYYY-MM-DD (UTC) of updatedAt || activatedAt, or null when neither parses (caller skips day 0).
 function latestDayLabel(item) {
   const raw = item && (item.updatedAt || item.activatedAt);
   const t = Date.parse(raw);
   return Number.isFinite(t) ? new Date(t).toISOString().slice(0, 10) : null;
 }
 
-// De-duplicate narrative-thread entries that appear both in `latest` (day 0) and in the archive row
-// of the same date: same topicId + same date = one entry (first occurrence wins).
 function dedupeTopicDate(entries) {
   const seen = new Set();
   return (Array.isArray(entries) ? entries : []).filter((e) => {
@@ -49,16 +35,12 @@ function dedupeTopicDate(entries) {
   });
 }
 
-// Batch 3 / B: newest daily brief among the rows a BatchGetItem returned. `dateKey` is the row's own
-// YYYY-MM-DD. Returns { item, editions } (editions = every dateKey found, newest first) or
-// { item: null, editions: [] }.
 function pickLatestBrief(items) {
   const rows = (Array.isArray(items) ? items : []).filter((it) => it && /^\d{4}-\d{2}-\d{2}$/.test(String(it.dateKey || '')));
   rows.sort((a, b) => String(b.dateKey).localeCompare(String(a.dateKey)));
   return { item: rows[0] || null, editions: rows.map((r) => r.dateKey) };
 }
 
-// The DAILY_BRIEF# keys to look up: today back `lookbackDays` days (default 30, clamped 1..60).
 function briefKeys(nowMs, lookbackDays) {
   const n = Math.min(60, Math.max(1, Math.floor(Number(lookbackDays)) || 30));
   const out = [];
@@ -66,10 +48,6 @@ function briefKeys(nowMs, lookbackDays) {
   return out;
 }
 
-// Batch 3 / D: the public shape of a FACTS#<country>/COUNTRY_FACTS row. Every part is returned ONLY
-// with its source and its own as-of date (leadership: the row's lastUpdatedAt; capital / population:
-// their own checkedAt; population also carries the data year). A part missing either is omitted, so
-// the client can never show an undated or unsourced value. No ACLED data, keys, ttl.
 function shapeCountryFacts(item) {
   if (!item || typeof item !== 'object') return null;
   const out = {};
@@ -89,9 +67,6 @@ function shapeCountryFacts(item) {
   return Object.keys(out).length ? out : null;
 }
 
-// Batch 3 post-deploy fix: `latest` holds only the NEWEST generation, so a story from an earlier run today
-// disappeared from archive_range / narrative_thread until midnight. Day 0 now also reads today's
-// `archive#<today>` row (it holds every run of the day). Light entry = the shape archive_range serves.
 function lightEntry(e) {
   return {
     topicId: e.topicId || e.id,
@@ -103,7 +78,6 @@ function lightEntry(e) {
     iso3: iso3List(e.regions),
   };
 }
-// First occurrence of a topicId wins (pass `latest` first); entries without an id are kept.
 function unionByTopicId(...lists) {
   const seen = new Set(); const out = [];
   for (const list of lists) for (const e of Array.isArray(list) ? list : []) {
@@ -114,17 +88,12 @@ function unionByTopicId(...lists) {
   return out;
 }
 
-
-// ── Linking (L2-IDS): related ids derived server-side, never from the model ─────────────────
-// Country record keys to try for a requested name: the canonical short name first (what the writers key by
-// now), then the requested spelling (records not yet merged under the canonical name).
 function countryKeys(name) {
   const raw = String(name || '').trim();
   const canonical = resolveIso3(raw)?.name;
   return canonical && canonical !== raw ? [canonical, raw] : [raw];
 }
 
-// Story web: each link / shared-actor link carries the iso3 of its web's country; each thread the iso3 of its places.
 function webWithIso3(index) {
   if (!index || typeof index !== 'object') return index;
   const withCountry = (l) => (l && typeof l === 'object' ? { ...l, iso3: iso3List([l.country]) } : l);
@@ -137,6 +106,5 @@ function webWithIso3(index) {
   }
   return out;
 }
-
 
 module.exports = { countryKeys, briefWithIso3, weeklyWithIso3, webWithIso3, lightEntry, unionByTopicId, shapeCountryFacts, capForTier, dedupeByAsOf, latestDayLabel, dedupeTopicDate, pickLatestBrief, briefKeys };

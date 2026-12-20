@@ -1,5 +1,3 @@
-// The first screen's pure lookups on the real 6 Dec files: the stamped order, the lead, each pin's story (also through a thread
-// merged into a story), the story's level on its pins, and the ?story= resolution by story id.
 import { describe, it, expect } from 'vitest';
 import {
   threadStoryMap, storyIdOfAlert, withStoryLevels, storyRows, leadIdOf, pinGroups, isoDay, isRedAlert,
@@ -74,9 +72,9 @@ describe('first screen lookups (real 6 Dec files)', () => {
     const leveled = withStoryLevels(sits, idOf, t.stories);
     const byId = (list, prefix) => list.find((s) => s.id.startsWith(prefix));
     expect(byId(sits, 'news#conflict#UKR#mark-rutte').tier).toBe('moderate');
-    expect(byId(leveled, 'news#conflict#UKR#mark-rutte').tier).toBe('high'); // Russia-Ukraine story read: High
-    expect(byId(leveled, 'news#RUS#thread-russia-seeks').tier).toBe('elevated'); // no read: the tracker's Elevated
-    expect(byId(leveled, 'news#conflict#ISR#netanyahu')).toBe(byId(sits, 'news#conflict#ISR#netanyahu')); // no story: untouched
+    expect(byId(leveled, 'news#conflict#UKR#mark-rutte').tier).toBe('high');
+    expect(byId(leveled, 'news#RUS#thread-russia-seeks').tier).toBe('elevated');
+    expect(byId(leveled, 'news#conflict#ISR#netanyahu')).toBe(byId(sits, 'news#conflict#ISR#netanyahu'));
     expect(withStoryLevels(sits, idOf, null)).toBe(sits);
   });
 
@@ -86,7 +84,7 @@ describe('first screen lookups (real 6 Dec files)', () => {
     const topic = topicForStory(t.topics, HOUTHI, t.stories);
     expect(topic).toMatchObject({ threadId: HOUTHI, name: 'Houthi–Saudi war over Riyadh and Red Sea', category: 'conflict' });
     expect(topic.iso3[0]).toBe(t.stories[HOUTHI].newestStep.primaryIso3);
-    expect(topicForStory(t.topics, HOUTHI)).toBeNull(); // without the stamps nothing resolves (the old trap)
+    expect(topicForStory(t.topics, HOUTHI)).toBeNull();
     const item = t.topics.find((x) => x.storyId && x.threadId !== x.storyId);
     if (item) expect(topicForStory(t.topics, item.storyId, t.stories).threadId).toBe(item.storyId);
     expect(stampTopic('x', null)).toBeNull();

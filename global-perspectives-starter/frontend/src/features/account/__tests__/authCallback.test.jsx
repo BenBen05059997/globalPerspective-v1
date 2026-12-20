@@ -1,6 +1,3 @@
-// AuthCallback: the page a magic-link email lands on. It hands the full URL to the auth context's
-// completeSignIn, then redirects to the ?returnTo= captured at sign-in (localStorage gp_return_to)
-// or /weekly; a failure shows an honest "Sign-in failed" panel with a Try again link.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -41,7 +38,6 @@ describe('AuthCallback — success', () => {
   it('passes the full link URL to completeSignIn, then redirects to /weekly (replace) when no returnTo was captured', async () => {
     completeSignIn.mockResolvedValue({ uid: 'u1' });
     renderCallback();
-    // while the link is being finished, the inline loader says so and no failure panel shows
     expect(screen.getByText('Signing you in')).toBeInTheDocument();
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledTimes(1));
     expect(completeSignIn).toHaveBeenCalledTimes(1);
@@ -78,7 +74,6 @@ describe('AuthCallback — failure', () => {
     fireEvent.click(retry);
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(sessionStorage.getItem('gp_just_signed_in')).toBeNull();
-    // the captured returnTo survives a failed attempt so the retry still lands where the reader wanted
     expect(localStorage.getItem('gp_return_to')).toBe('/membership');
     expect(screen.queryByText('Signing you in')).not.toBeInTheDocument();
   });

@@ -9,23 +9,11 @@ import { questionLine } from '@/features/track-record/lib/questionLine.js';
 import { fmtDay } from '@/shared/lib/trFormatDate.js';
 import '@/features/track-record/components/ForecastBoard.css';
 
-// ForecastBoard — the E2 "Forecast board: MAP (default) | BOARD".
-// Reuses the console's own RadarMap (2D fallback, no WebGL needed for a small
-// analytics widget) with the same `shading` contract StoryMode uses: a country wash + a count
-// badge, never a made-up pin, never a per-country accuracy score (too few resolved per place —
-// the ruling is explicit: "revisit only at >=30 per country"). Clicking a place opens the right
-// panel listing its actual resolved questions with their source.
-// One neutral hue for every place (monitor, S6): colouring a country by "more happened than
-// didn't" reads as a per-country score, which the ruling rules out. The count badge carries it.
-// Stable empty arrays: RadarMap's draw effect depends on `countryRisk`, so an inline `[]` is a new
-// reference every render and the effect re-ran forever ("Maximum update depth exceeded").
 const NO_SITUATIONS = [];
 const NO_COUNTRY_RISK = [];
 const PLACE_HUE = 'var(--accent)';
 const VIEWS = [{ key: 'map', label: 'MAP' }, { key: 'board', label: 'BOARD' }];
 
-// One question: text, frozen %, named source, state, verdict evidence, then its story and countries.
-// Used by the panel and the tiles.
 function QuestionDetail({ item }) {
   const line = questionLine(item);
   const text = item.question || item.trigger;
@@ -45,8 +33,6 @@ function QuestionDetail({ item }) {
   );
 }
 
-// `focusQid` (from /track-record?q=<qid>, built by forecastHref): when that question is on the board, the
-// BOARD view opens, scrolls to its tile (DOM id forecastAnchorId(qid)) and highlights it.
 export default function ForecastBoard({ items = [], emptyText = null, focusQid = null }) {
   const focusOnBoard = Boolean(focusQid) && items.some((it) => it.qid === focusQid);
   const [view, setView] = useState(focusOnBoard ? 'board' : 'map');

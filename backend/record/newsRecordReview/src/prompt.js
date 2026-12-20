@@ -1,11 +1,9 @@
 'use strict';
 
-// S2 READ: the prompt of the weekly review (one call per story) and the parse of the answer. JSON only. Bump PROMPT_VERSION
-// with any wording change: readings carry it, and a changed prompt must pass the golden-week score before it runs live.
 const {parseJsonContent} = require('./_shared/llm');
 
-const PROMPT_VERSION = 'review-7'; // review-7 (2026-11-19, decision 0065): adds `name`
-const MAX_TOKENS = 6000; // per call; a long story's chapters and flags overran 3000 (golden week, 2026-10-30)
+const PROMPT_VERSION = 'review-7';
+const MAX_TOKENS = 6000;
 
 const SYSTEM = `You are the weekly reviewer of a news record. You read ONE story's recorded facts and write short, checkable readings about it for the ISO week given. You may use only the facts in the bundle. Never invent facts, dates, names or links.
 
@@ -32,12 +30,10 @@ Rules:
 - State only what the cited entries say. Never describe a forecast branch or its trigger, or the absence of an entry, as the story's current status (no "still pending", "not yet recorded", "remains in ..." unless a cited entry says so). A claim taken from a neighbour story must cite that story's entry, or be left out. A line says what happened and stops: add no clause about what is missing or not yet known ("no further detail", "the record holds no later entry", "still reporting"), and never mention the bundle, the record or the entries in a line, name, chapter or flag text.
 - Prefer fewer, sure items over many. Do not repeat a previous reading unless the new facts change it.`;
 
-/** {system, user} for one bundle. */
 function buildMessages(bundle) {
   return {system: SYSTEM, user: `Week ${bundle.week} (${bundle.weekFrom} to ${bundle.weekTo}). Bundle:\n${JSON.stringify(bundle)}`};
 }
 
-/** The model's text -> object. Throws on non-JSON or a non-object. */
 function parseAnswer(content) {
   const obj = parseJsonContent(content);
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('model answer is not a JSON object');

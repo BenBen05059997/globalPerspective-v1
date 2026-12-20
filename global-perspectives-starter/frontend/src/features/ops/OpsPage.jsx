@@ -11,8 +11,6 @@ import ReadersPanel from '@/features/ops/components/ReadersPanel.jsx';
 import QualityPanel from '@/features/ops/components/QualityPanel.jsx';
 import '@/features/ops/ops.css';
 
-// /ops: the operator's page. Signed out: one sign-in line. Signed in but not the operator: one line, no data (the server decides
-// with a 403). The pipeline panel is public data (record/views/health.json) but is shown only here, to the operator.
 export default function OpsPage() {
   useNoIndex();
   const { user, loading } = useAuth();

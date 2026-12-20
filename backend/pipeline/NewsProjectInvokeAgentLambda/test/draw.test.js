@@ -1,7 +1,5 @@
 'use strict';
 
-// Forecast DRAW stage (decision 0038): cadence, outcome count, outcome gates, output shape.
-
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const lib = require('../src/lib');
@@ -15,8 +13,6 @@ const run = (outcomes, extra = {}) => {
   return lib.buildGatedScenarios(parsed.scenarios, { generatedAtDay: TODAY, fallbackYear: 2026, pk: 'PRED#t-1', sk: TODAY, snippets: [], priorTexts: [], outcomeMode: true, ...extra });
 };
 const keptTexts = (r) => r.scenarios.flatMap((s) => s.triggers).map((t) => t.text);
-
-// ---------- prompt ----------
 
 test('the prompt asks for at most 3 outcomes, done not said, due 7-90 days, and no longer for 3 scenarios', () => {
   const p = draw.buildPredictionPrompt(topic, 'October 22, 2026', 2026, {}, TODAY);
@@ -37,8 +33,6 @@ test('PROMPT_VERSION 5 and the horizon gate is 90 days', () => {
   assert.equal(lib.HORIZON_DAYS, 90);
   assert.equal(lib.MAX_OUTCOMES, 3);
 });
-
-// ---------- gate table ----------
 
 test('lead time: 6 days dropped, 7 and 90 kept, 91 dropped', () => {
   const cases = [['2026-10-28', false, 'G9'], ['2026-10-29', true], ['2027-01-20', true], ['2027-01-21', false, 'G3']];
@@ -61,7 +55,6 @@ test('said-not-done is dropped (G14); done verbs are kept, also next to an annou
 });
 
 test('G14: "State" and "states" in a name are not the verb; "states that" is', () => {
-  // real outcomes G14 dropped on 2026-11-04 and 2026-12-10 because "States" / "State" matched the verb "states"
   const names = [
     'Roy Cooper is sworn in as United States Senator from North Carolina by the President of the Senate.',
     'The North Carolina State Board of Elections certifies Roy Cooper as the winner of the 2026 Senate election.',
@@ -76,16 +69,15 @@ test('G14: "State" and "states" in a name are not the verb; "states that" is', (
 });
 
 test('G14: a statement as the act is dropped, with adjectives before the noun and action words inside what it says', () => {
-  // real questions that passed the gate (2026-10-03 .. 2026-12-07); all were statements
   const statements = [
-    "NATO issues a formal statement condemning the strike during Merz's visit", // "formal" stood between "issues a" and "statement"
-    'The Israeli military issues a formal statement confirming the arrest and stating the reason for the detention.', // "arrest" is what the statement says
+    "NATO issues a formal statement condemning the strike during Merz's visit",
+    'The Israeli military issues a formal statement confirming the arrest and stating the reason for the detention.',
     "Russia's Ministry of Defence issues a statement denying responsibility or claiming the vessel was a legitimate military target",
     "Pakistan's military issues a public statement claiming the airstrikes killed at least 20 TTP militants",
     'The Ministry of National Education and at least one national student union issue a joint statement announcing specific commitments on school infrastructure',
     'The UN Human Rights Council publishes a formal report or statement condemning the expanded conscription',
     'The UN Security Council issues a formal statement or resolution on Baidoa fighting that calls for a halt to the clashes',
-    'COP31 President-Designate from Turkey attends the Nadi pre-COP and publicly commits to prioritizing Loss and Damage Fund operationalization', // a pledge: "commits to" is a statement verb
+    'COP31 President-Designate from Turkey attends the Nadi pre-COP and publicly commits to prioritizing Loss and Damage Fund operationalization',
   ];
   for (const text of statements) {
     const r = run([out({ text })]);
@@ -93,25 +85,24 @@ test('G14: a statement as the act is dropped, with adjectives before the noun an
     assert.equal(r.capture.dropped[0].gate, 'G14', text);
   }
   const done = [
-    'The UN Security Council holds a formal meeting on the port and issues a presidential statement', // an action verb before the statement
+    'The UN Security Council holds a formal meeting on the port and issues a presidential statement',
     'The Israeli military arrests the journalist and issues a formal statement',
-    'Hamburg port operator HHLA publishes its audited financial statements', // a document, not a statement
+    'Hamburg port operator HHLA publishes its audited financial statements',
     'The port authority issues a final environmental impact statement for the new terminal',
-    'Hamas releases the hostages after a statement by Qatar', // the statement is not what "releases" acts on
-    'NOAA issues another tsunami warning for the Alaska coast', // an official alert
-    "Bahrain's Ministry of Foreign Affairs formally lodges a complaint with the UN Security Council", // a filing is an act
+    'Hamas releases the hostages after a statement by Qatar',
+    'NOAA issues another tsunami warning for the Alaska coast',
+    "Bahrain's Ministry of Foreign Affairs formally lodges a complaint with the UN Security Council",
   ];
   for (const text of done) assert.equal(keptTexts(run([out({ text })])).length, 1, text);
 });
 
 test('G17: p of 90 or more due within 14 days is dropped; a lower p or a later deadline is kept', () => {
-  // real: "Michael Whatley concedes the North Carolina Senate race to Roy Cooper." (p 90, due in 7 days, done 90 minutes before the draw)
   const cases = [
-    [90, '2026-10-29', false], // 7 days
-    [96, '2026-11-05', false], // 14 days
-    [90, '2026-11-06', true], // 15 days
+    [90, '2026-10-29', false],
+    [96, '2026-11-05', false],
+    [90, '2026-11-06', true],
     [89, '2026-10-29', true],
-    [93, '2026-12-01', true], // sure, but weeks away
+    [93, '2026-12-01', true],
   ];
   for (const [p, deadline, keep] of cases) {
     const r = run([out({ p, deadline })]);
@@ -121,7 +112,6 @@ test('G17: p of 90 or more due within 14 days is dropped; a lower p or a later d
 });
 
 test('G18: the absence of something is dropped; an event with a "no" inside it is kept', () => {
-  // real questions (2026-10-02, 2026-10-05, 2026-11-13, 2026-12-14)
   const absent = [
     "Lai Ching-te's Double Ten speech contains no reference to Taiwan independence or 'two countries'",
     'No consensus outcome document is adopted by the end of the Nadi pre-COP, with negotiations extended or abandoned',
@@ -167,8 +157,6 @@ test('cap: at most 3 outcomes are kept per draw', () => {
   assert.equal(r.capture.questions.kept, 3);
 });
 
-// ---------- cadence ----------
-
 test('no draw when the story did not move; reuses the stored forecast', () => {
   const existing = { contentFormat: 'json' };
   const decision = lib.decideReuse({ kind: 'prediction', existing: { ...existing, sourceFingerprint: 'a' }, fingerprint: 'a', predictionLoggedToday: false });
@@ -196,8 +184,6 @@ test('latestForkDay is the newest PRED# row day of the thread', () => {
   assert.equal(draw.latestForkDay([{ SK: '2026-10-01' }, { SK: '2026-10-15' }, { SK: 'junk' }]), '2026-10-15');
   assert.equal(draw.latestForkDay([]), null);
 });
-
-// ---------- output shape ----------
 
 test('output shape: one outcome = one scenario whose label is the event, with its own p, due and source', () => {
   const parsed = draw.outcomesToScenarios({ precedents: [{ case: 'x' }], outcomes: [out()], winners: ['A'], losers: ['B'] });
@@ -227,18 +213,16 @@ test('non-outcome content passes through the adapter unchanged', () => {
   assert.equal(draw.outcomesToScenarios(legacy), legacy);
 });
 
-// ---------- G15 already true at the draw, G16 vague actor (lane Q) ----------
-
 test('G15: an outcome matching an entry of the story dated on or before the draw is dropped; a later or unrelated entry is not', () => {
   const entries = [
     { date: '2026-10-20', title: 'Parliament passes the port labour bill', summary: 'Lawmakers voted on Tuesday.' },
-    { date: '2026-10-23', title: 'EU opens an inquiry into port subsidies', summary: '' }, // after the draw: cannot make it true at the draw
+    { date: '2026-10-23', title: 'EU opens an inquiry into port subsidies', summary: '' },
     { date: '2026-10-21', title: 'Weather turns mild in Hamburg', summary: '' },
   ];
   const r = run([out({ text: 'Parliament passes the port labour bill' }), out({ text: 'EU opens an inquiry into port subsidies' }), out({ text: 'Court suspends the dockworkers strike' })], { priorEntries: entries });
   assert.deepEqual(keptTexts(r), ['EU opens an inquiry into port subsidies', 'Court suspends the dockworkers strike']);
   assert.equal(r.capture.dropped[0].gate, 'G15');
-  assert.equal(run([out()], { priorEntries: [{ date: TODAY, title: 'Parliament passes the port labour bill', summary: '' }] }).capture.dropped[0].gate, 'G15'); // the draw day itself counts
+  assert.equal(run([out()], { priorEntries: [{ date: TODAY, title: 'Parliament passes the port labour bill', summary: '' }] }).capture.dropped[0].gate, 'G15');
   assert.equal(keptTexts(run([out()], { priorEntries: [] })).length, 1);
 });
 
@@ -257,10 +241,10 @@ test('the prompt carries one line for each new gate', () => {
   const p = draw.buildPredictionPrompt(topic, 'October 22, 2026', 2026, {}, TODAY);
   assert.match(p, /already reports as done/);
   assert.match(p, /Name the exact institution/);
-  assert.match(p, /pledges \/ commits to \/ issues a statement" is a statement/); // G14
-  assert.match(p, /Not a routine step that follows the story within hours or days/); // G17
-  assert.doesNotMatch(p, /90 or more|within 14 days/); // the numbers of G17 stay out of the prompt, so the model cannot write around them
-  assert.match(p, /an event a wire report would state by the deadline/); // G18, and what only the prompt can ask
+  assert.match(p, /pledges \/ commits to \/ issues a statement" is a statement/);
+  assert.match(p, /Not a routine step that follows the story within hours or days/);
+  assert.doesNotMatch(p, /90 or more|within 14 days/);
+  assert.match(p, /an event a wire report would state by the deadline/);
   assert.match(p, /Not the absence of something/);
   assert.match(p, /not the existence or exact wording of a document or speech, and not a figure that only a data site publishes/);
 });

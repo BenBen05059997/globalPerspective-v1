@@ -1,6 +1,4 @@
 'use strict';
-// Handler-level tests with DynamoDB, the map generator and fetch stubbed (no network, no AWS).
-// They pin the alarm contract: a platform that attempted posts and posted none makes the run throw.
 const test = require('node:test');
 const assert = require('node:assert');
 const Module = require('node:module');
@@ -46,7 +44,6 @@ Module._load = function (request, ...rest) {
 const { handler } = require(path.join(__dirname, '../src/index.js'));
 Module._load = origLoad;
 
-// fetch stub: `linkedin` / `bluesky` decide each platform's post outcome ('ok' | status code).
 function stubFetch({ linkedin, bluesky }) {
   const json = (status, body, headers = {}) => ({
     ok: status < 400, status,

@@ -1,5 +1,3 @@
-// The story page: failures vs "not found" (S4), no sign-in dependency (S5), URL-driven Read in full and tab (S6),
-// source counts from the rows (S11), one linked-story count (S12).
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, renderHook, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, Link, useLocation } from 'react-router';
@@ -22,8 +20,6 @@ vi.mock('@/features/threads/components/StoryMode', () => ({
 }));
 vi.mock('@/features/threads/components/PhoneStoryMode', () => ({ default: () => <div data-testid="story-mode" /> }));
 vi.mock('@/shared/ui/boot/BootLoader.jsx', () => ({ default: () => <div data-testid="loader" /> }));
-// No AuthProvider and no AuthContext mock: the page's own render and data paths must not wait on sign-in.
-// (The Save button is a signed-in feature of its own and needs the provider, so it is stubbed.)
 vi.mock('@/shared/ui/SaveButton', () => ({ SaveButton: () => null }));
 
 const entry = (o = {}) => ({ topicId: 't1', title: 'Headline', date: '2026-09-20', category: 'conflict', regions: ['Iran'], sources: [{ source: 'Reuters', tier: 'primary' }], ...o });
@@ -89,7 +85,7 @@ describe('a story with a forecast but no entries (R4-3)', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Ahead Of Us Midterms Voters Fr');
     expect(document.body.textContent).toMatch(/No steps are on record for this story/);
     expect(document.body.textContent).toMatch(/Democrats win at least 218 House seats/);
-    expect(H.forecastIds).toBeNull(); // asks for the story's forecast whole: there are no topics to name
+    expect(H.forecastIds).toBeNull();
   });
   it('with entries the forecast is asked for by their topics', async () => {
     H.forecast = null;

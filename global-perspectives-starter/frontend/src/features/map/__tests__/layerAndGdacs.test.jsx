@@ -1,5 +1,3 @@
-// normalizeLayer (URL / localStorage value -> a valid map layer or null) and useGdacsStatus (the site status
-// line's disaster-alert state: one cached world read, only while enabled, 'unknown' when it fails).
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 

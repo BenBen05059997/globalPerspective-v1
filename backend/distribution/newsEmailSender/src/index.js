@@ -1,21 +1,5 @@
 'use strict';
 
-// newsEmailSender — ONE sender for the email products, dispatched by event.mode.
-//
-//   { mode: 'weekly' }      → email the latest published WEEKLY_BRIEF to digestOptIn subscribers
-//   { mode: 'breaking' }    → email fresh confirmed breaking alerts to breakingOptIn subscribers
-//   { mode: 'drift_alert' } → email fresh country drift notes to driftOptIn followers of that country
-//
-// Subscribers live in GlobalPerspectiveUserPrefs (written by newsRecommend set_prefs on
-// opt-in, with email + unsubToken). Sending goes through the shared Resend seam
-// (sendEmail.js). Unsubscribe is a public token link served by newsRecommend.
-//
-// SAFE BY DEFAULT: EMAIL_SEND_DRY_RUN defaults ON → logs recipients + the would-be email,
-// sends nothing. TEST_RECIPIENT overrides the audience to a single address (send-to-self).
-// Real delivery to arbitrary subscribers additionally needs a verified EMAIL_FROM domain.
-//
-// No bundled deps — the Lambda Node.js runtime (nodejs22.x) provides @aws-sdk; fetch is global.
-
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
 const { DynamoDBDocumentClient, ScanCommand, GetCommand, UpdateCommand } = require('@aws-sdk/lib-dynamodb');
 const { sendEmail } = require('./sendEmail');
@@ -28,15 +12,13 @@ const PREFS_TABLE = process.env.USER_PREFS_TABLE || 'GlobalPerspectiveUserPrefs'
 const SUMMARY_TABLE = process.env.SUMMARIZE_PREDICT_TABLE || 'SummarizeAndPredict';
 const ALERTS_TABLE = process.env.BREAKING_ALERTS_TABLE || 'GlobalPerspectiveBreakingAlerts';
 const FROM = process.env.EMAIL_FROM || 'onboarding@resend.dev';
-const SITE_URL = process.env.SITE_URL; // optional origin override; _shared/links.js holds the default
-const UNSUB_BASE = process.env.UNSUB_BASE_URL || ''; // newsRecommend Function URL
+const SITE_URL = process.env.SITE_URL;
+const UNSUB_BASE = process.env.UNSUB_BASE_URL || '';
 const TEST_RECIPIENT = process.env.TEST_RECIPIENT || null;
-const DRY_RUN = process.env.EMAIL_SEND_DRY_RUN !== 'false'; // default ON
+const DRY_RUN = process.env.EMAIL_SEND_DRY_RUN !== 'false';
 const BREAKING_FRESH_HOURS = Number(process.env.BREAKING_FRESH_HOURS || 48);
 const DRIFT_FRESH_HOURS = Number(process.env.DRIFT_FRESH_HOURS || 36);
 
-// RECORD_READS=ddb|record|compare (decision 0054): where the weekly email's brief content comes from (the weekly_brief view, or the WEEKLY_BRIEF# row).
-// The sent marker (EMAILLOG#weekly#) and the recipients stay in DynamoDB.
 const RECORD_READS = readMode();
 const records = lazyRecordReads();
 const DAY_MS = 86400000;
@@ -47,8 +29,6 @@ function ddb() {
   return _ddb;
 }
 
-// Paginated scan — the tables outgrew the 1MB scan page (bit weekly_brief 2026-07-03),
-// so every scan here walks all pages.
 async function scanAll(params) {
   const items = [];
   let ExclusiveStartKey;
@@ -65,7 +45,6 @@ async function scanAll(params) {
 function unsubUrl(uid, token, kind) {
   if (!UNSUB_BASE || !uid || !token) return null;
   const sep = UNSUB_BASE.includes('?') ? '&' : '?';
-  // uid lets the receiver GetItem (not Scan) by key; token proves the link is genuine.
   return `${UNSUB_BASE}${sep}action=unsubscribe&uid=${encodeURIComponent(uid)}&token=${encodeURIComponent(token)}&kind=${kind}`;
 }
 
@@ -74,8 +53,6 @@ function unsubHeaders(url) {
   return { 'List-Unsubscribe': `<${url}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' };
 }
 
-// Resolve the audience: TEST_RECIPIENT wins (send-to-self smoke test); otherwise the
-// opt-in subscribers. Returns [{ email, token }].
 async function audience(optInField) {
   const subs = await scanAll({
     TableName: PREFS_TABLE,
@@ -85,12 +62,9 @@ async function audience(optInField) {
   });
   const verifiedField = optInField === 'digestOptIn' ? 'digestVerified' : 'breakingVerified';
   const list = subs
-    // Default-allow unless explicitly unverified (email is Google-auth verified at opt-in;
-    // the *Verified fields are not written yet — treat missing as OK, false as blocked).
     .filter((s) => s[verifiedField] !== false && s.email)
     .map((s) => ({ email: s.email, uid: s.uid, token: s.unsubToken || null }));
   if (TEST_RECIPIENT) {
-    // Keep a real uid/token if the test address is a subscriber, else null.
     const mine = list.find((r) => r.email === TEST_RECIPIENT);
     return [{ email: TEST_RECIPIENT, uid: mine ? mine.uid : null, token: mine ? mine.token : null }];
   }
@@ -119,7 +93,6 @@ async function deliver(recipients, buildFor, kind) {
   return { sent, errors };
 }
 
-// ── WEEKLY ──────────────────────────────────────────────────────────────────
 async function loadLatestBriefFromDdb() {
   const items = await scanAll({
     TableName: SUMMARY_TABLE,
@@ -131,8 +104,6 @@ async function loadLatestBriefFromDdb() {
   return items.sort((a, b) => String(b.weekOf).localeCompare(String(a.weekOf)))[0];
 }
 
-// The record's newest published weekly brief, but only a recent one: the weekly view is built after the brief (Sunday 06:15 UTC) and this runs at 14:00, so a
-// record whose newest week is older than a week has missed the new brief, and DynamoDB (with the sent marker) decides what is sent, as before.
 async function loadLatestBriefFromRecord() {
   const brief = await records.latestWeeklyBrief();
   const at = brief && Date.parse(`${brief.weekOf}T00:00:00Z`);
@@ -143,9 +114,6 @@ async function loadLatestBrief() {
   return readBy({ mode: RECORD_READS, label: 'email weekly_brief', same: SAME.weeklyBrief, ddb: loadLatestBriefFromDdb, record: loadLatestBriefFromRecord });
 }
 
-// The per-week marker EMAILLOG#weekly#<weekOf> lists who already has that week's brief in `sentTo` (a string set of user ids; an email
-// address only for a recipient without a uid, i.e. a TEST_RECIPIENT that is not a subscriber). A marker without `sentTo` was written before
-// this field existed and means the whole week was sent.
 const recipientKey = (r) => r.uid || `email:${r.email}`;
 
 async function loadWeeklyMarker(weekOf) {
@@ -155,7 +123,6 @@ async function loadWeeklyMarker(weekOf) {
   return out.Item || null;
 }
 
-// ADD accumulates across runs; `covered` is how many recipients the marker holds after this write (the `recipients` field).
 async function markWeeklySent(weekOf, sentKeys, covered) {
   await ddb().send(new UpdateCommand({
     TableName: SUMMARY_TABLE, Key: { PK: `EMAILLOG#weekly#${weekOf}`, SK: 'EMAIL_LOG' },
@@ -177,7 +144,6 @@ async function runWeekly(event) {
     return { ok: true, mode: 'weekly', sent: 0, reason: 'already_sent', weekOf: brief.weekOf };
   };
   if (marker && !marker.sentTo && !event.force) return alreadySent();
-  // force resends to the whole audience; otherwise skip whoever the marker already lists.
   const done = new Set(marker && marker.sentTo && !event.force ? marker.sentTo : []);
   const everyone = await audience('digestOptIn');
   const recipients = everyone.filter((r) => !done.has(recipientKey(r)));
@@ -185,7 +151,6 @@ async function runWeekly(event) {
   console.log(`[email:weekly] week ${brief.weekOf} · ${recipients.length} recipient(s)${done.size ? ` (${everyone.length - recipients.length} already sent)` : ''} · DRY_RUN=${DRY_RUN} · from=${FROM}`);
   const { sent, errors } = await deliver(recipients, (uUrl) => renderWeeklyEmail(brief, { siteUrl: SITE_URL, unsubUrl: uUrl }), 'digest');
   if (!DRY_RUN && sent > 0) {
-    // Record only the recipients whose send went through; a failed one stays out so a later run reaches it.
     const failed = new Set(errors.map((e) => e.email));
     const sentKeys = recipients.filter((r) => !failed.has(r.email)).map(recipientKey);
     const before = marker && marker.sentTo ? marker.sentTo : [];
@@ -194,7 +159,6 @@ async function runWeekly(event) {
   return { ok: true, mode: 'weekly', weekOf: brief.weekOf, recipients: recipients.length, sent, errors, dryRun: DRY_RUN };
 }
 
-// ── BREAKING ────────────────────────────────────────────────────────────────
 function appendUnsub(draft, uUrl) {
   const footT = uUrl ? `\n\n—\nGlobal Perspectives breaking alerts.\nUnsubscribe: ${uUrl}` : '';
   const footH = uUrl
@@ -242,11 +206,6 @@ async function runBreaking() {
   return { ok: true, mode: 'breaking', alerts: alerts.length, recipients: recipients.length, sent: totalSent, perAlert, dryRun: DRY_RUN };
 }
 
-// ── DRIFT ALERTS (the member "follow a country" perk) ──
-// Fresh, not-yet-emailed COUNTRY drift notes (DRIFT#<date>, 60d-TTL rows). begins_with
-// 'DRIFT#' excludes the permanent 'DRIFTLOG#' archive (6th char differs). Country only
-// (PK 'COUNTRY#…') — threads aren't followable yet. The corrector's alreadyNoted guard
-// means a note is written once, so the emailedAt we stamp below is never clobbered.
 async function loadFreshCountryDrift() {
   const cutoff = new Date(Date.now() - DRIFT_FRESH_HOURS * 3600 * 1000).toISOString();
   return scanAll({
@@ -256,8 +215,6 @@ async function loadFreshCountryDrift() {
   });
 }
 
-// Drift subscribers: opted in + have a follow list + an email. Each carries their set of
-// followed country names (DocumentClient unmarshals a DynamoDB String Set to a JS Set).
 async function driftAudience() {
   const subs = await scanAll({
     TableName: PREFS_TABLE,
@@ -281,7 +238,6 @@ async function markDriftEmailed(pk, sk, count) {
 async function runDrift() {
   const notes = await loadFreshCountryDrift();
   if (!notes.length) { console.log('[email:drift] no fresh country drift notes'); return { ok: true, mode: 'drift_alert', countries: 0, sent: 0 }; }
-  // Group fresh notes by country → one email per country, batching that country's changes.
   const byCountry = new Map();
   for (const nt of notes) {
     const c = nt.countryName || String(nt.PK || '').replace(/^COUNTRY#/, '');
@@ -295,12 +251,11 @@ async function runDrift() {
   const perCountry = [];
   for (const [country, cNotes] of byCountry) {
     let recipients = subs.filter((s) => s.follows.has(country)).map((s) => ({ email: s.email, uid: s.uid, token: s.token }));
-    if (TEST_RECIPIENT) recipients = [{ email: TEST_RECIPIENT, uid: null, token: null }]; // send-to-self smoke test
+    if (TEST_RECIPIENT) recipients = [{ email: TEST_RECIPIENT, uid: null, token: null }];
     if (!recipients.length) { perCountry.push({ country, notes: cNotes.length, followers: 0, sent: 0 }); continue; }
     const { sent, errors } = await deliver(recipients, (uUrl) => renderDriftEmail(country, cNotes, { siteUrl: SITE_URL, unsubUrl: uUrl }), 'drift');
     totalSent += sent;
     perCountry.push({ country, notes: cNotes.length, followers: recipients.length, sent, errors });
-    // Stamp each note emailed once — idempotency (mirrors markAlertEmailed). Real sends only.
     if (!DRY_RUN && sent > 0) { for (const nt of cNotes) await markDriftEmailed(nt.PK, nt.SK, sent); }
   }
   return { ok: true, mode: 'drift_alert', countries: byCountry.size, subscribers: subs.length, sent: totalSent, perCountry, dryRun: DRY_RUN };
@@ -319,5 +274,5 @@ exports.handler = async (event = {}) => {
   }
 };
 
-exports.loadLatestBrief = loadLatestBrief; // for tests
-exports.runWeekly = runWeekly; // for tests
+exports.loadLatestBrief = loadLatestBrief;
+exports.runWeekly = runWeekly;

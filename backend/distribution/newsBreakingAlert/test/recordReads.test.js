@@ -1,7 +1,4 @@
 'use strict';
-// RECORD_READS (decision 0054): the topic pool that decides an alert comes from DynamoDB (ddb, the default), from the record's views (record) or
-// from DynamoDB with a logged comparison (compare). Story analyses and region risk follow NOTES_READS (0053). A story's source count (the score's
-// input) is the same in every mode.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');

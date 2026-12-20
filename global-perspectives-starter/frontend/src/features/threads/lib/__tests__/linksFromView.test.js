@@ -1,8 +1,3 @@
-// linksFromView — the links view fed through the UNCHANGED deriveFromIndex gives what the web_index action gave.
-// Fixtures captured live on 2026-10-31 (curl, outside the tests): the action's `web_index` (cut to the rows that touch
-// the story) and the story's /data/record/views/links/<id>.json (its `links` shared-facts array emptied, unused here).
-// `equal`: same rows, state, provenance, hidden count (row order among equal-confidence rows is not specified, so rows
-// compare as sets) and the same titles. The other three are the documented, expected differences.
 import { describe, it, expect } from 'vitest';
 import { deriveFromIndex } from '@/features/threads/lib/webIndexLinks.js';
 import { linkNote } from '@/features/threads/lib/linkStates.js';
@@ -63,7 +58,6 @@ describe('linksFromView against live captures', () => {
     const pairs = (d) => [...d.fedInto.map((r) => `${f.threadId}>${r.targetThreadId}`), ...d.fedFrom.map((r) => `${r.sourceThreadId}>${f.threadId}`)];
     const missing = pairs(live).filter((p) => !pairs(view).includes(p));
     expect(missing.length).toBeGreaterThan(0);
-    // every missing row is the opposite direction of a pair the view does carry
     for (const p of missing) { const [a, b] = p.split('>'); expect(pairs(view)).toContain(`${b}>${a}`); }
     expect(view.state).toBe('linked');
   });

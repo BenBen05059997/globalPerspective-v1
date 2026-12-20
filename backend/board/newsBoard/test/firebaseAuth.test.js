@@ -1,6 +1,4 @@
 'use strict';
-// newsBoard uses the shared Firebase token verifier (src/_shared/firebaseAuth.js): valid token, 10 s timeout,
-// non-200 certs not cached, RS256 and numeric exp enforced.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fb = require('../../../shared/test/firebaseToken');
@@ -8,7 +6,7 @@ const { hangingFetch, shortTimeouts } = require('../../../shared/test/hangingFet
 
 const FILE = require.resolve('../src/_shared/firebaseAuth');
 function load() {
-  delete require.cache[FILE]; // fresh cert cache per test
+  delete require.cache[FILE];
   return require(FILE).makeFirebaseVerifier({ projectId: fb.PROJECT, logLabel: 'verifyFirebaseToken: parse/verify failed' });
 }
 
@@ -21,7 +19,7 @@ test('a valid token returns its payload', async () => {
 });
 
 test('a certs fetch that hangs ends at the 10 s limit, below the 15 s function limit: the token is refused and the reason logged', async (t) => {
-  fb.installCerts(); // keeps the real fetch for restoreFetch
+  fb.installCerts();
   const warns = [];
   t.mock.method(console, 'warn', (...a) => warns.push(a.join(' ')));
   const asked = shortTimeouts(t);

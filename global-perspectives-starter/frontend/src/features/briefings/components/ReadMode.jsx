@@ -42,7 +42,6 @@ function formatTimeAgo(iso) {
 function stripBold(text) {
   return (text || '').replace(/\*\*([^*]+)\*\*/g, '$1');
 }
-// First N sentences: the short lead under the headline; the full summary lives in Full Analysis.
 function firstSentences(text, n = 2) {
   const clean = stripBold(text).trim();
   if (!clean) return '';
@@ -54,8 +53,6 @@ function toParagraphs(text) {
   return (text || '').split(/\n{2,}/).map(p => p.trim()).filter(Boolean);
 }
 
-// Key Takeaways — the scannable 10-second read: an honest list from fields the brief already
-// carries (rising thread, country to watch, top story headlines). Nothing is invented.
 function deriveTakeaways(brief) {
   const out = [];
   if (brief.risingThread?.oneLiner) out.push({ tag: 'Rising', text: brief.risingThread.oneLiner });
@@ -72,8 +69,6 @@ function SectionHeader({ num, title, meta }) {
   return <SharedSectionHeader label={`${num} · ${title}`} hint={meta} />;
 }
 
-// The rising thread: a story link only when the brief carries a real thread id; otherwise plain
-// text (never a guessed target).
 function RisingThreadCard({ thread }) {
   const threadId = threadIdOf(thread);
   const body = (
@@ -97,8 +92,6 @@ function RisingThreadCard({ thread }) {
     : <div className="daily-highlight">{body}</div>;
 }
 
-// The categories of the top stories, counted from the stories themselves (the brief's own
-// `categoryBreakdown` is the model's tally and does not match its stories), largest first.
 function topStoryCategories(topStories) {
   const counts = {};
   for (const s of topStories || []) if (s?.category) counts[s.category] = (counts[s.category] || 0) + 1;
@@ -107,15 +100,11 @@ function topStoryCategories(topStories) {
 
 const dayHref = (dateKey) => briefingHref({ mode: 'read', date: dateKey });
 
-// The country-to-watch card: a link to the country page, or the same card unlinked when the name is
-// not a country (a region has no page).
 function CountryCardLink({ name, className, children }) {
   const href = countryHref(name);
   return href ? <Link to={href} className={className}>{children}</Link> : <div className={className}>{children}</div>;
 }
 
-// ReadMode — /briefings (mode=read, the default): the daily brief as one long-form read. `?date=`
-// asks for a specific edition; the hook falls back to the nearest earlier one and the date heading names it.
 export default function ReadMode({ dateParam }) {
   const today = todayKey();
   const requested = dateParam || today;
@@ -129,14 +118,11 @@ export default function ReadMode({ dateParam }) {
   if (loading) return <BootLoader variant="inline" label="Loading the daily brief" text="Loading the daily brief" />;
   if (error && !brief) return <BriefingError what="daily" error={error} onRetry={refetch} />;
 
-  // Date navigation steps from the served edition (the last known-good date), not the requested
-  // one, so a walk through an outage never stalls on empty days one click at a time.
   const anchor = servedDateKey || requested;
   const prev = addDaysKey(anchor, -1);
   const next = anchor < today ? addDaysKey(anchor, 1) : null;
 
   if (!brief) {
-    // Nothing in the hook's ~30-day lookback either side of the request.
     return (
       <div className="daily-page daily-empty">
         <h1>No brief available</h1>
@@ -151,11 +137,10 @@ export default function ReadMode({ dateParam }) {
   }
 
   const shownDate = brief.displayDate || servedDateKey || requested;
-  // The newest edition: a bare page serves it by construction; a dated page has to wait for the lookup (unknown = say nothing).
   const newest = latestDateKey;
   const isLatest = !!newest && servedDateKey === newest;
   const stats = brief.stats || {};
-  const countryTier = tierFromLevel(brief.countryToWatch?.riskLevel); // unknown level reads "Not scored"
+  const countryTier = tierFromLevel(brief.countryToWatch?.riskLevel);
   const catEntries = topStoryCategories(brief.topStories);
   const catMax = catEntries.length ? catEntries[0][1] : 1;
   const takeaways = deriveTakeaways(brief);
@@ -180,7 +165,6 @@ export default function ReadMode({ dateParam }) {
       </div>
 
       <header className="daily-masthead">
-        {/* Named by its date, never "Today's": the keys are UTC days, so before 09:00 JST a reader in Japan already has a later date (R3-1). */}
         <h1 className="daily-masthead-h1">
           {isLatest ? 'Latest' : 'Daily'} <em>Brief</em> · {shownDate}
         </h1>
@@ -190,7 +174,6 @@ export default function ReadMode({ dateParam }) {
         </div>
       </header>
 
-      {/* ① THE BIG PICTURE — the 10-second read */}
       <section className="daily-sec">
         <SectionHeader num="1" title="The Big Picture" meta="10-second read" />
 
@@ -252,7 +235,6 @@ export default function ReadMode({ dateParam }) {
         </div>
       </section>
 
-      {/* ② TOP STORIES */}
       {brief.topStories?.length > 0 && (
         <section className="daily-sec">
           <SectionHeader
@@ -293,7 +275,6 @@ export default function ReadMode({ dateParam }) {
         </section>
       )}
 
-      {/* ③ THE STORY TO WATCH — rising thread */}
       {brief.risingThread?.title && (
         <section className="daily-sec">
           <SectionHeader num="3" title="The Story to Watch" />
@@ -301,7 +282,6 @@ export default function ReadMode({ dateParam }) {
         </section>
       )}
 
-      {/* ④ COUNTRY TO WATCH */}
       {brief.countryToWatch?.countryName && (
         <section className="daily-sec">
           <SectionHeader num="4" title="Country to Watch" />
@@ -321,7 +301,6 @@ export default function ReadMode({ dateParam }) {
         </section>
       )}
 
-      {/* ⑤ SHAPE OF THE DAY — category breakdown */}
       {catEntries.length > 0 && (
         <section className="daily-sec">
           <SectionHeader num="5" title="Shape of the Day" meta="top stories by category" />
@@ -330,7 +309,6 @@ export default function ReadMode({ dateParam }) {
               <div key={cat} className="daily-bar-row">
                 <span className="daily-bar-label">{cat}</span>
                 <div className="daily-bar-track">
-                  {/* fill = the category's crisis hue (type), dim grey when it maps to none */}
                   <div
                     className="daily-bar-fill"
                     style={{ width: `${Math.max(4, (count / catMax) * 100)}%`, '--bar-hue': crisisDotVar(cat) }}
@@ -343,7 +321,6 @@ export default function ReadMode({ dateParam }) {
         </section>
       )}
 
-      {/* ⑥ FULL ANALYSIS — long-form, folded */}
       {fullParas.length > 0 && (
         <section className="daily-sec">
           <SectionHeader num="6" title="Full Analysis" meta="the complete synthesis" />

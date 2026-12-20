@@ -10,9 +10,9 @@ describe('deriveBootSensors', () => {
     expect(WAITING_SENSORS.every((s) => s.state === 'wait')).toBe(true);
   });
   it('news is ok only once the topics load has settled', () => {
-    expect(st({ topics: [{ title: 'x' }] }).news).toBe('wait'); // cached rows on screen, live load unsettled
+    expect(st({ topics: [{ title: 'x' }] }).news).toBe('wait');
     expect(st({ topicsSettled: true, topics: [{ title: 'x' }] }).news).toBe('ok');
-    expect(st({ topicsSettled: true }).news).toBe('ok');        // fetched, an empty list is a fact
+    expect(st({ topicsSettled: true }).news).toBe('ok');
   });
   it('news fails only when the load errored and there is nothing to show', () => {
     expect(st({ topicsSettled: true, topicsError: 'x' }).news).toBe('fail');
@@ -22,7 +22,7 @@ describe('deriveBootSensors', () => {
     expect(st({ world: { sources: { gdacs: '2026-10-01T00:00:00Z' } }, worldLoading: false }).disaster).toBe('ok');
     expect(st({ world: { sources: { news: 'x' } }, worldLoading: false }).disaster).toBe('fail');
     expect(st({ worldLoading: false, worldError: new Error('500') }).disaster).toBe('fail');
-    expect(st({ worldLoading: false }).disaster).toBe('fail');   // 404: no bundle generated yet
+    expect(st({ worldLoading: false }).disaster).toBe('fail');
     expect(st({ worldLoading: true }).disaster).toBe('wait');
   });
   it('map ticks only on a real first draw, fails only on a real draw error', () => {

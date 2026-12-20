@@ -1,8 +1,3 @@
-// webIndexFromView — the record's web view through the UNCHANGED readers gives what the `web_index` action gave.
-// Fixture captured live on 2026-10-31 (curl, outside the tests): the action and the record's index/web.json (built locally
-// from a copy of the live record), both cut to the webs of Japan, China, South Korea and France. Compared through the
-// functions the readers run: mergeWebLinks (Stories web), deriveFromIndex (story card, arcs), topicFromWebIndex (map deep
-// link), connectionRows and whatWeDontKnow (country page), buildLinkArcs.
 import { describe, it, expect } from 'vitest';
 import { webIndexFromView, webViewUsable } from '@/features/threads/lib/webIndexFromView.js';
 import { mergeWebLinks } from '@/features/threads/lib/storyWeb.js';
@@ -17,7 +12,6 @@ const sortKeys = (v) => (Array.isArray(v) ? v.map(sortKeys) : v && typeof v === 
 const rows = (a) => a.map((r) => JSON.stringify(sortKeys(r))).sort();
 const action = data.action;
 const index = webIndexFromView(data.view);
-// the one pair whose second direction the record's link note does not carry (documented below)
 const MISSING = ['thread-south-korea-test-flies-first-d-1811b9', 'thread-north-korea-rejects-south-s-ac-15dfe3'];
 const touchesMissing = (id) => MISSING.includes(id);
 
@@ -27,7 +21,6 @@ describe('webIndexFromView against live captures', () => {
     expect(Object.keys(index).sort()).toEqual(['generatedAt', 'links', 'maxAgeDays', 'shared', 'threads', 'websUsed']);
     expect(index.maxAgeDays).toBe(action.maxAgeDays);
     expect(rows(index.websUsed)).toEqual(rows(action.websUsed));
-    // shared-actor links: actors, weight, country, generatedAt, iso3 all equal; only the a/b orientation of a pair is by id order here
     const pair = (r) => ({ ...r, a: [r.a, r.b].sort()[0], b: [r.a, r.b].sort()[1] });
     expect(rows(index.shared.map(pair))).toEqual(rows(action.shared.map(pair)));
   });
@@ -81,8 +74,6 @@ describe('webIndexFromView against live captures', () => {
     const viewRows = connectionRows(index, arcs, { limit: 100, now: NOW });
     const liveRows = connectionRows(action, arcs, { limit: 100, now: NOW });
     const strip = (r) => r.map((x) => ({ fromId: x.fromId, toId: x.toId, mechanism: x.mechanism, asOf: x.asOf, confidence: x.confidence, lag: x.lag, cited: x.cited }));
-    // the same (from, to) pairs with the same strength; a pair judged by two webs at the same strength shows the web that comes first in the
-    // list, which the action orders by its own row order and the view by country code: each row shown is still one the action holds
     expect(viewRows.map((r) => `${r.fromId}>${r.toId}|${r.confidence}`).sort()).toEqual(liveRows.map((r) => `${r.fromId}>${r.toId}|${r.confidence}`).sort());
     const held = new Set(rows(action.links.map((l) => ({ fromId: l.from, toId: l.to, mechanism: l.mechanism, asOf: l.generatedAt, confidence: l.confidence }))));
     for (const r of strip(viewRows)) expect(held.has(JSON.stringify(sortKeys({ fromId: r.fromId, toId: r.toId, mechanism: r.mechanism, asOf: r.asOf, confidence: r.confidence })))).toBe(true);

@@ -1,60 +1,40 @@
-/* =============================================================
-   GLOBAL PERSPECTIVES — Design Tokens
-   Single source of truth. Import this before all other CSS.
-   ============================================================= */
-
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400;1,9..144,500&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 :root {
-  /* ═════════ ROLE TOKENS — the one palette (console look, 2026-10-01) ═════════
-     Every page, the shell and the boot screen read these. tokens.js mirrors the values it needs
-     (a test asserts equality). Contrast on the page background: head 17.7:1, body 13.2:1,
-     muted 11.3:1, dim 5.6:1 (all AA body text); on panel-2 the lowest is dim at 5.2:1. */
 
-  /* Surfaces */
-  --bg:              #070d15;                 /* page background */
-  --panel:           rgba(6, 12, 20, 0.95);   /* HUD panel / card surface */
-  --panel-2:         #0b1622;                 /* secondary panel wash (cards, headers, sticky bars) */
-  --panel-3:         #101e2d;                 /* stronger wash (hover, active) */
-  --strip:           rgba(4, 8, 14, 0.92);    /* top/bottom HUD strips, overlays */
-  --hairline:        rgba(95, 212, 255, 0.18);/* default border */
-  --hairline-strong: rgba(95, 212, 255, 0.30);/* emphasised border (hover, active panel) */
-  --hairline-3:      rgba(95, 212, 255, 0.45);/* dividers that must read */
+  --bg:              #070d15;
+  --panel:           rgba(6, 12, 20, 0.95);
+  --panel-2:         #0b1622;
+  --panel-3:         #101e2d;
+  --strip:           rgba(4, 8, 14, 0.92);
+  --hairline:        rgba(95, 212, 255, 0.18);
+  --hairline-strong: rgba(95, 212, 255, 0.30);
+  --hairline-3:      rgba(95, 212, 255, 0.45);
 
-  /* Globe land + marker edge (the deck.gl globe paints these from tokens.js; same values) */
-  --map-land:          #181f2c;   /* country fill */
-  --map-land-line:     #283244;   /* country border */
-  --map-land-line-dim: #5a6982;   /* country border while the land is dimmed behind a focus */
-  --map-edge:          #04070c;   /* dark keyline round markers and badges */
+  --map-land:          #181f2c;
+  --map-land-line:     #283244;
+  --map-land-line-dim: #5a6982;
+  --map-edge:          #04070c;
 
-  /* Text */
   --text-head:  #eef5f9;
   --text-body:  #c9d6df;
   --text-muted: #b9c7d1;
-  --text-dim:   #7d8b96;   /* tertiary / timestamps / placeholders — 5.6:1 on --bg */
+  --text-dim:   #7d8b96;
 
-  /* Accent / status */
-  --accent:        #5fd4ff;                    /* clickable, selected, "ours" */
-  --accent-strong: #8fe1ff;                    /* hover */
-  --accent-wash:   rgba(95, 212, 255, 0.12);   /* tinted background */
-  --on-accent:     #06131c;                    /* text on an accent fill (11:1) */
-  --warn:          #ffb347;                    /* amber: moved lately (board, story cards); paused / needs attention. Never age. */
-  --ok:            #6fd29a;                    /* checks passed */
-  --error:         #f2689a;                    /* failed check (rose: kept off the conflict hue) */
-  --focus-ring:    var(--accent);           /* one focus colour: the accent */
+  --accent:        #5fd4ff;
+  --accent-strong: #8fe1ff;
+  --accent-wash:   rgba(95, 212, 255, 0.12);
+  --on-accent:     #06131c;
+  --warn:          #ffb347;
+  --ok:            #6fd29a;
+  --error:         #f2689a;
+  --focus-ring:    var(--accent);
 
-  /* Crisis hues (hue = crisis TYPE only, never severity). Re-picked 2026-10-19 (operator, option A):
-     each >=30deg from --warn/--accent/--error and >=3:1 on --bg; conflict keeps its warm red. */
   --hue-conflict:     #ee7754;
   --hue-political:    #9b8cf8;
   --hue-economic:     #8fd46a;
   --hue-humanitarian: #d987e0;
 
-  /* Tier = risk. Risk is a NUMBER + a tier WORD + RING WEIGHT, never
-     a traffic-light colour. These tokens are therefore neutral text/hairline greys that get brighter
-     (heavier) with the tier; the weight of the ring / the font carries the rest (see TierChip). Crisis
-     hues (--hue-*) mean crisis TYPE, amber (--warn) means a warning / staleness, --ok / --error mean a
-     passed / failed check: none of those is a risk colour, and no red/orange/yellow/green may be a tier. */
   --tier-low:      #7d8b96;
   --tier-moderate: #9fb0bc;
   --tier-elevated: #c9d6df;
@@ -64,45 +44,34 @@
   --tier-elevated-wash: rgba(201, 214, 223, 0.12);
   --tier-high-wash:     rgba(201, 214, 223, 0.16);
 
-  /* Status washes (tinted backgrounds for the status colours above) */
   --ok-wash:    rgba(111, 210, 154, 0.14);
   --warn-wash:  rgba(255, 179, 71, 0.14);
   --error-wash: rgba(242, 104, 154, 0.14);
 
-  /* Freshness ramp: live = full hue + glow (build as `0 0 8px 1px <hue>`); plain = no filter;
-     older = desaturated with a warn label. Items older than 30 days are hidden upstream. */
   --fresh-live-glow:    0 0 8px 1px currentColor;
   --fresh-plain-filter: none;
   --fresh-older-filter: saturate(0.35);
   --fresh-older-label:  var(--warn);
 
-  /* Motion */
   --motion-pulse:       2.4s;
   --motion-sweep:       10s;
   --motion-slide:       240ms;
   --motion-ease:        var(--ease);
-  /* Budget (documented only): at most 3 concurrently moving elements, 8 active pulses. */
 
-  /* Touch */
-  --tap-min: 44px;   /* minimum touch target */
+  --tap-min: 44px;
 
-  /* HUD labels (mono uppercase kicker) — sizes are steps of the type scale */
   --hud-label-size:     var(--text-2xs);
   --hud-label-size-lg:  var(--text-xs);
   --hud-label-tracking: 0.1em;
 
-  /* ── Typography ───────────────────────────────── */
   --serif: 'Fraunces', Georgia, serif;
   --sans:  'Inter', -apple-system, 'Segoe UI', sans-serif;
   --mono:  'JetBrains Mono', ui-monospace, monospace;
 
-  /* ── Type scale (the ONE scale; every font-size reads a step) ──
-     Off-scale sizes snap to the nearest step: 9 / 9.5 -> 2xs, 10.5 -> xs, 11.5 -> sm,
-     12.5 -> ui, 13.5 -> base, 17 -> xl, 19 / 20 -> xl or 2xl, 24 / 26 -> 2xl or 3xl. */
-  --text-2xs:  10px;   /* mono kickers, HUD labels */
-  --text-xs:   11px;   /* meta lines, chips */
-  --text-sm:   12px;   /* secondary text */
-  --text-ui:   13px;   /* controls: buttons, tabs, filter chips */
+  --text-2xs:  10px;
+  --text-xs:   11px;
+  --text-sm:   12px;
+  --text-ui:   13px;
   --text-base: 14px;
   --text-md:   15px;
   --text-lg:   16px;
@@ -113,7 +82,6 @@
   --text-5xl:  48px;
   --text-6xl:  64px;
 
-  /* ── Weight / leading ─────────────────────────── */
   --weight-regular:  400;
   --weight-medium:   500;
   --weight-semibold: 600;
@@ -122,7 +90,6 @@
   --leading-normal:  1.5;
   --leading-relaxed: 1.65;
 
-  /* ── Border radius ────────────────────────────── */
   --r-xs:   2px;
   --r-sm:   4px;
   --r-md:   7px;
@@ -130,26 +97,21 @@
   --r-xl:   14px;
   --r-pill: 999px;
 
-  /* ── Shadows (dark surfaces need heavier shadows to read) ── */
   --shadow-sm: 0 1px 2px rgba(0,0,0,0.35);
   --shadow-md: 0 2px 6px rgba(0,0,0,0.45);
   --shadow-lg: 0 8px 24px rgba(0,0,0,0.6);
 
-  /* ── Shell chrome dimensions ──────────────────── */
-  --nav-h:    52px;   /* top nav height (console bar) */
-  --strip-h:  34px;   /* status strip height */
-  --footer-h: 26px;   /* status footer height */
+  --nav-h:    52px;
+  --strip-h:  34px;
+  --footer-h: 26px;
 
-  /* ── Transitions ──────────────────────────────── */
   --ease:     cubic-bezier(0.4, 0, 0.2, 1);
   --fast:     120ms;
   --base:     200ms;
   --slow:     300ms;
 
-  /* ── Z-index layers ───────────────────────────── */
   --z-sticky:   10;
 
-  /* ── Spacing ──────────────────────────────────── */
   --space-1:  4px;
   --space-2:  8px;
   --space-3:  12px;
@@ -165,8 +127,6 @@
   scrollbar-color: var(--hairline-strong) var(--bg);
 }
 
-/* Reduced motion: stop the animations rather than hide them — durations collapse to 0s so any
-   keyframe/transition using these tokens becomes an instant, static state. */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --motion-pulse: 0s;
@@ -175,12 +135,8 @@
   }
 }
 
-/* `.gp-console` is a no-op since 2026-10-01: the console palette IS the default now. The class
-   stays on the elements that carry it (and a few CSS selectors still key on it) until each use
-   is retired; it defines nothing. */
-.gp-console { /* intentionally empty */ }
+.gp-console { }
 
-/* ── Base reset on new tokens ───────────────────── */
 *, *::before, *::after {
   box-sizing: border-box;
 }
@@ -199,9 +155,6 @@ body {
   line-height: 1.5;
 }
 
-/* ── Shared utility classes ─────────────────────── */
-
-/* Eyebrow / kicker label */
 .label {
   font-family: var(--mono);
   font-size: var(--text-xs);

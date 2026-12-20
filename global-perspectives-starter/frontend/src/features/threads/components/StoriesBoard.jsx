@@ -14,12 +14,6 @@ import {
 } from '@/features/threads/lib/storyGroups';
 import { placeOf } from '@/features/threads/components/StoryLine.jsx';
 
-// StoriesBoard — the BOARD view (B4): four status columns, a card per story. Status is derived from
-// the story's own per-day article counts (storyGroups.deriveBoardStatus) and the rule is printed
-// under the board (BOARD_RULE). Card = crisis-hue edge, kicker, title, a 14-day activity sparkline
-// (real counts; a zero day is a thin tick, never padded), TierChip, sources, last change. The whole
-// card is one link to the story; StoryPeek opens on hover/focus. Under 900 px the columns stack into
-// one list grouped by status.
 const INITIAL = 12;
 
 function Spark({ counts, title }) {
@@ -104,8 +98,6 @@ function Column({ col, analyses, now, peek }) {
 }
 
 export default function StoriesBoard({ threads, analyses, now, peek }) {
-  // Same 30-day horizon as the list: a story whose last change is older than 30 days stays in the
-  // list's Archive and is not laid out on the board (the count is shown, never silently dropped).
   const open = threads.filter((t) => groupKeyOf(t, now) !== 'archive');
   const archived = threads.length - open.length;
   if (!open.length) {

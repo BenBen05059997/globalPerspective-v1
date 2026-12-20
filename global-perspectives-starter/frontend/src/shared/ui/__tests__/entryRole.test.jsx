@@ -8,7 +8,7 @@ describe('EntryRole', () => {
     const el = screen.getByText(word);
     expect(el.className).toBe('gp-kind');
     expect(el.getAttribute('data-kind')).toBe(role);
-    expect(el.tagName).toBe('SPAN'); // a label, not a button
+    expect(el.tagName).toBe('SPAN');
   });
 
   it('a measured change carries the MODEL JUDGMENT tag; start and move carry none', () => {

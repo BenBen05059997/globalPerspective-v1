@@ -10,7 +10,6 @@ import { forkWeights } from '../lib/divergence.js';
 import { drawnBranches, foldTrunk } from '../lib/storyTree.js';
 afterEach(cleanup);
 
-// The LIVE record shape: text is the scenario name, trigger the question, p null, the number is scenarioP.
 const voidLegacy = { at: '2026-10-28T00:00:00Z', result: 'void', decidedBy: 'operator-job', voidReason: 'issued_before_method', evidence: null };
 const live = (id, name, sp, trigger, due, verdict = null, legacy = false) =>
   ({ branchId: id, text: name, p: null, scenarioP: sp, trigger, resolutionSource: '', due, question: false, qid: null, verdict, scoring: null, state: null, legacy });
@@ -41,7 +40,7 @@ describe('branch view helpers', () => {
 describe('live-shaped branches on the board', () => {
   it('due strip: story, question, scenario tag, date and percent; only those due this week, none with a verdict', () => {
     const rows = dueBranches({ nk: story }, '2026-11-01');
-    expect(rows.map((r) => r.id)).toEqual(['nk:n2', 'nk:n1', 'nk:o1', 'nk:o2']); // n3 (due 25 Oct) is past due too: the strip shows four
+    expect(rows.map((r) => r.id)).toEqual(['nk:n2', 'nk:n1', 'nk:o1', 'nk:o2']);
     render(<DueStrip stories={{ nk: story }} today="2026-11-16" labelOf={() => 'North Korea'} />);
     expect(screen.getAllByText('North Korea').length).toBeGreaterThan(0);
     expect(screen.getByText('Talks resume in Beijing')).toBeInTheDocument();
@@ -79,7 +78,7 @@ describe('story tree drawing', () => {
   it('draws only the open branches of the newest fork that has any, at most six', () => {
     const drawn = drawnBranches(story.forks);
     expect(drawn.shown.map((b) => b.branchId)).toEqual(['n1', 'n2']);
-    expect(drawn.low).toBe(1); // n3 is at 15%: under the 20% line it starts folded
+    expect(drawn.low).toBe(1);
     expect(drawnBranches(story.forks, true).shown.map((b) => b.branchId)).toEqual(['n1', 'n2', 'n3']);
     const big = [{ forkId: 'x', drawnAt: '2026-10-01', branches: Array.from({ length: 10 }, (_, i) => live(`b${i}`, 'Most Likely', 25, `q${i}`, '2026-12-01')) }];
     expect(drawnBranches(big).shown).toHaveLength(6);

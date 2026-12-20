@@ -1,7 +1,4 @@
 'use strict';
-// newsEmailSender: the `drift_alert` mode end to end, and what each mode does when Resend rejects a send.
-// Offline: the AWS SDK is replaced by shared/test/stubAws (an in-memory table fake answers the scans) and global fetch is a fake Resend. A real send is
-// only ever "enabled" (EMAIL_SEND_DRY_RUN=false) against that fake fetch, so nothing leaves the process.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -17,7 +14,6 @@ const drift = (country, asOf, extra = {}) => ({
   changeLevel: { from: 'moderate', to: 'elevated' }, whyChanged: `Reason for ${country} ${asOf}`, ...extra,
 });
 
-// The tables the Lambda scans, filtered the way the real FilterExpressions filter (only the parts the code depends on).
 function makeStore() {
   const store = {
     notes: [], prefs: [], alerts: [], briefs: [], markers: new Map(), updates: [], puts: [], markerWrites: [],
@@ -40,7 +36,7 @@ function makeStore() {
     }
     if (cmd === 'GetCommand') return { Item: store.markers.get(input.Key.PK) };
     if (cmd === 'PutCommand') { store.puts.push(input.Item); store.markers.set(input.Item.PK, input.Item); return {}; }
-    if (cmd === 'UpdateCommand' && String(input.Key.PK).startsWith('EMAILLOG#')) { // the weekly marker: SET weekOf/recipients/sentAt/ttl ADD sentTo
+    if (cmd === 'UpdateCommand' && String(input.Key.PK).startsWith('EMAILLOG#')) {
       const v = input.ExpressionAttributeValues; const m = store.markers.get(input.Key.PK) || { ...input.Key };
       store.markerWrites.push({ key: input.Key, values: v });
       store.markers.set(input.Key.PK, { ...m, weekOf: v[':w'], recipients: v[':r'], sentAt: v[':t'], ttl: v[':ttl'], sentTo: new Set([...(m.sentTo || []), ...v[':s']]) });
@@ -52,7 +48,6 @@ function makeStore() {
   return store;
 }
 
-// A fake Resend. `fail(to)` decides which addresses get a 500.
 function fakeResend(fail = () => false) {
   const calls = [];
   const fn = async (url, opts) => {
@@ -71,7 +66,6 @@ const ENV = {
   DRIFT_FRESH_HOURS: undefined, BREAKING_FRESH_HOURS: undefined,
 };
 
-// Run `fn(handler, ctx)` with a loaded Lambda, a fake store and a fake Resend; everything global is restored afterwards.
 async function withSender(env, setup, fn) {
   const store = makeStore();
   const resend = fakeResend(setup.fail);
@@ -96,20 +90,18 @@ const fillDrift = (store) => {
     drift('France', '2026-11-01'),
     drift('France', '2026-10-31'),
     drift('Japan', '2026-11-01'),
-    drift('Chad', '2026-11-01', { emailedAt: hoursAgo(1) }), // already emailed
-    drift('Peru', '2026-10-01', { generatedAt: hoursAgo(100) }), // older than DRIFT_FRESH_HOURS (36)
+    drift('Chad', '2026-11-01', { emailedAt: hoursAgo(1) }),
+    drift('Peru', '2026-10-01', { generatedAt: hoursAgo(100) }),
   ];
   store.prefs = [
     { uid: 'u1', email: 'one@example.test', driftOptIn: true, unsubToken: 't1', followedCountries: new Set(['France']) },
     { uid: 'u2', email: 'two@example.test', driftOptIn: true, unsubToken: 't2', followedCountries: new Set(['Japan', 'France', 'Chad']) },
-    { uid: 'u3', email: 'three@example.test', driftOptIn: true, unsubToken: 't3', followedCountries: new Set(['Germany']) }, // follows none of the changed countries
-    { uid: 'u4', email: 'four@example.test', driftOptIn: false, unsubToken: 't4', followedCountries: new Set(['France']) }, // not opted in
-    { uid: 'u5', email: 'five@example.test', driftOptIn: true, unsubToken: 't5' }, // no follow list
-    { uid: 'u6', driftOptIn: true, unsubToken: 't6', followedCountries: new Set(['France']) }, // no email
+    { uid: 'u3', email: 'three@example.test', driftOptIn: true, unsubToken: 't3', followedCountries: new Set(['Germany']) },
+    { uid: 'u4', email: 'four@example.test', driftOptIn: false, unsubToken: 't4', followedCountries: new Set(['France']) },
+    { uid: 'u5', email: 'five@example.test', driftOptIn: true, unsubToken: 't5' },
+    { uid: 'u6', driftOptIn: true, unsubToken: 't6', followedCountries: new Set(['France']) },
   ];
 };
-
-// ── drift_alert ─────────────────────────────────────────────────────────────
 
 test('drift_alert real send: each country is emailed to its followers only, with the renderer subject and a drift unsubscribe link', async () => {
   await withSender({}, { fill: fillDrift }, async (handler, { resend }) => {
@@ -117,9 +109,9 @@ test('drift_alert real send: each country is emailed to its followers only, with
     assert.equal(r.ok, true);
     assert.equal(r.mode, 'drift_alert');
     assert.equal(r.dryRun, false);
-    assert.equal(r.countries, 2); // France + Japan; Chad (already emailed) and Peru (stale) are not loaded
-    assert.equal(r.subscribers, 3); // u1, u2, u3: opted in, with an email and a follow list
-    assert.equal(r.sent, 3); // France -> u1 + u2, Japan -> u2
+    assert.equal(r.countries, 2);
+    assert.equal(r.subscribers, 3);
+    assert.equal(r.sent, 3);
     const to = resend.calls.map((c) => `${c.to[0]}|${c.subject}`).sort();
     assert.deepEqual(to, [
       'one@example.test|France: 2 updates to our read',
@@ -152,7 +144,6 @@ test('drift_alert real send: every note of a sent country is stamped emailedAt w
       'COUNTRY#Japan|DRIFT#2026-11-01|1',
     ]);
     assert.ok(store.updates.every((u) => u.table === 'SummarizeAndPredict' && typeof u.values[':t'] === 'string'));
-    // the second run finds nothing left to send (the stamp is what makes it idempotent)
     for (const u of store.updates) store.notes.find((n) => n.PK === u.key.PK && n.SK === u.key.SK).emailedAt = u.values[':t'];
     const again = await handler({ mode: 'drift_alert' });
     assert.deepEqual([again.countries, again.sent], [0, 0]);
@@ -171,7 +162,7 @@ test('drift_alert dry run: counts the would-be sends but sends nothing and stamp
 
 test('drift_alert: a country nobody follows is reported with 0 followers and is neither emailed nor stamped', async () => {
   await withSender({}, {
-    fill: (s) => { fillDrift(s); s.prefs = s.prefs.filter((p) => p.uid === 'u1'); }, // only a France follower
+    fill: (s) => { fillDrift(s); s.prefs = s.prefs.filter((p) => p.uid === 'u1'); },
   }, async (handler, { store, resend }) => {
     const r = await handler({ mode: 'drift_alert' });
     assert.deepEqual(r.perCountry.find((c) => c.country === 'Japan'), { country: 'Japan', notes: 1, followers: 0, sent: 0 });
@@ -225,7 +216,7 @@ test('drift_alert: a send to one follower failing is reported per recipient, the
   await withSender({}, { fill: fillDrift, fail: (to) => to === 'one@example.test' }, async (handler, { resend }) => {
     const r = await handler({ mode: 'drift_alert' });
     assert.equal(r.ok, true);
-    assert.equal(r.sent, 2); // France -> u2, Japan -> u2
+    assert.equal(r.sent, 2);
     const france = r.perCountry.find((c) => c.country === 'France');
     assert.equal(france.sent, 1);
     assert.equal(france.errors.length, 1);
@@ -248,7 +239,7 @@ test('drift_alert: when only some followers got the email the notes are still st
     await handler({ mode: 'drift_alert' });
     const france = store.updates.filter((u) => u.key.PK === 'COUNTRY#France');
     assert.equal(france.length, 2);
-    assert.ok(france.every((u) => u.values[':n'] === 1)); // stamped with the one send that succeeded; follower one is never retried
+    assert.ok(france.every((u) => u.values[':n'] === 1));
   });
 });
 
@@ -275,8 +266,6 @@ test('a table failure comes back as { ok: false, error } rather than throwing', 
   } finally { console.error = quiet; aws.restore(); }
 });
 
-// ── send failure handling in deliver(): weekly and breaking markers ─────────
-
 const weeklyBrief = {
   PK: 'WEEKLY#2026-11-01', SK: 'WEEKLY_BRIEF', status: 'published', weekOf: '2026-11-01',
   signals: [{ kind: 'development', lede: 'Talks resume', fact: 'Parties met.', soWhat: 'De-escalation.' }], watch: [],
@@ -300,7 +289,7 @@ test('weekly: with some sends failing, the failures are listed and the week mark
     assert.equal(store.markerWrites.length, 1);
     assert.equal(store.puts.length, 0);
     assert.deepEqual(store.markerWrites[0].key, { PK: WEEK_KEY, SK: 'EMAIL_LOG' });
-    assert.deepEqual([...marker(store).sentTo].sort(), ['u0', 'u2']); // u1's send failed, so u1 is not recorded
+    assert.deepEqual([...marker(store).sentTo].sort(), ['u0', 'u2']);
     assert.equal(marker(store).recipients, 2);
     assert.equal(marker(store).weekOf, '2026-11-01');
     assert.equal(typeof marker(store).ttl, 'number');
@@ -311,14 +300,14 @@ test('weekly: a send that never answers is cut at its 20 s limit and counted lik
   const asked = shortTimeouts(t);
   await withSender({}, { fill: fillWeekly(3) }, async (handler, { store, resend }) => {
     const hung = hangingFetch();
-    globalThis.fetch = (url, opts) => (JSON.parse(opts.body).to[0] === 'r1@example.test' ? hung(url, opts) : resend.fn(url, opts)); // withSender puts the real fetch back
+    globalThis.fetch = (url, opts) => (JSON.parse(opts.body).to[0] === 'r1@example.test' ? hung(url, opts) : resend.fn(url, opts));
     const r = await handler({ mode: 'weekly' });
     assert.equal(r.sent, 2);
     assert.deepEqual(r.errors.map((e) => e.email), ['r1@example.test']);
     assert.match(r.errors[0].error, /timeout/);
     assert.deepEqual(asked, [20000, 20000, 20000]);
     assert.deepEqual(sentList(resend), ['r0@example.test', 'r2@example.test']);
-    assert.deepEqual([...marker(store).sentTo].sort(), ['u0', 'u2']); // u1 was not reached, so a later run sends to u1
+    assert.deepEqual([...marker(store).sentTo].sort(), ['u0', 'u2']);
   });
 });
 
@@ -329,7 +318,7 @@ test('weekly: the next run sends only to the recipient that failed, then the wee
     down = false;
     resend.calls.length = 0;
     const retry = await handler({ mode: 'weekly' });
-    assert.deepEqual(sentList(resend), ['r1@example.test']); // u0 and u2 are NOT sent the same brief again
+    assert.deepEqual(sentList(resend), ['r1@example.test']);
     assert.deepEqual([retry.recipients, retry.sent, retry.errors], [1, 1, []]);
     assert.deepEqual([...marker(store).sentTo].sort(), ['u0', 'u1', 'u2']);
     assert.equal(marker(store).recipients, 3);
@@ -348,7 +337,7 @@ test('weekly: a retry that fails again records nothing new and leaves the earlie
     const retry = await handler({ mode: 'weekly' });
     assert.deepEqual([retry.reason, retry.recipients, retry.sent, retry.errors.length], [undefined, 1, 0, 1]);
     assert.deepEqual(sentList(resend), ['r1@example.test']);
-    assert.equal(store.markerWrites.length, 1); // sent 0: no write
+    assert.equal(store.markerWrites.length, 1);
     assert.deepEqual([...marker(store).sentTo].sort(), ['u0', 'u2']);
   });
 });
@@ -486,7 +475,7 @@ test('breaking: when every send fails the alert is NOT marked emailed, so the ne
     fail: () => true,
   }, async (handler, { store }) => {
     await handler({ mode: 'breaking' });
-    assert.equal(store.updates.length, 0); // no emailedAt / emailedCount write
+    assert.equal(store.updates.length, 0);
   });
 });
 
@@ -507,8 +496,6 @@ test('breaking: an alert without a draft is skipped and never stamped', async ()
     assert.deepEqual(store.updates.map((u) => u.key.alertKey), ['ok']);
   });
 });
-
-// ── sendEmail (the Resend seam) ─────────────────────────────────────────────
 
 test('sendEmail: a non-2xx Resend answer throws with the status and body; missing fields throw before any request', async () => {
   const { sendEmail } = require('../src/sendEmail');

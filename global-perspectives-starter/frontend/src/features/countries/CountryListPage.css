@@ -1,10 +1,5 @@
-/* CountryListPage — editorial 3-col layout. Rows, cards, chips and section labels are the shared
-   blocks (StoryRow, Card, Chip, SectionHeader, TierChip); this file keeps layout + the map legend. */
-
-/* Shell override — no extra padding needed from Layout */
 .clp-shell { min-height: calc(100vh - 90px); }
 
-/* ── Rails ────────────────────────────────────────────────── */
 .clp-rail-left, .clp-rail-right { display: flex; flex-direction: column; gap: var(--space-5); }
 .clp-rail-section { display: flex; flex-direction: column; gap: var(--space-1); }
 .clp-chips { display: flex; flex-wrap: wrap; gap: var(--space-1); }
@@ -31,7 +26,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Center: Map ──────────────────────────────────────────── */
 .clp-map-wrap {
   border-radius: var(--r-md);
   overflow: hidden;
@@ -62,7 +56,6 @@
   font-size: var(--text-2xs);
   color: var(--text-muted);
 }
-/* risk = ring weight on one neutral dot (as the map markers), never a colour or brightness scale (DS1) */
 .clp-leg-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--text-muted); }
 .clp-leg-dot--moderate { box-shadow: 0 0 0 1px var(--text-body); }
 .clp-leg-dot--elevated { box-shadow: 0 0 0 2px var(--text-head); }
@@ -73,18 +66,15 @@
 
 .clp-empty { font-size: var(--text-sm); color: var(--text-muted); margin: var(--space-6) 0; }
 
-/* The left rail is hidden at phone width (EditorialShell): its controls show in the main column instead. */
 .clp-controls-inline { display: none; margin-bottom: var(--space-5); }
 @media (max-width: 900px) { .clp-controls-inline { display: block; } }
 
-/* Google InfoWindow content (CountryOverviewMap builds it as HTML; it renders in the page DOM) */
 .clp-tip { font-family: var(--sans); min-width: 200px; color: var(--text-head); }
 .clp-tip-name { font-size: var(--text-ui); font-weight: var(--weight-bold); margin-bottom: var(--space-1); }
 .clp-tip-meta { font-size: var(--text-xs); color: var(--text-muted); margin-bottom: var(--space-2); }
 .clp-tip-head { font-size: var(--text-xs); line-height: var(--leading-normal); margin-bottom: var(--space-2); }
 .clp-tip-hint { font-size: var(--text-2xs); color: var(--text-dim); }
 
-/* ── Country Cards grid ───────────────────────────────────── */
 .clp-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -133,7 +123,6 @@
   text-overflow: ellipsis;
 }
 
-/* ── Others grid ──────────────────────────────────────────── */
 .clp-others { padding-top: var(--space-5); }
 .clp-others-grid { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .clp-others-item {
@@ -153,7 +142,6 @@
 .clp-others-item:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .clp-others-name { font-weight: var(--weight-medium); }
 
-/* ── Risk-tier bands ──────────────────────────────────────── */
 .clp-band { margin-bottom: var(--space-6); }
 .clp-band-header { margin-bottom: var(--space-3); }
 .clp-band .clp-cards { margin-bottom: 0; }

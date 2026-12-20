@@ -1,15 +1,5 @@
-// AnalysisVisuals — the visual atoms for Analysis Studio's optional ```gp-struct block
-// (parsed + sanitized by lib/analysisStruct.js). These are a compact SUMMARY DASHBOARD
-// layered on top of the prose, never a replacement for it — every component renders null
-// on missing/empty input (the honest fallback: no struct → no extra UI, prose stands alone).
-// Pure CSS (no d3, no new deps) — see AnalysisVisuals.css, built from the existing design
-// role tokens (var(--accent), var(--text-*), var(--hairline)); direction and confirm/kill read
-// from their glyphs, not from a colour.
-
 import '@/features/analysis-studio/components/AnalysisVisuals.css';
 
-// ScenarioBars — one horizontal range-bar per scenario: filled segment from pLow→pHigh
-// on a 0–100 track, name on the left, "pLow–pHigh%" on the right.
 export function ScenarioBars({ scenarios }) {
   if (!Array.isArray(scenarios) || scenarios.length === 0) return null;
   return (
@@ -33,7 +23,6 @@ export function ScenarioBars({ scenarios }) {
   );
 }
 
-// IndicatorMatrix — the Indicators & Warnings table (§P1.4) as a styled 3-col table.
 export function IndicatorMatrix({ indicators }) {
   if (!Array.isArray(indicators) || indicators.length === 0) return null;
   return (
@@ -64,7 +53,6 @@ export function IndicatorMatrix({ indicators }) {
 const DIR_GLYPH = { up: '▲', down: '▼', mixed: '◆' };
 const MAG_DOTS = { small: '●', moderate: '●●', large: '●●●' };
 
-// RippleTable — instrument | direction glyph | magnitude dots.
 export function RippleTable({ ripples }) {
   if (!Array.isArray(ripples) || ripples.length === 0) return null;
   return (

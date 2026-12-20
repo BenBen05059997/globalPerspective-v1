@@ -1,28 +1,15 @@
-/* ── /today (Home) — layout and editorial type only. Controls are shared/ui blocks (Button, Card,
-   CategoryTag, SectionHeader); colours are role tokens. ─────────────────────────────────────── */
-
-/* Inside EditorialShell: center column constrains masthead + regions */
 .home-shell .es-center {
   padding: 0 var(--space-8) var(--space-20);
   max-width: 780px;
   margin: 0 auto;
-  /* Batch 3 (post-deploy): a grid item with auto margins is sized to its content (fit-content), and the trust
-     strip's auto-fit grid has a min-content of ALL columns at their minimum (3 x 180 + 2 x 12 = 564px), so this
-     column became 596px wide on a 390px phone (and 628px at 601px). A definite width lets it shrink to its
-     grid area; max-width + margin: auto still cap and centre it exactly as before on desktop. */
   width: 100%;
   box-sizing: border-box;
 }
 
-/* Left rail must be flex column so Buy Me a Coffee sticks to bottom */
 .home-shell .es-left {
   display: flex;
   flex-direction: column;
 }
-/* Phone / narrow: `.home-shell .es-left { display: flex }` above out-ranked the shell's
-   `.es-left { display: none }` (<=900px), so the whole archive rail rendered ABOVE the topics and, being
-   sticky + 100vh tall, stayed pinned over them while scrolling (found in the P3b phone check; also in the
-   committed build). Keep the archive reachable but out of the way: a static panel after the topics. */
 @media (max-width: 900px) {
   .home-shell .es-left {
     position: static;
@@ -38,10 +25,9 @@
   min-height: 0;
 }
 
-/* ── Left rail: Buy Me a Coffee CTA ───────────────────────── */
 .home-rail-coffee {
   flex-shrink: 0;
-  margin: 0 calc(-1 * var(--space-4));  /* offset es-left padding so border spans full width */
+  margin: 0 calc(-1 * var(--space-4));
   padding: var(--space-3) var(--space-4);
   border-top: 1px solid var(--hairline);
   background: var(--bg);
@@ -54,7 +40,6 @@
 }
 .home-rail-coffee .home-rail-coffee-btn { display: flex; width: 100%; }
 
-/* ── Masthead ────────────────────────────────────────────── */
 .home-masthead {
   margin-bottom: var(--space-8);
 }
@@ -76,7 +61,6 @@
 .home-count-meta { margin: 0 0 var(--space-1); font-family: var(--mono); font-size: var(--text-xs); color: var(--text-muted); }
 .home-leaveout { margin: 0; font-size: var(--text-ui); color: var(--text-muted); }
 
-/* ── Today by kind (SPEC §3): moved left, began right; one column on a phone ── */
 .home-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-8); align-items: start; }
 .home-kind { min-width: 0; }
 .home-kind-hd {
@@ -113,10 +97,9 @@
 }
 .home-masthead-sub a:hover { color: var(--accent-strong); }
 
-/* ── Trust strip (accountability proof, real data only) ──── */
 .home-trust-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); /* min(): never wider than its container */
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
   gap: var(--space-3);
   max-width: 720px;
   margin: calc(-1 * var(--space-8)) auto var(--space-10);
@@ -126,9 +109,6 @@
   flex-direction: column;
   gap: var(--space-2);
 }
-/* The n+label group has its own link (to the card's stat destination, e.g.
-   /track-record) — the hint below it (when present) is an independently-clickable
-   sibling link to /membership, not nested inside this one. See Stage-0 item (e). */
 .home-trust-card-link {
   display: flex;
   flex-direction: column;
@@ -152,9 +132,6 @@
   line-height: var(--leading-tight);
   color: var(--text-body);
 }
-/* Contextual member-perk tease (P6a) — quiet, one notch below the label. Its own link
-   (to /membership, Stage-0 item (e)) — underline on hover/focus to read as clickable
-   independent of the card's own link above it. */
 .home-trust-hint {
   display: block;
   font-family: var(--sans);
@@ -167,7 +144,6 @@
 .home-trust-hint:hover,
 .home-trust-hint:focus-visible { text-decoration: underline; }
 
-/* ── Alert banners (stale = a status: --warn; new data = live: accent) ── */
 .home-alert {
   display: inline-flex;
   align-items: center;
@@ -190,9 +166,6 @@
   border: 1px solid var(--accent);
 }
 
-/* ── Region sections ─────────────────────────────────────── */
-
-/* ── Topic articles ──────────────────────────────────────── */
 .home-topic {
   padding: var(--space-6) 0;
   border-bottom: 1px solid var(--hairline);
@@ -223,7 +196,6 @@
   text-underline-offset: 2px;
   text-decoration-thickness: 1px;
 }
-/* Trending / urgent: neutral flag words (not a tier, not a status colour); trending = live, so accent */
 .home-flag-tag {
   font-family: var(--mono);
   font-size: var(--text-2xs);
@@ -251,7 +223,6 @@
 }
 .home-topic h3 a:hover { color: var(--accent-strong); }
 
-
 .home-topic-meta {
   font-family: var(--mono);
   font-size: var(--text-xs);
@@ -261,7 +232,7 @@
   display: flex;
   gap: var(--space-3);
   flex-wrap: wrap;
-  align-items: center; /* the outlet count sits on the sources link's line, not at the top of its 44 px touch box */
+  align-items: center;
 }
 .home-topic-meta b { color: var(--text-head); font-weight: var(--weight-semibold); }
 
@@ -275,7 +246,6 @@
   max-width: 640px;
 }
 
-/* ── AI action row (Button compact; selected = a result is shown) ── */
 .home-topic-actions {
   display: flex;
   align-items: center;
@@ -297,7 +267,6 @@
   flex-shrink: 0;
 }
 
-/* Source link */
 .home-src-link {
   font-family: var(--mono);
   font-size: var(--text-sm);
@@ -316,7 +285,6 @@
 .home-src-link:hover { color: var(--text-head); }
 .home-src-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
-/* Sources expanded panel */
 .home-sources-panel {
   margin-top: var(--space-3);
   border: 1px solid var(--hairline);
@@ -371,14 +339,11 @@
   line-height: 1;
 }
 
-/* AI result wrapper — spacing only, display handled by SummaryDisplay etc. */
 .home-ai-result { margin-top: var(--space-3); }
 
-/* ── Mobile ──────────────────────────────────────────────── */
 @media (max-width: 600px) {
   .home-shell .es-center { padding: 0 var(--space-4) var(--space-16); }
 
-  /* Phone: the first card's What we watch next box sits in the first screen (design review 3), so the head is tighter. */
   .home-masthead-kicker { margin-bottom: var(--space-2); letter-spacing: 0.1em; }
   .home-masthead .home-promise { font-size: var(--text-xl); padding: var(--space-2) var(--space-3); margin-bottom: var(--space-2); }
   .home-count { font-size: var(--text-base); }
@@ -388,11 +353,9 @@
   .home-topic h3 { font-size: var(--text-xl); }
   .home-topic-actions { flex-direction: column; align-items: stretch; gap: var(--space-2); }
   .home-open-story { width: 100%; }
-  /* The shared status strip scrolls sideways on a phone and clips "updated Xm ago": here it wraps instead. */
   .home-shell .ss-strip { height: auto; min-height: 34px; padding-block: var(--space-2); flex-wrap: wrap; gap: var(--space-1) var(--space-4); overflow-x: visible; }
 }
 
-/* ── Topics failed to load (inline honest state; no modal) ── */
 .home-unavailable {
   display: flex; align-items: center; justify-content: center; gap: var(--space-3); flex-wrap: wrap;
   padding: var(--space-10) var(--space-4);
@@ -404,7 +367,6 @@
 .home-unavailable p { margin: 0; }
 .home-unavailable--rail { padding: var(--space-4) var(--space-3); font-size: var(--text-sm); }
 
-/* Touch: the sources link and the card's text buttons reach 44 px (tester round 5). */
 @media (pointer: coarse) {
   .home-src-link { display: inline-flex; align-items: center; min-height: var(--tap-min); }
   .home-topic-actions .gp-btn { min-height: var(--tap-min); }

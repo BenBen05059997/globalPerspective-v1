@@ -1,5 +1,4 @@
 'use strict';
-// Link notes (decision 0042): each edge of the country webs written in a run becomes one link note; the writer is injected.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { writeLinkNotes, planLinkNotes, planWebNotes } = require('../src/recordNotes');
@@ -21,14 +20,13 @@ const quiet = (fn) => async (...a) => { const l = console.log; const w = console
 test('one link note per edge: subject pairKey, part = the web country, both thread ids in the payload, cites = the cited entries eventIds', quiet(async () => {
   const writer = fakeWriter();
   const notes = await writeLinkNotes({ rows, entries, model: 'deepseek-v4-pro', runId: 'run-1', writer });
-  assert.deepEqual(writer.calls.map((c) => c[0]), ['web', 'link']); // the webs first
-  assert.equal(notes.length, 3); // the returned notes are the links; the backbone rides on the web note
+  assert.deepEqual(writer.calls.map((c) => c[0]), ['web', 'link']);
+  assert.equal(notes.length, 3);
   const [a, b, c] = notes;
   assert.deepEqual([a.subject, a.part, a.iso3, a.threadId, a.at, a.model], [{ kind: 'pair', id: pairKey('t1', 't2') }, 'JPN', ['JPN'], null, rows[0].generatedAt, 'deepseek-v4-pro']);
   assert.deepEqual([a.payload.from, a.payload.to, a.payload.country], ['t1', 't2', 'Japan']);
   assert.deepEqual(a.cites, entries.map((e) => entryIdentity({ sources: e.sources, date: e.date, title: e.title }).eventId));
   assert.deepEqual(a.producer, { lambda: 'newsSystemsAnalysis', runId: 'run-1' });
-  // the same pair read in two countries' webs: two notes (part differs), neither replaces the other
   assert.equal(a.subject.id, c.subject.id);
   assert.deepEqual([a.part, c.part], ['JPN', 'KOR']);
   assert.notEqual(a.noteId, c.noteId);
@@ -44,9 +42,8 @@ test('one web note per web, a web with no edge too: country, node ids, the deter
   assert.deepEqual(webs.map((n) => [n.subtype, n.subject, n.part, n.at, n.model]), [['web', { kind: 'country', id: 'JPN' }, '', webRows[0].generatedAt, 'deepseek-v4-pro'], ['web', { kind: 'country', id: 'IND' }, '', webRows[1].generatedAt, 'deepseek-v4-pro']]);
   assert.deepEqual(webs[0].payload, { country: 'Japan', nodes: [{ threadId: 't1', summary: 'one' }, { threadId: 't2' }, { threadId: 't9' }], backbone: [{ from: 't1', to: 't2', sharedActors: ['G7'], weight: 1 }] });
   assert.deepEqual(webs[1].payload.nodes, [{ threadId: 't5' }]);
-  assert.equal(writer.calls[1][1].length, 2); // India has no edge, so no link note
+  assert.equal(writer.calls[1][1].length, 2);
   assert.deepEqual(planWebNotes({ rows: [{ countryName: 'Europe', generatedAt: '2026-10-30T05:00:00Z' }], model: 'm', runId: 'r' }).skipped, [{ country: 'Europe', reason: 'no_iso3' }]);
-  // a web write that fails still never throws, and the link notes are not attempted after it
   assert.deepEqual(await writeLinkNotes({ rows: webRows, entries, model: 'm', runId: 'r', writer: { write: async () => { throw new Error('s3 down'); } } }), []);
 }));
 
@@ -66,5 +63,5 @@ test('a country with no ISO3 or an edge that is a self-loop is skipped and repor
   assert.deepEqual(await writeLinkNotes({ rows, entries, model: 'm', runId: 'r', writer: { write: async () => { throw new Error('s3 down'); } } }), []);
   const writer = fakeWriter();
   assert.deepEqual(await writeLinkNotes({ rows: [], entries, model: 'm', runId: 'r', writer }), []);
-  assert.equal(writer.calls.length, 0); // nothing to write, no S3 call
+  assert.equal(writer.calls.length, 0);
 }));

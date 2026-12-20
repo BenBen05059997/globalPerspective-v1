@@ -1,5 +1,4 @@
 'use strict';
-// Validates the golden-week fixture only (no Lambda code involved).
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -13,7 +12,6 @@ const TO = '2026-10-19';
 const types = (t) => (Array.isArray(t) ? t : [t]);
 const typeOk = (v, t) => types(t).some((x) => (x === 'null' ? v === null : x === 'array' ? Array.isArray(v) : x === 'object' ? v !== null && typeof v === 'object' && !Array.isArray(v) : x === 'integer' ? Number.isInteger(v) : typeof v === x));
 
-// Minimal check: required fields, type, const/enum and pattern of the envelope; kind-specific required payload fields.
 function checkFact(f) {
   const errs = [];
   for (const k of SCHEMA.required) if (!(k in f)) errs.push(`missing ${k}`);

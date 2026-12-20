@@ -27,9 +27,19 @@ test('entry fact: content id, sorted unique ids, outlet from the table or null, 
   assert.equal(f.date, '2026-10-20');
 });
 
-test('entry fact keeps the raw capture the pages show: source snippet and tier, actor display names; absent fields stay absent', () => {
-  const f = F.entryFact({...entry, actors: ['Volodymyr Zelensky', ''], sources: [{url: 'https://www.bbc.co.uk/news/x', source: 'bbc.co.uk', title: 'T', snippet: 'Feed text', tier: 'primary'}, {url: 'https://www.reuters.com/y', title: 'U', tier: 'odd'}]}, 'r');
-  assert.deepEqual(f.sources.map((s) => [s.snippet, s.tier]), [['Feed text', 'primary'], [undefined, undefined]]);
+test('entry fact keeps the raw capture the pages show: source snippet, tier and valid publishedAt, actor display names; absent or invalid fields stay absent', () => {
+  const f = F.entryFact({...entry, actors: ['Volodymyr Zelensky', ''], sources: [
+    {url: 'https://www.bbc.co.uk/news/x', source: 'bbc.co.uk', title: 'T', snippet: 'Feed text', tier: 'primary', publishedAt: '2026-10-20T03:15:00+00:00'},
+    {url: 'https://www.reuters.com/y', title: 'U', tier: 'odd', publishedAt: 'not a date'},
+    {url: 'https://apnews.com/z', title: 'V', publishedAt: '2026-10-20T05:00:00Z'},
+    {url: 'https://france24.com/w', title: 'W', publishedAt: '2026-09-01T00:00:00Z'},
+  ]}, 'r');
+  assert.deepEqual(f.sources.map((s) => [s.snippet, s.tier, s.publishedAt]), [
+    ['Feed text', 'primary', '2026-10-20T03:15:00.000Z'],
+    [undefined, undefined, undefined],
+    [undefined, undefined, undefined],
+    [undefined, undefined, undefined],
+  ]);
   assert.deepEqual(f.payload.actors, ['Volodymyr Zelensky']);
   assert.equal('actors' in F.entryFact({...entry, actors: []}, 'r').payload, false);
 });

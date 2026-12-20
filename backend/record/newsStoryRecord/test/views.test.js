@@ -272,7 +272,7 @@ test('AJ: an assigned article sits on the story as a kind:article entry; counts,
   const v = build([...X.golden(), A1(), X.assignment('art1', 'thread-a', '2026-10-24T00:00:00.000Z')]);
   const a = v.stories.get('thread-a');
   assert.deepEqual(a.entries[0], {
-    eventId: 'art1', date: '2026-10-16', at: '2026-10-16T03:00:00.000Z', precision: 'exact', title: 'Title art1', summary: 'a snippet',
+    eventId: 'art1', date: '2026-10-16', at: '2026-10-16T03:00:00.000Z', precision: 'exact', title: 'Title art1', summary: null,
     sources: [{outlet: 'X News', url: 'https://x.test/art1'}], kind: 'article', recovered: true, recoveredFrom: 'gdelt-gkg',
   });
   assert.deepEqual(a.entries.slice(1).map((e) => e.eventId), ['ea1', 'ea2']);
@@ -321,9 +321,12 @@ test('AJ: a build with articles but no article assignment is identical to the en
   assert.deepEqual(JSONIFY([...v.counts.values()].map((c) => c.byStory)), JSONIFY([...plain.counts.values()].map((c) => c.byStory)));
 });
 
-test('entry notes (0042) attach to their entry, latest per part; sources carry outlet country and type from the table', () => {
+test('entry notes (0042) attach to their entry, latest per part; sources omit snippet and carry outlet country, type, tier and publishedAt when stored', () => {
   const e = X.entry('thread-a', '2026-10-21T09:00:00.000Z', 'Notes story');
-  e.sources = [{sourceId: e.sources[0].sourceId, outlet: 'Reuters', url: 'https://www.reuters.com/world/x', title: 'x', snippet: 'Feed text', tier: 'primary'}];
+  e.sources = [
+    {sourceId: e.sources[0].sourceId, outlet: 'Reuters', url: 'https://www.reuters.com/world/x', title: 'x', snippet: 'Feed text', tier: 'primary', publishedAt: '2026-10-21T08:45:00.000Z'},
+    {sourceId: e.sources[0].sourceId, outlet: 'BBC', url: 'https://www.bbc.co.uk/news/y', title: 'y', snippet: 'Legacy excerpt'},
+  ];
   e.payload.actors = ['Ana Example'];
   const note = (part, at, content, format = 'markdown') => ({subtype: 'entry', subject: {kind: 'entry', id: e.eventId}, part, at, model: 'deepseek-flash', payload: {format, content, topicId: 'Notes story-1'}});
   const notes = [note('summary', '2026-10-21T10:00:00.000Z', 'old'), note('summary', '2026-10-21T18:00:00.000Z', 'new'), note('cause', '2026-10-21T10:00:00.000Z', {proximate: {}}, 'json'),
@@ -331,7 +334,10 @@ test('entry notes (0042) attach to their entry, latest per part; sources carry o
   const v = build([e], {notes});
   const row = v.stories.get('thread-a').entries[0];
   assert.deepEqual(row.notes, {summary: {format: 'markdown', content: 'new', at: '2026-10-21T18:00:00.000Z', model: 'deepseek-flash'}, cause: {format: 'json', content: {proximate: {}}, at: '2026-10-21T10:00:00.000Z', model: 'deepseek-flash'}});
-  assert.deepEqual(row.sources[0], {sourceId: e.sources[0].sourceId, outlet: 'Reuters', url: 'https://www.reuters.com/world/x', title: 'x', outletCountry: 'GB', outletType: 'wire', snippet: 'Feed text', tier: 'primary'});
+  assert.deepEqual(row.sources[0], {sourceId: e.sources[0].sourceId, outlet: 'Reuters', url: 'https://www.reuters.com/world/x', title: 'x', outletCountry: 'GB', outletType: 'wire', tier: 'primary', publishedAt: '2026-10-21T08:45:00.000Z'});
+  assert.deepEqual(row.sources[1], {sourceId: e.sources[0].sourceId, outlet: 'BBC', url: 'https://www.bbc.co.uk/news/y', title: 'y', outletCountry: 'GB', outletType: 'national'});
+  assert.equal('snippet' in row.sources[0], false);
+  assert.equal('publishedAt' in row.sources[1], false);
   assert.deepEqual(row.actors, ['Ana Example']);
   assert.equal('notes' in build([e]).stories.get('thread-a').entries[0], false);
 });

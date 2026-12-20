@@ -764,14 +764,15 @@
           ],
           "description": "from the outlet table at build time"
         },
-        "snippet": {
-          "type": "string"
-        },
         "tier": {
           "enum": [
             "primary",
             "secondary"
           ]
+        },
+        "publishedAt": {
+          "$ref": "#/definitions/iso",
+          "description": "the source article's own publish time when stored on the entry fact; absent on older facts"
         }
       }
     },

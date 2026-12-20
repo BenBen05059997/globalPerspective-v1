@@ -49,7 +49,7 @@ export function parseAppRoutes({ appJsx, linksJs, opsJs }) {
     .filter(({ path: p }) => p !== '*');
 }
 
-export function sitemapXml({ routes, blogFiles = REQUIRED_BLOG_FILES }) {
+export function fixedSitemapPaths({ routes, blogFiles = REQUIRED_BLOG_FILES }) {
   const pages = routes
     .filter(({ path: p, element }) => !p.includes(':') && !element.endsWith('Redirect'))
     .flatMap(({ path: p }) => {
@@ -57,7 +57,11 @@ export function sitemapXml({ routes, blogFiles = REQUIRED_BLOG_FILES }) {
       return ROUTE_INDEXING[p] || [];
     });
   const blog = blogFiles.map((file) => `/${file.replace(/index\.html$/, '')}`);
-  const urls = [...new Set([...pages, ...blog])];
+  return [...new Set([...pages, ...blog])];
+}
+
+export function sitemapXml({ routes, blogFiles = REQUIRED_BLOG_FILES }) {
+  const urls = fixedSitemapPaths({ routes, blogFiles });
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${
     urls.map((u) => `  <url><loc>${escapeXml(`${SITE_ORIGIN}${u}`)}</loc></url>\n`).join('')}</urlset>\n`;
 }

@@ -31,21 +31,35 @@ function makeFact({kind, eventId, sourceKey, at, precision, threadId = null, iso
   };
 }
 
+function publishedBoundsOf(e) {
+  const archivedMs = Date.parse(e.archivedAt || `${e.date}T23:59:59.999Z`);
+  const floor = Date.parse(`${e.date}T00:00:00Z`) - MAX_PUBLISHED_AGE_DAYS * 86400000;
+  return {archivedMs, floor};
+}
+
+function validPublishedAt(s, archivedMs, floor) {
+  if (!s || typeof s.publishedAt !== 'string') return null;
+  const t = Date.parse(s.publishedAt);
+  return Number.isFinite(t) && t <= archivedMs && t >= floor ? new Date(t).toISOString() : null;
+}
+
 function entrySources(e) {
+  const {archivedMs, floor} = publishedBoundsOf(e);
   return (e.sources || []).map((s) => {
     const sourceId = R.sourceIdOf(s.url) || R.sourceIdOf(s.source);
     const meta = getOutletMeta(s.source) || getOutletMeta(registrableDomain(s.url) || registrableDomain(s.source));
+    const publishedAt = validPublishedAt(s, archivedMs, floor);
     return {sourceId, outlet: meta ? meta.outlet : null, url: s.url || null, title: s.title || null,
-      ...(typeof s.snippet === 'string' && s.snippet ? {snippet: s.snippet} : {}), ...(s.tier === 'primary' || s.tier === 'secondary' ? {tier: s.tier} : {})};
+      ...(typeof s.snippet === 'string' && s.snippet ? {snippet: s.snippet} : {}),
+      ...(s.tier === 'primary' || s.tier === 'secondary' ? {tier: s.tier} : {}),
+      ...(publishedAt ? {publishedAt} : {})};
   });
 }
 const sourceIdsOf = (e) => entrySources(e).map((s) => s.sourceId);
 
 function exactTimeOf(e) {
-  const archivedMs = Date.parse(e.archivedAt || `${e.date}T23:59:59.999Z`);
-  const floor = Date.parse(`${e.date}T00:00:00Z`) - MAX_PUBLISHED_AGE_DAYS * 86400000;
-  const times = (e.sources || []).map((s) => (typeof s.publishedAt === 'string' ? Date.parse(s.publishedAt) : NaN))
-    .filter((t) => Number.isFinite(t) && t <= archivedMs && t >= floor);
+  const {archivedMs, floor} = publishedBoundsOf(e);
+  const times = (e.sources || []).map((s) => validPublishedAt(s, archivedMs, floor)).filter(Boolean).map((iso) => Date.parse(iso));
   return times.length ? new Date(Math.min(...times)).toISOString() : null;
 }
 

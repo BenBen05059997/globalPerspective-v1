@@ -128,7 +128,7 @@ t('nextCache keeps first-classified time and prunes entries older than keepHours
   assert.deepStrictEqual(Object.keys(c3.entries), [cacheKey(b)]);
 });
 
-t('B1 snippet: kept, truncated to 200, omitted when empty; headlines carry it', () => {
+t('B1 snippet: kept on classified article, truncated to 200, omitted when empty; omitted from story headlines', () => {
   const long = 'x'.repeat(300);
   const a = normalizeClassified({ axis: 'conflict', iso3: ['UKR'], severity: 4 }, { title: 'T', url: 'https://a.com/1', description: `  ${long}  ` });
   assert.strictEqual(a.snippet.length, 200);
@@ -138,7 +138,7 @@ t('B1 snippet: kept, truncated to 200, omitted when empty; headlines carry it', 
   assert.strictEqual('snippet' in c, false);
   const mk = (u, d) => normalizeClassified({ axis: 'conflict', iso3: ['UKR'], latlon: [50, 30], severity: 4, entities: ['Zelensky'] }, { title: 'T' + u, url: `https://${u}.com/x`, description: d });
   const [s] = clusterStories([mk('a', 'snip a'), mk('b', '')], '2026-10-18T00:00:00Z');
-  assert.strictEqual(s.headlines[0].snippet, 'snip a');
+  assert.strictEqual('snippet' in s.headlines[0], false);
   assert.strictEqual('snippet' in s.headlines[1], false);
 });
 

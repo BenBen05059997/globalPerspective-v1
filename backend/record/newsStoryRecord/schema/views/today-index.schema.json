@@ -50,7 +50,7 @@
           "actors": {"type": "array", "items": {"type": "string"}},
           "event_type": {"type": "string"},
           "continues_topic": {"type": "string"},
-          "sources": {"type": "array", "items": {"type": "object"}, "maxItems": 10},
+          "sources": {"type": "array", "items": {"type": "object", "not": {"required": ["snippet"]}}, "maxItems": 10},
           "archivedAt": {"type": "string"},
           "generationId": {"type": "string"},
           "ai": {"type": ["object", "null"], "description": "the archive's own text, each part cut at 1,500 characters (the today action's ai)"},
@@ -63,7 +63,7 @@
             "properties": {
               "urgency": {"type": "string"}, "urgencyReason": {"type": "string"}, "significance": {"type": "string"}, "x_trending": {"type": "boolean"},
               "primaryCountry": {"type": "string"}, "mentionedCountries": {"type": "array", "items": {"type": "string"}},
-              "sources": {"type": "array", "description": "only when the topic holds more sources than the entry's 10: all of them (decision 0054; the breaking-alert score and the feed count them)", "items": {"type": "object"}}
+              "sources": {"type": "array", "description": "only when the topic holds more sources than the entry's 10: all of them (decision 0054; the breaking-alert score and the feed count them)", "items": {"type": "object", "not": {"required": ["snippet"]}}}
             }
           },
           "notes": {

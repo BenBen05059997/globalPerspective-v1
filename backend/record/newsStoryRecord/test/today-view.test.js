@@ -122,15 +122,21 @@ test('the schema rejects a view that is not ours', () => {
   }
 });
 
-test('a topic with more than 10 sources keeps them whole in the entry\'s latest.sources, and the view still satisfies the schema (0054)', () => {
-  const many = [...Array(12).keys()].map((n) => ({source: `s${n}.com`, title: 't', url: `https://s${n}.com/a`}));
+test('a topic with more than 10 sources keeps them whole in the entry\'s latest.sources, strips snippet everywhere, keeps publishedAt, and satisfies the schema (0054)', () => {
+  const many = [...Array(12).keys()].map((n) => ({source: `s${n}.com`, title: 't', url: `https://s${n}.com/a`, snippet: `Outlet excerpt ${n}`, publishedAt: `${D1}T03:00:00.000Z`}));
   const e = entry(3, `${D1}T04:00:02.000Z`, 'gen-3', {sources: many.slice(0, 10)});
   const lines = inbox.inboxLines([e], {batch: `${D1}T04:00:00.000Z`, selection: {topics: {'Topic 3-3': {urgency: 'high', sources: many}}, run: run(1)}});
   const v = todayIndex([{day: D1, lines}], new Map(), {});
   assert.equal(v.entries[0].latest.sources.length, 12);
   assert.equal(v.entries[0].sources.length, 10);
+  assert.equal(v.entries[0].sources.some((s) => 'snippet' in s), false);
+  assert.equal(v.entries[0].latest.sources.some((s) => 'snippet' in s), false);
+  assert.equal(v.entries[0].sources[0].publishedAt, `${D1}T03:00:00.000Z`);
+  assert.equal(v.entries[0].latest.sources[11].publishedAt, `${D1}T03:00:00.000Z`);
   const placed = withFirstScreen(withStories(v, new Map()), new Map(), noScreen);
   assert.ok(validate(placed), JSON.stringify(validate.errors));
+  const withLeak = {...placed, entries: [{...placed.entries[0], sources: [{...placed.entries[0].sources[0], snippet: 'leak'}]}]};
+  assert.equal(validate(withLeak), false);
 });
 
 test('withStories: storyId and role from the story view that holds the eventId now; merged-away ids resolve; unknown entries stay null', () => {

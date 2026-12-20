@@ -200,7 +200,7 @@ function clusterStories(classified, nowIso, prevIndex = {}) {
       first_seen: prev ? (prev.first_seen || nowIso) : nowIso,
       last_seen: nowIso,
       entities: [...new Set(items.flatMap((i) => i.entities))].slice(0, 6),
-      headlines: items.slice(0, 5).map((i) => ({ title: i.title, url: i.url, domain: i.domain, ...(i.snippet ? { snippet: i.snippet } : {}) })),
+      headlines: items.slice(0, 5).map((i) => ({ title: i.title, url: i.url, domain: i.domain })),
     });
   }
   stories.sort((a, b) => (b.outlets * b.max_severity) - (a.outlets * a.max_severity));

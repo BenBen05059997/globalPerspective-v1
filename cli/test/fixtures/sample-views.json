@@ -1,0 +1,211 @@
+{
+  "unanalysedStory": {
+    "schemaVersion": 1,
+    "threadId": "thread-trump-tells-south-korean-presi-34d688",
+    "title": "Trump Warns South Korea's Lee He Will Pull US Troops Unless Trade Deficit Is Reduced, Says He Expects to Meet Kim Jong Un Next Year",
+    "name": null,
+    "born": "2026-12-18",
+    "category": "politics",
+    "iso3": ["KOR", "PRK", "USA"],
+    "tier": null,
+    "riskScore": null,
+    "stepCount": 2,
+    "stepDays": 2,
+    "aliasOf": null,
+    "analysis": null,
+    "forks": [],
+    "entries": [
+      {
+        "eventId": "e1",
+        "date": "2026-12-18",
+        "at": "2026-12-18T22:22:20.000Z",
+        "role": "start",
+        "title": "Trump Tells South Korean President US Troops Will Be Pulled Unless Trade Deficit Reduced",
+        "sources": [
+          {
+            "sourceId": "bangkokpost.com",
+            "outlet": "Bangkok Post",
+            "url": "https://www.bangkokpost.com/video/world/3375230/trump-threatens-to-pull-troops-from-south-korea",
+            "title": "Trump threatens to pull troops from South Korea",
+            "tier": "secondary",
+            "snippet": "SENTINEL_EXCERPT_DO_NOT_EMIT"
+          },
+          {
+            "sourceId": "bbc.co.uk",
+            "outlet": "BBC",
+            "url": "https://www.bbc.co.uk/news/articles/example?at_medium=RSS&amp;at_campaign=rss",
+            "title": "Trump tells South Korean president US troops will be pulled unless trade deficit reduced",
+            "tier": "primary",
+            "snippet": "SENTINEL_EXCERPT_DO_NOT_EMIT"
+          }
+        ]
+      },
+      {
+        "eventId": "e2",
+        "date": "2026-12-19",
+        "at": "2026-12-19T01:17:07.000Z",
+        "role": "move",
+        "title": "Trump Warns South Korea's Lee He Will Pull US Troops Unless Trade Deficit Is Reduced, Says He Expects to Meet Kim Jong Un Next Year",
+        "sources": [
+          {
+            "sourceId": "euronews.com",
+            "outlet": "Euronews",
+            "url": "https://www.euronews.com/2026/12/19/trump-threatens-to-withdraw-us-troops-from-south-korea-over-trade-and-defence-costs",
+            "title": "Trump threatens to withdraw US troops from South Korea over trade and defence costs",
+            "publishedAt": "2026-12-19T01:17:07.000Z",
+            "tier": "primary"
+          }
+        ]
+      },
+      {
+        "eventId": "a1",
+        "kind": "article",
+        "date": "2026-12-19",
+        "title": "Placed article row should be skipped",
+        "sources": []
+      }
+    ]
+  },
+  "writtenLateStory": {
+    "schemaVersion": 1,
+    "threadId": "thread-israeli-artillery-hits-un-faci-b680f9",
+    "title": "Israeli Strike on Nepalese Peacekeepers in Syria Prompts Nepal and Syria to Demand Independent UN Probe",
+    "name": null,
+    "born": "2026-12-16",
+    "category": "conflict",
+    "iso3": ["ISR", "NPL", "SYR"],
+    "tier": null,
+    "riskScore": null,
+    "stepCount": 2,
+    "stepDays": 1,
+    "aliasOf": null,
+    "analysis": null,
+    "forks": [],
+    "entries": [
+      {
+        "eventId": "late-move",
+        "date": "2026-12-16",
+        "at": "2026-12-16T16:15:24.000Z",
+        "role": "move",
+        "title": "Israeli Strike Kills Four Nepali UN Peacekeepers in Syria, Prompting Calls for Probe",
+        "writtenLate": {
+          "writtenAt": "2026-12-18T15:52:40.116Z",
+          "slot": "2026-12-17T12:15:00.000Z"
+        },
+        "sources": [
+          {
+            "sourceId": "dawn.com",
+            "outlet": "Dawn",
+            "url": "https://www.dawn.com/news/2051847/nepal-demands-probe-into-israeli-strike-that-killed-4-of-its-un-peacekeepers-in-syria",
+            "title": "Nepal demands probe into Israeli strike that killed 4 of its UN peacekeepers in Syria",
+            "tier": "primary"
+          }
+        ]
+      },
+      {
+        "eventId": "late-start",
+        "date": "2026-12-16",
+        "at": "2026-12-16T16:15:24.000Z",
+        "role": "start",
+        "title": "Israeli Artillery Hits UN Facility in Southern Syria, Killing Nepalese Peacekeepers",
+        "writtenLate": {
+          "writtenAt": "2026-12-18T15:49:09.977Z",
+          "slot": "2026-12-16T20:15:00.000Z"
+        },
+        "sources": [
+          {
+            "sourceId": "bbc.co.uk",
+            "outlet": "BBC",
+            "url": "https://www.bbc.co.uk/news/articles/c6j9mkke711no?at_medium=RSS&amp;at_campaign=rss",
+            "title": "Three UN peacekeepers killed by Israeli artillery in southern Syria, Nepal says",
+            "tier": "primary"
+          }
+        ]
+      }
+    ]
+  },
+  "analysedStory": {
+    "schemaVersion": 1,
+    "threadId": "thread-iranian-navy-reports-tanker-on-efc81f",
+    "title": "IRGC Says Four Tankers on Fire After Explosions During Ship-to-Ship Transfers in Strait of Hormuz",
+    "name": "Tanker fires in the Strait of Hormuz",
+    "born": "2026-11-05",
+    "category": "energy",
+    "iso3": ["ARE", "IRN", "USA"],
+    "tier": "high",
+    "riskScore": 84,
+    "stepCount": 24,
+    "stepDays": 18,
+    "aliasOf": null,
+    "analysis": {
+      "threadTitle": "Strait of Hormuz Shipping Attacks Escalate Under US Naval Blockade",
+      "storyArc": "First paragraph summary of the maritime escalation.\n\nSecond paragraph details.",
+      "riskScore": 84
+    },
+    "forks": [],
+    "entries": [
+      {
+        "eventId": "e-hormuz",
+        "date": "2026-12-20",
+        "at": "2026-12-20T01:00:00.000Z",
+        "role": "move",
+        "title": "IRGC Says Four Tankers on Fire After Explosions During Ship-to-Ship Transfers in Strait of Hormuz",
+        "sources": [
+          {
+            "sourceId": "middleeasteye.net",
+            "outlet": "Middle East Eye",
+            "url": "https://www.middleeasteye.net/live-blog/live-blog-update/irgc-says-four-tankers-fire-hormuz-after-explosions",
+            "title": "IRGC says four tankers on fire in Hormuz after explosions",
+            "tier": "primary"
+          }
+        ]
+      },
+      {
+        "eventId": "e-hormuz-redated",
+        "date": "2026-12-21",
+        "at": "2026-12-21T01:00:00.000Z",
+        "role": "move",
+        "title": "IRGC Says Four Tankers on Fire After Explosions During Ship-to-Ship Transfers in Strait of Hormuz",
+        "sources": []
+      }
+    ]
+  },
+  "aliasStory": {
+    "schemaVersion": 1,
+    "threadId": "thread-saudi-arabia-and-yemen-call-fo-4e946d",
+    "aliasOf": "thread-iranian-navy-reports-tanker-on-efc81f"
+  },
+  "countriesIndex": {
+    "schemaVersion": 1,
+    "builtFrom": { "factsThrough": "2026-12-19" },
+    "countries": {
+      "USA": {
+        "countryName": "United States",
+        "riskScore": 62,
+        "riskLevel": "elevated",
+        "headline": "Iran Standoff, Ukraine Diplomacy and Congressional Upheaval Define US Late-2026 Agenda",
+        "trajectory": "stable",
+        "generatedAt": "2026-12-19T05:15:37.976Z",
+        "riskSignals": ["Signal A"]
+      },
+      "ISR": {
+        "countryName": "Israel",
+        "riskScore": 82,
+        "riskLevel": "high",
+        "headline": "Eisenkot Takes Israeli Premiership as Gaza Truce Frays and Iran War Persists",
+        "trajectory": "escalating",
+        "generatedAt": "2026-12-15T05:15:37.215Z",
+        "riskSignals": ["Signal B"]
+      },
+      "ARE": {
+        "countryName": "UAE",
+        "riskScore": 68,
+        "riskLevel": "elevated",
+        "headline": "UAE Faces Security Fallout After Foiled Flydubai Terror Plot",
+        "trajectory": "escalating",
+        "generatedAt": "2026-10-28T05:15:45.018Z",
+        "riskSignals": []
+      }
+    }
+  }
+}

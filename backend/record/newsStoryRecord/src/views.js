@@ -32,7 +32,7 @@ const without = (obj, keys) => Object.fromEntries(Object.entries(obj).filter(([k
 const sourcesOf = (f) => (f.sources || []).map((s) => {
   const meta = s.url ? getOutletMeta(registrableDomain(s.url)) : null;
   return {sourceId: s.sourceId, outlet: s.outlet, url: s.url, title: s.title, outletCountry: meta ? meta.country : null, outletType: meta ? meta.type : null,
-    ...(s.snippet ? {snippet: s.snippet} : {}), ...(s.tier ? {tier: s.tier} : {})};
+    ...(s.tier ? {tier: s.tier} : {}), ...(typeof s.publishedAt === 'string' && s.publishedAt ? {publishedAt: s.publishedAt} : {})};
 });
 
 function entryNotesBy(noteLines) {
@@ -181,7 +181,7 @@ function countryViews(noteLines, builtFrom) {
 function articleRow(f, corrected) {
   const p = f.payload;
   return {
-    eventId: f.eventId, date: f.date, at: f.at, precision: f.precision, title: p.title, summary: p.snippet ?? null,
+    eventId: f.eventId, date: f.date, at: f.at, precision: f.precision, title: p.title, summary: null,
     sources: [{outlet: p.outlet ?? null, url: p.url}], kind: 'article', recovered: Boolean(p.recoveredFrom), recoveredFrom: p.recoveredFrom ?? null,
     ...(corrected.has(f.eventId) ? {corrected: true} : {}),
   };

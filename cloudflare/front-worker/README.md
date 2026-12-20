@@ -13,7 +13,7 @@ or `wrangler versions list`); it is not recorded here.
 ## What `production/worker.mjs` does
 
 - `/data/<key>` reads the private world bucket with SigV4. Only keys matching `DATA_ALLOWED` are served: `world/*.json`,
-  `situations/state/*.json`, `stories/state/*.json` and `record/views/*.json`. Facts, runs, inboxes and readings are not
+  `situations/state/*.json` and `record/views/*.json`. `stories/state/*.json`, facts, runs, inboxes and readings are not
   in the allowlist.
 - `POST /api/errors` is the client-error sink's same-origin endpoint: a request whose `request.cf.asn` is in `DATA_CENTRE_ASNS` (8075, Microsoft) gets 204 and
   nothing is sent on; any other is forwarded (body, content-type, user-agent) to the newsClientErrors Function URL (`CLIENT_ERRORS_URL`) and its
@@ -23,12 +23,12 @@ or `wrangler versions list`); it is not recorded here.
   `/spider-demo` (to `/weekly?view=web`), `/map` (to `/`),
   `/weekly?section=countries` (to `/weekly/countries`) and `/analyze` (to the first `?stories=` thread's story page, else
   `/weekly/countries`). The client redirects in `src/app/LegacyRedirects.jsx` and `MapRedirect.jsx` are the fallback.
-- Bot pre-render: story and country pages, every `/briefings` mode (canonical = the edition served), `/today` and `/track-record`. Shared runs
-  (`/analyze/s/*`) and the text twin `/track-record/text` are never pre-rendered. The root page lists the briefings modes.
+- `/sitemap.xml` (for all clients, GET/HEAD) serves the fixed public addresses (kept in step with `scripts/sitemap.mjs`), every country in `index/countries.json` (`/weekly/country/<name>`), and every non-alias story in `index/active.json` with `stepDays >= 2` (`/weekly/thread/<id>`, omitting 1-day stories), while `manifest.builtAt` is under 9 hours old; otherwise it falls through to the packaged static `/sitemap.xml` on the site Worker.
+- Bot pre-render: story pages (`/weekly/thread/:threadId`, Option 5A: timeline steps, outlets with clean links and stored `publishedAt` dates only, `writtenLate` notes, and separated `Model judgment` with the 150-question forecast unlock note — whether `analysis` is present or `null`), `/weekly` (from `index/weekly.json` + `index/countries.json` without `index/analyses.json`), `/weekly/countries` (from `index/countries.json` + `index/weekly.json` with the 30-day briefing age cutoff), country pages (`/weekly/country/:countryName`), every `/briefings` mode (canonical = the edition served), `/today` (grouped latest edition, `Also in this edition`, separated `Model judgment`, 150-question track-record strip, and 24h earlier items), and `/track-record`. Every pre-rendered HTML `<head>` emits `<link rel="alternate" type="application/rss+xml" href="https://globalperspective.net/rss">`, and country links are emitted only for countries present in `index/countries.json`. Shared runs (`/analyze/s/*`) and the text twin `/track-record/text` are never pre-rendered. The root page lists the briefings modes.
 - Where the pre-render reads (decision 0054): the record's public view files first, through the Worker's own SigV4 path (the objects `/data/record/views/*`
-  serves), and the read API action only when no view answers. `/today` reads `index/today.json` (the latest run's topics); a daily brief
+  serves), and the read API action only when no view answers. `/today` reads `index/today.json`, `index/countries.json` and `track-record.json`; a daily brief
   `briefs/daily/<date>.json` (the newest through `index/briefs.json`); a weekly brief `briefs/weekly/<weekOf>.json` (published weeks only); a story
-  `stories/<id>.json` (its `analysis`); a country `index/countries.json` (name to ISO3) and `countries/<ISO3>.json`. "The newest", the today view, the story
+  `stories/<id>.json` (its timeline entries, outlets, optional `analysis` and `forks`, plus `index/countries.json` and `track-record.json`); `/weekly` `index/weekly.json` and `index/countries.json`; `/weekly/countries` `index/countries.json` and `index/weekly.json`; a country `index/countries.json` (name to ISO3) and `countries/<ISO3>.json`. "The newest", the today view, the story
   and the country read only while `manifest.builtAt` is under 9 hours old. A missing, unreadable or stale view is not an error: the action (`topics`,
   `daily_brief`, `latest_daily_brief`, `weekly_brief`, `thread_preview`, `country_preview`) answers as before. The Worker reads no DynamoDB.
 - `/track-record` for bots reads `track-record.json` (already public under `/data/record/views/`), the page's only source (decision 0044), under the same
@@ -64,6 +64,8 @@ holds the documented strings and the browser near misses. Added 2026-12-07, each
 | `google-inspectiontool` (Search Console's URL inspection and the Rich Results Test) | https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers |
 | `google-gemininotebook`, `googlemessages` | https://developers.google.com/crawling/docs/crawlers-fetchers/google-user-triggered-fetchers |
 | `snap url preview service` | https://developers.snap.com/robots |
+| `exasearchbot` (also matches `ExaSearchBot-Images`) | https://crawler.exa.ai/ |
+| `exauser` (also matches `ExaUser-Images`) | https://exauser.crawler.exa.ai/ |
 
 Read on those pages and on Bing's (https://www.bing.com/webmasters/help/which-crawlers-does-bing-use-8c184ec0) and left out: the ads checkers
 (`OAI-AdsBot`, `meta-externalads`, `adidxbot`), the browsers that act for a user and need the app (`Claude-Agent`, `Google-Agent`) and the
@@ -73,7 +75,7 @@ makers of page snapshots (`MicrosoftPreview`, `BingVideoPreview`, Google Web Pre
 
 - `/data/*`: `gp-worker-s3-reader` lacks `ListBucket`, so S3 answers missing keys with `403` — the Worker maps both `403` and `404` to `404`; public bundles send `public, max-age=60, s-maxage=300, stale-while-revalidate=600` (browser `max-age` prevents browsers from treating `s-maxage`-only copies as stale and double-fetching) and `Access-Control-Allow-Origin: *` on errors too.
 - `/briefings` bot pre-render walks back up to `7 days` from `?date=` to find the nearest earlier daily edition, and malformed `/daily/:date` redirects fall back to the latest edition.
-- `thread_preview` record-view lookup returns `null` for a merged story's alias (falling back to the read API action).
+- Story record-view lookup follows `aliasOf` up to 5 hops (setting canonical to the target story) and falls back to `thread_preview` only when the target view is missing, stale, or holds neither entries nor `analysis`.
 - `POST /api/errors` relies on `newsClientErrors` checking only method + JSON body (no Origin or source IP check).
 
 ## Tests

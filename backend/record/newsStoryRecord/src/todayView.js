@@ -7,6 +7,8 @@ const SCHEMA_VERSION = 1;
 const PARTS = {summary: 'summary', prediction: 'prediction', cause: 'trace_cause'};
 
 const noteOf = (n) => ({format: n.format, content: n.content, at: n.at, model: n.model});
+const stripSourceSnippets = (sources) => (Array.isArray(sources) ? sources.map((s) => (s && typeof s === 'object' ? Object.fromEntries(Object.entries(s).filter(([k]) => k !== 'snippet')) : s)) : sources);
+const stripLatestSnippets = (lat) => (lat && Array.isArray(lat.sources) ? {...lat, sources: stripSourceSnippets(lat.sources)} : lat);
 
 function todayIndex(days, notesBy, builtFrom) {
   if (!days.some((d) => d.lines.length)) return null;
@@ -38,7 +40,7 @@ function todayIndex(days, notesBy, builtFrom) {
     const isLatest = Boolean(line) && e.archivedAt === line.archivedAt;
     const parts = isLatest ? notesBy.get(e.eventId) : null;
     const notes = parts ? Object.fromEntries(Object.entries(parts).filter(([p]) => PARTS[p]).map(([p, n]) => [PARTS[p], noteOf(n)])) : null;
-    return {...e, ...(isLatest && line.latest ? {latest: line.latest} : {}), ...(notes && Object.keys(notes).length ? {notes} : {})};
+    return {...e, sources: stripSourceSnippets(e.sources), ...(isLatest && line.latest ? {latest: stripLatestSnippets(line.latest)} : {}), ...(notes && Object.keys(notes).length ? {notes} : {})};
   });
   return {schemaVersion: SCHEMA_VERSION, builtFrom, updatedAt, latest, entries};
 }

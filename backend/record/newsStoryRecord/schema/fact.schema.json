@@ -39,8 +39,9 @@
           "outlet": { "type": ["string", "null"] },
           "url": { "type": ["string", "null"] },
           "title": { "type": ["string", "null"] },
-          "snippet": { "type": "string", "description": "the feed's text for the article (raw capture, from 2026-10-31)" },
-          "tier": { "enum": ["primary", "secondary"], "description": "primary = cited by the selector, secondary = added by code matching (from 2026-10-31)" }
+          "snippet": { "type": "string", "description": "the feed's text for the article (raw capture, from 2026-10-31; kept in private facts only, omitted from public views)" },
+          "tier": { "enum": ["primary", "secondary"], "description": "primary = cited by the selector, secondary = added by code matching (from 2026-10-31)" },
+          "publishedAt": { "type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d{2}-\\d{2}T[0-9:.]+Z$", "description": "the source article's own publish timestamp when valid (within 30 days and not after archivedAt)" }
         },
         "additionalProperties": false
       }

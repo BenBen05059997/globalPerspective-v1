@@ -3,6 +3,9 @@
 'use strict';
 
 const API = 'https://ba4q3fnwq6.execute-api.ap-northeast-1.amazonaws.com/default/proxy';
+const SITE = 'https://globalperspective.net';
+const VIEWS_BASE = `${SITE}/data/record/views`;
+const VIEW_ID = /^[A-Za-z0-9_-]{1,200}$/;
 
 const c = {
   reset: '\x1b[0m',
@@ -385,31 +388,203 @@ async function cmdCountry(name) {
   console.log(`\n${c.dim}  Full briefing at ${c.cyan}https://globalperspective.net/weekly/country/${encodeURIComponent(name)}${c.reset}`);
 }
 
-async function cmdThread(threadId) {
+function cleanUrl(url) {
+  return typeof url === 'string' && url ? url.replace(/&amp;/g, '&') : null;
+}
+
+function primaryFirst(sources) {
+  const list = Array.isArray(sources) ? sources : [];
+  return [...list.filter((s) => s && s.tier !== 'secondary'), ...list.filter((s) => s && s.tier === 'secondary')];
+}
+
+function formatSource(s) {
+  const out = {
+    outlet: s.outlet || s.sourceId || null,
+    title: s.title || null,
+    url: cleanUrl(s.url),
+  };
+  if (typeof s.publishedAt === 'string' && s.publishedAt) {
+    out.publishedAt = s.publishedAt;
+  }
+  return out;
+}
+
+function dropRedatedRepeats(entries) {
+  if (!Array.isArray(entries)) return entries;
+  const earliest = new Map();
+  for (const e of entries) {
+    const key = String(e?.title || '').trim().toLowerCase();
+    if (!key) continue;
+    const prev = earliest.get(key);
+    if (!prev || String(e.date || '') < String(prev.date || '')) earliest.set(key, e);
+  }
+  return entries.filter((e) => {
+    const key = String(e?.title || '').trim().toLowerCase();
+    return !key || earliest.get(key) === e;
+  });
+}
+
+function orderSteps(entries, firstStep, newestStep) {
+  const steps = dropRedatedRepeats((Array.isArray(entries) ? entries : []).filter((e) => e && e.kind !== 'article'));
+  const rows = [...steps];
+  const pull = (id) => {
+    const i = id ? rows.findIndex((r) => r.eventId === id) : -1;
+    return i < 0 ? null : rows.splice(i, 1)[0];
+  };
+  const firstRow = pull(firstStep?.eventId) || (() => {
+    const idx = rows.findIndex((r) => r.role === 'start');
+    return idx > 0 ? rows.splice(idx, 1)[0] : null;
+  })();
+  const newestRow = newestStep?.eventId && newestStep.eventId !== firstStep?.eventId ? pull(newestStep.eventId) : null;
+  if (firstRow) rows.unshift(firstRow);
+  if (newestRow) rows.push(newestRow);
+  return rows;
+}
+
+async function fetchView(viewPath, fetchImpl = fetch) {
+  const res = await fetchImpl(`${VIEWS_BASE}/${viewPath}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${viewPath}`);
+  return res.json();
+}
+
+async function loadStory(threadId, fetchImpl = fetch) {
+  if (!VIEW_ID.test(String(threadId || ''))) return null;
+  let story = await fetchView(`stories/${encodeURIComponent(threadId)}.json`, fetchImpl);
+  if (!story) return null;
+  if (story.aliasOf && VIEW_ID.test(story.aliasOf)) {
+    const target = await fetchView(`stories/${encodeURIComponent(story.aliasOf)}.json`, fetchImpl);
+    if (target) story = target;
+  }
+  const canonicalId = story.threadId || threadId;
+  const entries = orderSteps(story.entries, story.firstStep, story.newestStep).map((e) => ({
+    date: e.date || null,
+    at: e.at || null,
+    role: e.role || null,
+    title: e.title || null,
+    ...(e.writtenLate ? { writtenLate: e.writtenLate } : {}),
+    sources: primaryFirst(e.sources).map(formatSource),
+  }));
+  return {
+    threadId: canonicalId,
+    title: story.title || null,
+    name: story.name || null,
+    born: story.born || null,
+    category: story.category || null,
+    iso3: Array.isArray(story.iso3) ? story.iso3 : [],
+    tier: story.tier || null,
+    riskScore: story.riskScore ?? null,
+    stepCount: story.stepCount ?? entries.length,
+    stepDays: story.stepDays ?? null,
+    analysis: story.analysis || null,
+    entries,
+    forks: Array.isArray(story.forks) ? story.forks : [],
+    url: `${SITE}/weekly/thread/${encodeURIComponent(canonicalId)}`,
+  };
+}
+
+async function loadCountries(fetchImpl = fetch) {
+  const view = await fetchView('index/countries.json', fetchImpl);
+  const map = view?.countries || {};
+  const countries = Object.entries(map)
+    .map(([iso3, item]) => ({
+      iso3,
+      countryName: item.countryName || iso3,
+      riskLevel: item.riskLevel || null,
+      riskScore: item.riskScore ?? null,
+      trajectory: item.trajectory || null,
+      headline: item.headline || null,
+      generatedAt: item.generatedAt || null,
+      riskSignals: Array.isArray(item.riskSignals) ? item.riskSignals : [],
+      url: `${SITE}/weekly/country/${encodeURIComponent(item.countryName || iso3)}`,
+    }))
+    .sort((a, b) => (b.riskScore ?? -1) - (a.riskScore ?? -1) || a.countryName.localeCompare(b.countryName));
+  return {
+    builtFrom: view?.builtFrom || null,
+    count: countries.length,
+    countries,
+  };
+}
+
+async function cmdThread(threadId, { json = false, fetchImpl = fetch, log = console.log, errLog = console.error, exit = process.exit } = {}) {
   if (!threadId) {
-    console.error(`${c.red}Usage: gp thread <threadId>${c.reset}`);
-    console.error(`${c.dim}Example: gp thread thread-iran-war-abc123${c.reset}`);
-    process.exit(1);
+    errLog(`${c.red}Usage: gp thread <threadId>${c.reset}`);
+    errLog(`${c.dim}Example: gp thread thread-iran-war-abc123${c.reset}`);
+    exit(1);
+    return null;
   }
 
-  const data = await api('thread_preview', { threadId });
+  const story = await loadStory(threadId, fetchImpl);
 
-  if (!data) {
-    console.log(`${c.dim}No analysis data for thread "${threadId}".${c.reset}`);
-    return;
+  if (json) {
+    log(JSON.stringify(story, null, 2));
+    return story;
   }
 
-  console.log(`\n${c.bold}🧵 ${data.threadTitle || threadId}${c.reset}\n`);
+  if (!story) {
+    log(`${c.dim}No story found for "${threadId}".${c.reset}`);
+    return null;
+  }
 
-  if (data.entryShortTitles?.length > 0) {
-    console.log(`${c.bold}TIMELINE${c.reset}`);
-    for (const e of data.entryShortTitles) {
-      console.log(`  ${c.cyan}●${c.reset} ${e.shortTitle}`);
+  const heading = story.name || story.analysis?.threadTitle || story.title || story.threadId;
+  log(`\n${c.bold}🧵 ${heading}${c.reset}`);
+
+  const metaParts = [];
+  if (story.born) metaParts.push(`Since ${story.born}`);
+  const shownStepCount = story.stepCount ?? story.entries.length;
+  metaParts.push(`${shownStepCount} step${shownStepCount === 1 ? '' : 's'}`);
+  if (story.stepDays) metaParts.push(`${story.stepDays} day${story.stepDays === 1 ? '' : 's'}`);
+  if (story.category) metaParts.push(story.category);
+  log(`${c.dim}  ${metaParts.join(' · ')}${c.reset}\n`);
+
+  if (story.analysis) {
+    log(`${c.bold}ANALYSIS (our model's judgment)${c.reset}`);
+    if (story.riskScore != null || story.tier) {
+      const riskColor = RISK_COLORS[story.tier] || c.gray;
+      const tierText = story.tier ? `${story.tier.toUpperCase()} ` : '';
+      const scoreText = story.riskScore != null ? `(${story.riskScore}/100)` : '';
+      log(`  ${riskColor}${c.bold}${tierText}${scoreText}${c.reset}`);
     }
-    console.log();
+    if (story.analysis.threadTitle && story.analysis.threadTitle !== heading) {
+      log(`  ${story.analysis.threadTitle}`);
+    }
+    if (story.analysis.storyArc) {
+      const firstPara = String(story.analysis.storyArc).split(/\n\n+/)[0].trim();
+      log(`  ${firstPara}`);
+    }
+    log();
+  } else {
+    log(`${c.dim}No analysis yet for this story.${c.reset}\n`);
   }
 
-  console.log(`${c.dim}  Full arc at ${c.cyan}https://globalperspective.net/weekly/thread/${threadId}${c.reset}`);
+  if (story.entries.length > 0) {
+    log(`${c.bold}TIMELINE${c.reset}`);
+    for (const e of story.entries) {
+      const dateLabel = e.date || 'unknown';
+      const roleLabel = e.role ? ` [${e.role}]` : '';
+      log(`  ${c.cyan}●${c.reset} ${c.dim}${dateLabel}${roleLabel}${c.reset}  ${e.title || ''}`);
+      if (e.writtenLate?.writtenAt && e.writtenLate?.slot) {
+        log(`      ${c.dim}Written ${e.writtenLate.writtenAt.slice(0, 10)} from articles saved on ${e.writtenLate.slot.slice(0, 10)}${c.reset}`);
+      }
+      for (const s of e.sources) {
+        const datePart = s.publishedAt ? ` (${s.publishedAt.slice(0, 10)})` : '';
+        const outlet = s.outlet || 'Source';
+        const titlePart = s.title ? `: ${s.title}` : '';
+        const urlPart = s.url ? ` — ${s.url}` : '';
+        log(`      ${c.dim}- ${outlet}${datePart}${titlePart}${urlPart}${c.reset}`);
+      }
+    }
+    log();
+  }
+
+  log(`${c.dim}  Full story at ${c.cyan}${story.url}${c.reset}`);
+  return story;
+}
+
+async function cmdCountriesJson({ fetchImpl = fetch, log = console.log } = {}) {
+  const result = await loadCountries(fetchImpl);
+  log(JSON.stringify(result, null, 2));
+  return result;
 }
 
 async function cmdCountries() {
@@ -471,18 +646,21 @@ async function main() {
   const jsonMode = args.includes('--json');
 
   try {
+    if (command === 'thread') {
+      const threadId = args.slice(1).find((a) => a !== '--json');
+      return await cmdThread(threadId, { json: jsonMode });
+    }
+
     if (jsonMode) {
-      if (command === 'today') return cmdJson('today');
-      if (command === 'country') return cmdJson('country_preview', { countryName: args[1] });
-      if (command === 'thread') return cmdJson('thread_preview', { threadId: args[1] });
-      if (command === 'countries') return cmdJson('today');
+      if (command === 'today') return await cmdJson('today');
+      if (command === 'country') return await cmdJson('country_preview', { countryName: args[1] });
+      if (command === 'countries') return await cmdCountriesJson();
     }
 
     switch (command) {
-      case 'today': return cmdToday();
-      case 'country': return cmdCountry(args.slice(1).join(' '));
-      case 'thread': return cmdThread(args[1]);
-      case 'countries': return cmdCountries();
+      case 'today': return await cmdToday();
+      case 'country': return await cmdCountry(args.slice(1).join(' '));
+      case 'countries': return await cmdCountries();
       case 'help': case '--help': case '-h': return cmdHelp();
       default: return cmdHelp();
     }
@@ -492,4 +670,18 @@ async function main() {
   }
 }
 
-main();
+if (require.main === module) {
+  main();
+}
+
+module.exports = {
+  cleanUrl,
+  primaryFirst,
+  formatSource,
+  dropRedatedRepeats,
+  orderSteps,
+  loadStory,
+  loadCountries,
+  cmdThread,
+  cmdCountriesJson,
+};

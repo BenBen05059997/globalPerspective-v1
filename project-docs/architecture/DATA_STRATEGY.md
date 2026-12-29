@@ -22,7 +22,7 @@ Board data (no new table): a member's boards are `GlobalPerspectiveSavedItems` i
 
 `GlobalPerspectiveShares` is the one approved exception to "nothing new in DynamoDB" (operator, 2026-09-30): user-owned share links, partition key `id` (a 22-character public id), a keys-only index `uid-createdAt-index` for the owner's list and account deletion, on-demand billing, deletion protection, no TTL, sole writer `newsSharedAnalysis`. A new table needs an exception recorded here.
 
-Besides the five, these Global Perspectives tables exist (§6 says which stay): `NewsCache` (topics and the daily archive), `SummarizeAndPredict`, `GlobalPerspectivePredictionLog`, `GlobalPerspectiveBreakingAlerts`, `GlobalPerspectiveClientErrors` and `NewsProject-linkedin-posts`. (`GlobalPerspectiveMarkets`, retired with the economy product in decision 0049, was deleted on 2026-11-01.) `NewsCache`, `SummarizeAndPredict` and the `PRED#` rows of the prediction log are the world tables that step 5 retires once the record holds what they hold. (`PPA*`, `ppa-*`, Polybot and other tables belong to other projects in the account.)
+Besides the five, these Global Perspectives tables exist (§6 says which stay): `NewsCache` (topics and the daily archive), `SummarizeAndPredict`, `GlobalPerspectivePredictionLog`, `GlobalPerspectiveBreakingAlerts`, `GlobalPerspectiveClientErrors` and `NewsProject-linkedin-posts`. `NewsCache`, `SummarizeAndPredict` and the `PRED#` rows of the prediction log are the world tables that step 5 retires once the record holds what they hold. (`PPA*`, `ppa-*`, Polybot and other tables belong to other projects in the account.)
 
 ## 3. Rules that keep S3-as-truth safe
 
@@ -98,14 +98,15 @@ Lifecycle (read `aws s3api get-bucket-lifecycle-configuration`): `corpus/` and `
   "schema": 1,
   "generated_at": "2026-09-08T14:20:00Z",
   "next_expected_at": "2026-09-08T14:30:00Z",
-  "sources": { "gdacs": "…", "news": "…", "newsDegraded": false },
+  "sources": { "gdacs": "…", "news": "…", "newsDegraded": false, "gdacsDegraded": false },
   "stale": false,
   "situations": [
     { "id": "gdacs#FL#1104081", "verb_label": "China — flood", "axis": "humanitarian",
       "tier": "elevated", "state": "emerging", "escalating": false,
       "centroid": { "lat": 28, "lon": 116 }, "iso3_affected": ["CHN"], "spread_arcs": [],
       "affected_names": ["China"], "source": "gdacs", "tier_changed_at": "…",
-      "opened_at": "…", "last_change_at": "…", "what_changed": "…", "threadId": null }
+      "opened_at": "…", "last_change_at": "…", "what_changed": "…", "threadId": null,
+      "leadThreadId": null, "threadIds": [], "aliases": [], "also_reported_as": [] }
   ],
   "lede": "…",
   "systemic": [],
@@ -129,7 +130,7 @@ Flipping a proxy (`newsReadApi`) action from DynamoDB to S3 is backend-only, but
 | `UserTable`, `SavedItems`, `UserPrefs`, `ApiKeys`, `Shares` | stay DynamoDB |
 | `GlobalPerspectiveSituations`, `Signals`, `GdacsEvents`, `GdeltConflict`, `ImpactAudit`, `IngestCapture` | done: moved to S3 (§4), tables dropped |
 | `GlobalPerspectivePredictionLog` | `PRED#` rows (forecast inputs to the record) are retired in step 5; the history copy of decision 0047 is done. The commitment state stays DynamoDB (decision 0003): `SEED#`, `SAMPLE#`, `SETTLE#` and the write-once `Q#` rows, a correction appending `VERDICT#<n>`. `/track-record` reads the record's `track-record.json` view only; the old `predictions/track_record.json` aggregate is no longer refreshed or read |
-| `GlobalPerspectiveMarkets` | retired (decision 0049) and deleted 2026-11-01; the `ECON#`/`PAIR#`/`WEEKLY_MARKETS#` rows in `SummarizeAndPredict` are gone as well (none in the key scan, read 2026-12-06; backup in `backup/economy-2026-10-31/`) |
+| `GlobalPerspectiveMarkets` | retired (decision 0049) and deleted; its `ECON#`/`PAIR#`/`WEEKLY_MARKETS#` rows in `SummarizeAndPredict` are gone too (backup in `backup/economy-2026-10-31/`) |
 | `GlobalPerspectiveClientErrors` | stays (outside step 5's scope, operator 2026-10-31) |
 | `GlobalPerspectiveBreakingAlerts` | stays (outside step 5's scope); `review.js` mutates rows, so it would need an inbox-event review flow to move |
 | `NewsCache`, `SummarizeAndPredict` | retired in step 5, last: their world data lives in the record (facts and notes; entries and briefs included), readers flip one action at a time, then the rows go. `EMAILLOG#` send markers stay; the rows the email sender and Worker still read (`WEEKLY_BRIEF#`, `DAILY_BRIEF#`) move or stay as the audit says |

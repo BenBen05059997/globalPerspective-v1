@@ -1,7 +1,7 @@
 # Decision records
 
 One file per decision (Nygard format: Status, Date, Context, Decision, Consequences, Source).
-Append-only: a decision is never edited; a new record supersedes it and says so in its Status.
+Append-only: a decision is never edited; a new record supersedes it and says so in its Status. This index mirrors each Status line in short; the record holds the detail.
 
 | # | Date | Decision | Status |
 |---|---|---|---|
@@ -17,26 +17,26 @@ Append-only: a decision is never edited; a new record supersedes it and says so 
 | [0010](0010-country-view-split.md) | 2026-09-25 | The country view is split by job | superseded by 0035 (Studio half already gone in 0033) |
 | [0011](0011-track-record-and-studio.md) | 2026-09-25 | Track record lean and sampled; Studio stays a page | superseded by 0035 (confirm step by 0034, Studio by 0033) |
 | [0012](0012-story-web-is-news-based.md) | 2026-09-25 | A story's web is its own news; "judged to feed into", never "caused" | accepted (themes amended by 0058) |
-| [0013](0013-ds1-design-system-tier-never-a-colour.md) | 2026-09-26 | DS1: hue = crisis type; risk tier is never a colour | accepted (hues amended by 0022); line texture amended by 0058 (a judged link is dashed until the weekly review confirms it) |
-| [0014](0014-deepseek-replaces-gemini-no-fallback.md) | 2026-09-27 | DeepSeek replaces Gemini; no fallback provider | accepted (the "no fallback provider" rule amended by 0059; models moved to Claude by 0060; "four high-leverage calls on Pro" partly superseded by 0056); the Gemini judges parked with economy were retired with it by 0049 |
-| [0015](0015-park-jobs-that-feed-nothing-shown.md) | 2026-09-28 | Park scheduled AI jobs whose output no page shows | accepted (resolver part superseded by 0027; Signals parked by 0032); economic impact, its judge and the impact audit retired by 0049 (`newsImpactAudit` deleted 2026-11-01) |
+| [0013](0013-ds1-design-system-tier-never-a-colour.md) | 2026-09-26 | DS1: hue = crisis type; risk tier is never a colour | accepted (hues amended by 0022; line texture by 0058) |
+| [0014](0014-deepseek-replaces-gemini-no-fallback.md) | 2026-09-27 | DeepSeek replaces Gemini; no fallback provider | accepted ("no fallback" amended by 0059; models moved to Claude by 0060; "four calls on Pro" partly superseded by 0056); Gemini judges retired with economy by 0049 |
+| [0015](0015-park-jobs-that-feed-nothing-shown.md) | 2026-09-28 | Park scheduled AI jobs whose output no page shows | accepted (resolver part superseded by 0027; Signals parked by 0032; economic impact, its judge and the impact audit retired by 0049) |
 | [0016](0016-map-console-is-home.md) | 2026-10-01 | The map console is the home page | accepted |
-| [0017](0017-retired-routes-and-tours.md) | 2026-10-01 | /breaking and /weekly-markets redirect; guided tours removed | accepted (client-only redirects superseded by 0028); the `/weekly-markets` redirect removed by 0049 |
+| [0017](0017-retired-routes-and-tours.md) | 2026-10-01 | /breaking and /weekly-markets redirect; guided tours removed | accepted (client-only redirects superseded by 0028; `/weekly-markets` removed by 0049) |
 | [0018](0018-spider-demo-retired-into-stories-web.md) | 2026-10-02 | /spider-demo retires into the Stories WEB view | accepted |
 | [0019](0019-frontend-hosting-two-worker-cloudflare.md) | 2026-10-05 | Hosting moves to Workers Static Assets behind the existing Worker | accepted (cut over 2026-11-14; Pages kept as fallback) |
 | [0020](0020-editorial-selection-done-not-said.md) | 2026-10-18 | Story selection counts things done, not things said | accepted |
-| [0021](0021-rules-reset-code-is-truth.md) | 2026-10-19 | Rules reset: code and live AWS are the truth | accepted (archive/ part superseded by 0026); the plans/docs layout superseded by 0041 |
+| [0021](0021-rules-reset-code-is-truth.md) | 2026-10-19 | Rules reset: code and live AWS are the truth | accepted (archive/ part superseded by 0026; plans/docs layout by 0041) |
 | [0022](0022-crisis-hues-option-a.md) | 2026-10-19 | Crisis hues re-picked (option A) | accepted |
 | [0023](0023-radar-one-sweep-12h-window.md) | 2026-10-19 | Radar: one sweep, happening now = 12 h, max 5 | accepted |
 | [0024](0024-feature-public-api-and-lambda-grouping.md) | 2026-10-19 | Feature index.js public API; Lambdas grouped by feature | accepted |
 | [0025](0025-docs-storage-layout.md) | 2026-10-19 | How documentation is stored | partly superseded by 0026 and 0041 |
-| [0026](0026-delete-not-archive.md) | 2026-10-19 | Delete old docs instead of archiving them | accepted; the docs tree layout superseded by 0041 |
-| [0027](0027-forecast-resolver-unparked-as-weekly-settle.md) | 2026-09-30 | The forecast resolver is unparked as the weekly settle job | accepted (confirm step superseded by 0034); the economy and impact-audit jobs it keeps parked were retired by 0049; the freshness-monitor alert amended by 0067 |
-| [0028](0028-briefings-merge-real-301s.md) | 2026-10-19 | One Briefings page; old addresses get real 301s | accepted (supersedes 0017's client-only redirects); the `/weekly-markets` 301 removed by 0049 |
+| [0026](0026-delete-not-archive.md) | 2026-10-19 | Delete old docs instead of archiving them | accepted (docs tree layout superseded by 0041) |
+| [0027](0027-forecast-resolver-unparked-as-weekly-settle.md) | 2026-09-30 | The forecast resolver is unparked as the weekly settle job | accepted (confirm step superseded by 0034; economy and impact-audit jobs retired by 0049; freshness-monitor alert amended by 0067) |
+| [0028](0028-briefings-merge-real-301s.md) | 2026-10-19 | One Briefings page; old addresses get real 301s | accepted (supersedes 0017's client-only redirects; `/weekly-markets` 301 removed by 0049) |
 | [0029](0029-today-kept-linked-from-map.md) | 2026-10-19 | /today is kept and linked from the map | accepted (refines 0016; Today becoming a tab amended by 0064) |
 | [0030](0030-studio-out-of-menu.md) | 2026-10-19 | The Studio leaves the menu until its return criteria are met | superseded by 0033 |
 | [0031](0031-economy-parked-fx-box-labelled.md) | 2026-10-19 | Economy stays parked; dead links go; FX box labelled raw quotes | superseded by 0049 |
-| [0032](0032-signals-api-parked.md) | 2026-10-19 | The Signals API is parked | accepted (extends 0015); Lambda removed 2026-11-01; trimmed by 0049 |
+| [0032](0032-signals-api-parked.md) | 2026-10-19 | The Signals API is parked | accepted (extends 0015; Lambda removed 2026-11-01; trimmed by 0049) |
 | [0033](0033-lens-studio-retired.md) | 2026-10-20 | The lens Analysis Studio is retired | accepted (supersedes 0030) |
 | [0034](0034-auto-verdicts-no-human-gate.md) | 2026-10-20 | The resolver writes verdicts itself; no human gate | accepted (supersedes the confirm step of 0011); the freshness-monitor alarm amended by 0067 |
 | [0035](0035-facts-are-the-system-of-record.md) | 2026-10-21 | Facts are the system of record; five stages; IDs by content | accepted (supersedes 0010, 0011); forecast cadence amended by 0038 (a weekly draw per story, not daily); the fold-in of the daily analysis and drift notes into the weekly review was not done, they stay daily note writers (0042) |

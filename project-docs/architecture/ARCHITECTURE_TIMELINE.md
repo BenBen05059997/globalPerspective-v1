@@ -1,6 +1,6 @@
 # The record: facts daily, readings weekly, notes and many views
 
-The one record design doc and the system's core model. Every backend group and frontend feature README links here and says which facts, readings or notes it writes and which views it reads. Decisions that bind it: [0035](../decisions/0035-facts-are-the-system-of-record.md) (facts are the system of record), [0036](../decisions/0036-facts-file-format.md) (facts file format), [0037](../decisions/0037-views-from-facts.md) (views), [0038](../decisions/0038-forecast-loop.md) (forecast loop), [0039](../decisions/0039-weekly-review.md) (weekly review), [0040](../decisions/0040-raw-before-model.md) (raw before model), [0042](../decisions/0042-notes-move-to-the-record.md) (model notes), [0047](../decisions/0047-history-before-record.md) (history before the record), [0048](../decisions/0048-briefs-in-the-record.md) (briefs). Code and live AWS are the truth for what is deployed and enabled; the stage list as data is `pipeline.json`; storage rules are `DATA_STRATEGY.md`; the facts writer's field-level detail is `backend/record/newsStoryRecord/README.md`; dated state ("where we left off") is `START_HERE.md`.
+The record design doc and the system's core model. Every backend group and frontend feature README links here and says which facts, readings or notes it writes and which views it reads. Binding decisions: [0035](../decisions/0035-facts-are-the-system-of-record.md) (facts are the system of record), [0036](../decisions/0036-facts-file-format.md) (file format), [0037](../decisions/0037-views-from-facts.md) (views), [0038](../decisions/0038-forecast-loop.md) (forecast loop), [0039](../decisions/0039-weekly-review.md) (weekly review), [0040](../decisions/0040-raw-before-model.md) (raw before model), [0042](../decisions/0042-notes-move-to-the-record.md) (notes), [0047](../decisions/0047-history-before-record.md) (history), [0048](../decisions/0048-briefs-in-the-record.md) (briefs). Code and live AWS are the truth for what is deployed and enabled; the stage list as data is `pipeline.json`; storage rules are `DATA_STRATEGY.md`; the facts writer's field-level detail is `backend/record/newsStoryRecord/README.md`; dated state is `START_HERE.md`.
 
 ## 1. The idea
 Everything the site knows about the world is dated and append-only, and is one of three things: a **fact** (something happened, written by code with no model), a **reading** (what we understand it to have meant, written weekly with hindsight) or a **note** (model text about something the record already names, written when the model runs, decision 0042). Every page is a **view** of these. A page never stitches its own picture from raw tables.
@@ -18,29 +18,9 @@ Everything the site knows about the world is dated and append-only, and is one o
   views rebuilt from facts + readings + notes (newsStoryRecord): record/views/ --> Worker /data/record/views/ --> pages
 ```
 
-## 1a. The foundation at a glance
-```text
-WORLD  S3 record/ (one writer per file)              USERS  DynamoDB            SCREEN  Worker /data/*
+Five steps at the top level: **Ingest** (the model Lambdas write notes; every fetched article goes to `record/inbox/articles/` before the model call, so a model outage cannot lose the news, 0040), **Commit** (`newsStoryRecord`, no model, daily 23:45 UTC: facts and the Run; a missed day is rebuilt from public records, GDELT GKG raw files and the Wayback Machine, into labelled facts with no forecasts), **Review** (`newsRecordReview`, model, Monday 01:00 UTC), **Build** (`newsStoryRecord` is the only view builder; it also refreshes after each ingest and brief, adding today's archive entries as provisional entries with no fact appended, 0050), **Serve** (the Cloudflare Worker, allow-list `record/views/*`, 5-minute edge cache). Every run writes a Run object; there are no pipeline alarms (decision 0067, `/ops` shows failures).
 
-1 INGEST   backend/pipeline, backend/situations · model · 3x/day
-     articles -> stories -> archive rows (raw tables, read only through backend/shared/src/world/)
-     every fetched article -> record/inbox/articles/ before the model call (0040): a model outage cannot lose the news
-     the model Lambdas write their notes to record/notes/ (0042)
-2 COMMIT   backend/record/newsStoryRecord · no model · daily 23:45 UTC
-     record/facts/DAY.jsonl   entry · article · assignment · story_born · forecast_drawn · question_commit · question_draw · verdict · story_merged · story_split · correction · run
-     record/runs/DAY.json     started -> ok | partial | failed (a missing input is recorded, never filled)
-     record/inbox/<kind>/DAY.jsonl  hand-off from other writers, read nightly and turned into facts
-     recovery: a missed day is rebuilt from public records (GDELT GKG raw files, Wayback) into labelled facts, no forecasts (0040)
-     forecast loop (0038, ARCHITECTURE_FORECAST_LOOP.md): draw, watch, gather, judge, record
-3 REVIEW   backend/record/newsRecordReview · model · weekly, Monday 01:00 UTC (ARCHITECTURE_WEEKLY_REVIEW.md)
-     record/readings/WEEK.jsonl  line · chapters · confirmed links · merge, alias and assignment proposals
-4 BUILD    newsStoryRecord, the only view builder · no model · after each daily append, and a refresh after each ingest and brief (0050: today's archive entries as provisional entries, no fact appended)
-     record/views/  stories/{id} · links/{id} · counts/DAY · countries/{ISO3} · briefs/daily|weekly · index/* · track-record · manifest (written last)
-5 SERVE    Cloudflare Worker, allow-list record/views/* (ETag, 5 min cache) -> the pages
-
-WATCH  every run writes a Run object (backend/monitoring); the operator does not want pipeline alarms (§7)
-```
-Ten detailed stages map onto five: Ingest = 1-3, Commit = 4-5, Review = 6, Build = 7-8, Serve = 9, Watch = 10. Views are built in full on every run but a view whose bytes did not change is not written (`record/views/digests.json`, decision 0037 amendment). Rebuild test: delete every view in a copy and the views rebuild from `record/facts/` + `record/readings/` + `record/notes/` (`backend/record/newsStoryRecord/scripts/rebuild-test.js`; the full run on the live record is still open, section 7). Removing the world rows from DynamoDB is the later, destructive step 5 of the plan (`STEP5_AUDIT.md`).
+The ten detailed stages (§1b) map onto the five: Ingest = 1-3, Commit = 4-5, Review = 6, Build = 7-8, Serve = 9, Watch = 10. Views are built in full on every run but a view whose bytes did not change is not written (`record/views/digests.json`, decision 0037 amendment). Rebuild test: delete every view in a copy and the views rebuild from `record/facts/` + `record/readings/` + `record/notes/` (`backend/record/newsStoryRecord/scripts/rebuild-test.js`; the full run on the live record is still open, §7).
 
 ## 1b. The pipeline, stage by stage
 `pipeline.json` is the machine-readable copy and drives the block in every folder README.
@@ -57,7 +37,7 @@ Ten detailed stages map onto five: Ingest = 1-3, Commit = 4-5, Review = 6, Build
 | | **Weekly, Monday 01:00 UTC after the ISO week ends** | | |
 | 6 | Review | `newsRecordReview` reads the week's facts per active story | `record/readings/YYYY-Www.jsonl`, `record/runs/review-YYYY-Www.json` |
 | 7 | Views | rebuilt from facts, readings, notes and the who's who file by `newsStoryRecord` | `record/views/` |
-| 8 | Weekly report | dropped by the operator 2026-11-03; no code (the Sunday brief, `newsWeeklyBrief`, is separate) | none |
+| 8 | Weekly report | dropped 2026-11-03; no code (the Sunday brief, `newsWeeklyBrief`, is separate) | none |
 | | **Always** | | |
 | 9 | Delivery | pages read views through the Worker (§6 lists which); the rest still read DynamoDB through the `newsReadApi` proxy or S3 `world/` JSON; email and posts (`backend/distribution`) | what readers see |
 | 10 | Watch | `backend/monitoring` | monitor Lambdas; Run objects are the record's own signal |
@@ -65,7 +45,7 @@ Ten detailed stages map onto five: Ingest = 1-3, Commit = 4-5, Review = 6, Build
 On demand: re-run the review on a past week after an algorithm fix; the new readings supersede the old.
 
 ## 1c. Two clocks
-Facts are daily and need no model: the record keeps growing from raw rows and inboxes whatever the model providers do. Readings are weekly and need hindsight: a week of facts is read once the ISO week has ended. Notes follow the clock of the Lambda that writes them (daily, hourly or weekly) and are never needed to build the facts. A view is rebuilt after every daily append (and written when its content changed), so a page shows the newest facts the night they land, the newest readings the night after the review, and a note the night after it is written.
+Facts are daily and need no model: the record keeps growing from raw rows and inboxes whatever the model providers do. Readings are weekly and need hindsight. Notes follow the clock of the Lambda that writes them and are never needed to build the facts. A view is rebuilt after every daily append (and written when its content changed), so a page shows the newest facts the night they land, the newest readings the night after the review, and a note the night after it is written.
 
 ## 2. The fact
 One JSON line per fact in `record/facts/YYYY-MM-DD.jsonl`; the file is the UTC date of `at`, so a late fact lands in an old file. Full field table, ID rules, Run object and backfill: decision 0036.
@@ -84,9 +64,9 @@ An entry written after its slot (decision 0061) carries `payload.writtenLate {wr
 
 Rules: a fact is never edited or deleted; a change is a new fact (`correction`, `story_merged`) or a reading that supersedes. `eventId` makes re-runs safe (`appendLines` dedupes by it). Every fact names its source. Facts carry no judgment label.
 
-Each day also has a Run (`record/runs/YYYY-MM-DD.json`: status `started|ok|partial|failed`, `inputs.archiveDay` `present|missing|thin`, `inputs.lateWritten` `{entries, slots}` only on a day with stories written after their slot (decision 0061; the resolver counts such a day as a gap), counts, failures). The Run is the one mutable object and holds no world data. A day with no archive row gets a failed Run and no facts, except a recovered day (`recovery:true`), whose missing archive is expected (`inputs.recovered:true`, status ok).
+Each day also has a Run (`record/runs/YYYY-MM-DD.json`: status `started|ok|partial|failed`; `inputs.archiveDay` `present|missing|thin`; `inputs.rawDay` (the day's saved articles) `present|missing|{thin:n}`; `inputs.lateWritten` `{entries, slots}` only on a day with stories written after their slot (decision 0061; the resolver counts such a day as a gap); counts; failures). The Run is the one mutable object and holds no world data. A day with no archive row gets a failed Run and no facts, except a recovered day (`recovery:true`), whose missing archive is expected (`inputs.recovered:true`, status ok).
 
-**Extent.** The facts start 2026-03-07, the first day of the archive. The days before the live replay began (2026-09-06) were copied in from the archive by replaying them through the nightly code (decision 0047; `backend/record/cli/backfill-history.mjs`, checked by `check-history.mjs`), so they carry the same facts, with these differences: no `iso3`, no actors and no `publishedAt` on any of those entries (`precision: day`; the archive row's places text is kept as `payload.regions`; the views fill `iso3` from that text when a fact has none, `views.js` `withPlaces`, decision 0047 amendment 2026-10-31), and days where the archive had no row at all stay empty with a `failed` Run (`archiveDay: missing`). Forecasts that no rule can place on a story are not facts: the whole DynamoDB row is kept under `record/legacy/predictions/` (below). `record/facts/manifest.json` lists the days; read it for the first and last day.
+**Extent.** The facts start 2026-03-07, the first day of the archive; `record/facts/manifest.json` lists the days (297 on 2026-12-29). Days before the live replay began (2026-09-06) were copied in from the archive by replaying them through the nightly code (decision 0047; `backend/record/cli/backfill-history.mjs`, checked by `check-history.mjs`). They carry the same facts with these differences: no `iso3`, no actors and no `publishedAt` on any entry (`precision: day`; the archive row's places text is kept as `payload.regions`, and the views fill `iso3` from it when a fact has none, `views.js` `withPlaces`); days where the archive had no row stay empty with a `failed` Run (`archiveDay: missing`). Forecasts that no rule can place on a story are not facts: the whole DynamoDB row is kept under `record/legacy/predictions/` (§5).
 
 ## 3. Kinds
 ### Facts
@@ -96,7 +76,7 @@ Each day also has a Run (`record/runs/YYYY-MM-DD.json`: status `started|ok|parti
 | `article` | url, outlet, title, snippet, publishedAt, feed; recovered ones carry `recoveredAt`, `recoveredFrom`. In no story until assigned | selector inbox `record/inbox/articles/`; recovery script |
 | `assignment` | entryId (an `entry` or `article` fact), threadId, by (ingest, review, operator), supersedes; the views follow the latest per entry | derived from every `entry` (by ingest); operator and approved review proposals through `record/inbox/assignments/` |
 | `story_born` | first title | derived: earliest `entry` per threadId |
-| `forecast_drawn` | forkId, branches {branchId, text, p, trigger, resolutionSource, due, qid}; a history forecast placed by title carries `threadFrom: "title"` | the agent's forecasts inbox `record/inbox/forecasts/DAY.jsonl` (`FORECASTS_SOURCE=inbox`, live, read 2026-12-06; decision 0052); a Scan of `PRED#` rows when the switch says `log` |
+| `forecast_drawn` | forkId, branches {branchId, text, p, trigger, resolutionSource, due, qid}; a history forecast placed by title carries `threadFrom: "title"` | the agent's forecasts inbox `record/inbox/forecasts/DAY.jsonl` (`FORECASTS_SOURCE=inbox`, live, read 2026-12-29; decision 0052); a Scan of `PRED#` rows when the switch says `log` |
 | `verdict` | qid, result yes/no/void, voidReason, decidedBy, evidence {eventId, quote, date}, revision | resolver lines in `record/inbox/verdicts/`; the legacy void job writes `issued_before_method` voids |
 | `correction` | `corrects` (eventId), what was wrong, reason | builder exists; no input feeds it yet |
 | `question_commit`, `question_draw` | the week's seed hash; the revealed seed and sampled qids (threadId null, 0043) | resolver lines in `record/inbox/draws/` |
@@ -118,7 +98,7 @@ A note is model text or a model judgment about a subject the record names, never
 | `web` | a country's story web | `newsSystemsAnalysis` | `links/{id}` `web`, `index/web.json` |
 | `daily_brief` | a day | `newsDailyBrief` | `briefs/daily/{date}`, `index/briefs.json` |
 | `weekly_brief` | a week | `newsWeeklyBrief` | `briefs/weekly/{weekOf}`, `index/briefs.json` |
-Each writer sends its notes to `<NOTES_PREFIX>notes/...`. Every note writer has `NOTES_PREFIX=record/` live (`newsAgent`, `newsThreadAnalysis`, `newsDriftCorrector`, `newsCountryIntelligence`, `newsCountryFactsUpdater`, `newsSystemsAnalysis`, `newsDailyBrief`, `newsWeeklyBrief`; read 2026-12-06). Without it the brief writers and `newsCountryFactsUpdater` write no note and `newsThreadAnalysis` defaults to `record/shadow/`; check each writer's code. The briefs already in the record came from `backend/record/cli/backfill-brief-notes.mjs`. Backfill CLIs for each subtype are in `backend/record/cli/`. The DynamoDB rows are still written beside the notes until step 5. Drift depth beyond the newest note is a member perk and stays on the gated `country_history` action; views are public.
+Each writer sends its notes to `<NOTES_PREFIX>notes/...`. Every note writer has `NOTES_PREFIX=record/` live (`newsAgent`, `newsThreadAnalysis`, `newsDriftCorrector`, `newsCountryIntelligence`, `newsCountryFactsUpdater`, `newsSystemsAnalysis`, `newsDailyBrief`, `newsWeeklyBrief`; read 2026-12-29). Without it the brief writers and `newsCountryFactsUpdater` write no note and `newsThreadAnalysis` defaults to `record/shadow/`. Backfill CLIs for each subtype are in `backend/record/cli/`. The DynamoDB rows are still written beside the notes until step 5. Drift depth beyond the newest note is a member perk and stays on the gated `country_history` action; views are public.
 
 ### Readings (one kind, `reading`, seven subtypes)
 | subtype | payload (essentials) |
@@ -131,7 +111,7 @@ Each writer sends its notes to `<NOTES_PREFIX>notes/...`. Every note writer has 
 | `alias` | actor variants, a canonical id, a Wikidata Q-number; a proposal until the who's who file applies it |
 | `assignment` | an entry or recovered article that belongs to another story; a proposal, applied only through `record/inbox/assignments/` |
 
-Common fields: `readingId` = sha1(week + threadId + subtype + key), `cites[eventId]`, `covers{from,to}`, `supersedes`, `run`, `model`, `promptVersion`, `confidence`. Acceptance is mechanical: at least one citation and every cited ID exists in the story's bundle; a rejected item is kept in the review Run with its reason. There is no branch-status reading (0039 amendment, 2026-10-31): a branch's status is its verdict fact, else open or past due by its due date, derived where shown. The review reads facts and its own earlier readings, not notes.
+Common fields: `readingId` = sha1(week + threadId + subtype + key), `cites[eventId]`, `covers{from,to}`, `supersedes`, `run`, `model`, `promptVersion`, `confidence`. Acceptance is mechanical: at least one citation and every cited ID exists in the story's bundle; a rejected item is kept in the review Run with its reason. There is no branch-status reading (0039 amendment): a branch's status is its verdict fact, else open or past due by its due date, derived where shown. The review reads facts and its own earlier readings, not notes.
 
 ## 4. Object model
 Every object has a stable ID and a `schemaVersion`.
@@ -177,7 +157,8 @@ Stores (one writer per file; the full prefix table is `DATA_STRATEGY.md`):
 - `record/legacy/predictions/DAY.jsonl` (+ manifest): whole DynamoDB `PRED#` rows from before the record that no rule places on a story, copied once by the history job (0047) with the reason; not facts, not read by the views, kept so the table can be deleted.
 - `record/shadow/` and `record/shadow-history/`: rehearsal copies written by manual shadow invokes and the history job; never served.
 - The golden-week fixture for the review lives in the repo, `backend/record/newsRecordReview/fixtures/golden-week/`.
-The scheduled run writes live (`{"shadow":false}`); a manual invoke defaults to `shadow:true` and writes the same bytes under `record/shadow/`. Views are built in full from the facts manifest every time and only the changed ones are written (`digests.json`; delete it to force a full write). The Worker serves only `record/views/` (0037 §4), never facts, runs, inboxes, notes, readings or legacy.
+
+The scheduled run writes live (`{"shadow":false}`); a manual invoke defaults to `shadow:true` and writes the same bytes under `record/shadow/`. Views are built in full from the facts manifest every time and only the changed ones are written (delete `digests.json` to force a full write). The Worker serves only `record/views/` (0037 §4), never facts, runs, inboxes, notes, readings or legacy.
 
 ## 6. Who writes, who reads
 - **Facts and the daily Run:** only `newsStoryRecord`, from raw tables through `backend/shared/src/world/` and from the inboxes. No model, no DynamoDB write. Another producer reaches the facts only through the inbox rule: it appends lines to `record/inbox/<kind>/DAY.jsonl` and `newsStoryRecord` converts them.
@@ -186,7 +167,7 @@ The scheduled run writes live (`{"shadow":false}`); a manual invoke defaults to 
 - **The operator** writes `record/operator/aliases.json`, `record/inbox/splits/` and `record/inbox/assignments/`.
 - **Views:** only `newsStoryRecord`.
 - **Raw tables:** read only by `backend/shared/src/world/`; consumers import it through `_shared`. Until a view exists for a page, the page reads through `world/` or the proxy and its README says so.
-- **Pages read views.** From the code (each feature README has the exact reads and the fallback to the old action): the board (`newsBoard` server side, the browser for stories, links and counts); the story page (story life from the step fields, timeline, analysis, forecast, "fed into"); the Stories page and its map and web (`index/weekly.json`, `analyses.json`, `web.json`); the country pages and list (`countries/{ISO3}`, `index/countries.json`); `/track-record` (`track-record.json`); the briefings hooks (`briefs/` views, with the action for what the views do not yet hold). Still on DynamoDB or S3 `world/`: the map's situations (S3 `world/`) and the account desk; the today page reads `index/today.json` first (decision 0051; its `stories` cards and `latest.roles` give the kind, step and count lines, decision 0064) and the map's Alerts and Intel rows read the same cards, and the Cloudflare Worker's pre-render reads the brief views first and falls back to `DAILY_BRIEF#` / `WEEKLY_BRIEF#`, and the email sender does the same under its `RECORD_READS` switch (live `compare`, read 2026-12-06; decision 0054). The resolver writes `Q#` rows in the prediction log and the verdict and draw inboxes. When a reader needs something a writer lacks, the fix is in the writer. Which release is live: `START_HERE.md`.
+- **Pages read views.** Each feature README has the exact reads and the fallback to the old action. From the code: the board (`newsBoard` server side, the browser for stories, links and counts); the story page; the Stories page and its map and web (`index/weekly.json`, `analyses.json`, `web.json`); the country pages and list (`countries/{ISO3}`, `index/countries.json`); `/track-record` (`track-record.json`); the briefings hooks (`briefs/` views, with the action for what the views do not yet hold); the today page (`index/today.json` first, decision 0051; its `stories` cards and `latest.roles` give the kind, step and count lines, decision 0064; the map's Alerts and Intel rows read the same cards). The Worker's pre-render reads the brief views first and falls back to `DAILY_BRIEF#` / `WEEKLY_BRIEF#`; the email sender does the same under its `RECORD_READS` switch (live `compare`, read 2026-12-29; decision 0054). Still on DynamoDB or S3 `world/`: the map's situations (S3 `world/`) and the account desk. The resolver writes `Q#` rows in the prediction log and the verdict and draw inboxes. When a reader needs something a writer lacks, the fix is in the writer.
 
 Each `backend/<group>/README.md` and `features/<name>/README.md` carries a generated pipeline block (from `pipeline.json`); `quality/check_docs.mjs` fails a README whose block is missing or stale.
 
@@ -212,4 +193,4 @@ Dated state (what is deployed, which rule is enabled, which release is live) com
 - **Source gaps the facts inherit:** `topicId` is unstable across runs; `backend/pipeline/cli/threads.mjs merge/split` rewrites rows in place (on the record a merge is a `story_merged` fact).
 
 ## 8. Decided (operator, 2026-10-21)
-Two clocks, ten stages, the object model and the stores. Facts are the system of record; the five-stage picture is the top level and the ten stages are the detailed mapping. Notes (0042) are the third object, added 2026-10-31. A design discussion is not a build go-ahead: each step waits for its own go.
+Two clocks, ten stages, the object model and the stores. Facts are the system of record; notes (0042) are the third object, added 2026-10-31. A design discussion is not a build go-ahead: each step waits for its own go.

@@ -22,7 +22,7 @@ AWS, Cost Explorer `UnblendedCost`, run 2026-11-04 (ap-northeast-1 account):
 | Cost Explorer | 0.05 | 0.13 | ~0 |
 | Lambda | 0.00 | ~0 | 0.00 |
 
-The table above is the 2026-11-04 pull. Cost Explorer settles late: Nov 3 read $0.24 then and $0.29 on 2026-11-05.
+Cost Explorer settles late: Nov 3 read $0.24 then and $0.29 on 2026-11-05.
 Next biggest in Nov: DynamoDB `APN1-ReadRequestUnits` $0.06-0.08 a day. S3 was about 74% of the Nov 1-3 total ($1.07 of $1.45).
 
 Since then (`aws.days` in `monitoring/ops.json`, read 2026-12-06, tax and Cost Explorer lines included): a day cost $0.46 to $0.49
@@ -124,7 +124,7 @@ about $6 a month. **Not measured in this file:** no reading of a clean day (2026
    (`backend/pipeline/NewsProjectInvokeAgentLambda/README.md`). `newsThreadAnalysis` re-analyses only threads with a new event
    (`backend/pipeline/newsThreadAnalysis/src/threadPolicy.js`, at most `MAX_THREADS`). `newsCountryIntelligence` re-briefs by `backend/pipeline/newsCountryIntelligence/src/refreshPolicy.js` (new, weekly
    baseline 156 h, open alert, coverage jump; never twice a UTC day; top `COUNTRY_TOP_N`).
-3. **Prompt caching.** Providers bill cache-hit tokens at about 1/50 of input; the `[usage]` cache-hit count shows how well
+3. **Prompt caching.** DeepSeek bills cache-hit tokens at 1/50 of input and Anthropic at 0.1 times (`backend/monitoring/newsHealth/src/prices.json`); the `[usage]` cache-hit count shows how well
    prompts are laid out (stable prefix first).
 4. **Each job's model is chosen by a recorded test** (decision [0056](../decisions/0056-models-by-measured-quality.md) for the method; the 29 Sep choice of Pro for the "high-leverage" calls was a judgement; decision [0060](../decisions/0060-claude-models-by-job-measured.md) for Claude). Model env as read on 2026-12-06 (values are model names; why each model: 0060):
 
@@ -158,7 +158,6 @@ about $6 a month. **Not measured in this file:** no reading of a clean day (2026
 |---|---|
 | Confirm a clean day (2026-11-06 or later) shows `newsStoryRecord` at a few hundred writes (section 6, recipe 4) | About -$6 a month, from the digest fixes already deployed |
 | Retire the DynamoDB world tables (decision 0035 step 5) | About -$2.50 a month by the coordinator's estimate (Nov 1-3 run-rate: $0.24 in 3 days) |
-| Move the four jobs from Pro to Flash after tests (0056): review, systems, daily brief and `newsIngest` done 2026-11-04 | About -$4 to 7 a month of model spend on DeepSeek (estimate from the test reports, not measured live); overtaken by the move to Claude on 2026-11-16 |
 | Items vs stories: a one-entry item gets no forecasts, links or analysis | An estimated third to half off model spend |
 | Incremental refresh; freeze cold stories | Headroom rather than money |
 
@@ -172,6 +171,6 @@ tracker skip-unchanged (about 1,200 a day, about $0.18 a month; first check whet
 
 1. A day by usage type: `aws ce get-cost-and-usage --time-period Start=2026-11-03,End=2026-11-04 --granularity DAILY --metrics UnblendedCost --group-by Type=DIMENSION,Key=USAGE_TYPE` (swap the key for `SERVICE` for a service view; each call is $0.01).
 2. Model spend: Logs Insights over `/aws/lambda/news*`, `filter @message like /\[usage\]/ | parse @message '[usage] *' as j | stats count(*) by bin(1d)`, then sum the tokens per `fn` and `model` from `j` (fields `fn`, `step`, `model`, token counts) and price them with `prices.json`.
-3. Or read `monitoring/ops.json`: `aws.days`, `aws.monthToDate`, `models.days`, `models.yesterday`, `models.monthToDate` (the AI-model estimate for every provider; key `models` since 2026-11-27, live since 2026-12-06), `unitCosts.days`, `unitCosts.weeklyReview`, and `errors`/`error` fields for a source that failed.
+3. Or read `monitoring/ops.json`: `aws.days`, `aws.monthToDate`, `models.days`, `models.yesterday`, `models.monthToDate` (the AI-model estimate for every provider), `unitCosts.days`, `unitCosts.weeklyReview`, and `errors`/`error` fields for a source that failed.
 4. S3 requests per day: `aws ce get-cost-and-usage --time-period Start=2026-11-05,End=2026-11-06 --granularity DAILY --metrics UsageQuantity UnblendedCost --group-by Type=DIMENSION,Key=USAGE_TYPE --filter '{"Dimensions":{"Key":"SERVICE","Values":["Amazon Simple Storage Service"]}}'` (read `APN1-Requests-Tier1`), then the `newsStoryRecord` `[views] wrote N of M` log lines summed per UTC day (Logs Insights over `/aws/lambda/newsStoryRecord`). Other writers are the run count times the puts per run read from the code.
 5. S3 requests by prefix are not in Cost Explorer; that needs S3 server access logs or CloudTrail data events on a short window (both cost money; operator yes).

@@ -1,41 +1,19 @@
-# Global Perspectives — working notes for Claude
+# Global Perspectives — agent instructions
 
-AI global-news intelligence site (globalperspective.net). Production frontend: Cloudflare Worker
-`globalperspective-site` (Workers Static Assets, cut over 2026-11-14) behind the `globalperspective-rss`
-front Worker; GitHub Pages `docs/` is the fallback and is not retired. Backend: AWS ap-northeast-1
-Lambdas + S3 world store + DynamoDB + Firebase Auth.
-Solo developer; no CI by design.
+Start with the [code index](project-docs/START_HERE.md). Read the relevant source, tests and nearby README.
+Check the running service before reporting live behavior. Never infer a provider from a legacy env name.
+Before editing or deploying a Lambda, run `scripts/lambda.sh <name> diff`. Resolve deployed-only changes first.
+Respect `deployBlocked`, especially the parked credits code in `newsAnalyze`.
 
-## Facts come from code and live AWS, never from docs
-Docs go stale; check the source of truth yourself before acting or reporting:
-- Lambdas, env, runtimes: `aws lambda list-functions` / `get-function-configuration` (provider and
-  model = live env value prefix on `*_MODEL`, e.g. `anthropic:claude-*`; variable names like `GROK_*`/`XAI_*` are legacy).
-- Schedules: `aws events list-rules` + `aws scheduler list-schedules`.
-- Routes: `src/app/App.jsx`. Features: `ls src/features`. Deployed frontend: the served bundle hash.
-- Deployed Lambda zips can differ from the repo (`newsAnalyze` especially: the repo carries parked
-  credits code). Diff deployed vs repo before deploying any Lambda.
-Docs are for design intent and navigation: `project-docs/START_HERE.md` (map + where we left off),
-`architecture/ARCHITECTURE.md` (system overview and area designs), `architecture/DATA_STRATEGY.md`
-(storage rules), `decisions/`.
+## Verify locally
 
-## Layout
-- Frontend `global-perspectives-starter/frontend/src/`: `app/` → `features/<name>/` → `shared/`
-  (`@/` alias; layer direction, token/px/shared-block ratchets enforced by eslint + pre-commit).
-  Shared tokens live in `shared/styles/tokens.css`, shared blocks in `shared/ui/`.
-- `docs/` holds the emergency Pages fallback build plus operator/static inputs (`docs/config.js`, `docs/blog/`, `docs/WHITEPAPER.md`); never hand-edit built assets.
-- Lambdas: `backend/<group>/<name>/src/`, shared helpers in `backend/shared/src/`; `scripts/functions.json`
-  maps deployed name -> `dir` and the features each serves. Deploy with `scripts/lambda.sh` (diffs and load-checks the built package before upload).
-- Scripts/checks: `scripts/`, `quality/`, `predictions/`.
+- Docs/backend — `node quality/check_docs.mjs && node quality/check_links.mjs && node scripts/check-shared-sync.mjs`
+- Inventory or AWS changes — `node quality/check_aws_inventory.mjs`
+- Frontend — `cd global-perspectives-starter/frontend && npm run verify`. Click every touched control in a browser and disclose anything untested.
+- Pre-commit and pre-push run selected checks. There is no CI.
 
-## Verify
-- `cd global-perspectives-starter/frontend && npm run verify` (pre-push runs it when frontend changed;
-  pre-commit runs offline style/boot ratchets on frontend commits and `check_docs`/`check_links`/`check-shared-sync` on doc/backend commits; run `quality/check_aws_inventory.mjs` on demand when `scripts/functions.json` or live AWS changes).
-- UI changes: click every touched control in a browser before calling it done; if you can't, say so.
-
-## Docs
-Update `ARCHITECTURE.md` (and `START_HERE.md` for a new doc) only when the architecture changes: a Lambda,
-store/S3 prefix, schedule, route, feature or data flow is added or removed. Record design decisions
-in the relevant architecture doc or a decision record. Routine code changes need no doc edit; git log is the change log.
+Keep the [design](project-docs/architecture/ARCHITECTURE.md) current when a route, feature, Lambda, schedule, store, prefix or data flow changes.
+Link new docs from the index. Record lasting decisions in the relevant design or decision record. Use git history for routine changes.
 
 ## Working style
 - Reversible work: keep going; report what changed and why. Diagnose-first requests: report, then wait.

@@ -1,37 +1,33 @@
 # Start here
 
-Code and live AWS are the truth; docs hold intent and decisions (decisions/0021, 0026). Old docs are deleted, git history keeps them.
+Read [working rules and permissions](../CLAUDE.md), then open the source and tests for your task.
+Each feature and Lambda has a nearby README. For the reasoning, see [architecture](architecture/ARCHITECTURE.md) and [decisions](decisions/README.md).
 
-## 1. Map
-Read order (at most 12; stop when you have what the task needs):
-1. [CLAUDE.md](../CLAUDE.md): rules, authorization, verify, layout, where facts come from.
-2. This file: the map and where we left off.
-3. [architecture/ARCHITECTURE.md](architecture/ARCHITECTURE.md): the system map.
-4. [architecture/ARCHITECTURE_TIMELINE.md](architecture/ARCHITECTURE_TIMELINE.md): the record (facts, readings, views); the stage list as data is [pipeline.json](architecture/pipeline.json).
-5. [architecture/DATA_STRATEGY.md](architecture/DATA_STRATEGY.md): storage rules and prefix owners.
-6. [decisions/README.md](decisions/README.md): the index; open a record only when touching its area.
-7. One area doc: [forecast loop](architecture/ARCHITECTURE_FORECAST_LOOP.md) · [weekly review](architecture/ARCHITECTURE_WEEKLY_REVIEW.md) · [board](architecture/ARCHITECTURE_BOARD.md) · [ops](architecture/ARCHITECTURE_OPS.md).
-8. [architecture/STEP5_AUDIT.md](architecture/STEP5_AUDIT.md): only while step 5 is open; delete it when done.
-9. `backend/<group>/README.md` for the area (a map of its Lambdas).
-10. `backend/<group>/<name>/README.md` or `global-perspectives-starter/frontend/src/features/<name>/README.md` for the code being changed (checked by `quality/check_docs.mjs`).
-11. On demand: [WORLD_MODEL.md](architecture/WORLD_MODEL.md) (ontology), [COSTS.md](architecture/COSTS.md) (spend), [quality/SEVERITY_CODEBOOK.md](../quality/SEVERITY_CODEBOOK.md), `.claude/skills/deploy-frontend/` (releases).
-12. Never needed for orientation: the root `README.md` (GitHub landing page), `.agents/**`, `internal-docs/LEGAL_NOTES.md`.
+## Find the code
 
-## 2. Where we left off (2026-12-29)
-Read from live AWS and the world bucket on 2026-12-29 unless a date says otherwise; git state is `origin/main` `cbdd347a` (2026-12-22).
+| Task | Start here |
+| --- | --- |
+| Trace a page | [Routes](../global-perspectives-starter/frontend/src/app/App.jsx) → [features](../global-perspectives-starter/frontend/src/features/) → [data readers](../global-perspectives-starter/frontend/src/shared/api/). Map `/` lives in `map`, Today in `home`, Stories in `threads`. |
+| Change the UI | [Tokens](../global-perspectives-starter/frontend/src/shared/styles/tokens.css) and [shared components](../global-perspectives-starter/frontend/src/shared/ui/). See [UI decisions](decisions/README.md) 0008, 0013 and 0022. Check [colors](../quality/check_color_literals.mjs), [sizes](../quality/check_style_px.mjs) and [component reuse](../quality/check_shared_blocks.mjs). |
+| Find a backend job | [Groups](../backend/README.md) → [deployed name to directory](../scripts/functions.json) → `<dir>/src/`. Common code lives in [shared](../backend/shared/src/). |
+| Trace a reported step | [Stages](architecture/pipeline.json) → [facts](../backend/record/newsStoryRecord/src/facts.js) → [views](../backend/record/newsStoryRecord/src/views.js) → [browser](../global-perspectives-starter/frontend/src/shared/api/recordViews.js). See [record design](architecture/ARCHITECTURE_TIMELINE.md). |
+| Change storage or migrate a reader | [Prefix owners](architecture/DATA_STRATEGY.md) and [remaining readers](architecture/STEP5_AUDIT.md). Remove the audit and its links when step 5 closes. |
+| Check a release | [Front Worker](../cloudflare/front-worker/production/worker.mjs), [site release guide](../.claude/skills/deploy-frontend/SKILL.md), [Lambda tool](../scripts/lambda.sh), [CLI](../cli/index.js). |
+| Review a page or write copy | [Audience questions](../.agents/product-marketing-context.md) and [reader promise](decisions/0064-reader-promise-story-and-step-today-tab.md). |
 
-Live:
-- Frontend: last verified release is commit `8ca2a884` (site Worker `globalperspective-site` version `9cdff7a6`, bundle `index-fukSSR49.js`, 2026-12-14). `lifted-dark` (branch in the main checkout, tip `f908f737`) is not merged or released (run `.board/j4/strip_comments.mjs` before merging). Decision [0068](decisions/0068-charging-support-link-open-record-founding-offer.md) is accepted in direction and not built (`/membership` still lists $15/$150).
-- AI access ([0070](decisions/0070-ai-access-crawler-pages-sitemap-rss-and-clean-views.md), 2026-12-22): front Worker `globalperspective-rss` version `60173495-daaa-4534-9d5b-4d3837d5e1ed` (rollback `47e6b79d`), with `newsStoryRecord`, `newsSituationIngest` and `newsReadApi` deployed for it.
-- Forecast loop: [0069](decisions/0069-a-no-needs-a-look-at-all-feeds.md) (a `no` needs a look at all feeds) is live in `newsPredictionResolver`, `newsHealth` and `newsAgent` since 2026-12-15. Track record (`views/track-record.json`, 2026-12-29): 264 sampled questions (10 yes, 0 no, 47 void [41 record gap], 200 awaiting, 7 past-deadline unchecked), below the 150-resolved unlock gate.
-- Weekly review: `ok` on Sonnet with prompt `review-7` every Monday through 2026-W52 (2026-12-28); next run Monday 2027-01-04 01:00 UTC.
-- Models, hosting, foundation: every scheduled model-calling job runs on Claude ([0059](decisions/0059-anthropic-provider-direct-call.md), [0060](decisions/0060-claude-models-by-job-measured.md), [COSTS.md](architecture/COSTS.md) section 4); `globalperspective.net` runs on Workers Static Assets behind `globalperspective-rss` ([0019](decisions/0019-frontend-hosting-two-worker-cloudflare.md)), GitHub Pages (`docs/`, build `a44c59b4`) is the emergency fallback only and `docs/` still holds `config.js`, `blog/` and `WHITEPAPER.md`; foundation and step 5 ([0035](decisions/0035-facts-are-the-system-of-record.md), [STEP5_AUDIT.md](architecture/STEP5_AUDIT.md)): steps 0-4 done, `newsHealth` (`HEAL=dry`) and `/ops` live, no pipeline alarms ([0067](decisions/0067-no-pipeline-alarms-ops-shows-failures.md)); `newsEmailSender` (`RECORD_READS`) and `newsWeeklyBrief` (`ARCHIVE_READS`) are still on `compare`, `newsIngest` still reads `archive#` directly.
-- Schedules and old Lambdas (`aws events list-rules`, `aws scheduler list-schedules`): `TriggerSelectionShadow`, `TriggerFreshnessMonitor`, `TriggerWeeklyBrief`, `TriggerWeeklyEmailSend` ENABLED; `TriggerErrorDigest`, `TriggerBreakingAlert`, `TriggerBreakingEmailSend`, `TriggerDriftEmailSend` DISABLED. `newsSelectionShadow` runs the older code (rolled back 2026-12-20 when `countryBoxes.json` was missing). `newsPostDevTo`, `newsSensitiveData-dev`, `newsAnalyze*`, `newsPolarBilling*`, `newsSelectionShadow`, `newsRecover` still exist in AWS.
-- Not live: `global-perspectives@1.3.1` (CLI, merged, not published to npm; latest there is `1.3.0`); the daily AI visit counter (`scripts/count-ai-visits.mjs`, merged, not scheduled).
+## Verify current state
 
-Waiting on the operator:
-1. AI access ([0070](decisions/0070-ai-access-crawler-pages-sitemap-rss-and-clean-views.md)): approve the `global-perspectives@1.3.1` npm publish (and decide on the 3 `gp country` CLI follow-up bugs); approve scheduling the daily AI visit counter. The assistant test is repeated two weeks after the release ("before" run of 2026-12-20: `.board/ai-access/eval/before/GRADES.md`).
-2. Open product/ops decisions: [0004](decisions/0004-developments-kept-demoted.md), silence-past-due verdict rule (`unclear after 3 drafts`), gap-day scoring fairness, Group A items (incl. `GDACS_STALE_MIN` 45->70 + GDACS fetch timeout), `TriggerSelectionShadow` (link `countryBoxes.json` or disable), board decisions, [0057](decisions/0057-one-ingest-or-two.md), retiring GitHub Pages, merging/dropping `lifted-dark`, [0068](decisions/0068-charging-support-link-open-record-founding-offer.md) build, `newsAnalyze` disposition.
-3. Small leftovers: read `latencyMs` on `newsRecordReview`'s `[usage]` lines from the runs of 2026-12-21 and 2026-12-28; privacy/contact titles and blog "190+ countries" copy; [ARCHITECTURE_TIMELINE.md](architecture/ARCHITECTURE_TIMELINE.md) section 7.
+- Changes and releases — `git log -- <path>`, [served version](https://globalperspective.net/version.json), bundle on [the site](https://globalperspective.net/), `npm view global-perspectives version`.
+- AWS in `ap-northeast-1` — `aws lambda list-functions`, `aws events list-rules`, `aws scheduler list-schedules`, `aws s3 ls` for the relevant prefix. Inspect only the needed configuration fields. Read the provider prefix in `*_MODEL` values.
+- Health — `/ops` and [ops design](architecture/ARCHITECTURE_OPS.md). Check the service before claiming a change is live.
 
-Parked: analysis credits ([0002](decisions/0002-analysis-credits-parked.md)); breaking/drift emails; breaking alerts (`DRY_RUN=true`).
+## Where we left off
+
+Check Warroom before resuming. The main checkout holds local `AGENTS.md` notes and ignored `.board/` files. Leave the managed notes and trial data in place.
+
+- Story matching — frozen `.board/colab-debate/FIND_PLAN.md` and `.board/world-headlines/sources/find/models/out/trial/colab_trial_log.txt`. Page review — `.board/growth/reader-review-2026-12-29/REVIEW.md`.
+- Pending release decisions — `site-truth` (`.board/growth/site-truth/RELEASE.md`), `ai-pages-fix`, Pages retirement and `lifted-dark` (run `.board/j4/strip_comments.mjs` before merging).
+- [AI access](decisions/0070-ai-access-crawler-pages-sitemap-rss-and-clean-views.md) — frozen `.board/AI_ACCESS_SCOPE.md`. Confirm CLI 1.3.1 publish, three `gp country` fixes and [visit counter](../scripts/count-ai-visits.mjs) scheduling. From Jan 5, 2027, compare visits per C4 and repeat the assistant test against `.board/ai-access/eval/before/GRADES.md`.
+- Product decisions — [membership](decisions/0068-charging-support-link-open-record-founding-offer.md), [developments](decisions/0004-developments-kept-demoted.md), board, verdicts after three unclear drafts and gap-day scoring. Keep credits and breaking/drift emails off. Keep breaking alerts in dry run.
+- Operations decisions — [ingest](decisions/0057-one-ingest-or-two.md), Group A (GDACS timeout and stale threshold), selection shadow (package `countryBoxes.json` or disable) and `newsAnalyze`.
+- Follow up on [open record items](architecture/ARCHITECTURE_TIMELINE.md) §7, review latency for Dec 21 and 28, 2026, privacy/contact titles and the blog country count.

@@ -1,6 +1,6 @@
 # backend
 
-The AWS Lambdas (region ap-northeast-1) behind globalperspective.net, grouped by job. Each group has a README with its Lambdas, schedules, stores and pipeline. `scripts/functions.json` lists 38 entries (five are `deployBlocked`: `newsAnalyze`, the two `-sandbox` twins, `newsSensitiveData-dev` and `newsPostDevTo`); live AWS is the truth for what exists and what runs (`aws lambda list-functions`, `aws events list-rules`, `aws scheduler list-schedules`).
+Use [functions.json](../scripts/functions.json) to find the directory and deployment restrictions for each Lambda. Check [live AWS](../project-docs/START_HERE.md) for what runs in `ap-northeast-1`.
 
 ## Groups
 

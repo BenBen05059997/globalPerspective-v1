@@ -10,17 +10,17 @@ Use [functions.json](../scripts/functions.json) to find the directory and deploy
 - [distribution](distribution/README.md): daily and weekly briefs, subscriber email, breaking alerts, social posts.
 - [read-api](read-api/README.md): what the browser calls: the content proxy, saved items, preferences, shares and error reports.
 - [membership-studio](membership-studio/README.md): Polar billing, and the retired Analysis Studio Lambda (no page calls it).
-- [monitoring](monitoring/README.md): watches the pipeline for the operator: the `/ops` health view, freshness, the DeepSeek balance guard (the one alert email kept), the error digest (disabled) and the summary-versus-source audit.
+- [monitoring](monitoring/README.md): supplies `/ops` health and quality data. See the [alert policy](../project-docs/decisions/0067-no-pipeline-alarms-ops-shows-failures.md) before changing any monitor.
 - [record](record/README.md): the world's memory: daily facts, weekly readings, the notes the Lambdas write, and the static views the pages read.
-- [board](board/README.md): the personal board of a signed-in member.
+- [board](board/README.md): public presets and personal boards for signed-in readers.
 - [shared](shared/README.md): helper modules several Lambdas use. Not a Lambda.
 
 How the groups connect: [ARCHITECTURE.md](../project-docs/architecture/ARCHITECTURE.md) and [ARCHITECTURE_TIMELINE.md](../project-docs/architecture/ARCHITECTURE_TIMELINE.md).
 
 ## A Lambda folder
 
-- `backend/<group>/<name>/src/` holds the deployed code (`index.js`, `package.json`).
-- `src/_shared` is a committed symlink to `backend/shared/src`; the deploy script zips it as real files.
+- `backend/<group>/<name>/src/` holds the local source. Start with `index.js` and check for a package manifest before running npm commands.
+- Where present, `src/_shared` is a committed symlink to `backend/shared/src`; the deploy script zips it as real files.
 - Tests sit in `test/` beside `src/` (a few keep a test script inside `src/`). Each folder has its own `README.md`.
 - The folder name and the deployed name can differ (for example `newsInvokeGemini/` is deployed as `newsIngest` and `NewsProjectInvokeAgentLambda/` as `newsAgent`); `scripts/functions.json` maps each deployed name to its folder, runtime, group, features, schedules and whether the zip ships `node_modules`.
 - Operator tools that run from a laptop sit in a group's `cli/` folder (`pipeline`, `distribution`, `record`), not in a Lambda.

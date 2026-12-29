@@ -25,7 +25,6 @@ Content-based recommendations (no ML) plus notification preferences. Default act
 
 ## Invariants and limits
 - Scoring (`scoring.js`): saved threads are excluded up front; `daily` and `pair` saves add no profile tags; recency decays with `HALF_LIFE_DAYS=2` (missing/invalid timestamps get neutral `0.5`); popularity squashes source count via `log10(1+n)/log10(11)` (10 sources ~= 1.0).
-- Following a country defaults drift email on only if the user has not explicitly muted it before.
 
 ## Tests
 - `cd backend/read-api/newsRecommend/src && npm test` (`node test-scoring.mjs`, then `node --test ../test/*.test.js`; offline).

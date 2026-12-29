@@ -4,7 +4,7 @@ The operator's health and cost view (design: [ARCHITECTURE_OPS.md](../../../proj
 
 ## Status
 - Deployed `newsHealth`, `nodejs24.x`, handler `index.handler`, 256 MB, 120 s. Rule `TriggerHealth` `rate(1 hour)`, ENABLED, no input.
-- Env: `WORLD_BUCKET`, `CF_ANALYTICS_TOKEN` (secret), `HEAL` (`on` | `dry` | anything else = `off`, default `off`; check live env with `aws lambda get-function-configuration`). In `dry`, self-healing decides and reports in `now.heal` without writing or invoking; turning `HEAL=on` is the operator's call, after which `TriggerFreshnessMonitor` can be disabled.
+- Env: `WORLD_BUCKET`, `CF_ANALYTICS_TOKEN` (secret), `HEAL` (`on` | `dry` | anything else = `off`, default `off`; check just this setting with `aws lambda get-function-configuration --function-name newsHealth --region ap-northeast-1 --query Environment.Variables.HEAL`). In `dry`, self-healing decides and reports in `now.heal` without writing or invoking; turning `HEAL=on` is the operator's call, after which `TriggerFreshnessMonitor` can be disabled.
 - Money section key: `monitoring/ops.json` writes AI-model spend under `models` (the `/ops` page reads `models`); if an older `ops.json` carries `deepseek`, the code reads it once as previous history and writes `models`.
 - The `ops` action is in `newsReadApi` (env `OPS_OPERATOR_UIDS`); the `/ops` page shows the files.
 - Recovery step of self-healing is the Lambda `newsRecover` ([README](../../record/newsRecover/README.md)).
@@ -50,6 +50,7 @@ Event flag `{"skipQuality": true}`.
 Runs first on every tick, before `health.json` is built. Code `src/heal.js`, settings `HEAL` in `src/config.js`.
 - Condition: `record/inbox/entries/D.jsonl` has no line, for today or the two days before. Thin days (under 20) are not healed.
 - Step 1 (once per day, 21:00-23:00 UTC of D, never inside a scheduled run): staging fresh -> invoke `newsAgent {}`; else invoke `newsIngest {}` and, next tick, the agent if staging is then fresh. Lines present on the next tick -> ledger `healed`.
+- **Recovery prefix mismatch in source.** [heal.js](src/heal.js) omits `shadow` on both record attempts, then checks `record/runs/`. The [writer](../../record/newsStoryRecord/src/index.js) defaults to `record/shadow/`. Verify the deployed paths before relying on automated recovery.
 - Step 2 (from D+1 00:30 UTC, within 48 h, still empty): `newsRecover {day}` (up to 3 invokes, result in `monitoring/heal/recover/D.json`); with at least 300 articles in the day file, `newsStoryRecord {recovery:true, date:D}` (up to 2 invokes); the Run file must show `notes:"recovery"`, `inputs.recovered:true`, status ok, no failures -> `recovered`. Otherwise `unhealed` with the reason; nothing is retried after an outcome.
 - Ledger `monitoring/heal/D.json`, written before each invoke (a failed write means no invoke). A day with an `outcome` is never touched again.
 - Shown: agent row status `recovered`, `facts.heal`, a note; `health.json now.heal` = what this tick did.

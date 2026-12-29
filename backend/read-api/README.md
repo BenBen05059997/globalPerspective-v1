@@ -22,7 +22,7 @@ This folder is stage 9: the read proxy and the per-user endpoints that serve eve
 ## Pipeline
 
 1. A page hook in the browser calls `restProxy.js` with an `action` and payload. The address comes from `docs/config.js`: `SENSITIVE_PROXY_ENDPOINT` for the proxy, and one Function URL each for saved items, preferences, share links and error reports.
-2. The proxy URL is the API Gateway `/proxy` resource, which invokes newsReadApi. It reads the Firebase token if sent; no token or a bad token means the free tier, never a refusal.
+2. The proxy URL is the API Gateway `/proxy` resource, which invokes newsReadApi. Public reads default to the free tier for missing or invalid tokens. The operator-only `ops` action returns 403 without authorized access.
 3. The handler fetches from DynamoDB (or the record's notes and views in S3, per the read flags) and returns JSON. Account calls go to their own Lambda, which checks the Firebase token first.
 4. The map feature reads the S3 world store through the Cloudflare Worker `/data/*` route instead; that path does not touch this group.
 
@@ -33,7 +33,8 @@ Proxy actions and the feature that calls each (found by grep in `frontend/src`).
 - Briefings (`/briefings`): `daily_brief`, `latest_daily_brief`, `weekly_brief`; the next question comes from the record's forecasts view.
 - Track record (`/track-record`): `corrections_feed` (the corrections ledger); the scores come from the record view `track-record.json` only (decisions 0044, 0052).
 - Map reuses `topics`, `archive_range`, `narrative_thread`, `summary`.
-- Called outside the frontend: `country_preview` and `thread_preview` by the Cloudflare front Worker (`cloudflare/front-worker/production/worker.mjs`, bot pages, when the record view has no answer) and by the `cli/` package; `rss` (GET) by the front Worker. Any other action, including the removed dossier, pair, overview, research, geocode, economy and markets actions, answers 400 without touching data.
+- Operations (`/ops`) calls [ops](newsSensitiveData/src/ops.js) for the private file. The public health view is separate.
+- The [front Worker](../../cloudflare/front-worker/README.md) can fall back to `country_preview` and `thread_preview` and proxies RSS. The [CLI](../../cli/README.md) uses `country_preview` for a country and public views for story detail. Check [action dispatch](newsSensitiveData/src/index.js) for supported operations.
 
 Other Lambdas' actions: newsRecommend `get_prefs`, `set_prefs`, `follow_country`, `unfollow_country`, `list_alerts`, `get_alert` (both serve only operator-confirmed breaking alerts), `unsubscribe`; newsSavedItems `save_item`, `unsave_item`, `get_saved_items`.
 

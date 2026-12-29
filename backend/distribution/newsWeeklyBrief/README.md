@@ -20,7 +20,7 @@ Generates the weekly intelligence brief as a "signals" digest. Reads 7 days of t
 - `GROK_MODEL` (the name is old; the value is a model id) via the shared client `src/_shared/llm.js`. Live `anthropic:claude-haiku-5-5` since 2026-11-16 (read 2026-12-06; decision 0060: 0 cut-offs, 0 invented facts and 0 rule breaks by hand, tested on 2 weeks only). Code fallback `deepseek-v4-pro`. The required API key follows the `GROK_MODEL` prefix via `providerKey`: `anthropic:` uses `ANTHROPIC_API_KEY`, and a bare name such as `deepseek-flash` uses DeepSeek (`GROK_API_URL`, fallback `https://api.deepseek.com`, key `XAI_API_KEY`). `MAX_TOKENS` stays 3500. The call sets `json: true`, so an Anthropic answer that is complete but unparseable is asked once more. Temperature is not sent to Claude, so `TEMPERATURE` (default 0.3) only applies to DeepSeek; no top_p is sent. The code fails with `Missing LLM key (<VAR>)` when the required provider key is unset.
 
 ## Gotchas
-- Writes `status: 'published'` directly (auto-publish). To hold a bad brief back, set its status to `draft`; the serving action only serves `published`.
+- Publishes directly. For withholding or republishing, check [both the row and the public record](../README.md#briefs-and-the-record).
 - Country records that are regions or older than 30 days are skipped (`usableCountryRecord`).
 - `dayZero`, `placeFilter` and `llm` come from `backend/shared/src` through the `src/_shared` symlink; `scripts/lambda.sh` zips them as real files. Shared-module tests live in `backend/shared/test`.
 

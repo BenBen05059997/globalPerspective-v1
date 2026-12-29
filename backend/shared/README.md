@@ -7,7 +7,7 @@ under `_shared/`. An edit here changes every Lambda that requires the file on it
 
 <!-- pipeline:begin (generated from project-docs/architecture/pipeline.json; do not edit) -->
 Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → **4 One reader** → 5 Facts → 6 Review → 7 Views → 8 Weekly report (dropped) → 9 Delivery → 10 Watch
-This folder is stage 4: world/, the only reader of the raw tables, plus the shared rules, the actor table and the S3 helpers. Timeline: writes no facts or readings; every other stage reads raw tables only through world/. See [ARCHITECTURE_TIMELINE.md](../../project-docs/architecture/ARCHITECTURE_TIMELINE.md).
+This folder is stage 4: world/, the shared reader for raw world data, plus the shared rules, the actor table and the S3 helpers. Timeline: provides common readers for raw data while legacy callers migrate. See [ARCHITECTURE_TIMELINE.md](../../project-docs/architecture/ARCHITECTURE_TIMELINE.md).
 <!-- pipeline:end -->
 
 ## Modules (`src/`)

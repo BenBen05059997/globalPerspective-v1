@@ -55,14 +55,10 @@ production URL in an incognito window and run the curl checks below after a prod
 
 ## Curl regression checks (front Worker)
 
-As written they target production. The `next.globalperspective.net` test hostname was waived on 2026-11-14 and does not exist; a candidate runs on `workers.dev` and answers `X-Robots-Tag: noindex`. The real hostname must send no `x-robots-tag`. Read headers with `curl -s -D - -o /dev/null <url>` (a GET), not `curl -sI`: a
-HEAD request to an SPA route returns `404` without the fallback header. The `x-rendered-by` values come from
-`cloudflare/front-worker/production/worker.mjs`.
-1. `/` returns `200`; with `-A "Googlebot/2.1"` the header is `cf-worker-bot` and the body contains `AI news intelligence that shows its work`.
-2. `/map` returns `301` to `/` (`x-rendered-by: cf-worker-redirect`).
-3. `curl -s -A "Googlebot/2.1" /briefings` returns `200`, `cf-worker-bot`, a `— Daily Briefing` title and a `Top Stories` list; without the bot UA the same URL returns the shell (`cf-worker-spa-fallback`).
-4. `/weekly/thread/<a real threadId from /briefings links>` returns `200`; with the bot UA the body contains the story title (no preview data: the bot gets the shell, still `200`).
-5. `/sitemap.xml` returns `200` with an XML content type and `<loc>https://globalperspective.net/...` entries (generated from `App.jsx` and `docs/blog/` by `scripts/sitemap.mjs`).
+Use GET to inspect a response body. The [front Worker](../../../cloudflare/front-worker/production/worker.mjs) handles HEAD with the same status and headers as GET and omits the body.
+Check the [offline tests](../../../cloudflare/front-worker/production/worker.test.mjs) for expected headers and rendered copy. The candidate should send `X-Robots-Tag: noindex`. The public site should allow indexing on public pages.
 
-Also: `/data/world/latest.json` returns `200` with `cf-worker-data`; `/rss` has content type `application/rss+xml`;
-`/analyze/s/abc` with the bot UA returns `200` with `cf-worker-spa-fallback`, never `cf-worker-bot`; `/analyze` returns `301`.
+1. Check `/` and `/briefings` with and without `-A "Googlebot/2.1"`. Look for `cf-worker-bot` on rendered pages. An available daily brief has a dated title and lists top stories when present.
+2. Follow a real story link from the brief. Verify the title when preview data is available. Without preview data the Worker returns the app shell.
+3. Confirm `/map` redirects to `/` and `/analyze` redirects. A shared `/analyze/s/abc` link should get the app shell even for a crawler.
+4. Confirm `/sitemap.xml` returns XML. The Worker builds it from current indexes with the packaged sitemap as fallback. Check `/rss` for RSS XML and `/data/world/latest.json` for `cf-worker-data`.

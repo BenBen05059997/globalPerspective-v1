@@ -1,17 +1,16 @@
 # distribution/cli
 
-Operator scripts for the distribution group. They are not deployed. They shell out to the AWS CLI (the first two
-breaking scripts also call Resend) and run from the repo root with the operator's own AWS credentials.
+Run from the repository root. Only the two send scripts below call Resend. They send real email, including the sample. Follow [authorization rules](../../../CLAUDE.md).
 
-## breaking/
+## Breaking alerts
 
-- `review.js`: walks `proposed` and `sent` (emailed, not yet confirmed) rows in `GlobalPerspectiveBreakingAlerts`, lets the operator add an editor note, then confirm or reject each. `--list` only lists them. Run it when an operator email has arrived (none are sent while breaking alerts are paused, 2026-11-06); only `confirmed` rows reach the site bell, the strip and subscriber breaking emails.
-- `send.js <alertKey> [recipient] [from]`: sends one stored alert draft through Resend to one address and marks it sent. It refuses unless the row is `confirmed`; `--force` allows a `proposed` row. Needs `RESEND_API_KEY` in the environment. Run it for a "just me first" end-to-end check.
-- `send-test.js [recipient] [from]`: renders a made-up sample alert with the Lambda's own renderer and sends it through Resend. Run it to see the email design in a real inbox. Needs `RESEND_API_KEY`.
+- [Review](breaking/review.js) lists candidates with `--list`. Only confirmed rows are public.
+- [Send](breaking/send.js) sends a stored draft to one address and marks it `sent`. The `--force` option bypasses both confirmation and duplicate-send checks.
+- [Send test](breaking/send-test.js) renders and sends a sample. Use the offline tests below to avoid delivery.
 
-## weekly/
+## Weekly briefs
 
-- `review.js`: walks `draft` weekly briefs in SummarizeAndPredict and publishes or rejects each. `--list` only lists them. newsWeeklyBrief now writes `published` directly, so this finds a brief only if one was set back to `draft`, the way to hold a bad brief back.
+[Review](weekly/review.js) lists drafts with `--list` and can change the DynamoDB row. For public visibility check [both the row and the record](../README.md#briefs-and-the-record).
 
 ## Invariants and limits
 

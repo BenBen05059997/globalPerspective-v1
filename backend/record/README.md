@@ -4,7 +4,7 @@ The world's memory, on two clocks: facts appended daily with no model, readings 
 
 <!-- pipeline:begin (generated from project-docs/architecture/pipeline.json; do not edit) -->
 Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → 4 One reader → **5 Facts** → **6 Review** → **7 Views** → 8 Weekly report (dropped) → 9 Delivery → 10 Watch
-This folder is stage 5, 6, 7: newsStoryRecord appends the daily facts (5) and rebuilds the views (7); newsRecordReview writes the weekly readings (6). Timeline: newsStoryRecord is the only writer of record/facts, record/runs (daily) and record/views; newsRecordReview is the only writer of record/readings and record/runs/review-*; views are rebuilt from facts, readings and notes; the facts run from 2026-03-07 (history copy, decision 0047). See [ARCHITECTURE_TIMELINE.md](../../project-docs/architecture/ARCHITECTURE_TIMELINE.md).
+This folder is stage 5, 6, 7: newsStoryRecord appends the daily facts (5) and rebuilds the views (7); newsRecordReview writes the weekly readings (6). Timeline: newsStoryRecord owns daily facts, daily runs and record-derived views; newsRecordReview is the only writer of record/readings and record/runs/review-*; views are rebuilt from facts, readings and notes; the facts run from 2026-03-07 (history copy, decision 0047). See [ARCHITECTURE_TIMELINE.md](../../project-docs/architecture/ARCHITECTURE_TIMELINE.md).
 <!-- pipeline:end -->
 
 ## Two names, never mixed
@@ -20,7 +20,7 @@ An agent working on the record does not write the other groups. Design: `project
 
 | Lambda | What it does | README |
 |---|---|---|
-| newsStoryRecord | The facts writer and the only view builder: appends the day's facts (no model), writes the Run, rebuilds `record/views/` from facts, readings and notes. | [README](newsStoryRecord/README.md) |
+| newsStoryRecord | The facts writer and builder of record-derived views: appends the day's facts (no model), writes the Run, rebuilds `record/views/` from facts, readings and notes. | [README](newsStoryRecord/README.md) |
 | newsRecordReview | The weekly review: one boxed model call per active story; checked answers become readings with hindsight. | [README](newsRecordReview/README.md) |
 | newsRecover | Rebuilds one missed, closed day's raw articles from public records (GDELT GKG, Wayback), no model; invoked by `newsHealth`'s self-healing, never scheduled. Deployed (function last modified 2026-11-05, read 2026-12-06). | [README](newsRecover/README.md) |
 

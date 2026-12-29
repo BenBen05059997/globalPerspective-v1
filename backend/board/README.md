@@ -1,6 +1,6 @@
 # board
 
-The personal layer: a signed-in member's pins, strings, weights, dismissed suggestions and summaries. It serves the member who owns the board and nobody else.
+A reader’s saved boards are private. Visitors can browse public presets through `list_presets`. See the [request handler](newsBoard/src/index.js) for the access boundary.
 
 <!-- pipeline:begin (generated from project-docs/architecture/pipeline.json; do not edit) -->
 Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → 4 One reader → 5 Facts → 6 Review → 7 Views → 8 Weekly report (dropped) → **9 Delivery** → 10 Watch
@@ -18,7 +18,7 @@ An agent working on the board does not write `record/`. See `project-docs/archit
 
 ## What the group owns
 
-- `newsBoard` ([README](newsBoard/README.md)): the board Lambda, a Function URL with Firebase JWT auth, no schedule.
+- `newsBoard` ([README](newsBoard/README.md)): verifies Firebase tokens for personal actions and serves public presets without sign-in.
 - `GlobalPerspectiveSavedItems` items `kind:'board'` (shape: `schema/board.schema.json`).
 - `GlobalPerspectiveUserPrefs` fields `followedThreads[]`, `followedActors[]` (`followedCountries` stays with `newsRecommend`).
 
@@ -36,4 +36,4 @@ Thread pin `refId` = `threadId`; country = ISO3 (`backend/shared/src/resolveIso3
 
 ## Design and status
 
-Design: `project-docs/architecture/ARCHITECTURE_BOARD.md`. Board pins and the arrivals tray read the record views, so readings (line, chapters, confirmed links) are `null` or empty for a story until the weekly review has read it. Live state: `aws lambda get-function-configuration --function-name newsBoard`.
+See [board design](../../project-docs/architecture/ARCHITECTURE_BOARD.md). A story may lack a reading until weekly review. Check deployment metadata with `aws lambda get-function-configuration --function-name newsBoard --region ap-northeast-1 --query LastModified`.

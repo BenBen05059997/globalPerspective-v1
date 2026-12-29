@@ -63,7 +63,6 @@ Errors: 401 no/invalid token; 400 validation (`code` `pin_budget_exceeded` + `bu
 - `src/_shared` links to `backend/shared/src` and `src/board.schema.json` to the board schema; `scripts/lambda.sh` zips both as real files.
 
 ## Invariants and limits
-- JWT verification uses shared `src/_shared/firebaseAuth.js` (`res.ok`, `RS256`, numeric `exp`), no longer a local copy.
 - `validate.js` implements a draft-07 subset only (no `ajv` shipped: `type`, `enum`, `required`, `properties`, `additionalProperties`, `items`, `$ref` `#/definitions/..`, `minLength`, `maxLength`, `minItems`, `maxItems`, `maxProperties`, `minimum`, `maximum`, `format: date-time`) and silently ignores any other JSON Schema keyword.
 - `world.js` passes `Infinity` to `noteReads.countryHistory` to bypass its 90-day default cap, and drops thread analyses past their TTL.
 

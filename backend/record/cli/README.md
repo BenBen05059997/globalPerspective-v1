@@ -62,7 +62,7 @@ A throttled GDELT is never reported as an empty day. Per domain the status is `o
 
 Exit codes: 0 done (including `partial`: read `failures`); 1 usage or fatal error; 2 GKG `failed` (no file read) or, with `--gdelt-doc`, DOC `throttled`/`failed` (the run stops after that day, so a driving script can stop). Wayback lines found before that are still written (the inbox append is idempotent).
 
-Re-run recipe (DOC only; GKG just re-runs): run one day, then wait. If GDELT comes back `throttled`/`partial`, wait 15+ minutes (check with one `curl` that the 429 is gone) and run `recover-day.mjs --day DAY --gdelt-only --write`; ids already in the inbox are skipped. One day takes about 1.5 hours when GDELT is throttling, so run days one at a time in the background.
+Re-run recipe (DOC only; GKG just re-runs): run one day, then wait. If GDELT comes back `throttled`/`partial`, wait 15+ minutes (check with one `curl` that the 429 is gone) and run `recover-day.mjs --day DAY --gdelt-only --no-gkg --gdelt-doc --write`; ids already in the inbox are skipped. One day takes about 1.5 hours when GDELT is throttling, so run days one at a time in the background.
 
 Write path (`--write`): uses `backend/shared/src/s3json.js` `appendLines` (conditional put, retry on 412; ids already stored are skipped), bucket from `--bucket` or `WORLD_BUCKET`, shadow prefix `record/shadow/inbox/articles/`. It needs `@aws-sdk/client-s3`, which the repo does not install: `npm i --no-save @aws-sdk/client-s3` in a scratch directory and set `RECOVER_SDK_DIR` to it. The writer's IAM is the operator's; the coordinator runs `--write`, a lane never does.
 
@@ -73,8 +73,8 @@ GDELT DOC reaches back three months only; the GKG files go back much further (ch
 #### How the coordinator runs it
 
 1. Dry run a gap day, read the manifest counts, check `failures`.
-2. `--write --shadow` once, then without `--shadow`.
-3. Invoke `newsStoryRecord` with `{"recovery":true,"date":"DAY"}`. It turns the inbox into `article` facts and writes the Run with `notes:"recovery"`. A recovered day has no archive, so the Run is `status:"ok"` with `inputs.archiveDay:"missing"` and `inputs.recovered:true` and no `inputs` failure, and the invoke returns instead of throwing; a failed article append or a view failure still shows as `failed`/`partial`.
+2. Keep the [recovery CLI](recover-day.mjs) and [record writer](../newsStoryRecord/src/index.js) on the same prefix. The CLI uses `--write --shadow` for rehearsal. With `--write` alone it targets the live inbox.
+3. The writer defaults to shadow. For a rehearsal use `{"recovery":true,"date":"DAY","shadow":true}`. Only an authorized live recovery uses `"shadow":false`. It turns the inbox into `article` facts and writes the Run with `notes:"recovery"`. A recovered day has no archive, so the Run is `status:"ok"` with `inputs.archiveDay:"missing"` and `inputs.recovered:true` and no `inputs` failure, and the invoke returns instead of throwing; a failed article append or a view failure still shows as `failed`/`partial`.
 
 Recovered days never draw forecasts: `newsStoryRecord` refuses `forecast_drawn` on a recovered day, and runs without `recovery:true` are not meant for gap days. Recovered days are unscored and labelled "recovered from public records" (0040 recovery rules).
 

@@ -35,7 +35,7 @@ Besides the five, these Global Perspectives tables exist (§6 says which stay): 
 7. **Lifecycle replaces TTL.** Rules by prefix (below); `latest` objects never expire.
 8. **Conditional writes where a read-modify-write is unavoidable:** `If-Match` (ETag) on PUT, retry once, log the conflict. Prefer redesigning to one writer. Record files use put-once (`If-None-Match: *`).
 9. **Small objects, many keys is fine; big objects are not.** Cap a bundle at about 300 KB gzipped; move detail to per-item objects fetched on demand. Record index views have their own caps (2 MB; `all.json` 5 MB) that fail the build.
-10. **Local dev runs on fixtures.** Because the contract is JSON, `npm run dev` points at `fixtures/world.json` in the frontend; no AWS is needed for frontend work.
+10. **Local fixtures.** Run `npm run dev:fixture` from the frontend directory. See [fixture coverage](../../global-perspectives-starter/frontend/fixtures/README.md) for supported pages and missing data.
 
 ## 4. Prefix ownership
 
@@ -47,7 +47,7 @@ Besides the five, these Global Perspectives tables exist (§6 says which stay): 
 | `situations/inbox/gdacs-latest.json` | `newsGdacsIngest` | 20 min | tracker |
 | `situations/state/<id>.json`, `situations/index.json` | `newsSituationTracker` | 30-min sweep | map, thread and country pages |
 | `situations/archive/<id>.json` | `newsSituationTracker` | on close and age-out | audit |
-| `situations/history/YYYY/MM/DD/HH/HHMM.json` | `newsSituationTracker` | each sweep | scrubber, `scripts/situations-log.mjs` |
+| `situations/history/YYYY/MM/DD/HH/HHMM.json` | `newsSituationTracker` | each sweep | `scripts/situations-log.mjs` |
 | `situations/merges/YYYY/MM/DD/HH/HHMM.json` | `newsSituationTracker` | a sweep with new news joins (`NEWS_GROUPING`) | audit |
 | `world/latest.json`, `world/YYYY/MM/DD/HHMM.json`, `world/latest.member.json` | `newsSituationTracker` (assembles at the end of a sweep) | each sweep | frontend via the Worker (member file JWT-gated) |
 | `world/shadow/…` | tracker in `DRY_RUN` (live `DRY_RUN=false`, so nothing new is written) | | humans, tuning |
@@ -115,11 +115,11 @@ Lifecycle (read `aws s3api get-bucket-lifecycle-configuration`): `corpus/` and `
 }
 ```
 
-- The page shows the oldest `sources.*` stamp as its freshness line. `stale:true` greys the whole map and shows a banner.
-- Tiers are `low | moderate | elevated | high` (`src/shared/lib/riskTiers.js`). There is no `critical`; the map renders "critical" as `tier:high && escalating:true`.
+- [SituationHome](../../global-perspectives-starter/frontend/src/features/map/SituationHome.jsx) displays the map file’s `generated_at`. [useWorld](../../global-perspectives-starter/frontend/src/features/map/hooks/useWorld.js) checks the oldest source time and the bundle’s stale flag.
+- Read [risk tiers](../../global-perspectives-starter/frontend/src/shared/lib/riskTiers.js) separately from the direction of change.
 - Per-situation detail is in `situations/state/<key>.json`, fetched on click, where `<key>` is the situation id made URL- and S3-safe (`gdacs#FL#1104081` becomes `gdacs_FL_1104081`). The tracker (writer) and `worldData.js` (reader) apply the same sanitization.
 - The Worker returns `Access-Control-Allow-Origin` on every `/data/*` response including 404 and 401, so a missing object reads as a clean 404 client-side, not a CORS failure.
-- The scrubber fetches `world/YYYY/MM/DD/HHMM.json`. `state` is one of `emerging | escalating | peak | cooling | closed`. `systemic` is an empty array (the economy product is retired, decision 0049).
+- `state` is one of `emerging | escalating | peak | cooling | closed`. `systemic` is an empty array (the economy product is retired, decision 0049).
 
 ## 6. Migration of existing tables (incremental, never big-bang)
 
@@ -140,7 +140,7 @@ Rule for every drop: nothing reads the table (grep and CloudWatch) before `delet
 
 ## 7. Consequences to remember
 
-- `newsReadApi` (the read proxy) still answers the actions the views do not cover (today's topics, member extras, country history depth, corrections) and is the fallback for the rest; it shrinks to user actions as step 5 completes.
+- [Read API](../../backend/read-api/README.md) actions supply member data, country history depth and corrections. [Today](../../global-perspectives-starter/frontend/src/shared/api/todayView.js) uses the topics action as a fallback.
 - The client concurrency limiter (`shared/api/restProxy.js`, cap 4) stays while content goes through the proxy.
 - The tracker computes `world.lede` (currently unread by the browser) and `ranked` once per sweep; `/today` composes its own lede in the browser (`features/home/lib/composeTopicsLede.js`).
 - The bucket, prefixes and per-role IAM are read from AWS; this file records the intent.

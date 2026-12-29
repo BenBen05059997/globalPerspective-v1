@@ -21,17 +21,16 @@ This folder is stage 9: the weekly email, daily/weekly briefs, breaking alerts (
 
 ## Pipeline
 
-1. The pipeline group fills NewsCache (`latest`, `today-archive`) and the thread and country analysis rows.
-2. Breaking alerts are paused (operator, 2026-11-06, "switch it off fully ... we rethink it later"; the feature is being redesigned). The rule `TriggerBreakingAlert` (`cron(45 4/8 * * ? *)`, three times a day when on) is DISABLED and the live `DRY_RUN` of newsBreakingAlert is `true`, so nothing is scored, proposed or emailed. Before the pause `DRY_RUN` was `false` and the Lambda emailed the operator 7 proposals (never subscribers), none confirmed.
-3. When it ran, a `sent` alert was NOT public: it reaches the site bell and strip (newsRecommend `list_alerts`, see the read-api group) only after the operator runs `node backend/distribution/cli/breaking/review.js` and confirms it, and none is confirmed. The bell and strip were unmounted in frontend release 9 (commit 431fc4b1, bundle index-De4cN7vP, served 2026-11-06 00:27 JST). Subscriber breaking and drift emails are DISABLED (`TriggerBreakingEmailSend`, `TriggerDriftEmailSend`), so they send nothing; the weekly subscriber email (step 7) is unchanged.
-4. At 23:00 Tokyo time newsDailyBrief writes the daily brief. The site reads it through `daily_brief` on the `/briefings` page (`/daily` redirects there).
-5. Every three hours (Tokyo `cron(20 */3 * * ? *)`) newsPostLinkedin posts new topics to LinkedIn and Bluesky with the story card picture and the story's forecast line; a platform posts only when its credentials are set.
-6. Sunday 06:00 UTC newsWeeklyBrief writes and publishes the week's brief. The site serves it through `weekly_brief` on `/briefings`.
-7. Sunday 14:00 UTC newsEmailSender (weekly mode) emails the latest published brief to `digestOptIn` subscribers, once per `weekOf`. Its live `EMAIL_SEND_DRY_RUN` is `false`, so this is a real send; the schedule is ENABLED.
+- [Topic selection and analysis](../pipeline/README.md) supply the briefs and social posts. Check [job names and schedules](../../scripts/functions.json) before inspecting a live rule.
+- Breaking alerts are paused. Keep detection in dry run and breaking and drift subscriber emails off. A sent alert still requires confirmation before public display. See [review tools](cli/README.md).
+- The [weekly email](newsEmailSender/README.md) is a separate send to subscribers. Follow the [authorization rules](../../CLAUDE.md) before enabling any sends.
 
-## Briefs and the record (decision 0048)
+## Briefs and the record
 
-The two brief writers also copy each brief into the record as a `daily_brief` / `weekly_brief` note (`backend/shared/src/briefNotes.js`), from which `newsStoryRecord` builds `record/views/briefs/` and `index/briefs.json`. The copy is gated by env `NOTES_PREFIX`: unset writes nothing, and the DynamoDB row stays the primary copy. Live state is in the two Lambdas' env (`aws lambda get-function-configuration`), and what waits on the operator is in `project-docs/START_HERE.md`; the notes already in the record were made by `backend/record/cli/backfill-brief-notes.mjs`. The `DAILY_BRIEF#` and `WEEKLY_BRIEF#` rows are still read by the read proxy, the Cloudflare Worker pre-render and newsEmailSender (weekly mode), so they stay until those read the record.
+The writers store DynamoDB rows and, when `NOTES_PREFIX` is set, append [brief notes](../shared/src/briefNotes.js).
+[newsStoryRecord](../record/newsStoryRecord/README.md) builds the public views. Both the [page](../../global-perspectives-starter/frontend/src/features/briefings/README.md) and [front Worker](../../cloudflare/front-worker/README.md) try those views before action fallbacks.
+
+Changing a weekly row to `draft` alone leaves its public record intact. See [hold-weekly-brief](../record/cli/hold-weekly-brief.mjs) for the later status note and optional row update (`--row`). Omit `--write` for a dry run. The next view rebuild applies the note. See [decision 0048](../../project-docs/decisions/0048-briefs-in-the-record.md).
 
 ## Shared code
 

@@ -24,7 +24,7 @@ About uses the [daily brief writer](../../../../../backend/distribution/newsPost
 [Freshness rules](../../shared/lib/freshness.js) turn the generation time into the paused-analysis note. Avoid promising a fixed publishing cadence.
 
 ## Docs
-[Operator legal notes](../../../../../internal-docs/LEGAL_NOTES.md) and [separately packaged Markdown white paper](../../../../../docs/WHITEPAPER.md).
+[Operator legal notes](../../../../../internal-docs/LEGAL_NOTES.md) and [separately packaged Markdown white paper](../../../../../docs/WHITEPAPER.md). Both describe older technology choices. Check current providers, hosting, billing and schedules before reusing those claims.
 
 ## How to check it
 From the frontend directory run `npx vitest run src/features/static` ([tests](__tests__/)).

@@ -3,7 +3,7 @@
 The record design doc and the system's core model. Every backend group and frontend feature README links here and says which facts, readings or notes it writes and which views it reads. Binding decisions: [0035](../decisions/0035-facts-are-the-system-of-record.md) (facts are the system of record), [0036](../decisions/0036-facts-file-format.md) (file format), [0037](../decisions/0037-views-from-facts.md) (views), [0038](../decisions/0038-forecast-loop.md) (forecast loop), [0039](../decisions/0039-weekly-review.md) (weekly review), [0040](../decisions/0040-raw-before-model.md) (raw before model), [0042](../decisions/0042-notes-move-to-the-record.md) (notes), [0047](../decisions/0047-history-before-record.md) (history), [0048](../decisions/0048-briefs-in-the-record.md) (briefs). Code and live AWS are the truth for what is deployed and enabled; the stage list as data is `pipeline.json`; storage rules are `DATA_STRATEGY.md`; the facts writer's field-level detail is `backend/record/newsStoryRecord/README.md`.
 
 ## 1. The idea
-Everything the site knows about the world is dated and append-only, and is one of three things: a **fact** (something happened, written by code with no model), a **reading** (what we understand it to have meant, written weekly with hindsight) or a **note** (model text about something the record already names, written when the model runs, decision 0042). Every page is a **view** of these. A page never stitches its own picture from raw tables.
+The record has three kinds of dated information — a **fact** (something happened, written by code with no model), a **reading** (what we understand it to have meant, written weekly with hindsight) or a **note** (model text about something the record already names, written when the model runs, decision 0042). Every page is a **view** of these. A page never stitches its own picture from raw tables.
 
 ```
   selector --> record/inbox/articles/ ----+
@@ -42,7 +42,7 @@ The ten detailed stages (§1b) map onto the five: Ingest = 1-3, Commit = 4-5, Re
 | 9 | Delivery | pages read views through the Worker (§6 lists which); the rest still read DynamoDB through the `newsReadApi` proxy or S3 `world/` JSON; email and posts (`backend/distribution`) | what readers see |
 | 10 | Watch | `backend/monitoring` | monitor Lambdas; Run objects are the record's own signal |
 
-On demand: re-run the review on a past week after an algorithm fix; the new readings supersede the old.
+After an algorithm fix, [rerunning a week](ARCHITECTURE_WEEKLY_REVIEW.md) replaces only the processed stories’ readings for that week.
 
 ## 1c. Two clocks
 Facts are daily and need no model: the record keeps growing from raw rows and inboxes whatever the model providers do. Readings are weekly and need hindsight. Notes follow the clock of the Lambda that writes them and are never needed to build the facts. A view is rebuilt after every daily append (and written when its content changed), so a page shows the newest facts the night they land, the newest readings the night after the review, and a note the night after it is written.
@@ -173,7 +173,7 @@ Each `backend/<group>/README.md` and `features/<name>/README.md` carries a gener
 
 Words: **topic** = one item the selector picks in a run; **thread / story** = the editorial arc (`thread-<slug>-<hash>`), what every page and doc means by "story"; **cluster** = the map pipeline's internal headline group (not a story); **situation** = a map pin. Two layers never reach into each other except through published files: the **record** (`backend/record/`, S3 `record/`) and the **board** (`backend/board/`, user DynamoDB items, `features/board/`).
 
-Invariants: (1) one writer per prefix and per table field. (2) Facts, readings and notes are dated and never rewritten; `latest` objects are pointers. (3) No human gate on verdicts (0034): the operator disputes by appending a correction; a wrong result is an algorithm bug. (4) A reading carries a confidence and the facts it cites; pages render labels from the record and never infer them. (5) The browser reads world data only through the Worker's `/data/*`. (6) A Lambda error leaves the previous views in place; the next run catches up (idempotent per date and per period).
+Invariants: (1) one writer per prefix and per table field. (2) Facts and notes are append-only. Weekly readings follow the rerun rule above. `latest` objects are pointers. (3) No human gate on verdicts (0034): the operator disputes by appending a correction; a wrong result is an algorithm bug. (4) A reading carries a confidence and the facts it cites; pages render labels from the record and never infer them. (5) The browser reads world data only through the Worker's `/data/*`. (6) A Lambda error leaves the previous views in place; the next run catches up (idempotent per date and per period).
 
 ## 7. Open design items
 Check AWS and the served frontend for [live state](../START_HERE.md).

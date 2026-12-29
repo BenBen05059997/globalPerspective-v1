@@ -1,6 +1,6 @@
 # The forecast loop
 
-Decisions: [0038](../decisions/0038-forecast-loop.md) (design, evidence rule: our own entries only), [0069](../decisions/0069-a-no-needs-a-look-at-all-feeds.md) (a `no` needs a look at all feeds), [0011](../decisions/0011-track-record-and-studio.md) (sampled track record), [0034](../decisions/0034-auto-verdicts-no-human-gate.md) (resolver writes verdicts), [0036](../decisions/0036-facts-file-format.md) (fact formats), [0043](../decisions/0043-question-draws-in-the-record.md) (draws in the record), [0044](../decisions/0044-track-record-view.md) (track-record view), [0045](../decisions/0045-eligibility-window-90-days.md) (eligibility window), [0055](../decisions/0055-sampled-first-and-record-gap-void.md) (sampled first, record-gap void). Place in the system: [ARCHITECTURE_TIMELINE.md](ARCHITECTURE_TIMELINE.md). Code and live AWS are the truth for what is deployed: the draw is `newsAgent`, the nightly pass is `newsPredictionResolver` (rule `TriggerPredictionResolver`, 10:30 UTC daily). Diff a deployed zip against the repo before deploying either (`scripts/lambda.sh <name> diff`).
+Decisions: [0038](../decisions/0038-forecast-loop.md) (original design), [0069](../decisions/0069-a-no-needs-a-look-at-all-feeds.md) (a `no` needs a look at all feeds), [0011](../decisions/0011-track-record-and-studio.md) (sampled track record), [0034](../decisions/0034-auto-verdicts-no-human-gate.md) (resolver writes verdicts), [0036](../decisions/0036-facts-file-format.md) (fact formats), [0043](../decisions/0043-question-draws-in-the-record.md) (draws in the record), [0044](../decisions/0044-track-record-view.md) (track-record view), [0045](../decisions/0045-eligibility-window-90-days.md) (eligibility window), [0055](../decisions/0055-sampled-first-and-record-gap-void.md) (sampled first, record-gap void). Place in the system: [ARCHITECTURE_TIMELINE.md](ARCHITECTURE_TIMELINE.md). Code and live AWS are the truth for what is deployed: the draw is `newsAgent`, the nightly pass is `newsPredictionResolver` (rule `TriggerPredictionResolver`, 10:30 UTC daily). Diff a deployed zip against the repo before deploying either (`scripts/lambda.sh <name> diff`).
 
 ## 1. Why
 The product is an analyst tool. A forecast with a verdict is what separates it from a feed and what turns a timeline into a narrative. The loop therefore draws few, checkable outcomes, watches only what moved, and judges on our own record. A forecast that nothing can resolve is worse than none: it promises a check that never comes.
@@ -117,18 +117,17 @@ Shared in `shared/lib/branchWording.js`; never "not checked yet", never "DEAD".
 
 ## 5. Verification
 1. Unit and golden tests in the resolver and generator: a non-verbatim quote is rejected; no `no` before due + 3 days; an invalid void reason is rejected.
-2. Dry run: `{action:'watch'}` lists tonight's candidates with no model and no writes; `dryRun:true` writes nothing.
-3. Shadow output goes to `record/shadow/` on a manual `shadow:true` invoke.
+2. Use `{action:'watch'}` to list candidates without model calls or writes. Only `tick`, `draw` and `draft` honor `dryRun`. Check the [action table](../../backend/predictions/newsPredictionResolver/README.md) before invoking other actions.
+3. `shadow:true` redirects only inbox writes. DynamoDB and the heartbeat keep their configured targets.
 4. Operator spot-check: ten random verdicts a week with quote and URL; disagreements are appended as corrections. The "not reported by" wording stays only while agreement holds (target at least 90% over two weeks).
 5. A judge benchmark (a gold set of about 100 questions with frozen evidence, scored by Cohen's kappa against the operator, false "happened" under 5%, rerun on every judge change) is the intended gate for judge prompt or model changes. It is not built: there is no `bench/` folder in the resolver. A first seed exists: `test/fixtures/judgeCases.json` holds real questions the judge got wrong, with the items it was shown, in the shape of the `replay` action (0069).
 6. `backend/predictions/newsPredictionResolver/scripts/no-verdict-proof.js` rebuilds the evidence bundle of every question whose first verdict was `no` from a local copy of the record and prints what the judge would be shown (no model, no writes).
 
 ## 6. Limits
 - `yes` and "not reported" depend on what our own feeds carried. Silence in our feeds is not proof the event did not happen; a late entry becomes a correction. Since 0069 a `no` follows a look at the saved articles of all feeds, not only at the story's entries.
-- The look at all feeds finds articles by shared words. A report worded differently from the question is missed, and a question news never answers (a document published, the wording of a speech) still ends in `no`.
+- Matching by shared words can miss reports phrased differently. Three qualifying unclear drafts yield `void`.
 - An entry whose earliest source was published before the draw is left out even when our run wrote it after the draw (its stored time is the source's, its title is ours). The matching feed articles are the cover for that.
-- Entries reach the judge as titles only: `payload.summary` is null on every entry fact (read 2026-12-29).
-- Another story's entries may carry the outcome; only the weekly review's confirmed links catch that.
+- The [evidence builder](../../backend/predictions/newsPredictionResolver/src/gather.js) searches saved articles across feeds. An article matching an entry URL after the draw can add title or summary text to that entry.
 - A badly written outcome cannot be judged; draw quality is the largest lever.
 - The loop needs the pipeline to keep writing entries: while the model provider is down nothing can be judged `yes`.
 - Forecasts from before the question scheme (it starts 2026-09-30) have no question id and cannot be scored; they show on story pages as legacy branches. The 1,513 `PRED#` rows that no story could be found for are kept whole under `record/legacy/predictions/` (decision 0047).

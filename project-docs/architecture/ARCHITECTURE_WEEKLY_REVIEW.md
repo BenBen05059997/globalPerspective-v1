@@ -3,7 +3,7 @@
 Status: design adopted by the operator 2026-10-22; live since 2026-10-31. Code in `backend/record/newsRecordReview`. Decision: [0039](../decisions/0039-weekly-review.md). Place in the system: [ARCHITECTURE_TIMELINE.md](ARCHITECTURE_TIMELINE.md). Code and live AWS stay the truth: deployed state, the rule's state and run results are read from AWS (`aws events list-rules`, `record/runs/review-YYYY-Www.json`).
 
 ## 1. Why
-Facts say what happened each day. They do not say what a story means, which chapter it is in, whether a forecast branch fired, or which stories drive each other. That needs hindsight, so it runs once a week: one model call per active story reads the story's facts and its own earlier readings and writes readings. Every reading cites facts; code rejects what it cannot check. Readings are append-only and a rerun supersedes.
+Facts say what happened each day. They do not say what a story means, which chapter it is in, whether a forecast branch fired, or which stories drive each other. That needs hindsight, so it runs once a week: one model call per active story reads the story's facts and its own earlier readings and writes readings. Every reading cites facts; code rejects what it cannot check. A [rerun](../../backend/record/newsRecordReview/src/readings.js) replaces readings for the stories it processed in that week. Other stories and earlier weeks stay intact.
 
 ## 2. The loop
 ```text
@@ -33,7 +33,7 @@ WEEKLY REVIEW LOOP  (Monday 01:00 UTC, after the ISO week ends · one call per a
 |  +- output : accepted readings, rejected items with reason (kept in the review Run)
 |
 +- 5 WRITE      no model            [newsRecordReview -> record/readings/ ; merges -> record/inbox/merges/]
-|  +- record/readings/YYYY-Www.jsonl   one line per accepted reading (append-only per week; a re-run supersedes)
+|  +- record/readings/YYYY-Www.jsonl   one line per accepted reading
 |  +- record/runs/review-YYYY-Www.json  started -> ok | partial | failed, counts, rejections
 |  +- record/inbox/merges/YYYY-MM-DD.jsonl  accepted auto-merges, for newsStoryRecord to turn into story_merged facts
 |
@@ -57,7 +57,7 @@ WEEKLY REVIEW LOOP  (Monday 01:00 UTC, after the ISO week ends · one call per a
    - `assignment`: {entryId, threadId, why}, an entry that belongs to another story (a proposal only).
    Model: from env `REVIEW_MODEL` (`anthropic:claude-sonnet-5-5` since 2026-11-16, decision [0060](../decisions/0060-claude-models-by-job-measured.md): in the golden-week run Haiku broke the no-pending-clause rule in 7 of 25 lines, Sonnet in 2 of 25; before that `deepseek-flash` from 2026-11-04, [0056](../decisions/0056-models-by-measured-quality.md), until the Run of 2026-W46 ended `failed` with LLM 402, insufficient balance), through the shared `llm.js`, prompt version `review-7` (`PROMPT_VERSION` in `src/prompt.js`), `MAX_TOKENS` 6000 (Sonnet used at most 1,242 output tokens a call). The Runs of 2026-W49 to 2026-W52 are `ok` on `anthropic:claude-sonnet-5-5` and `review-7` (`record/runs/review-2026-W49.json` to `W52.json`, read 2026-12-29).
 4. Check. Pure code. An item is rejected, with a reason kept in the Run, when it has no citation; a cited `eventId` is not in the bundle (a link needs one from each story); a chapter cites no dated fact; its shape or length is wrong; or a `link` has `confidence: low`. A merge proposal that fails the auto-merge rule below stays as a `merge_proposal` reading instead of writing to the merge inbox. A `name` is also rejected when it is empty, over 8 words or 80 characters, or the same as the story's title or any headline the model was shown (lower case, punctuation removed); a rejected name is no name, and nothing replaces it. Branch status is not a reading: a branch's status is its verdict fact, else open or past due by its `due` date, derived where it is shown.
-5. Write. Accepted readings are written to the week file; the review Run records counts and rejections; accepted auto-merges go to the inbox. A rerun for the same week replaces that story's lines in the week file while setting `supersedes` to the earlier `readingId`.
+5. Write. Accepted readings are written to the week file; the review Run records counts and rejections; accepted auto-merges go to the inbox. `supersedes` points to the matching reading from an earlier week, when one exists.
 6. Build. Not the review's job: `newsStoryRecord` rebuilds all views (nightly and at each refresh) and reads readings, inbox merges, `story_split` facts and the alias file.
 
 Merge rule (auto-merge only if all hold): the two stories share a specific actor (the 5% rule of 0037) and a country; their entries are within 14 days; the reading cites entries from both; confidence is high. The older story survives. Otherwise the reading stays a `merge_proposal`, shown to the operator and not applied.
@@ -67,7 +67,7 @@ Concurrency: calls run in parallel up to `REVIEW_CONCURRENCY` (live 12; the code
 ## 4. Objects and where they live
 | Object | Where | Shape and rules |
 |---|---|---|
-| Readings | `record/readings/YYYY-Www.jsonl` | One line: `{schemaVersion:1, readingId: sha1(week+threadId+subtype+key), week, threadId, subtype: line\|name\|chapter\|link\|merge_proposal\|alias\|assignment, payload, cites[eventId], covers{from,to}, supersedes: readingId\|null, run, model, promptVersion, confidence: high\|medium\|low}`. Append-only per week |
+| Readings | `record/readings/YYYY-Www.jsonl` | One line: `{schemaVersion:1, readingId: sha1(week+threadId+subtype+key), week, threadId, subtype: line\|name\|chapter\|link\|merge_proposal\|alias\|assignment, payload, cites[eventId], covers{from,to}, supersedes: readingId\|null, run, model, promptVersion, confidence: high\|medium\|low}`. |
 | Review Run | `record/runs/review-YYYY-Www.json` | started, then ok \| partial \| failed; counts; rejected items with reasons. The one mutable object |
 | Inbox merges | `record/inbox/merges/YYYY-MM-DD.jsonl` | `{from, into, at, reason, cites, readingId}`; `newsStoryRecord` turns each into a `story_merged` fact |
 | Operator aliases (the who's who file) | `record/operator/aliases.json` | `{schemaVersion:1, aliases:[{canonical:'name:...', variants:['name:...'], wikidataId\|null}]}`; written only by the operator |

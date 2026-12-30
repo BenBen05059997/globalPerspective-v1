@@ -13,14 +13,13 @@ Respect `deployBlocked`, especially the parked credits code in `newsAnalyze`.
 - Pre-commit and pre-push run selected checks. There is no CI.
 
 Keep the [design](project-docs/architecture/ARCHITECTURE.md) current when a route, feature, Lambda, schedule, store, prefix or data flow changes.
-Link new docs from the index. Record lasting decisions in the relevant design or decision record. Use git history for routine changes.
+Link new guides from the nearest index. Keep design decisions in the design docs and routine changes in git history.
 
 ## Working style
 - Reversible work: keep going; report what changed and why. Diagnose-first requests: report, then wait.
 - A design discussion is not a build go-ahead; don't drop existing features without asking.
 - Stop and ask on: a verify failure you can't fix, ambiguity with irreversible outcomes, business
   decisions (pricing, positioning, legal copy), or anything in Authorization below.
-- Simplest code, no duplicated logic; delete replaced paths.
 - Commits: plain descriptive summaries, explicit paths, one coherent change per commit.
 
 ## Authorization
@@ -33,7 +32,7 @@ merge → write the full map; pass secrets via a temp file. Verify after.
 
 Needs a fresh "yes" in the current message every time:
 - Frontend releases: `./deploy.sh --target candidate|production|legacy-pages` (plain `./deploy.sh`
-  only builds locally). See `.claude/skills/deploy-frontend/` and `.claude/skills/deploy-frontend/DEPLOYMENT_NOTES.md`.
+  only builds locally). See [release and rollback checks](.claude/skills/deploy-frontend/SKILL.md).
 - secret values, IAM changes, Firebase auth config, `.env*`, `docs/config.js`
 - Polar / billing code or config (credits are parked)
 - enabling user-facing sends (email crons), destructive data ops (delete tables/items/S3 prefixes)

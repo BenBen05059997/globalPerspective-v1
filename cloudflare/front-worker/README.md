@@ -98,6 +98,5 @@ How the upload of 2026-12-14 was done (Wrangler 4.147, each step with the operat
 2. Copy the committed `production/worker.mjs` into an empty folder outside the repo, so that no `wrangler.jsonc` is picked up (the one in the frontend belongs to the site Worker).
 3. From that folder: `wrangler versions upload worker.mjs --name globalperspective-rss --compatibility-date 2026-04-01 --message "<what, commit>"` (first with `--dry-run`). This creates a version and sends it no traffic; secrets are kept, routes are not touched.
 4. `wrangler versions view <id> --name globalperspective-rss`: the two secrets and the compatibility date must be there. Fetch `/`, `/track-record` (with a robot User-Agent), `/rss` and `/data/world/latest.json` on the version's preview address.
-5. `wrangler versions deploy <id>@100% --name globalperspective-rss --message "..." --yes`, then the curl checks in DEPLOYMENT_NOTES.
+5. `wrangler versions deploy <id>@100% --name globalperspective-rss --message "..." --yes`, then run the [smoke checks](../../.claude/skills/deploy-frontend/SKILL.md#smoke-checks).
 6. Back: `wrangler versions deploy <old id>@100% --name globalperspective-rss --yes`.
-Process: `.claude/skills/deploy-frontend/DEPLOYMENT_NOTES.md`.

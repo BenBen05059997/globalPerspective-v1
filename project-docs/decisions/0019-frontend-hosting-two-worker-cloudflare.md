@@ -64,4 +64,4 @@ Wrangler. Merging the two Workers is a separate, later decision (Phase E).
 
 Source: `project-docs/plans/CLOUDFLARE_FRONTEND_MIGRATION_PLAN.md` (deleted 2026-10-26; in git history) (§1 and the 2026-10-05
 revisions); `git show a5c0de8:project-docs/plans/TASK_2026-10-05_cloudflare_frontend_migration.md` (deleted 2026-10-19);
-`.claude/skills/deploy-frontend/DEPLOYMENT_NOTES.md`; `CLAUDE.md`
+`DEPLOYMENT_NOTES.md` (now in the [release guide](../../.claude/skills/deploy-frontend/SKILL.md)); `CLAUDE.md`

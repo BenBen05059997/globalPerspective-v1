@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
-# Pre-push: run the frontend gate when frontend files are in the push. Bypass: git push --no-verify.
+# Verify frontend changes in the refs being pushed. Folder guides use the docs checks.
 set -e
 cd "$(git rev-parse --show-toplevel)"
-RANGE="$(git rev-parse --abbrev-ref HEAD)@{u}..HEAD"
-git rev-parse -q --verify "$(git rev-parse --abbrev-ref HEAD)@{u}" >/dev/null 2>&1 || RANGE='HEAD~10..HEAD'
-CHANGED=$(git diff --name-only $RANGE 2>/dev/null || true)
-if printf '%s\n' "$CHANGED" | grep -q '^global-perspectives-starter/frontend/'; then
-  echo "==> frontend changed — npm run verify"
-  (cd global-perspectives-starter/frontend && npm run verify --silent)
-fi
-exit 0
+frontend=global-perspectives-starter/frontend
+while read -r local_ref tip remote_ref base; do
+  [[ "$tip" =~ ^0+$ ]] && continue  # deletion
+  if [[ "$base" =~ ^0+$ ]]; then
+    # For a new branch compare with its fork point, even before it has an upstream.
+    base=$(git merge-base "$tip" "refs/remotes/$1/main" 2>/dev/null || git hash-object -t tree /dev/null)
+  fi
+  if ! git diff --quiet "$base" "$tip" -- "$frontend/" ":(exclude,glob)$frontend/**/README.md"; then
+    echo "==> frontend changed — npm run verify"
+    (cd "$frontend" && npm run verify --silent)
+    exit 0
+  fi
+done

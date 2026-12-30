@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Self-test for .githooks/pre-commit (2026-10-19 rules reset: config.js guard + style ratchets).
+# Self-test for the commit and push filters.
 # Builds a throwaway git repo in a temp dir, installs the hook and a stub quality/ check, and
 # exercises each rule. Never touches the real repo. Run: bash scripts/test_pre_commit_hook.sh
 
@@ -90,6 +90,34 @@ if commit_ok "doc with broken check"; then fail "(g) doc change should run check
 fi
 rm -f "$WORK/quality/.docs-fail"
 commit_ok "doc clean" && pass "(h) clean doc commit passes without calling check_aws_inventory.mjs" || fail "(h) should pass: $(cat "$WORK/.log")"
+
+# A guide-only edit runs the docs checks even outside the features directory.
+mkdir -p "$WORK/global-perspectives-starter/frontend/src/app"
+echo "# Routes" > "$WORK/global-perspectives-starter/frontend/src/app/README.md"
+g add global-perspectives-starter/frontend/src/app/README.md
+touch "$WORK/quality/.docs-fail"
+if commit_ok "broken route guide"; then fail "(i) route guide skipped docs checks"; else pass "(i) route guide runs docs checks"; fi
+
+# Exercise a new branch and subsequent updates with a deliberately failing frontend gate.
+rm -f "$WORK/quality/.docs-fail"
+g update-ref refs/remotes/origin/main HEAD
+commit_ok "route guide" || fail "could not commit route guide"
+guide=$(g rev-parse HEAD)
+mkdir -p "$WORK/bin"
+printf '#!/bin/sh\nexit 42\n' > "$WORK/bin/npm"
+chmod +x "$WORK/bin/npm"
+push_check() {
+  (cd "$WORK" && PATH="$WORK/bin:$PATH" bash "$HERE/../.githooks/pre-push" origin <<< "HEAD $1 refs/heads/test $2")
+}
+zero=$(printf '%040d' 0)
+push_check "$guide" "$zero" && pass "(j) README alone skips npm" || fail "(j) README ran npm"
+echo '{}' > "$WORK/global-perspectives-starter/frontend/fixture.json"
+g add global-perspectives-starter/frontend/fixture.json
+commit_ok "fixture" || fail "could not commit fixture"
+for base in "$zero" "$guide"; do
+  push_check "$(g rev-parse HEAD)" "$base"
+  [ "$?" -eq 42 ] && pass "(k) fixture change propagates verification failure" || fail "(k) gate skipped for $base"
+done
 
 echo
 if [ "$FAIL" -eq 0 ]; then echo "ALL CASES PASSED"; exit 0; fi

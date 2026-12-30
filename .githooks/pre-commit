@@ -27,7 +27,7 @@ fi
 
 # Doc layout, internal-link, and shared-module sync checks (offline) when backend or docs change.
 # Live AWS check (quality/check_aws_inventory.mjs) runs on demand, e.g. when scripts/functions.json changes.
-if printf '%s\n' "$STAGED" | grep -qE '^(backend/|project-docs/|CLAUDE\.md$|global-perspectives-starter/frontend/src/features/.*/README\.md$|scripts/functions\.json$)'; then
+if printf '%s\n' "$STAGED" | grep -qE '^(backend/|project-docs/|.*\.md$|scripts/(functions\.json|gen-pipeline-blocks\.mjs)$|quality/check_docs\.mjs$)'; then
   for c in quality/check_docs.mjs quality/check_links.mjs scripts/check-shared-sync.mjs; do
     [ -f "$c" ] && { node "$c" >/dev/null || { node "$c"; exit 1; }; }
   done

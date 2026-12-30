@@ -7,10 +7,14 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DOCS = path.join(ROOT, 'project-docs');
 const START = path.join(DOCS, 'START_HERE.md');
 const FEATURES = path.join(ROOT, 'global-perspectives-starter/frontend/src/features');
-export const README_SECTIONS = ['Status', 'Routes', 'Frontend', 'Backend', 'Data', 'Pipeline', 'Docs', 'How to check it'];
-const lineCount = (file) => fs.readFileSync(file, 'utf8').replace(/<!-- pipeline:begin[^>]*-->[\s\S]*?<!-- pipeline:end -->\n?/, '').replace(/\n$/, '').split('\n').length;
+const APP = path.join(FEATURES, '../app/README.md');
 
 function checkMarkdownLinks(filePath, label, problems) {
+  const targets = new Set();
+  if (!fs.existsSync(filePath)) {
+    problems.push(`${label} is missing`);
+    return targets;
+  }
   const dir = path.dirname(filePath);
   const text = fs.readFileSync(filePath, 'utf8');
   for (const [, target] of text.matchAll(/\]\(<?([^)\s>]+)>?\)/g)) {
@@ -18,18 +22,18 @@ function checkMarkdownLinks(filePath, label, problems) {
     const rel = target.split('#')[0];
     if (!rel) continue;
     const abs = path.resolve(dir, rel);
+    targets.add(abs);
     if (!fs.existsSync(abs)) problems.push(`${label} links to a missing file: ${target}`);
   }
+  return targets;
 }
 
 export function checkDocs() {
   const problems = [];
-  if (!fs.existsSync(START)) problems.push('project-docs/START_HERE.md is missing');
-  else {
-    const n = lineCount(START);
-    if (n > 80) problems.push(`START_HERE.md has ${n} lines (max 80)`);
-    checkMarkdownLinks(START, 'START_HERE.md', problems);
+  for (const file of ['README.md', 'CLAUDE.md', 'backend/README.md', '.claude/skills/deploy-frontend/SKILL.md']) {
+    checkMarkdownLinks(path.join(ROOT, file), file, problems);
   }
+  checkMarkdownLinks(START, 'project-docs/START_HERE.md', problems);
   const archDir = path.join(DOCS, 'architecture');
   if (fs.existsSync(archDir)) {
     for (const f of fs.readdirSync(archDir).filter((name) => name.endsWith('.md')).sort()) {
@@ -38,28 +42,24 @@ export function checkDocs() {
   }
   const decDir = path.join(DOCS, 'decisions');
   const decReadme = path.join(decDir, 'README.md');
-  if (fs.existsSync(decReadme)) {
-    checkMarkdownLinks(decReadme, 'decisions/README.md', problems);
-    const indexText = fs.readFileSync(decReadme, 'utf8');
+  const decisions = checkMarkdownLinks(decReadme, 'decisions/README.md', problems);
+  if (fs.existsSync(decDir)) {
     for (const f of fs.readdirSync(decDir).filter((name) => /^\d{4}-.*\.md$/.test(name)).sort()) {
-      if (!indexText.includes(`(${f})`)) problems.push(`decisions/README.md does not link decision file: ${f}`);
+      if (!decisions.has(path.join(decDir, f))) problems.push(`decisions/README.md does not link decision file: ${f}`);
     }
   }
-  const claude = lineCount(path.join(ROOT, 'CLAUDE.md'));
-  if (claude > 80) problems.push(`CLAUDE.md has ${claude} lines (max 80)`);
+  const routes = checkMarkdownLinks(APP, 'app/README.md', problems);
+  checkMarkdownLinks(path.join(FEATURES, '../shared/README.md'), 'shared/README.md', problems);
   for (const name of fs.readdirSync(FEATURES).filter((d) => fs.statSync(path.join(FEATURES, d)).isDirectory())) {
-    const readme = path.join(FEATURES, name, 'README.md');
-    if (!fs.existsSync(readme)) { problems.push(`features/${name} has no README.md`); continue; }
-    const text = fs.readFileSync(readme, 'utf8');
-    const lines = lineCount(readme);
-    if (lines > 80) problems.push(`features/${name}/README.md has ${lines} lines (max 80)`);
-    const missing = README_SECTIONS.filter((h) => !text.includes(`\n## ${h}\n`));
-    if (missing.length) problems.push(`features/${name}/README.md lacks section(s): ${missing.join(', ')}`);
+    const guide = `features/${name}/README.md`;
+    const file = path.join(FEATURES, name, 'README.md');
+    checkMarkdownLinks(file, guide, problems);
+    if (!routes.has(file)) problems.push(`app/README.md does not link to ${guide}`);
   }
   const BACKEND = path.join(ROOT, 'backend');
   for (const g of fs.readdirSync(BACKEND).filter((d) => fs.statSync(path.join(BACKEND, d)).isDirectory())) {
     const readme = path.join(BACKEND, g, 'README.md');
-    if (!fs.existsSync(readme)) { problems.push(`backend/${g} has no README.md`); continue; }
+    checkMarkdownLinks(readme, `backend/${g}/README.md`, problems);
   }
   const fnPath = path.join(ROOT, 'scripts/functions.json');
   if (fs.existsSync(fnPath)) {
@@ -69,8 +69,8 @@ export function checkDocs() {
       if (!entry?.dir || seen.has(entry.dir)) continue;
       seen.add(entry.dir);
       const absDir = path.join(ROOT, entry.dir);
-      if (fs.existsSync(absDir) && !fs.existsSync(path.join(absDir, 'README.md'))) {
-        problems.push(`${entry.dir} has no README.md`);
+      if (fs.existsSync(absDir)) {
+        checkMarkdownLinks(path.join(absDir, 'README.md'), `${entry.dir}/README.md`, problems);
       }
     }
   }

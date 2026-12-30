@@ -5,27 +5,19 @@ Pipeline: 1 Ingest → 2 Stories → 3 Daily notes → 4 One reader → 5 Facts 
 This folder is stage 9: breaking alert redirects. Timeline: resolves old alert links through the alerts endpoint. See [ARCHITECTURE_TIMELINE.md](../../../../../project-docs/architecture/ARCHITECTURE_TIMELINE.md).
 <!-- pipeline:end -->
 
-## Status
 The bell and banner are unmounted. Keep detection paused, dry run on and subscriber sends off. Enabling sends requires fresh approval.
 
-## Routes
 `/breaking` returns to the map. `/breaking/:id` follows [LegacyRedirects](../../app/LegacyRedirects.jsx) to the associated story or the map.
 
-## Frontend
-[useBreakingAlert](hooks/useBreakingAlert.js) resolves a single link. [NotificationBell](components/NotificationBell.jsx), [BreakingStrip](components/BreakingStrip.jsx) and [feed polling](hooks/useNotifications.js) are retained for reference.
+## Code and data
 
-## Backend
-[newsBreakingAlert](../../../../../backend/distribution/newsBreakingAlert/README.md) detects candidates. [newsRecommend](../../../../../backend/read-api/newsRecommend/README.md) serves confirmed alerts. [newsEmailSender](../../../../../backend/distribution/newsEmailSender/README.md) owns delivery.
+- [useBreakingAlert](hooks/useBreakingAlert.js) resolves a single link. [NotificationBell](components/NotificationBell.jsx), [BreakingStrip](components/BreakingStrip.jsx) and [feed polling](hooks/useNotifications.js) are retained for reference.
+- [newsBreakingAlert](../../../../../backend/distribution/newsBreakingAlert/README.md) detects candidates. [newsRecommend](../../../../../backend/read-api/newsRecommend/README.md) serves confirmed alerts. [newsEmailSender](../../../../../backend/distribution/newsEmailSender/README.md) owns delivery.
+- Trace `get_alert` and `list_alerts` in [restProxy](../../shared/api/restProxy.js). A missing endpoint or unconfirmed alert cannot supply a public detail.
+- Detection and [operator review](../../../../../backend/distribution/cli/README.md) are separate. A proposal or message to the operator does not publish an alert.
+- [Retired routes](../../../../../project-docs/decisions/0017-retired-routes-and-tours.md) and [authorization](../../../../../CLAUDE.md).
 
-## Data
-Trace `get_alert` and `list_alerts` in [restProxy](../../shared/api/restProxy.js). A missing endpoint or unconfirmed alert cannot supply a public detail.
+## Checks
 
-## Pipeline
-Detection and [operator review](../../../../../backend/distribution/cli/README.md) are separate. A proposal or message to the operator does not publish an alert.
-
-## Docs
-[Retired routes](../../../../../project-docs/decisions/0017-retired-routes-and-tours.md) and [authorization](../../../../../CLAUDE.md).
-
-## How to check it
 From the frontend directory run `npx vitest run src/features/breaking` ([tests](__tests__/)).
 Include `src/app` in the test run when changing redirects.

@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "builtFrom": {
+    "factsThrough": "2026-12-06",
+    "readingsThrough": null
+  },
+  "threadId": "thread-uae-orders-trial-of-flydubai-c-92c70f",
+  "born": "2026-12-30",
+  "themeId": null,
+  "aliasOf": null,
+  "title": "UAE Orders Trial of flydubai Co-Pilot for Attempted Murder and Hijacking Over Plan to Crash Plane Into Israeli Airport",
+  "iso3": [
+    "ARE",
+    "ISR",
+    "OMN"
+  ],
+  "lineWeek": null,
+  "lineReason": "no reading yet",
+  "name": null,
+  "regions": [
+    "Middle East"
+  ],
+  "tier": "elevated",
+  "riskScore": 65,
+  "riskAt": "2026-12-30T11:51:06.000Z",
+  "tierReason": null,
+  "lastFactAt": "2026-12-30T11:51:06.000Z",
+  "lastEntryAt": "2026-12-30T11:51:06.000Z",
+  "category": "conflict",
+  "actorIds": [],
+  "sourceIds": [
+    "0812dbc0-src-1",
+    "0812dbc0-src-2"
+  ],
+  "stepCount": 1,
+  "stepDays": 1,
+  "firstStep": {
+    "eventId": "0812dbc047ceaafda939eb5edd3fe1995153a856",
+    "date": "2026-12-30",
+    "title": "UAE Orders Trial of flydubai Co-Pilot for Attempted Murder and Hijacking Over Plan to Crash Plane Into Israeli Airport",
+    "role": "start"
+  },
+  "newestStep": {
+    "eventId": "0812dbc047ceaafda939eb5edd3fe1995153a856",
+    "date": "2026-12-30",
+    "title": "UAE Orders Trial of flydubai Co-Pilot for Attempted Murder and Hijacking Over Plan to Crash Plane Into Israeli Airport",
+    "role": "start",
+    "sourceCount": 2
+  },
+  "entries": [
+    {
+      "eventId": "0812dbc047ceaafda939eb5edd3fe1995153a856",
+      "date": "2026-12-30",
+      "at": "2026-12-30T11:51:06.000Z",
+      "precision": "exact",
+      "title": "UAE Orders Trial of flydubai Co-Pilot for Attempted Murder and Hijacking Over Plan to Crash Plane Into Israeli Airport",
+      "summary": "- The UAE has ordered the trial of a flydubai co-pilot on charges of attempted murder and hijacking over an alleged plan to crash a plane into an Israeli airport.\n- Per Al-Monitor, the co-pilot is an Omani national accused of an attempted suicide attack against Israel's main airport in September.\n- Per Al Jazeera, prosecutors found video material intended to promote al-Qaeda.\n- Countries involved: the UAE (where the trial has been ordered and the airline is based), Oman (the co-pilot's nationality), and Israel (the targeted airport). No trial date, verdict, or sentence has been reported.",
+      "category": "conflict",
+      "eventType": "security",
+      "sources": [
+        {
+          "sourceId": "src-1",
+          "outlet": "Al Jazeera",
+          "url": "https://www.aljazeera.com/news/2026/12/30/uae-orders-trial-of-flydubai-co-pilot-for-attempted-murder-and-hijacking?traffic_source=rss",
+          "title": "UAE orders trial of flydubai co-pilot for attempted murder and hijacking",
+          "outletCountry": null,
+          "outletType": null,
+          "publishedAt": "2026-12-30T11:51:06.000Z"
+        },
+        {
+          "sourceId": "src-2",
+          "outlet": "Al-Monitor",
+          "url": "https://www.al-monitor.com/originals/2026/12/uae-orders-trial-flydubai-co-pilot-over-suicide-crash-plan-israel",
+          "title": "UAE orders trial of flydubai co-pilot over suicide crash plan in Israel",
+          "outletCountry": null,
+          "outletType": null,
+          "publishedAt": "2026-12-30T09:46:26.000Z"
+        }
+      ],
+      "topicId": "thread-uae-orders-trial-of-flydubai-c-92c70f-0812dbc0",
+      "iso3": [
+        "ARE",
+        "ISR",
+        "OMN"
+      ],
+      "role": "start"
+    }
+  ],
+  "entriesOmitted": 0,
+  "forks": [],
+  "merges": [],
+  "corrections": [],
+  "line": null,
+  "chapters": [],
+  "reading": {
+    "state": "none",
+    "reason": "no reading yet"
+  },
+  "analysis": null
+}

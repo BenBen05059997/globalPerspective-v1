@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "builtFrom": {
+    "factsThrough": "2026-12-06",
+    "readingsThrough": null
+  },
+  "threadId": "thread-houthi-attacks-on-saudi-arabia-ed2d26",
+  "born": "2026-12-29",
+  "themeId": null,
+  "aliasOf": null,
+  "title": "Saudi-Led Coalition Strikes Houthi Workshops and Ras Isa Port; Mocha Strike Death Toll Reaches 37",
+  "iso3": [
+    "YEM",
+    "SAU"
+  ],
+  "lineWeek": null,
+  "lineReason": "no reading yet",
+  "name": "Houthi–Saudi war over Riyadh and Red Sea",
+  "regions": [
+    "Middle East"
+  ],
+  "tier": "elevated",
+  "riskScore": 65,
+  "riskAt": "2026-12-29T20:13:22.000Z",
+  "tierReason": null,
+  "lastFactAt": "2026-12-29T20:13:22.000Z",
+  "lastEntryAt": "2026-12-29T20:13:22.000Z",
+  "category": "conflict",
+  "actorIds": [],
+  "sourceIds": [
+    "2a0dcdaf-src-1",
+    "2a0dcdaf-src-2",
+    "2a0dcdaf-src-3"
+  ],
+  "stepCount": 1,
+  "stepDays": 1,
+  "firstStep": {
+    "eventId": "2a0dcdafa3238aba27c2b32f31d7bd0ef3ff00f0",
+    "date": "2026-12-29",
+    "title": "Saudi-Led Coalition Strikes Houthi Workshops and Ras Isa Port; Mocha Strike Death Toll Reaches 37",
+    "role": "move"
+  },
+  "newestStep": {
+    "eventId": "2a0dcdafa3238aba27c2b32f31d7bd0ef3ff00f0",
+    "date": "2026-12-29",
+    "title": "Saudi-Led Coalition Strikes Houthi Workshops and Ras Isa Port; Mocha Strike Death Toll Reaches 37",
+    "role": "move",
+    "sourceCount": 3
+  },
+  "entries": [
+    {
+      "eventId": "2a0dcdafa3238aba27c2b32f31d7bd0ef3ff00f0",
+      "date": "2026-12-29",
+      "at": "2026-12-29T20:13:22.000Z",
+      "precision": "exact",
+      "title": "Saudi-Led Coalition Strikes Houthi Workshops and Ras Isa Port; Mocha Strike Death Toll Reaches 37",
+      "summary": "- A Saudi-led coalition struck Houthi targets in Yemen, including Ras Isa port; the coalition says it destroyed Houthi missile and drone workshops (per Middle East Eye).\n- The death toll from the strike on Mocha has risen to 37, per Middle East Eye.\n- Per Reuters via Al-Monitor, Yemen's Houthi-run health ministry described the Mocha attack as a Saudi airstrike on the Red Sea port city near the Bab el-Mandeb Strait; a ministry spokesperson said Tuesday the toll had reached 28, with another 12 wounded.\n- Countries and regions involved: Yemen (Houthi-run areas, Mocha, Ras Isa), Saudi Arabia and its coalition, and the Red Sea / Bab el-Mandeb Strait area.",
+      "category": "conflict",
+      "eventType": "conflict",
+      "sources": [
+        {
+          "sourceId": "src-1",
+          "outlet": "Middle East Eye",
+          "url": "https://www.middleeasteye.net/live-blog/live-blog-update/death-toll",
+          "title": "Death toll from Saudi strike on Yemen's Red Sea port city rises to 37, says health ministry",
+          "outletCountry": null,
+          "outletType": null,
+          "publishedAt": "2026-12-29T20:13:22.000Z"
+        },
+        {
+          "sourceId": "src-2",
+          "outlet": "Middle East Eye",
+          "url": "https://www.middleeasteye.net/live-blog/live-blog-update/air-strikes-target-ras-isa-port-yemens-hodeidah",
+          "title": "Air strikes target Ras Isa port in Yemen's Hodeidah",
+          "outletCountry": null,
+          "outletType": null,
+          "publishedAt": "2026-12-29T20:10:30.000Z"
+        },
+        {
+          "sourceId": "src-3",
+          "outlet": "Al-Monitor",
+          "url": "https://www.al-monitor.com/originals/2026/12/yemens-houthis-say-saudi-airstrike-kills-28-mocha",
+          "title": "Yemen's Houthis say Saudi airstrike kills 28 in Mocha",
+          "outletCountry": null,
+          "outletType": null,
+          "publishedAt": "2026-12-29T11:46:28.000Z"
+        }
+      ],
+      "topicId": "thread-houthi-attacks-on-saudi-arabia-ed2d26-2a0dcdaf",
+      "iso3": [
+        "YEM",
+        "SAU"
+      ],
+      "role": "move"
+    }
+  ],
+  "entriesOmitted": 0,
+  "forks": [],
+  "merges": [],
+  "corrections": [],
+  "line": null,
+  "chapters": [],
+  "reading": {
+    "state": "none",
+    "reason": "no reading yet"
+  },
+  "analysis": null
+}

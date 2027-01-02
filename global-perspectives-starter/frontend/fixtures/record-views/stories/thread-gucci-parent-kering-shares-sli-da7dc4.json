@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "builtFrom": {
+    "factsThrough": "2026-12-06",
+    "readingsThrough": null
+  },
+  "threadId": "thread-gucci-parent-kering-shares-sli-da7dc4",
+  "born": "2026-12-30",
+  "themeId": null,
+  "aliasOf": null,
+  "title": "Gucci Parent Kering Shares Slide After Leaked Video of Boss Calling Top Customers 'Crazies' to Be 'Milked Like Cows'",
+  "iso3": [
+    "FRA",
+    "ITA"
+  ],
+  "lineWeek": null,
+  "lineReason": "no reading yet",
+  "name": null,
+  "regions": [
+    "Europe"
+  ],
+  "tier": "elevated",
+  "riskScore": 65,
+  "riskAt": "2026-12-30T18:02:05.000Z",
+  "tierReason": null,
+  "lastFactAt": "2026-12-30T18:02:05.000Z",
+  "lastEntryAt": "2026-12-30T18:02:05.000Z",
+  "category": "economic",
+  "actorIds": [],
+  "sourceIds": [
+    "fc631723-src-1",
+    "fc631723-src-2",
+    "fc631723-src-3",
+    "fc631723-src-4",
+    "fc631723-src-5",
+    "fc631723-src-6"
+  ],
+  "stepCount": 1,
+  "stepDays": 1,
+  "firstStep": {
+    "eventId": "fc6317238680c77b925dabe8c2c4af78488ba862",
+    "date": "2026-12-30",
+    "title": "Gucci Parent Kering Shares Slide After Leaked Video of Boss Calling Top Customers 'Crazies' to Be 'Milked Like Cows'",
+    "role": "start"
+  },
+  "newestStep": {
+    "eventId": "fc6317238680c77b925dabe8c2c4af78488ba862",
+    "date": "2026-12-30",
+    "title": "Gucci Parent Kering Shares Slide After Leaked Video of Boss Calling Top Customers 'Crazies' to Be 'Milked Like Cows'",
+    "role": "start",
+    "sourceCount": 6
+  },
+  "entries": [
+    {
+      "eventId": "fc6317238680c77b925dabe8c2c4af78488ba862",
+      "date": "2026-12-30",
+      "at": "2026-12-30T18:02:05.000Z",
+      "precision": "exact",
+      "title": "Gucci Parent Kering Shares Slide After Leaked Video of Boss Calling Top Customers 'Crazies' to Be 'Milked Like Cows'",
+      "summary": "- A leaked video of Kering CEO Luca de Meo telling Gucci employees that big-spending luxury consumers are milked \"like cows\" triggered a sell-off of shares in Gucci's parent company, per The Guardian. The title also reports he called top customers \"crazies.\"\n- Per Euronews, Kering shares fell to their lowest level in a decade, and had already lost more than half their value this year.\n- De Meo apologised on Wednesday, per France 24, as the group scrambles to contain a controversy that threatens to derail efforts to revive the struggling Gucci brand; DW also reports the brand issued an apology.\n- Kering told media outlets the comments \"do not reflect the substance or spirit of the discussion,\" per the BBC. No countries or regions are specified beyond France 24, Euronews, and other outlets covering the story.",
+      "category": "economic",
+      "eventType": "business",
+      "sources": [
+        {
+          "sourceId": "src-1",
+          "outlet": "The Guardian",
+          "url": "https://www.theguardian.com/business/2026/dec/30/boss-of-gucci-owner-kering-top-customers-milk-like-cows-in-leaked-video",
+          "title": "Gucci battles PR disaster after boss says top customers 'milked like cows'",
+          "outletCountry": null,
+          "outletType": null,
+          "publishedAt": "2026-12-30T17:57:32.000Z"
+        },
+        {
+          "sourceId": "src-2",
+          "outlet": "The Guardian",
+          "url": "https://www.theguardian.com/business/2026/dec/30/how-bad-business-will-gucci-boss-comments-be",
+          "title": "Can Gucci boss stay on after 'self-damaging' comments about customers?",
+          "outletCountry": null,
+          "outletType": null,
+          "publishedAt": "2026-12-30T18:02:05.000Z"
+        },
+        {
+          "sourceId": "src-3",
+          "outlet": "DW",
+          "url": "https://www.dw.com/en/gucci-apologizes-for-leaked-cow-comments-about-customers/a-80320430?maca=en-rss-en-all-1573-rdf",
+          "title": "Gucci apologizes for leaked 'cow' comments about customers",
+          "outletCountry": null,
+          "outletType": null,
+          "publishedAt": "2026-12-30T16:22:00.000Z"
+        },
+        {
+          "sourceId": "src-4",
+          "outlet": "France 24",
+          "url": "https://www.france24.com/en/business/20261230-kering-shares-hit-after-gucci-owner-s-ceo-calls-clients-crazies-to-milk-like-cows",
+          "title": "CEO of Gucci owner Kering calls clients 'crazies' to 'milk like cows'",
+          "outletCountry": null,
+          "outletType": null,
+          "publishedAt": "2026-12-30T15:54:02.000Z"
+        },
+        {
+          "sourceId": "src-5",
+          "outlet": "Euronews",
+          "url": "https://www.euronews.com/2026/12/30/kering-shares-tumble-after-gucci-owners-ceo-compares-clients-to-cows",
+          "title": "Kering shares tumble after Gucci owner's CEO compares clients to 'cows'",
+          "outletCountry": null,
+          "outletType": null,
+          "publishedAt": "2026-12-30T11:28:03.000Z"
+        },
+        {
+          "sourceId": "src-6",
+          "outlet": "BBC",
+          "url": "https://www.bbc.co.uk/news/articles/c68jj04n48meo?at_medium=RSS&amp;at_campaign=rss",
+          "title": "Boss of Gucci owner apologises after saying they 'milk' big spenders like cows",
+          "outletCountry": null,
+          "outletType": null,
+          "publishedAt": "2026-12-30T16:27:31.000Z"
+        }
+      ],
+      "topicId": "thread-gucci-parent-kering-shares-sli-da7dc4-fc631723",
+      "iso3": [
+        "FRA",
+        "ITA"
+      ],
+      "role": "start"
+    }
+  ],
+  "entriesOmitted": 0,
+  "forks": [],
+  "merges": [],
+  "corrections": [],
+  "line": null,
+  "chapters": [],
+  "reading": {
+    "state": "none",
+    "reason": "no reading yet"
+  },
+  "analysis": null
+}

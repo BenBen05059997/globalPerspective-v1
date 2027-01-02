@@ -1,0 +1,288 @@
+{
+  "schemaVersion": 1,
+  "runAt": "2026-12-30T01:09:17Z",
+  "story": {
+    "storyId": "thread-houthi-attacks-on-saudi-arabia-ed2d26",
+    "eventId": "2a0dcdafa3238aba27c2b32f31d7bd0ef3ff00f0",
+    "title": "Saudi-Led Coalition Strikes Houthi Workshops and Ras Isa Port; Mocha Strike Death Toll Reaches 37",
+    "countries": [
+      "YEM",
+      "SAU"
+    ],
+    "time": "2026-12-29T11:46:28.000Z"
+  },
+  "internationalSources": [
+    {
+      "outlet": "Middle East Eye",
+      "title": "Death toll from Saudi strike on Yemen's Red Sea port city rises to 37, says health ministry",
+      "url": "https://www.middleeasteye.net/live-blog/live-blog-update/death-toll",
+      "publishedAt": "2026-12-29T20:13:22.000Z"
+    },
+    {
+      "outlet": "Middle East Eye",
+      "title": "Air strikes target Ras Isa port in Yemen's Hodeidah",
+      "url": "https://www.middleeasteye.net/live-blog/live-blog-update/air-strikes-target-ras-isa-port-yemens-hodeidah",
+      "publishedAt": "2026-12-29T20:10:30.000Z"
+    },
+    {
+      "outlet": "Al-Monitor",
+      "title": "Yemen's Houthis say Saudi airstrike kills 28 in Mocha",
+      "url": "https://www.al-monitor.com/originals/2026/12/yemens-houthis-say-saudi-airstrike-kills-28-mocha",
+      "publishedAt": "2026-12-29T11:46:28.000Z"
+    }
+  ],
+  "outlets": [
+    {
+      "country": "YEM",
+      "outlet": "سبأ - عدن (Saba News Aden)",
+      "kind": "state",
+      "language": "ar",
+      "state": "matched",
+      "reason": null,
+      "oldestItemTime": "2026-12-29T14:30:12.000Z",
+      "counts": {
+        "collected": 20,
+        "clean": 20
+      }
+    },
+    {
+      "country": "YEM",
+      "outlet": "نيوز يمن (NewsYemen)",
+      "kind": "private",
+      "language": "ar",
+      "state": "nothing found",
+      "reason": null,
+      "oldestItemTime": "2026-12-25T14:05:00.000Z",
+      "counts": {
+        "collected": 50,
+        "clean": 20
+      }
+    },
+    {
+      "country": "YEM",
+      "outlet": "يمن مونيتور (Yemen Monitor)",
+      "kind": "private",
+      "language": "ar",
+      "state": "nothing found",
+      "reason": null,
+      "oldestItemTime": "2026-12-29T17:10:21.000Z",
+      "counts": {
+        "collected": 10,
+        "clean": 10
+      }
+    },
+    {
+      "country": "YEM",
+      "outlet": "عدن تايم (Aden Time)",
+      "kind": null,
+      "language": "ar",
+      "state": "nothing found",
+      "reason": null,
+      "oldestItemTime": "2026-12-29T18:08:57.000Z",
+      "counts": {
+        "collected": 25,
+        "clean": 25
+      }
+    },
+    {
+      "country": "YEM",
+      "outlet": "يمني برس (Yemeni Press)",
+      "kind": null,
+      "language": "ar",
+      "state": "matched",
+      "reason": null,
+      "oldestItemTime": "2026-12-28T15:51:04.000Z",
+      "counts": {
+        "collected": 25,
+        "clean": 25
+      }
+    },
+    {
+      "country": "YEM",
+      "outlet": "وكالة خبر للأنباء (Khabar Agency)",
+      "kind": "independent",
+      "language": "ar",
+      "state": "nothing found",
+      "reason": null,
+      "oldestItemTime": "2026-12-28T09:53:54.000Z",
+      "counts": {
+        "collected": 50,
+        "clean": 50
+      }
+    },
+    {
+      "country": "SAU",
+      "outlet": "عكاظ (Okaz)",
+      "kind": "private",
+      "language": "ar",
+      "state": "matched",
+      "reason": null,
+      "oldestItemTime": "2026-12-29T19:30:00.000Z",
+      "counts": {
+        "collected": 50,
+        "clean": 42
+      }
+    },
+    {
+      "country": "SAU",
+      "outlet": "الشرق الأوسط",
+      "kind": "private",
+      "language": "ar",
+      "state": "matched",
+      "reason": null,
+      "oldestItemTime": "2026-12-28T15:04:50.000Z",
+      "counts": {
+        "collected": 300,
+        "clean": 300
+      }
+    }
+  ],
+  "items": [
+    {
+      "item": {
+        "itemId": "1773c8cecd7d566c",
+        "country": "YEM",
+        "outlet": "يمني برس (Yemeni Press)",
+        "kind": null,
+        "language": "ar",
+        "headline": "وزارة الصحة تعلن حصيلة ضحايا استهداف طيران العدو السعودي لساحل المخا",
+        "link": "https://www.yemenipress.net/archives/448557",
+        "time": "2026-12-29T16:53:33.000Z",
+        "timeSource": "feed",
+        "undated": false
+      },
+      "check": "same_step",
+      "translation": "Health Ministry announces casualty toll from the Saudi enemy’s air attack on the Mocha coast",
+      "readAt": "2026-12-29T17:19:36Z"
+    },
+    {
+      "item": {
+        "itemId": "ec99d4a0b15cdcb5",
+        "country": "YEM",
+        "outlet": "يمني برس (Yemeni Press)",
+        "kind": null,
+        "language": "ar",
+        "headline": "عاجل: 26 شهيداً بينهم أطفال في حصيلة جديدة وغير نهائية لشهداء مجزرة العدو السعودي بحق العمال بالمخا",
+        "link": "https://www.yemenipress.net/archives/448519",
+        "time": "2026-12-29T07:09:59.000Z",
+        "timeSource": "feed",
+        "undated": false
+      },
+      "check": "same_step",
+      "translation": "Breaking: Updated provisional toll lists 26 martyrs, including children, in the Saudi enemy’s massacre of workers in Mocha",
+      "readAt": "2026-12-29T17:19:36Z"
+    },
+    {
+      "item": {
+        "itemId": "65f2fbee68446a55",
+        "country": "YEM",
+        "outlet": "يمني برس (Yemeni Press)",
+        "kind": null,
+        "language": "ar",
+        "headline": "عاجل: 15 شهيداً في حصيلة جديدة وغير نهائية لضحايا مجزرة العدو السعودي بحق العمال والمسعفين في المخا",
+        "link": "https://www.yemenipress.net/archives/448506",
+        "time": "2026-12-29T06:07:40.000Z",
+        "timeSource": "feed",
+        "undated": false
+      },
+      "check": "same_step",
+      "translation": "Breaking: Updated provisional toll lists 15 martyrs in the Saudi enemy’s massacre of workers and medics in Mocha",
+      "readAt": "2026-12-29T17:19:36Z"
+    },
+    {
+      "item": {
+        "itemId": "a6e53e23113862ee",
+        "country": "YEM",
+        "outlet": "يمني برس (Yemeni Press)",
+        "kind": null,
+        "language": "ar",
+        "headline": "شاهد.. جانباً من وحشية السفاح السعودي بحق العمال والمسعفين في ساحل مدنية المخا.. فيديو",
+        "link": "https://www.yemenipress.net/archives/448520",
+        "time": "2026-12-29T07:35:09.000Z",
+        "timeSource": "feed",
+        "undated": false
+      },
+      "check": "same_step",
+      "translation": "Watch: Video shows some of the Saudi butcher’s brutality against workers and medics on the Mocha coast",
+      "readAt": "2026-12-29T17:19:36Z"
+    },
+    {
+      "item": {
+        "itemId": "ad648579d5aa1895",
+        "country": "YEM",
+        "outlet": "سبأ - عدن (Saba News Aden)",
+        "kind": "state",
+        "language": "ar",
+        "headline": "التحالف: تدمير ورش تجميع مكوّنات الصواريخ والمسيّرات، ومعامل لإنتاج المواد الكيميائية تابع لميليشيا الحوثي الارهابية",
+        "link": "http://www.sabanew.net/viewstory/158578",
+        "time": "2026-12-29T19:44:10.000Z",
+        "timeSource": "feed",
+        "undated": false
+      },
+      "check": "same_step",
+      "translation": "Coalition says workshops for assembling missile and drone components and facilities for producing chemicals belonging to the terrorist Houthi militia were destroyed"
+    },
+    {
+      "item": {
+        "itemId": "1d169dbf8c549fe0",
+        "country": "SAU",
+        "outlet": "عكاظ (Okaz)",
+        "kind": "private",
+        "language": "ar",
+        "headline": "التحالف: تدمير معامل كيميائية وورش صواريخ حوثية",
+        "link": "https://www.okaz.com.sa/local/saudi-arabia/2283381",
+        "time": "2026-12-29T19:53:24.000Z",
+        "timeSource": "feed",
+        "undated": false
+      },
+      "check": "same_step",
+      "translation": "Coalition: Houthi chemical facilities and missile workshops destroyed"
+    },
+    {
+      "item": {
+        "itemId": "871f5c32a577bdcc",
+        "country": "SAU",
+        "outlet": "الشرق الأوسط",
+        "kind": "private",
+        "language": "ar",
+        "headline": "التحالف يدمر ورشاً للصواريخ والمسيّرات ومعامل كيميائية للحوثيين",
+        "link": "https://aawsat.com/node/5358268",
+        "time": "2026-12-29T20:35:43.000Z",
+        "timeSource": "feed",
+        "undated": false
+      },
+      "check": "same_step",
+      "translation": "Coalition destroys Houthi missile and drone workshops and chemical facilities"
+    }
+  ],
+  "earlierReads": [
+    {
+      "runAt": "2026-12-29T17:19:36Z",
+      "storyTitle": "Yemen's Houthis Say Saudi Airstrike on Mocha Kills 28",
+      "internationalSources": [
+        {
+          "outlet": "Al-Monitor",
+          "title": "Yemen's Houthis say Saudi airstrike kills 28 in Mocha",
+          "url": "https://www.al-monitor.com/originals/2026/12/yemens-houthis-say-saudi-airstrike-kills-28-mocha",
+          "publishedAt": "2026-12-29T11:46:28.000Z"
+        },
+        {
+          "outlet": "Middle East Eye",
+          "title": "Saudi attacks on Yemen kill, wound civilians, including children, Houthis say",
+          "url": "https://www.middleeasteye.net/live-blog/live-blog-update/saudi-attacks-targeted-civilians-killed-children-yemen-houthis-say",
+          "publishedAt": "2026-12-28T17:33:00.000Z"
+        }
+      ],
+      "outlets": [
+        "يمني برس (Yemeni Press)"
+      ],
+      "itemIds": [
+        "1773c8cecd7d566c",
+        "ec99d4a0b15cdcb5",
+        "65f2fbee68446a55",
+        "a6e53e23113862ee"
+      ]
+    }
+  ],
+  "note": "Yemeni Press gave provisional death tolls of 15 and then 26 in Mocha. Al-Monitor reported 28 and Middle East Eye later reported 37. The coalition headlines describe strikes on workshops, a separate part of this update."
+}

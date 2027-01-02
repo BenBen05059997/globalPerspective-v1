@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { storyHref, countryHref, briefingHref } from '@/shared/lib/links.js';
 import '@/shared/ui/ShareButtons.css';
 import { rootCauseText } from '@/shared/lib/rootCause';
+import { reportByline, reportFields, reportTime } from '@/shared/lib/storyReports.js';
 import { plusMore } from '@/shared/lib/plusMore.js';
 
 export default function CopyBriefing({ getText }) {
@@ -23,13 +24,37 @@ export default function CopyBriefing({ getText }) {
   );
 }
 
-export function formatThreadBriefing(thread, analysis, name = null) {
-  const title = name || analysis?.threadTitle || thread.latestTitle;
+function appendStep(lines, label, step) {
+  if (!step) return;
+  lines.push(`${label} · ${step.date || 'Date unknown'}`, step.title);
+  const updated = reportTime(step.updatedAt);
+  if (updated) lines.push(`Today updated ${updated}`);
+  if (!step.sources?.length) lines.push('No reports available for this step');
+  for (const source of step.sources || []) {
+    const report = reportFields(source);
+    lines.push(`• ${report.title || 'Report'} — ${reportByline(report)}`, report.url || '(no link)');
+  }
+  lines.push('');
+}
+
+export function formatThreadBriefing(thread, analysis, name = null, newest = thread.entries?.[0], todayStep = null, selected = newest) {
+  const older = selected !== newest;
+  const title = name || analysis?.threadTitle || (older ? selected.title : thread.latestTitle);
   const lines = [];
 
   lines.push(`🧵 ${title}`);
-  lines.push(`${thread.articleCount} articles · ${thread.dayCount} days · ${thread.regions.slice(0, 4).join(', ')}${plusMore(thread.regions, 4)}`);
+  lines.push(`${thread.articleCount} ${thread.articleCount === 1 ? 'step' : 'steps'} · ${thread.dayCount} ${thread.dayCount === 1 ? 'day' : 'days'} · ${thread.regions.slice(0, 4).join(', ')}${plusMore(thread.regions, 4)}`);
   lines.push('');
+
+  if (!older) appendStep(lines, 'FROM TODAY', todayStep);
+  appendStep(lines, older ? 'SELECTED STORY STEP' : 'NEWEST STORY STEP', selected);
+  const stepLink = storyHref(thread.threadId, { step: selected?.eventId || selected?.topicId });
+  const credit = `— Global Perspectives · globalperspective.net${stepLink}`;
+  if (older) return [...lines, credit].join('\n');
+  const rootCause = rootCauseText(analysis?.rootCauseChain);
+  if (analysis?.storyArc || analysis?.trajectory || rootCause || analysis?.watchQuestions?.length) {
+    lines.push('MODEL ANALYSIS', '');
+  }
 
   if (analysis?.storyArc) {
     lines.push('HOW IT EVOLVED');
@@ -43,7 +68,6 @@ export function formatThreadBriefing(thread, analysis, name = null) {
     lines.push('');
   }
 
-  const rootCause = rootCauseText(analysis?.rootCauseChain);
   if (rootCause) {
     lines.push('WHY IT HAPPENED');
     lines.push(rootCause);
@@ -58,7 +82,7 @@ export function formatThreadBriefing(thread, analysis, name = null) {
     lines.push('');
   }
 
-  lines.push(`— Global Perspectives · globalperspective.net${storyHref(thread.threadId)}`);
+  lines.push(credit);
 
   return lines.join('\n');
 }
@@ -107,7 +131,7 @@ export function formatCountryBriefing(countryName, intel, countryData) {
   return lines.join('\n');
 }
 
-export function formatDailyBrief(brief) {
+export function formatDailyBrief(brief, dateKey = brief?.dateKey) {
   if (!brief) return '';
   const lines = [];
 
@@ -153,7 +177,7 @@ export function formatDailyBrief(brief) {
     lines.push(`${brief.stats.totalArticles} articles · ${brief.stats.sourceOutlets} sources · ${brief.stats.countriesCovered} countries`);
   }
 
-  lines.push(`— Global Perspectives · globalperspective.net${briefingHref({ mode: 'read', date: brief.dateKey })}`);
+  lines.push(`— Global Perspectives · globalperspective.net${briefingHref({ mode: 'read', date: dateKey })}`);
 
   return lines.join('\n');
 }

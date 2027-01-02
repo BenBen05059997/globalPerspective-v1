@@ -1,0 +1,374 @@
+{
+  "schemaVersion": 1,
+  "runAt": "2026-12-30T17:11:44Z",
+  "story": {
+    "storyId": "thread-ukraine-launches-biggest-drone-83434b",
+    "eventId": "7a2ed878ece77c3e223f809a4fa4aa0f03e37d0b",
+    "title": "Russia and Ukraine Exchange Deadly Strikes, Power Cut in Kyiv and Nine Regions, Hours Before New Year Ceasefire",
+    "countries": [
+      "UKR",
+      "RUS"
+    ],
+    "time": "2026-12-30T00:59:52.000Z"
+  },
+  "internationalSources": [
+    {
+      "outlet": "BBC",
+      "title": "Russia and Ukraine carry out deadly strikes ahead of new year ceasefire",
+      "url": "https://www.bbc.co.uk/news/articles/cm4gg0113lwwo?at_medium=RSS&amp;at_campaign=rss",
+      "publishedAt": "2026-12-30T11:29:11.000Z"
+    },
+    {
+      "outlet": "Al Jazeera",
+      "title": "Russian attacks on Ukraine kill at least one, trap miners underground",
+      "url": "https://www.aljazeera.com/news/2026/12/30/russian-attacks-on-ukraine-kill-at-least-one-trap-miners-underground?traffic_source=rss",
+      "publishedAt": "2026-12-30T09:10:03.000Z"
+    },
+    {
+      "outlet": "France 24",
+      "title": "Russian barrage hits Ukraine hours before New Year truce",
+      "url": "https://www.france24.com/en/russian-barrage-hits-ukraine-hours-before-new-year-truce",
+      "publishedAt": "2026-12-30T11:37:23.000Z"
+    },
+    {
+      "outlet": "CBC",
+      "title": "Russia, Ukraine exchange deadly strikes ahead of 48-hour truce, expected prisoner swap",
+      "url": "https://www.cbc.ca/news/world/russia-ukraine-attacks-truce-prisoner-exchange-9.7476964?cmp=rss",
+      "publishedAt": "2026-12-30T11:16:06.000Z"
+    },
+    {
+      "outlet": "DW",
+      "title": "Russia attacks Kyiv ahead of New Year ceasefire",
+      "url": "https://www.dw.com/en/russia-attacks-kyiv-ahead-of-new-year-ceasefire/a-80318087?maca=en-rss-en-all-1573-rdf",
+      "publishedAt": "2026-12-30T03:36:00.000Z"
+    },
+    {
+      "outlet": "France 24",
+      "title": "Widespread power cuts as Russia strikes ahead of truce",
+      "url": "https://www.france24.com/en/widespread-power-cuts-as-russia-strikes-ahead-of-truce",
+      "publishedAt": "2026-12-30T09:31:58.000Z"
+    },
+    {
+      "outlet": "France 24",
+      "title": "Ukraine: Blasts ring out across Kyiv",
+      "url": "https://www.france24.com/en/ukraine-blasts-ring-out-across-kyiv",
+      "publishedAt": "2026-12-30T09:30:39.000Z"
+    },
+    {
+      "outlet": "France 24",
+      "title": "Russian missile attack pummels Ukraine hours before New Year ceasefire",
+      "url": "https://www.france24.com/en/europe/20261230-russian-missile-attack-hits-kyiv-hours-before-new-year-ceasefire",
+      "publishedAt": "2026-12-30T00:59:52.000Z"
+    }
+  ],
+  "outlets": [
+    {
+      "country": "UKR",
+      "outlet": "Українська правда",
+      "kind": "private",
+      "language": "uk",
+      "state": "nothing found",
+      "reason": null,
+      "oldestItemTime": "2026-12-30T12:31:00.000Z",
+      "counts": {
+        "collected": 20,
+        "clean": 20
+      }
+    },
+    {
+      "country": "UKR",
+      "outlet": "LB.ua",
+      "kind": "private",
+      "language": "uk",
+      "state": "matched",
+      "reason": null,
+      "oldestItemTime": "2026-12-29T23:48:00.000Z",
+      "counts": {
+        "collected": 100,
+        "clean": 100
+      }
+    },
+    {
+      "country": "RUS",
+      "outlet": "Коммерсантъ",
+      "kind": "private",
+      "language": "ru",
+      "state": "matched",
+      "reason": null,
+      "oldestItemTime": "2026-12-27T21:07:16.000Z",
+      "counts": {
+        "collected": 431,
+        "clean": 298
+      }
+    },
+    {
+      "country": "RUS",
+      "outlet": "Meduza",
+      "kind": "exile",
+      "language": "ru",
+      "state": "matched",
+      "reason": null,
+      "oldestItemTime": "2026-12-30T05:01:18.000Z",
+      "counts": {
+        "collected": 30,
+        "clean": 30
+      }
+    },
+    {
+      "country": "RUS",
+      "outlet": "Российская газета (Rossiyskaya Gazeta)",
+      "kind": "state",
+      "language": "ru",
+      "state": "matched",
+      "reason": null,
+      "oldestItemTime": "2026-12-30T12:25:56.000Z",
+      "counts": {
+        "collected": 100,
+        "clean": 97
+      }
+    }
+  ],
+  "items": [
+    {
+      "item": {
+        "itemId": "be83c41c0254290f",
+        "country": "UKR",
+        "outlet": "LB.ua",
+        "kind": "private",
+        "language": "uk",
+        "headline": "Корецький: Росія завдала одного з наймасштабніших ударів по енергетиці за день до домовленого перемир'я",
+        "link": "https://lb.ua/society/2026/12/30/792022_koretskiy_rosiya_zavdala_z.html",
+        "time": "2026-12-30T10:46:00.000Z",
+        "timeSource": "feed",
+        "undated": false
+      },
+      "check": "same_step",
+      "translation": "Koretskyi says Russia launched one of its largest attacks on the energy sector a day before the agreed ceasefire"
+    },
+    {
+      "item": {
+        "itemId": "c8213993f3b7de27",
+        "country": "UKR",
+        "outlet": "LB.ua",
+        "kind": "private",
+        "language": "uk",
+        "headline": "Внаслідок атаки в Києві і 10 областях діють аварійні відключення світла",
+        "link": "https://lb.ua/society/2026/12/30/791958_vnaslidok_ataki_kiievi_10.html",
+        "time": "2026-12-30T07:08:00.000Z",
+        "timeSource": "feed",
+        "undated": false
+      },
+      "check": "same_step",
+      "translation": "Emergency power cuts in effect in Kyiv and 10 regions after the attack"
+    },
+    {
+      "item": {
+        "itemId": "9ca53c2868aa4067",
+        "country": "UKR",
+        "outlet": "LB.ua",
+        "kind": "private",
+        "language": "uk",
+        "headline": "Ситуація в енергосистемі: у восьми областях України масштабні відключення через обстріли РФ",
+        "link": "https://lb.ua/society/2026/12/30/792130_situatsiya_energosistemi_vosmi.html",
+        "time": "2026-12-30T15:40:00.000Z",
+        "timeSource": "feed",
+        "undated": false
+      },
+      "check": "related_reaction",
+      "translation": "Power grid update: Russian shelling causes widespread outages in eight Ukrainian regions"
+    },
+    {
+      "item": {
+        "itemId": "f1b667ebaad53ae8",
+        "country": "UKR",
+        "outlet": "LB.ua",
+        "kind": "private",
+        "language": "uk",
+        "headline": "Міненерго: Через масовану атаку АЕС України знизили потужність генерації",
+        "link": "https://lb.ua/economics/2026/12/30/792016_minenergo_cherez_masovanu_ataku.html",
+        "time": "2026-12-30T10:29:00.000Z",
+        "timeSource": "feed",
+        "undated": false
+      },
+      "check": "related_reaction",
+      "translation": "Energy Ministry says Ukraine’s nuclear power plants reduced output because of the large-scale attack"
+    },
+    {
+      "item": {
+        "itemId": "e2d5499d5159725f",
+        "country": "UKR",
+        "outlet": "LB.ua",
+        "kind": "private",
+        "language": "uk",
+        "headline": "На Криворіжжі та Кіровоградщині понад 300 шахтарів опинилися під землею через блекаут: усіх евакуювали",
+        "link": "https://lb.ua/society/2026/12/30/792068_krivorizhzhi_kirovogradschini.html",
+        "time": "2026-12-30T12:37:00.000Z",
+        "timeSource": "feed",
+        "undated": false
+      },
+      "check": "same_step",
+      "translation": "Blackout leaves more than 300 miners underground in the Kryvyi Rih area and Kirovohrad region. All have been evacuated"
+    },
+    {
+      "item": {
+        "itemId": "f30998ca77930ec7",
+        "country": "UKR",
+        "outlet": "LB.ua",
+        "kind": "private",
+        "language": "uk",
+        "headline": "Із вечора вівторка ППО збила дві балістичні і 38 російських крилатих ракет, а також 310 ворожих безпілотників",
+        "link": "https://lb.ua/society/2026/12/30/792012_vechora_vivtorka_ppo_zbila_dvi.html",
+        "time": "2026-12-30T10:03:00.000Z",
+        "timeSource": "feed",
+        "undated": false
+      },
+      "check": "same_step",
+      "translation": "Since Tuesday evening, air defences have downed two ballistic missiles, 38 Russian cruise missiles and 310 enemy drones"
+    },
+    {
+      "item": {
+        "itemId": "93ba0e9b9902aafc",
+        "country": "UKR",
+        "outlet": "LB.ua",
+        "kind": "private",
+        "language": "uk",
+        "headline": "Росіяни з ночі атакують Україну ракетами і дронами: балістика вдарила по Києву і Львівській області (оновлено)",
+        "link": "https://lb.ua/society/2026/12/30/791926_rosiyani_z_nochi_atakuyut.html",
+        "time": "2026-12-30T12:31:00.000Z",
+        "timeSource": "feed",
+        "undated": false
+      },
+      "check": "same_step",
+      "translation": "Russia’s missile and drone attacks on Ukraine began overnight and continue. Ballistic missiles hit Kyiv and the Lviv region (updated)"
+    },
+    {
+      "item": {
+        "itemId": "21b45a64fc90839d",
+        "country": "UKR",
+        "outlet": "LB.ua",
+        "kind": "private",
+        "language": "uk",
+        "headline": "Росія вдарила ракетою \"Кинджал\" по енергооб’єкту на Львівщині (оновлено)",
+        "link": "https://lb.ua/society/2026/12/30/791972_rosiya_vdarila_raketoyu_kindzhal.html",
+        "time": "2026-12-30T10:22:00.000Z",
+        "timeSource": "feed",
+        "undated": false
+      },
+      "check": "same_step",
+      "translation": "Russia hits an energy facility in the Lviv region with a Kinzhal missile (updated)"
+    },
+    {
+      "item": {
+        "itemId": "b650997c3c65942b",
+        "country": "UKR",
+        "outlet": "LB.ua",
+        "kind": "private",
+        "language": "uk",
+        "headline": "Зеленський обговорив із Макроном наслідки масованої атаки РФ: Протягом дня можливі нові ракетні удари",
+        "link": "https://lb.ua/news/2026/12/30/792040_zelenskiy_obgovoriv_makronom.html",
+        "time": "2026-12-30T11:23:00.000Z",
+        "timeSource": "feed",
+        "undated": false
+      },
+      "check": "related_reaction",
+      "translation": "Zelenskyy discusses the aftermath of Russia’s large-scale attack with Macron. More missile strikes are possible during the day"
+    },
+    {
+      "item": {
+        "itemId": "5218ee8eec4cde56",
+        "country": "UKR",
+        "outlet": "LB.ua",
+        "kind": "private",
+        "language": "uk",
+        "headline": "Кривий Ріг зазнав повного блекауту через російську атаку (оновлено)",
+        "link": "https://lb.ua/society/2026/12/30/791940_kriviy_rig_zaznav_povnogo.html",
+        "time": "2026-12-30T02:31:00.000Z",
+        "timeSource": "feed",
+        "undated": false
+      },
+      "check": "same_step",
+      "translation": "Russian attack causes a total blackout in Kryvyi Rih (updated)"
+    },
+    {
+      "item": {
+        "itemId": "3be426b9cbac459d",
+        "country": "UKR",
+        "outlet": "LB.ua",
+        "kind": "private",
+        "language": "uk",
+        "headline": "На Київщині внаслідок російського удару є загиблий (доповнено)",
+        "link": "https://lb.ua/society/2026/12/30/791942_kiyivschini_vnaslidok_rosiyskogo.html",
+        "time": "2026-12-30T07:11:00.000Z",
+        "timeSource": "feed",
+        "undated": false
+      },
+      "check": "same_step",
+      "translation": "One person killed in a Russian strike in the Kyiv region (updated)"
+    },
+    {
+      "item": {
+        "itemId": "7b4390bc91572ce6",
+        "country": "RUS",
+        "outlet": "Коммерсантъ",
+        "kind": "private",
+        "language": "ru",
+        "headline": "Минобороны РФ ударило по электроподстанциям в Львовской и Киевской областях",
+        "link": "https://www.kommersant.ru/doc/9226976",
+        "time": "2026-12-30T07:22:08.000Z",
+        "timeSource": "feed",
+        "undated": false
+      },
+      "check": "same_step",
+      "translation": "Russia’s Defence Ministry strikes power substations in the Lviv and Kyiv regions"
+    },
+    {
+      "item": {
+        "itemId": "0215e4ce7cb2007e",
+        "country": "RUS",
+        "outlet": "Meduza",
+        "kind": "exile",
+        "language": "ru",
+        "headline": "Война. 1771-й день. Россия атаковала Украину ракетами и беспилотниками накануне новогоднего перемирия. В Кривом Роге и Харькове блэкаут",
+        "link": "https://meduza.io/feature/2026/12/30/voyna",
+        "time": "2026-12-30T09:36:52.000Z",
+        "timeSource": "feed",
+        "undated": false
+      },
+      "check": "same_step",
+      "translation": "War, day 1,771. Russia attacks Ukraine with missiles and drones on the eve of the New Year ceasefire. Blackouts in Kryvyi Rih and Kharkiv"
+    },
+    {
+      "item": {
+        "itemId": "2541f607745bf7b3",
+        "country": "RUS",
+        "outlet": "Meduza",
+        "kind": "exile",
+        "language": "ru",
+        "headline": "Россия ударила по Украине. Кривой Рог и Харьков остались без света, в Киеве четверо пострадавших",
+        "link": "https://meduza.io/news/2026/12/30/rossiya-udarila-po-ukraine-krivoy-rog-i-harkov-ostalis-bez-sveta-v-kieve-chetvero-postradavshih",
+        "time": "2026-12-30T06:05:18.000Z",
+        "timeSource": "feed",
+        "undated": false
+      },
+      "check": "same_step",
+      "translation": "Russia strikes Ukraine. Kryvyi Rih and Kharkiv lose power, four people hurt in Kyiv"
+    },
+    {
+      "item": {
+        "itemId": "9179e7639cbfcf1c",
+        "country": "RUS",
+        "outlet": "Российская газета (Rossiyskaya Gazeta)",
+        "kind": "state",
+        "language": "ru",
+        "headline": "На Украине заявили о блэкауте в городах по всей стране",
+        "link": "https://rg.ru/2026/12/30/na-ukraine-zaiavili-o-blekaute-v-gorodah-po-vsej-strane.html",
+        "time": "2026-12-30T14:57:03.000Z",
+        "timeSource": "feed",
+        "undated": false
+      },
+      "check": "same_step",
+      "translation": "Reports from Ukraine describe blackouts in cities across the country"
+    }
+  ],
+  "note": "The BBC headline covers strikes by both sides. LB.ua focuses on the impact in Ukraine. Its morning headline mentions emergency power cuts in Kyiv and 10 regions. A later headline counts widespread outages in eight regions, a different measure."
+}

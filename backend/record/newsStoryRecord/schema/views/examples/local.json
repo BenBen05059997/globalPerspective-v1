@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "runAt": "2026-12-31T01:10:11Z",
+  "story": {
+    "storyId": "thread-uae-orders-trial-of-flydubai-c-92c70f",
+    "eventId": "0812dbc047ceaafda939eb5edd3fe1995153a856",
+    "title": "UAE Orders Trial of flydubai Co-Pilot for Attempted Murder and Hijacking Over Plan to Crash Plane Into Israeli Airport",
+    "countries": [
+      "ARE",
+      "ISR"
+    ],
+    "time": "2026-12-30T09:46:26.000Z"
+  },
+  "internationalSources": [
+    {
+      "outlet": "Al-Monitor",
+      "title": "UAE orders trial of flydubai co-pilot over suicide crash plan in Israel",
+      "url": "https://www.al-monitor.com/originals/2026/12/uae-orders-trial-of-flydubai-co-pilot-over-suicide-crash-plan-israel",
+      "publishedAt": "2026-12-30T09:46:26.000Z"
+    }
+  ],
+  "outlets": [
+    {
+      "country": "ARE",
+      "outlet": "البيان (Al-Bayan)",
+      "kind": "state",
+      "language": "ar",
+      "state": "matched",
+      "reason": null,
+      "oldestItemTime": "2026-12-29T04:55:05.000Z",
+      "counts": {
+        "collected": 400,
+        "clean": 397
+      }
+    },
+    {
+      "country": "ISR",
+      "outlet": "ynet",
+      "kind": "private",
+      "language": "he",
+      "state": "barred",
+      "reason": null,
+      "oldestItemTime": null,
+      "counts": {
+        "collected": null,
+        "clean": null
+      }
+    }
+  ],
+  "items": [
+    {
+      "item": {
+        "itemId": "21b9c84fcc53d375",
+        "country": "ARE",
+        "outlet": "البيان (Al-Bayan)",
+        "kind": "state",
+        "language": "ar",
+        "headline": "النائب العام يحيل المتهم باختطاف طائرة \"فلاي دبي\" إلى المحاكمة بتهم ارتكاب جرائم إرهابية",
+        "link": "https://www.albayan.ae/news/uae/government/1575115",
+        "time": "2026-12-30T09:17:15.000Z",
+        "timeSource": "sitemap",
+        "undated": false
+      },
+      "check": "same_step",
+      "translation": "Public Prosecutor refers suspect in flydubai plane hijacking to trial on terrorism charges"
+    }
+  ]
+}

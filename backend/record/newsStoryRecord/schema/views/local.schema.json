@@ -1,0 +1,432 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Local step headlines view",
+  "description": "record/views/local/{storyId}/{eventId}.json: verified local headlines for one story step; never carries textUnder, decision or probability",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "runAt",
+    "story",
+    "internationalSources",
+    "outlets",
+    "items"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "runAt": {
+      "$ref": "#/definitions/iso"
+    },
+    "story": {
+      "type": "object",
+      "required": [
+        "storyId",
+        "eventId",
+        "title",
+        "countries",
+        "time"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "storyId": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "countries": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          }
+        },
+        "time": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/iso"
+            },
+            {
+              "$ref": "#/definitions/day"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "internationalSources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/internationalSource"
+      }
+    },
+    "earlierReads": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "runAt",
+          "internationalSources",
+          "outlets"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "runAt": {
+            "$ref": "#/definitions/iso"
+          },
+          "storyTitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "internationalSources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/internationalSource"
+            }
+          },
+          "outlets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "itemIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "outlets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/outlet"
+      }
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/checkedItem"
+      }
+    },
+    "note": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "definitions": {
+    "day": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "iso": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+    },
+    "internationalSource": {
+      "type": "object",
+      "required": [
+        "outlet",
+        "title",
+        "url"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "outlet": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://"
+        },
+        "publishedAt": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/iso"
+            },
+            {
+              "$ref": "#/definitions/day"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "outlet": {
+      "type": "object",
+      "required": [
+        "country",
+        "outlet",
+        "kind",
+        "language",
+        "state",
+        "reason",
+        "oldestItemTime",
+        "counts"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "country": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "outlet": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "state",
+            "party",
+            "private",
+            "public",
+            "independent",
+            "exile",
+            null
+          ]
+        },
+        "language": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "enum": [
+            "matched",
+            "nothing found",
+            "could not be read",
+            "barred",
+            "no address"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "oldestItemTime": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/iso"
+            },
+            {
+              "$ref": "#/definitions/day"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "counts": {
+          "type": "object",
+          "required": [
+            "collected",
+            "clean"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "collected": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "clean": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        },
+        "readAt": {
+          "$ref": "#/definitions/iso"
+        }
+      }
+    },
+    "checkedItem": {
+      "type": "object",
+      "required": [
+        "item",
+        "check",
+        "translation"
+      ],
+      "additionalProperties": false,
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "decision"
+            ]
+          },
+          {
+            "required": [
+              "probability"
+            ]
+          },
+          {
+            "required": [
+              "textUnder"
+            ]
+          }
+        ]
+      },
+      "properties": {
+        "item": {
+          "type": "object",
+          "required": [
+            "itemId",
+            "country",
+            "outlet",
+            "kind",
+            "language",
+            "headline",
+            "link",
+            "time",
+            "timeSource",
+            "undated"
+          ],
+          "additionalProperties": false,
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "textUnder"
+                ]
+              },
+              {
+                "required": [
+                  "probability"
+                ]
+              },
+              {
+                "required": [
+                  "decision"
+                ]
+              }
+            ]
+          },
+          "properties": {
+            "itemId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "country": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$"
+            },
+            "outlet": {
+              "type": "string",
+              "minLength": 1
+            },
+            "kind": {
+              "enum": [
+                "state",
+                "party",
+                "private",
+                "public",
+                "independent",
+                "exile",
+                null
+              ]
+            },
+            "language": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "headline": {
+              "type": "string",
+              "minLength": 1
+            },
+            "link": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://"
+            },
+            "time": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/iso"
+                },
+                {
+                  "$ref": "#/definitions/day"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "timeSource": {
+              "enum": [
+                "feed",
+                "sitemap",
+                "page",
+                "html",
+                "first-seen",
+                null
+              ]
+            },
+            "undated": {
+              "type": "boolean"
+            }
+          }
+        },
+        "check": {
+          "enum": [
+            "same_step",
+            "related_reaction"
+          ]
+        },
+        "translation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "readAt": {
+          "$ref": "#/definitions/iso"
+        }
+      }
+    }
+  }
+}

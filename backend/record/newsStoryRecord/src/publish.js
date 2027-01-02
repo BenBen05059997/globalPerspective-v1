@@ -2,6 +2,7 @@
 
 const {buildViews, countDaysFor, writeGroups} = require('./views');
 const {weeksBetween} = require('./readings');
+const {validLocalStep} = require('./_shared/localStep');
 const {addDays} = require('./_shared/world');
 const {DIGESTS_KEY, md5Of, readDigests} = require('./digests');
 
@@ -50,12 +51,29 @@ function makePublisher({s3json, log = console}) {
     return days.map((day, i) => ({day, lines: parts[i].lines}));
   }
 
+  async function readLocalInbox(prefix) {
+    const manifest = await s3json.getJson(`${prefix}inbox/local/manifest.json`);
+    const listed = Array.isArray(manifest?.keys) ? manifest.keys : [];
+    const keys = [...new Set(listed.filter((k) => typeof k === 'string' && /^[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\.json$/.test(k)))];
+    const pairs = [];
+    for (let i = 0; i < keys.length; i += READ_BATCH) {
+      const batch = keys.slice(i, i + READ_BATCH);
+      const docs = await Promise.all(batch.map((k) => s3json.getJson(`${prefix}inbox/local/${k}`)));
+      for (let j = 0; j < batch.length; j += 1) {
+        if (validLocalStep(docs[j], batch[j])) pairs.push([`local/${batch[j]}`, docs[j]]);
+        else log.warn?.(`[views] skipped invalid local step ${batch[j]}`);
+      }
+    }
+    return pairs;
+  }
+
   async function publish({prefix, today, builtAt, runId, changedDays = [], provisional = []}) {
     const {facts, manifestDays} = await readFacts(prefix, changedDays);
     const readings = await readReadings(prefix, facts, today);
     const operatorAliases = await s3json.getJson(`${prefix}operator/aliases.json`);
     const notes = (await Promise.all(NOTE_SUBTYPES.map((t) => readNotes(prefix, t)))).flat();
     const todayDays = await readTodayInbox(prefix, today);
+    const localViews = await readLocalInbox(prefix);
     const views = buildViews(facts, {today, builtAt, runId, factsManifestDays: manifestDays, countDays: countDaysFor(today, changedDays), readings, operatorAliases, notes, provisional, todayDays});
     const digests = await readDigests(s3json, prefix);
     const next = {};
@@ -64,6 +82,7 @@ function makePublisher({s3json, log = console}) {
     const put = (key, obj) => s3json.putLatest(`${prefix}views/${key}`, obj);
     const groups = writeGroups(views);
     const last = groups.pop();
+    if (localViews.length) groups.push(localViews);
     for (const group of groups) {
       const todo = [];
       for (const [key, obj] of group) {
@@ -83,7 +102,7 @@ function makePublisher({s3json, log = console}) {
     return {written, viewsSkipped: skipped, digests: digests.state, stories: views.stories.size, active: views.active.stories.length, provisional: views.manifest.provisionalEntries || 0, provisionalForecasts: views.manifest.provisionalForecasts || 0};
   }
 
-  return {publish, readFacts};
+  return {publish, readFacts, readLocalInbox};
 }
 
 module.exports = {makePublisher};

@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { storySteps } from '@/features/threads/lib/storySteps.js';
+import StepReports from '@/features/threads/components/StepReports.jsx';
 import CategoryTag from '@/shared/ui/CategoryTag.jsx';
 import EntityLink from '@/shared/ui/EntityLink.jsx';
 import EntryRole from '@/shared/ui/EntryRole.jsx';
@@ -10,6 +12,7 @@ import { forecastLine } from '@/features/threads/lib/forecastOutcome.js';
 import { WatchNext, StoryName, shortDay, firstStepLabel, sinceWord, sinceText } from '@/shared/ui/StoryCard.jsx';
 import { MEASURE_NOTE } from '@/shared/ui/JudgmentTip.jsx';
 import { tierFromScore } from '@/shared/lib/riskTiers.js';
+import StepLocalPanel from '@/features/threads/components/StepLocalPanel.jsx';
 import '@/features/threads/components/StoryLife.css';
 
 const FOLD_DESKTOP = 12;
@@ -22,42 +25,78 @@ function sinceLine(stamp) {
   return since ? `A story ${sinceWord(stamp) === 'since' ? 'we follow ' : ''}${since}` : null;
 }
 
-function StepLine({ entry, first, newest, firstRole, named }) {
-  const n = entry.sources?.length || 0;
-  const sources = n ? ` · ${n} ${n === 1 ? 'source' : 'sources'}` : '';
+function stepKeyOf(entry, index) {
+  return entry.eventId || entry.topicId || `${entry.date}-${index}`;
+}
+
+function StepLine({ entry, first, newest, selected, selectable, onSelect, firstRole, named, storyId, isPhone, expanded, setExpanded }) {
   const label = first ? <b>{firstStepLabel(firstRole)} </b> : null;
   let text = entry.title;
   if (newest && !named) text = first ? 'the headline above' : 'Newest step: the headline above';
-  return (
-    <li className={`sl-step${newest ? ' sl-step--now' : ''}`}>
+
+  const headContent = (
+    <>
       <span className="sl-date">{shortDay(entry.date)}</span>
       {newest ? <EntryRole role={entry.role} /> : null}
-      <span>{label}{text}{newest ? sources : ''}</span>
+      <span>{label}{text}</span>
+    </>
+  );
+
+  const stepStoryId = entry.fromThreadId || storyId;
+
+  return (
+    <li className={`sl-step${newest ? ' sl-step--now' : ''}${selected ? ' sl-step--selected' : ''}`}>
+      <div className="sl-step-line">
+        {selectable ? (
+          <button
+            type="button"
+            className="sl-step-select"
+            aria-current={selected ? 'step' : undefined}
+            onClick={() => { setExpanded(null); onSelect(); }}
+          >
+            {headContent}
+          </button>
+        ) : (
+          headContent
+        )}
+        <StepReports entry={entry} expanded={expanded} setExpanded={setExpanded} onOpen={onSelect} />
+      </div>
       {entry.role === 'measure' ? <span className="sl-note">{MEASURE_NOTE}</span> : null}
+      {selected ? (
+        <StepLocalPanel
+          storyId={stepStoryId}
+          entry={entry}
+          isPhone={isPhone}
+        />
+      ) : null}
     </li>
   );
 }
-export default function StoryLife({ thread, stamp, analysis, displayTitle, name = null, category, isPhone, actions = null, forecast = null, threadId = null, aliasId = null, board = null }) {
+export default function StoryLife({ thread, stamp, steps = storySteps(thread.entries, stamp), analysis, displayTitle, name = null, category, isPhone, actions = null, forecast = null, threadId = null, aliasId = null, board = null, todayStep = null, selectedStep, onSelectStep }) {
   const [open, setOpen] = useState(false);
   const [allQs, setAllQs] = useState(false);
+  const [selectedKey, setSelectedKey] = useState(null);
   const fs = stamp?.firstStep;
   const ns = stamp?.newestStep;
-  const rows = [...thread.entries].reverse();
-  const pull = (id) => { const i = id ? rows.findIndex((r) => r.eventId === id) : -1; return i < 0 ? null : rows.splice(i, 1)[0]; };
-  const firstRow = pull(fs?.eventId);
-  const newestRow = ns?.eventId !== fs?.eventId ? pull(ns?.eventId) : null;
-  if (firstRow) rows.unshift(firstRow);
-  else if (fs?.title && rows.length && rows[0].title !== fs.title) rows.unshift({ eventId: fs.eventId, date: fs.date, title: fs.title, role: fs.role });
-  if (newestRow) rows.push(newestRow);
-  const steps = rows;
+  const [expanded, setExpanded] = useState(null);
   const n = steps.length;
   const tail = isPhone ? 1 : KEEP_LAST;
-  const folds = !open && (isPhone ? n > 2 : n > FOLD_DESKTOP);
+  const selectedIndex = steps.indexOf(selectedStep);
+  const revealSelection = selectedIndex > 0 && selectedIndex < n - tail;
+  const folds = !open && !revealSelection && (isPhone ? n > 2 : n > FOLD_DESKTOP);
   const shown = folds ? [steps[0], ...steps.slice(n - tail)] : steps;
   const hidden = n - shown.length;
   const questions = analysis?.watchQuestions || [];
   const score = analysis?.riskScore;
   const fline = forecastLine(forecast);
+  const resolvedStoryId = stamp?.id || threadId || thread?.threadId || null;
+
+  useEffect(() => {
+    setSelectedKey(null);
+  }, [resolvedStoryId]);
+
+  const newestKey = n ? stepKeyOf(steps[n - 1], n - 1) : null;
+  const activeKey = selectedStep ? stepKeyOf(selectedStep, selectedIndex) : (selectedKey ?? newestKey);
 
   return (
     <section className="sl" aria-label="The story so far">
@@ -74,24 +113,44 @@ export default function StoryLife({ thread, stamp, analysis, displayTitle, name 
           {fline ? <p className="sl-forecast"><b>{fline.pct}</b> that {fline.text}, by {shortDay(fline.by)}</p> : null}
           <StoryLinkLine id={threadId} aliasIds={[aliasId, ...(stamp?.mergedFrom || [])]} category={category} />
           {board ? <p className="sl-board"><Button compact to={board.href}>Open the story’s board · {board.count} stories</Button></p> : null}
+          {todayStep && (
+            <aside className="sl-today" aria-label="From Today">
+              <b>From Today</b> · {todayStep.title}
+              <StepReports entry={todayStep} expanded={expanded} setExpanded={setExpanded} />
+            </aside>
+          )}
           <ol className="sl-steps">
-            {shown.map((e, i) => (
-              <StepLineWithFold
-                key={e.topicId || e.eventId || `${e.date}-${i}`}
-                entry={e}
-                first={i === 0}
-                newest={i === shown.length - 1}
-                firstRole={fs?.role ?? null}
-                named={!!name}
-                fold={folds && i === 1 ? (
-                  <li className="sl-fold">
-                    <button type="button" className="sl-fold-btn" aria-expanded="false" onClick={() => setOpen(true)}>
-                      Show the {stepsWord(hidden)} in between ▾
-                    </button>
-                  </li>
-                ) : null}
-              />
-            ))}
+            {shown.map((e, i) => {
+              const key = stepKeyOf(e, folds && i > 0 ? i + hidden : i);
+              const select = () => {
+                if (revealSelection) setOpen(true);
+                if (onSelectStep && (e.eventId || e.topicId)) onSelectStep(key);
+                else setSelectedKey(key);
+              };
+              return (
+                <StepLineWithFold
+                  key={key}
+                  entry={e}
+                  expanded={expanded} setExpanded={setExpanded}
+                  first={i === 0}
+                  newest={i === shown.length - 1}
+                  selected={key === activeKey}
+                  selectable={shown.length > 1 && (!onSelectStep || !!(e.eventId || e.topicId))}
+                  onSelect={select}
+                  firstRole={fs?.role ?? null}
+                  named={!!name}
+                  storyId={resolvedStoryId}
+                  isPhone={isPhone}
+                  fold={folds && i === 1 ? (
+                    <li className="sl-fold">
+                      <button type="button" className="sl-fold-btn" aria-expanded="false" onClick={() => setOpen(true)}>
+                        Show the {stepsWord(hidden)} in between ▾
+                      </button>
+                    </li>
+                  ) : null}
+                />
+              );
+            })}
           </ol>
         </div>
         <div className="sl-side">

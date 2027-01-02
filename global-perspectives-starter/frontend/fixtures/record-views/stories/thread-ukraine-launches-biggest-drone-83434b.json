@@ -1,0 +1,246 @@
+{
+  "schemaVersion": 1,
+  "builtFrom": {
+    "factsThrough": "2026-12-06",
+    "readingsThrough": null
+  },
+  "threadId": "thread-ukraine-launches-biggest-drone-83434b",
+  "born": "2026-12-27",
+  "themeId": null,
+  "aliasOf": null,
+  "title": "Kremlin Says US Working on New Round of Russia-Ukraine Peace Talks in January After Putin-Trump Call",
+  "iso3": [
+    "RUS",
+    "UKR",
+    "USA"
+  ],
+  "lineWeek": null,
+  "lineReason": "no reading yet",
+  "name": "Russia–Ukraine war and New Year talks",
+  "regions": [
+    "Europe"
+  ],
+  "tier": "elevated",
+  "riskScore": 65,
+  "riskAt": "2026-12-30T19:51:40.000Z",
+  "tierReason": null,
+  "lastFactAt": "2026-12-30T19:51:40.000Z",
+  "lastEntryAt": "2026-12-30T19:51:40.000Z",
+  "category": "conflict",
+  "actorIds": [],
+  "sourceIds": [
+    "b63c76e5-src-1",
+    "b63c76e5-src-2",
+    "7a2ed878-src-1",
+    "7a2ed878-src-2",
+    "7a2ed878-src-3",
+    "7a2ed878-src-4",
+    "7a2ed878-src-5",
+    "7a2ed878-src-6",
+    "7a2ed878-src-7",
+    "7a2ed878-src-8",
+    "bea40612-src-1",
+    "bea40612-src-2",
+    "bea40612-src-3"
+  ],
+  "stepCount": 3,
+  "stepDays": 2,
+  "firstStep": {
+    "eventId": "b63c76e5079efebca98be573ac06047bfca8233a",
+    "date": "2026-12-27",
+    "title": "Zelensky Says Ukraine Struck Russia Using Only Domestically Built Ballistic and Cruise Missiles",
+    "role": "start"
+  },
+  "newestStep": {
+    "eventId": "bea4061283ba70c1ffaf4b6f4498e2efaedbc94f",
+    "date": "2026-12-30",
+    "title": "Kremlin Says US Working on New Round of Russia-Ukraine Peace Talks in January After Putin-Trump Call",
+    "role": "move",
+    "sourceCount": 3
+  },
+  "entries": [
+    {
+      "eventId": "b63c76e5079efebca98be573ac06047bfca8233a",
+      "date": "2026-12-27",
+      "at": "2026-12-27T23:05:52.000Z",
+      "precision": "exact",
+      "title": "Zelensky Says Ukraine Struck Russia Using Only Domestically Built Ballistic and Cruise Missiles",
+      "summary": "- Zelensky says Ukraine struck Russia using only domestically built ballistic and cruise missiles.\n- Per DW, this was the first time Ukraine struck Russia using only domestically built missile technologies.\n- Per BBC, Ukraine has put home-made ballistic missiles into operational use.\n- Countries involved: Ukraine and Russia.",
+      "category": "conflict",
+      "eventType": "conflict",
+      "sources": [
+        {
+          "sourceId": "src-1",
+          "outlet": "BBC",
+          "url": "https://www.bbc.co.uk/news/articles/cx2447z85m8do?at_medium=RSS&amp;at_campaign=rss",
+          "title": "Zelensky hails strike on Russia using only Ukrainian ballistic and cruise missiles",
+          "outletCountry": null,
+          "outletType": null,
+          "publishedAt": "2026-12-27T23:05:52.000Z"
+        },
+        {
+          "sourceId": "src-2",
+          "outlet": "DW",
+          "url": "https://www.dw.com/en/ukraine-strikes-russia-with-domestic-ballistic-missiles-for-first-time/a-80301714?maca=en-rss-en-all-1573-rdf",
+          "title": "Ukraine strikes Russia with domestic ballistic missiles for first time",
+          "outletCountry": null,
+          "outletType": null,
+          "publishedAt": "2026-12-27T17:38:00.000Z"
+        }
+      ],
+      "topicId": "thread-ukraine-launches-biggest-drone-83434b-b63c76e5",
+      "iso3": [
+        "UKR",
+        "RUS"
+      ],
+      "role": "start"
+    },
+    {
+      "eventId": "7a2ed878ece77c3e223f809a4fa4aa0f03e37d0b",
+      "date": "2026-12-30",
+      "at": "2026-12-30T11:37:23.000Z",
+      "precision": "exact",
+      "title": "Russia and Ukraine Exchange Deadly Strikes, Power Cut in Kyiv and Nine Regions, Hours Before New Year Ceasefire",
+      "summary": "- Overnight Russian missile and drone attacks across Ukraine knocked out electricity in Kyiv and nine other regions and disrupted water supplies, hours before a US-brokered 48-hour New Year truce was set to begin (per Al Jazeera, France 24, DW). Zelensky said Russia launched more than 50 missiles and around 350 drones at Ukrainian infrastructure (per France 24).\n- Casualties reported so far: at least one person killed and power knocked out nationwide (per CBC); in Kyiv, three people were hurt, and one person was killed in the neighboring city of Boryspil (per DW). An attack in Zelensky's hometown, Kryvyi Rih, trapped 223 miners underground (per France 24); their fate has not been reported.\n- The strikes came as Moscow and Kyiv prepared for a large prisoner exchange, which was due to be carried out (per BBC, France 24); no outcome of the exchange has been reported.\n- Countries involved: Russia and Ukraine, with the truce described as US-brokered (per DW).",
+      "category": "conflict",
+      "eventType": "conflict",
+      "sources": [
+        {
+          "sourceId": "src-1",
+          "outlet": "BBC",
+          "url": "https://www.bbc.co.uk/news/articles/cm4gg0113lwwo?at_medium=RSS&amp;at_campaign=rss",
+          "title": "Russia and Ukraine carry out deadly strikes ahead of new year ceasefire",
+          "outletCountry": null,
+          "outletType": null,
+          "publishedAt": "2026-12-30T11:29:11.000Z"
+        },
+        {
+          "sourceId": "src-2",
+          "outlet": "Al Jazeera",
+          "url": "https://www.aljazeera.com/news/2026/12/30/russian-attacks-on-ukraine-kill-at-least-one-trap-miners-underground?traffic_source=rss",
+          "title": "Russian attacks on Ukraine kill at least one, trap miners underground",
+          "outletCountry": null,
+          "outletType": null,
+          "publishedAt": "2026-12-30T09:10:03.000Z"
+        },
+        {
+          "sourceId": "src-3",
+          "outlet": "France 24",
+          "url": "https://www.france24.com/en/russian-barrage-hits-ukraine-hours-before-new-year-truce",
+          "title": "Russian barrage hits Ukraine hours before New Year truce",
+          "outletCountry": null,
+          "outletType": null,
+          "publishedAt": "2026-12-30T11:37:23.000Z"
+        },
+        {
+          "sourceId": "src-4",
+          "outlet": "CBC",
+          "url": "https://www.cbc.ca/news/world/russia-ukraine-attacks-truce-prisoner-exchange-9.7476964?cmp=rss",
+          "title": "Russia, Ukraine exchange deadly strikes ahead of 48-hour truce, expected prisoner swap",
+          "outletCountry": null,
+          "outletType": null,
+          "publishedAt": "2026-12-30T11:16:06.000Z"
+        },
+        {
+          "sourceId": "src-5",
+          "outlet": "DW",
+          "url": "https://www.dw.com/en/russia-attacks-kyiv-ahead-of-new-year-ceasefire/a-80318087?maca=en-rss-en-all-1573-rdf",
+          "title": "Russia attacks Kyiv ahead of New Year ceasefire",
+          "outletCountry": null,
+          "outletType": null,
+          "publishedAt": "2026-12-30T03:36:00.000Z"
+        },
+        {
+          "sourceId": "src-6",
+          "outlet": "France 24",
+          "url": "https://www.france24.com/en/widespread-power-cuts-as-russia-strikes-ahead-of-truce",
+          "title": "Widespread power cuts as Russia strikes ahead of truce",
+          "outletCountry": null,
+          "outletType": null,
+          "publishedAt": "2026-12-30T09:31:58.000Z"
+        },
+        {
+          "sourceId": "src-7",
+          "outlet": "France 24",
+          "url": "https://www.france24.com/en/ukraine-blasts-ring-out-across-kyiv",
+          "title": "Ukraine: Blasts ring out across Kyiv",
+          "outletCountry": null,
+          "outletType": null,
+          "publishedAt": "2026-12-30T09:30:39.000Z"
+        },
+        {
+          "sourceId": "src-8",
+          "outlet": "France 24",
+          "url": "https://www.france24.com/en/europe/20261230-russian-missile-attack-hits-kyiv-hours-before-new-year-ceasefire",
+          "title": "Russian missile attack pummels Ukraine hours before New Year ceasefire",
+          "outletCountry": null,
+          "outletType": null,
+          "publishedAt": "2026-12-30T00:59:52.000Z"
+        }
+      ],
+      "topicId": "thread-ukraine-launches-biggest-drone-83434b-7a2ed878",
+      "iso3": [
+        "UKR",
+        "RUS"
+      ],
+      "role": "move"
+    },
+    {
+      "eventId": "bea4061283ba70c1ffaf4b6f4498e2efaedbc94f",
+      "date": "2026-12-30",
+      "at": "2026-12-30T19:51:40.000Z",
+      "precision": "exact",
+      "title": "Kremlin Says US Working on New Round of Russia-Ukraine Peace Talks in January After Putin-Trump Call",
+      "summary": "- The Kremlin says the US is working on a new round of Russia-Ukraine peace talks in January, following a call between Putin and Trump.\n- Per Al-Monitor, the new US-coordinated round could take place next month; it is not reported as confirmed.\n- Per DW, Trump says he spoke to Putin about the war. No details of what was discussed or agreed have been reported.\n- Countries involved: the United States, Russia and Ukraine.",
+      "category": "conflict",
+      "eventType": "diplomacy",
+      "sources": [
+        {
+          "sourceId": "src-1",
+          "outlet": "Al-Monitor",
+          "url": "https://www.al-monitor.com/originals/2026/12/us-working-new-round-russia-ukraine-peace-talks-january-kremlin-says",
+          "title": "US working on new round of Russia-Ukraine peace talks in January, Kremlin says",
+          "outletCountry": null,
+          "outletType": null,
+          "publishedAt": "2026-12-30T17:46:29.000Z"
+        },
+        {
+          "sourceId": "src-2",
+          "outlet": "DW",
+          "url": "https://www.dw.com/en/trump-has-strong-feeling-putin-wants-to-end-war-in-ukraine/live-80321708?maca=en-rss-en-all-1573-rdf",
+          "title": "Trump has 'strong feeling' Putin wants to end war in Ukraine",
+          "outletCountry": null,
+          "outletType": null,
+          "publishedAt": "2026-12-30T14:33:00.000Z"
+        },
+        {
+          "sourceId": "src-3",
+          "outlet": "CNA",
+          "url": "https://www.channelnewsasia.com/world/us-working-new-round-russia-ukraine-peace-talks-in-january-kremlin-says-6743546",
+          "title": "US working on new round of Russia-Ukraine peace talks in January, Kremlin says",
+          "outletCountry": null,
+          "outletType": null,
+          "publishedAt": "2026-12-30T19:51:40.000Z"
+        }
+      ],
+      "topicId": "thread-ukraine-launches-biggest-drone-83434b-bea40612",
+      "iso3": [
+        "RUS",
+        "UKR",
+        "USA"
+      ],
+      "role": "move"
+    }
+  ],
+  "entriesOmitted": 0,
+  "forks": [],
+  "merges": [],
+  "corrections": [],
+  "line": null,
+  "chapters": [],
+  "reading": {
+    "state": "none",
+    "reason": "no reading yet"
+  },
+  "analysis": null
+}

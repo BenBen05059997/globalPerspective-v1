@@ -25,7 +25,7 @@ function withQuery(path, params) {
 function storyHref(threadId, opts = {}) {
   if (!threadId) return ROUTE.stories;
   const path = ROUTE.story.replace(':threadId', encodeURIComponent(threadId));
-  return withQuery(path, { tab: opts.tab, from: opts.from, country: opts.country });
+  return withQuery(path, { tab: opts.tab, from: opts.from, country: opts.country, step: opts.step });
 }
 
 function countryHref(nameOrIso3) {

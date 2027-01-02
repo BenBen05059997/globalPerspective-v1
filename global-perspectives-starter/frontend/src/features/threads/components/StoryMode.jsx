@@ -436,7 +436,7 @@ export default function StoryMode({ thread, analysis, forecast, links, displayTi
               </Drawer>
             )}
             {hasSources && (
-              <Drawer label="SOURCES" open={drawer === 'sources'} onToggle={() => toggleDrawer('sources')}>
+              <Drawer label="Outlets across the story" open={drawer === 'sources'} onToggle={() => toggleDrawer('sources')}>
                 <ul className="sm-sources-list">
                   {thread.allSources.slice(0, 20).map((s) => <li key={s}>{s}</li>)}
                 </ul>

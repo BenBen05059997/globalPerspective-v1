@@ -1,3 +1,4 @@
+import { todaySelection } from '@/shared/lib/storyReports.js';
 import React, { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router';
 import { ROUTE, storyHref } from '@/shared/lib/links.js';
@@ -376,6 +377,7 @@ function Home() {
     const id = getTopicId(t, globalIdx);
     const sid = t.storyId || t.threadId || null;
     const story = storyOf(t);
+    const selection = todaySelection(sid, t, updatedAt, story?.newestStep);
     const kind = cardKind(t);
     const country = t.primaryCountry || t.regions?.[0] || null;
     const isLead = globalIdx === leadIdx || (!!t.storyId && t.storyId === topics[leadIdx]?.storyId);
@@ -402,7 +404,7 @@ function Home() {
         </div>
 
         <h3>
-          {sid ? <EntityLink kind="story" id={sid} topic={t}>{name || headline}</EntityLink> : (name || headline)}
+          {sid ? <EntityLink kind="story" id={sid} topic={t} state={selection}>{name || headline}</EntityLink> : (name || headline)}
           {name ? <span className="gp-sname__tag"><JudgmentTip text={NAME_NOTE} /></span> : null}
         </h3>
 
@@ -479,7 +481,7 @@ function Home() {
             ))}
           </div>
           {sid && (
-            <Button variant="primary" to={storyHref(sid)} className="home-open-story">Open the story →</Button>
+            <Button variant="primary" to={storyHref(sid)} state={selection} className="home-open-story">Open the story →</Button>
           )}
         </div>
 
@@ -547,7 +549,7 @@ function Home() {
               <div className="ai-unavailable-row">
                 <span className="ai-unavailable-text">
                   No new forecast was drawn for this story in the latest run. A forecast is drawn at most once a week per story
-                  {sid && <>; its earlier forecast, if any, is on <EntityLink kind="story" id={sid} topic={t}>the story page</EntityLink></>}.
+                  {sid && <>; its earlier forecast, if any, is on <EntityLink kind="story" id={sid} topic={t} state={selection}>the story page</EntityLink></>}.
                 </span>
                 <span className="ai-result-actions">
                   <Button compact onClick={() => setNoForecast(prev => ({ ...prev, [id]: false }))}>Close</Button>

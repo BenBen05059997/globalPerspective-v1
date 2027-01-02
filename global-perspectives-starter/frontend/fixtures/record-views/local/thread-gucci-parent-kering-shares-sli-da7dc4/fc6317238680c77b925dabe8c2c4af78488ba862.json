@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "runAt": "2026-12-31T01:10:11Z",
+  "story": {
+    "storyId": "thread-gucci-parent-kering-shares-sli-da7dc4",
+    "eventId": "fc6317238680c77b925dabe8c2c4af78488ba862",
+    "title": "Gucci Parent Kering Shares Slide After Leaked Video of Boss Calling Top Customers 'Crazies' to Be 'Milked Like Cows'",
+    "countries": [
+      "FRA",
+      "ITA"
+    ],
+    "time": "2026-12-30T11:28:03.000Z"
+  },
+  "internationalSources": [
+    {
+      "outlet": "The Guardian",
+      "title": "Gucci battles PR disaster after boss says top customers 'milked like cows'",
+      "url": "https://www.theguardian.com/business/2026/dec/30/boss-of-gucci-owner-kering-top-customers-milk-like-cows-in-leaked-video",
+      "publishedAt": "2026-12-30T17:57:32.000Z"
+    },
+    {
+      "outlet": "The Guardian",
+      "title": "Can Gucci boss stay on after 'self-damaging' comments about customers?",
+      "url": "https://www.theguardian.com/business/2026/dec/30/how-bad-business-will-gucci-boss-comments-be",
+      "publishedAt": "2026-12-30T18:02:05.000Z"
+    },
+    {
+      "outlet": "DW",
+      "title": "Gucci apologizes for leaked 'cow' comments about customers",
+      "url": "https://www.dw.com/en/gucci-apologizes-for-leaked-cow-comments-about-customers/a-80320430?maca=en-rss-en-all-1573-rdf",
+      "publishedAt": "2026-12-30T16:22:00.000Z"
+    },
+    {
+      "outlet": "France 24",
+      "title": "CEO of Gucci owner Kering calls clients 'crazies' to 'milk like cows'",
+      "url": "https://www.france24.com/en/business/20261230-kering-shares-hit-after-gucci-owner-s-ceo-calls-clients-crazies-to-milk-like-cows",
+      "publishedAt": "2026-12-30T15:54:02.000Z"
+    },
+    {
+      "outlet": "Euronews",
+      "title": "Kering shares tumble after Gucci owner's CEO compares clients to 'cows'",
+      "url": "https://www.euronews.com/2026/12/30/kering-shares-tumble-after-gucci-owners-ceo-compares-clients-to-cows",
+      "publishedAt": "2026-12-30T11:28:03.000Z"
+    },
+    {
+      "outlet": "BBC",
+      "title": "Boss of Gucci owner apologises after saying they 'milk' big spenders like cows",
+      "url": "https://www.bbc.co.uk/news/articles/c68jj04n48meo?at_medium=RSS&amp;at_campaign=rss",
+      "publishedAt": "2026-12-30T16:27:31.000Z"
+    }
+  ],
+  "outlets": [
+    {
+      "country": "FRA",
+      "outlet": "franceinfo",
+      "kind": "public",
+      "language": "fr",
+      "state": "nothing found",
+      "reason": null,
+      "oldestItemTime": "2026-12-23T09:56:47.000Z",
+      "counts": {
+        "collected": 30,
+        "clean": 29
+      }
+    },
+    {
+      "country": "FRA",
+      "outlet": "TF1 Info",
+      "kind": "private",
+      "language": "fr",
+      "state": "nothing found",
+      "reason": null,
+      "oldestItemTime": "2026-12-29T05:00:00.000Z",
+      "counts": {
+        "collected": 100,
+        "clean": 100
+      }
+    },
+    {
+      "country": "FRA",
+      "outlet": "La Croix",
+      "kind": "private",
+      "language": "fr",
+      "state": "nothing found",
+      "reason": null,
+      "oldestItemTime": "2026-12-29T03:00:08.000Z",
+      "counts": {
+        "collected": 94,
+        "clean": 94
+      }
+    },
+    {
+      "country": "ITA",
+      "outlet": "Fanpage.it",
+      "kind": "private",
+      "language": "it",
+      "state": "nothing found",
+      "reason": null,
+      "oldestItemTime": "2026-12-30T16:15:40.000Z",
+      "counts": {
+        "collected": 40,
+        "clean": 40
+      }
+    },
+    {
+      "country": "ITA",
+      "outlet": "la Repubblica",
+      "kind": null,
+      "language": "it",
+      "state": "nothing found",
+      "reason": null,
+      "oldestItemTime": "2026-12-27T05:00:00.000Z",
+      "counts": {
+        "collected": 30,
+        "clean": 29
+      }
+    },
+    {
+      "country": "ITA",
+      "outlet": "TgCom24",
+      "kind": "private",
+      "language": null,
+      "state": "no address",
+      "reason": null,
+      "oldestItemTime": null,
+      "counts": {
+        "collected": null,
+        "clean": null
+      }
+    }
+  ],
+  "items": []
+}

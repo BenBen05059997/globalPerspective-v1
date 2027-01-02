@@ -47,7 +47,7 @@ function SlideBody({ activeSlide, activeChapter, chapters, thread, analysis, dis
 
 function DrawerSheet({ drawerKey, onClose, whySteps, who, view, sources }) {
   if (!drawerKey) return null;
-  const titles = { why: 'WHY', who: 'WHO IS INVOLVED', viewfrom: 'WHO REPORTED IT', sources: 'SOURCES' };
+  const titles = { why: 'WHY', who: 'WHO IS INVOLVED', viewfrom: 'WHO REPORTED IT', sources: 'Outlets across the story' };
   return (
     <BottomSheet stop="full" onStopChange={onClose} onClose={onClose} title={titles[drawerKey]}>
       {drawerKey === 'why' && whySteps.map((s) => (

@@ -10,8 +10,8 @@ const dir = resolve(__dirname, '../schema/views');
 const load = (...p) => JSON.parse(readFileSync(resolve(dir, ...p), 'utf8'));
 const ajv = new Ajv({allErrors: true, strict: false});
 ajv.addSchema(load('story-stamp.schema.json'));
-const validate = Object.fromEntries(['story', 'index', 'links', 'counts', 'manifest', 'country', 'analyses-index', 'web-index', 'countries-index', 'weekly-index', 'brief-daily', 'brief-weekly', 'briefs-index', 'today-index', 'forecasts', 'themes', 'regions'].map((n) => [n, ajv.compile(load(`${n}.schema.json`))]));
-const examples = {story: ['story', 'story-alias', 'story-read'], index: ['index-active', 'index-all'], links: ['links', 'links-confirmed'], counts: ['counts'], manifest: ['manifest'], 'analyses-index': ['analyses-index'], 'web-index': ['web-index'], 'countries-index': ['countries-index'], 'weekly-index': ['weekly-index'], 'brief-daily': ['brief-daily'], 'brief-weekly': ['brief-weekly'], 'briefs-index': ['briefs-index'], 'today-index': ['today-index'], forecasts: ['forecasts'], themes: ['themes'], regions: ['regions']};
+const validate = Object.fromEntries(['story', 'index', 'links', 'counts', 'manifest', 'country', 'analyses-index', 'web-index', 'countries-index', 'weekly-index', 'brief-daily', 'brief-weekly', 'briefs-index', 'today-index', 'forecasts', 'themes', 'regions', 'local'].map((n) => [n, ajv.compile(load(`${n}.schema.json`))]));
+const examples = {story: ['story', 'story-alias', 'story-read'], index: ['index-active', 'index-all'], links: ['links', 'links-confirmed'], counts: ['counts'], manifest: ['manifest'], 'analyses-index': ['analyses-index'], 'web-index': ['web-index'], 'countries-index': ['countries-index'], 'weekly-index': ['weekly-index'], 'brief-daily': ['brief-daily'], 'brief-weekly': ['brief-weekly'], 'briefs-index': ['briefs-index'], 'today-index': ['today-index'], forecasts: ['forecasts'], themes: ['themes'], regions: ['regions'], local: ['local']};
 
 for (const [type, files] of Object.entries(examples)) {
   for (const file of files) {
@@ -71,6 +71,12 @@ test('the schemas reject what 0037 forbids', () => {
   assert.equal(validate.links({...links, confirmedLinks: [{otherThreadId: 'b', mechanism: 'm', direction: 'sideways', week: '2026-W43', cites: ['c']}]}), false);
   assert.equal(validate.links({...links, links: [{...links.links[0], grounds: 0}]}), false);
   assert.equal(validate.index({...load('examples', 'index-active.json'), stories: [{threadId: 'x'}]}), false);
+  const local = load('examples', 'local.json');
+  const first = local.items[0];
+  assert.equal(validate.local({...local, items: [{...first, decision: {probability: 0.9}}]}), false);
+  assert.equal(validate.local({...local, items: [{...first, probability: 0.9}]}), false);
+  assert.equal(validate.local({...local, items: [{...first, item: {...first.item, textUnder: 'snippet'}}]}), false);
+  assert.equal(validate.local({...local, items: [{...first, check: 'unclear'}]}), false);
 });
 test('Y2: views with a reassigned entry (and an emptied story) satisfy the schemas', () => {
   const X = require('./views-fixture');

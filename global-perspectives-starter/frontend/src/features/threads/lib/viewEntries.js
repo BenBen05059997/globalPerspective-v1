@@ -41,7 +41,9 @@ export function viewEntriesToThread(view) {
       sources: (e.sources || []).map((s) => ({
         title: s.title, url: s.url, source: s.outlet || hostOf(s.url), outletCountry: s.outletCountry ?? null,
         outletType: s.outletType ?? null, ...(s.tier ? { tier: s.tier } : {}), ...(s.snippet ? { snippet: s.snippet } : {}),
+        ...(s.publishedAt ? { publishedAt: s.publishedAt } : {}),
       })),
+      ...(e.fromThreadId ? { fromThreadId: e.fromThreadId } : {}),
       ...(ai ? { ai } : {}),
       ...writtenLateOf(e),
       fromRecord: true,

@@ -99,6 +99,18 @@ describe('ThreadPage in the URL (S5, S6)', () => {
     await renderPage('/weekly/thread/a');
     expect(screen.getByTestId('story-mode')).toHaveTextContent('a|links');
   });
+  it('keeps Today reports through evidence tabs and clears them on another story', async () => {
+    const todayStep = entry({ storyId: 'a', title: 'Original card' });
+    await renderPage({ pathname: '/weekly/thread/a', state: { todayStep } });
+    expect(screen.getByRole('complementary', { name: 'From Today' })).toHaveTextContent('Original card');
+    fireEvent.click(screen.getByRole('button', { name: 'Read in full' }));
+    fireEvent.click(screen.getByRole('tab', { name: /Timeline/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Story mode/ }));
+    expect(screen.getByRole('complementary', { name: 'From Today' })).toBeVisible();
+    fireEvent.click(screen.getByText('go-b'));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/weekly/thread/b'));
+    expect(screen.queryByRole('complementary', { name: 'From Today' })).toBeNull();
+  });
   it('Read in full writes ?tab= to the URL; a tab click and "Story mode" change it; other params are kept', async () => {
     await renderPage('/weekly/thread/a?from=country&country=Iran');
     fireEvent.click(screen.getByRole('button', { name: 'Read in full' }));
@@ -174,6 +186,47 @@ describe('linked-story count (S12)', () => {
     H.links = { ...baseLinks, fedInto: [row(), row({ country: 'Israel' }), row({ targetThreadId: 'C', targetTitle: 'Story C' })] };
     await renderPage('/weekly/thread/a?tab=overview');
     expect(screen.getByRole('button', { name: /Feeds into/ })).toHaveTextContent('2 stories');
+  });
+});
+
+describe('sharing one selected development', () => {
+  it('selects the step opened by its reports, keeps the route context, and copies only its citations', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+    try {
+      H.thread.entries = [
+        entry({ eventId: 'new', title: 'Vote held' }),
+        entry({ eventId: 'old', title: 'Bill proposed', topicId: 't0', sources: [{ source: 'Press', title: 'Draft', url: 'https://example.org/draft' }] }),
+      ];
+      await renderPage('/weekly/thread/a?from=country&country=Iran');
+      fireEvent.click(screen.getByRole('button', { name: /View 1 report for Bill proposed/ }));
+      expect(screen.getByTestId('where')).toHaveTextContent('?from=country&country=Iran&step=old');
+      expect(screen.getByRole('link', { name: 'Draft' })).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: /Copy briefing/ }));
+      const brief = writeText.mock.calls[0][0];
+      expect(brief).toContain('SELECTED STORY STEP · 2026-09-20\nBill proposed');
+      expect(brief).toContain('https://example.org/draft');
+      expect(brief).toContain('/weekly/thread/a?step=old');
+      expect(brief).not.toMatch(/Vote held|Reuters|An arc/);
+      fireEvent.click(screen.getByTitle('Copy link'));
+      const link = new URL(writeText.mock.calls[1][0]);
+      expect(link.searchParams.get('step')).toBe('old');
+      expect(link.searchParams.get('t')).toBe('Bill proposed');
+      await screen.findByText('✓ Copied');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('opens a linked step inside a folded timeline and keeps the newest step selectable', async () => {
+    H.thread.entries = Array.from({ length: 14 }, (_, i) => entry({
+      eventId: 'e' + i, topicId: 't' + i, title: 'Update ' + i, date: '2026-09-' + (28 - i),
+    }));
+    await renderPage('/weekly/thread/a?step=e8');
+    expect(document.querySelector('[aria-current="step"]')).toHaveTextContent('Update 8');
+    fireEvent.click(screen.getByRole('button', { name: /Newest step/ }));
+    expect(screen.getByTestId('where')).toHaveTextContent('?step=e0');
+    expect(document.querySelector('[aria-current="step"]')).toHaveTextContent('Newest step');
   });
 });
 

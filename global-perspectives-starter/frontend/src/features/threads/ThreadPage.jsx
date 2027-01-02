@@ -1,5 +1,7 @@
 import { useMemo, useState, useEffect } from 'react';
-import { useParams, Link, useSearchParams } from 'react-router';
+import { storySteps } from '@/features/threads/lib/storySteps.js';
+import { differsFromStep } from '@/shared/lib/storyReports.js';
+import { useParams, Link, useSearchParams, useLocation } from 'react-router';
 import BootLoader from '@/shared/ui/boot/BootLoader.jsx';
 import ShareButtons from '@/shared/ui/ShareButtons';
 import { useWeeklyArchive } from '@/features/threads/hooks/useWeeklyArchive';
@@ -33,7 +35,7 @@ import '@/features/threads/ThreadPage.css';
 import { safeWhy, safeTriggerEvent } from '@/shared/lib/driftNote.js';
 import EntityLink from '@/shared/ui/EntityLink.jsx';
 import AsOf from '@/shared/ui/AsOf.jsx';
-import { ROUTE, mapHref } from '@/shared/lib/links.js';
+import { ROUTE, mapHref, storyHref } from '@/shared/lib/links.js';
 import CategoryTag from '@/shared/ui/CategoryTag.jsx';
 import Button from '@/shared/ui/Button.jsx';
 import WrittenLate from '@/shared/ui/WrittenLate.jsx';
@@ -130,6 +132,8 @@ function formatDateRange(from, to) {
 
 export default function ThreadPage() {
   const { threadId } = useParams();
+  const { state } = useLocation();
+  const selection = state?.todayStep;
   const [searchParams, setSearchParams] = useSearchParams();
   const fromCountry = searchParams.get('from') === 'country' ? searchParams.get('country') : null;
   const { entries: narrativeEntries, title: viewTitle, stamp, loading: threadLoading, error: threadError, refetch: refetchThread } = useNarrativeThread(threadId);
@@ -144,7 +148,7 @@ export default function ThreadPage() {
     const next = new URLSearchParams(p);
     if (tab) next.set('tab', tab); else next.delete('tab');
     return next;
-  });
+  }, { state });
 
   const weeklyTitle = useMemo(
     () => (viewTitle || !dayMap || !sortedDates ? null : buildThreads(dayMap, sortedDates, Date.now(), titles).threads.find((t) => t.threadId === threadId)?.latestTitle) || null,
@@ -395,13 +399,25 @@ export default function ThreadPage() {
 
   const activeTab = contentTabs.some(t => t.key === contentTab) ? contentTab : (contentTabs[0]?.key || 'timeline');
 
+  const steps = storySteps(thread.entries, stamp);
+  const newest = steps.at(-1);
+  const stepId = searchParams.get('step');
+  const selected = (stepId && steps.find(e => (e.eventId || e.topicId) === stepId)) || newest;
+  const selectedId = selected?.eventId || selected?.topicId;
+  const shareTitle = selected?.title || headTitle;
+  const selectStep = (id) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('step', id);
+    setSearchParams(next, { state, replace: true, preventScrollReset: true });
+  };
+  const todayStep = selection?.storyId === threadId && differsFromStep(selection, newest) ? selection : null;
   const topbarActions = (
     <div className="tp-topbar-right">
       <Link to={mapHref({ story: threadId })} className="tp-analyze-link gp-hit" title="Show this story on the map">
         Show on map
       </Link>
-      <ShareButtons threadId={thread.threadId} title={headTitle} preview={{ t: headTitle, n: thread.articleCount, d: thread.dayCount, r: thread.regions, c: category }} />
-      <CopyBriefing getText={() => formatThreadBriefing(thread, analysis, name)} />
+      <ShareButtons path={storyHref(thread.threadId, { step: selectedId })} title={shareTitle} preview={{ t: shareTitle, n: thread.articleCount, d: thread.dayCount, r: thread.regions, c: category }} />
+      <CopyBriefing getText={() => formatThreadBriefing(thread, analysis, name, newest, todayStep, selected)} />
       <SaveButton itemType="thread" itemId={threadId} metadata={{ title: headTitle, category }} />
       {readFull && (
         <Button compact onClick={() => setTab(null)}>← Story mode</Button>
@@ -431,7 +447,7 @@ export default function ThreadPage() {
 
       {showStoryMode ? (
         <>
-        <StoryLife thread={thread} stamp={stamp} analysis={analysis} displayTitle={displayTitle} name={name} category={category} isPhone={isPhone} actions={isPhone ? topbarActions : null} forecast={forecast} threadId={threadId} aliasId={aliasId} board={board} />
+        <StoryLife key={`life-${threadId}`} steps={steps} selectedStep={selected} onSelectStep={selectStep} todayStep={todayStep} thread={thread} stamp={stamp} analysis={analysis} displayTitle={displayTitle} name={name} category={category} isPhone={isPhone} actions={isPhone ? topbarActions : null} forecast={forecast} threadId={threadId} aliasId={aliasId} board={board} />
         {isPhone ? (
           <PhoneStoryMode
             key={threadId}

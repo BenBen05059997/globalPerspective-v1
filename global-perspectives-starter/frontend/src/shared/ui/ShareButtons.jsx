@@ -54,7 +54,7 @@ export default function ShareButtons({ path, title, threadId, preview }) {
   const linkPath = path || (threadId ? storyHref(threadId) : '/');
   const baseUrl = `${window.location.origin}${linkPath}`;
   const previewQs = buildPreviewParams(preview);
-  const url = previewQs ? `${baseUrl}?${previewQs}` : baseUrl;
+  const url = previewQs ? `${baseUrl}${linkPath.includes('?') ? '&' : '?'}${previewQs}` : baseUrl;
   const shareTitle = title || 'Global Perspectives';
 
   const handleCopy = () => {

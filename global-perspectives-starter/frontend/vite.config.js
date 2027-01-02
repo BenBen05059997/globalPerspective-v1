@@ -1,3 +1,4 @@
+import process from 'node:process'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { execSync } from 'node:child_process'
@@ -32,6 +33,8 @@ const FIXTURE_DIR = path.resolve(__dirname, 'fixtures/record-views')
 const WORLD_FIXTURE = path.resolve(__dirname, 'fixtures/world.json')
 const DAY_MS = 86400000
 function shiftedFixture(file) {
+  // Source reviews need the dates recorded by the outlets.
+  if (process.env.FIXTURE_ORIGINAL_DATES === '1') return JSON.parse(fs.readFileSync(file, 'utf8'))
   const through = JSON.parse(fs.readFileSync(path.join(FIXTURE_DIR, 'manifest.json'), 'utf8')).factsThrough
   const shift = Math.round((Date.parse(new Date().toISOString().slice(0, 10)) - Date.parse(through)) / DAY_MS) * DAY_MS
   return JSON.parse(fs.readFileSync(file, 'utf8').replace(/\d{4}-\d{2}-\d{2}/g, (d) => new Date(Date.parse(d) + shift).toISOString().slice(0, 10)))

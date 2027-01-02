@@ -131,10 +131,13 @@ Every object has a stable ID and a `schemaVersion`.
 Later: Situation (a group above stories), place below country, indicators.
 
 ## 5. Views and stores
-Views live under `record/views/` (shadow: `record/shadow/views/`), each with `schemaVersion: 1` and `builtFrom: {factsThrough, readingsThrough}`; reading-derived fields are null or empty with a reason until a reading exists. Field-level shapes and size caps: `backend/record/newsStoryRecord/schema/views/` and its README.
+[Local comparisons](../../backend/record/cli/local-headlines.mjs) use the saved story and event IDs. Each run checks each match again. The reader shows linked originals alongside translations, with follow-ups identified separately.
+
+Other views live under `record/views/` (shadow: `record/shadow/views/`), each with `schemaVersion: 1` and `builtFrom: {factsThrough, readingsThrough}`; reading-derived fields are null or empty with a reason until a reading exists. Field-level shapes and size caps: `backend/record/newsStoryRecord/schema/views/` and its README.
 | View | Built from | Stored as |
 |---|---|---|
 | Story | facts, readings and notes for one `threadId`: entries (newest 400, each non-article one with a `role`: start, move, measure or null; sources omit `snippet` and forward stored `publishedAt` only, and `article` rows set `summary: null` under decision 0070) with their notes, the step counts and first and newest step, `primaryIso3` (the newest step's primary country), the story `name`, forks with each branch's latest verdict, question scoring and state, merges, corrections, line, chapters, `analysis`, `driftNote`; a merged story is `{aliasOf}` only | `stories/{threadId}.json` |
+| Local comparison | Reviewed local headlines and international sources for one dated update, with collection times | `record/views/local/{storyId}/{eventId}.json` |
 | Active index | stories with any fact of their own in the last 60 UTC days | `index/active.json` |
 | All index | every story, same row shape (over 5 MB the build fails) | `index/all.json` |
 | Links | one per story: `judgedLinks` and `web` from notes, cheap grounds with other active stories (specific shared actors, countries, sources; 14-day window), `confirmedLinks` from link readings; a survivor's file also holds the links of the stories merged into it | `links/{threadId}.json` |

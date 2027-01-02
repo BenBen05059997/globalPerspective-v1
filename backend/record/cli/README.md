@@ -31,6 +31,14 @@ All of these have been run live: the record's facts now start 2026-03-07 and eve
 
 ## Tools still in use
 
+### [local-headlines.mjs](local-headlines.mjs)
+
+For one completed collection use `node backend/record/cli/local-headlines.mjs ACTION TRIAL RUN OUTPUT --story ID`. Omit `--story ID` for the whole run. Keep the output outside the trial.
+
+- `prepare` writes private requests for independent review. Return `{verifyModel, translateModel, answers: [{id, label, evidence, translation}]}` using the supplied prompts. Only accepted non-English headlines need a translation. Alternatively, `review --verify MODEL --translate MODEL` calls the named providers and writes that answer file. Calls may incur charges.
+- `stage` takes a new output directory and `--answers FILE`. Inspect the public views and private audit separately.
+- `preflight` takes the staged directory, `--answers FILE` and `--bucket BUCKET`. It checks the live story and existing views without writing. For approved first publication use `publish` with the same arguments and `--publish-reviewed`. Each key is created once and read back. A partial run can be retried. For a later read of the same step, pass --story ID and --previous FILE (the exact public JSON) to stage, preflight and publish. Inspect the merged view before publishing. A new decision replaces an old one, including rejections. A changed title, time or remote copy stops the revision.
+
 ### recover-day.mjs
 
 Rebuilds a missed day's raw articles from public records, with no model (decision 0040 rule 2, [0040](../../../project-docs/decisions/0040-raw-before-model.md)). The library and the fetchers now live in [`newsRecover/src/recover.js`](../newsRecover/src/recover.js) (one copy, shared with the `newsRecover` Lambda that `newsHealth` calls for self-healing); `recover-lib.mjs` re-exports them and this script keeps the S3 write and the arguments. It writes the same inbox lines the selector writes (`record/inbox/articles/DAY.jsonl`, `rawId = sha1(canonical url)`), plus `recoveredAt` and `recoveredFrom`.

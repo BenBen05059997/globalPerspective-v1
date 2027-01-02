@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { prepare, review, stage, publish } from './local-headlines.mjs';
+import { prepare, review, stage, publish, revise } from './local-headlines.mjs';
 import { fakeS3 } from '../newsStoryRecord/test/fake-s3.js';
 
 function sample(t) {
@@ -79,4 +79,43 @@ test('publication checks every dated update before writing and preserves previou
   pairs[0][1].items[0].translation = 'Changed';
   await assert.rejects(publish(pairs,store.s3json),/differs/);
   assert.equal(store.puts.length,1);
+});
+
+test('reconcile one newer read against the reviewed baseline and reject concurrent writes', async t => {
+  const {batch,story} = sample(t);
+  const b = batch();
+  const result = await stage(b,await answer(b));
+  const [[name,view]] = result.pairs;
+  const previous = structuredClone(view);
+  assert.throws(() => revise(result,previous),/baseline/);
+  previous.runAt = '2026-12-30T14:00:00Z';
+  const prior = previous.items[0];
+  prior.readAt = previous.runAt;
+  prior.translation = 'Old wording';
+  for (const itemId of ['1','2']) {
+    previous.items.push({...prior,item:{...prior.item,itemId}});
+  }
+  const pairs = revise(result,previous);
+  const merged = pairs[0][1];
+  assert.deepEqual(merged.items.map(x=>x.item.itemId).sort(),['0','2']);
+  assert.equal(merged.items.find(x=>x.item.itemId==='0').translation,'Talks may take place');
+  assert.deepEqual(merged.earlierReads[0].itemIds,['2']);
+  assert.throws(()=>revise(result,{...previous,story:{...previous.story,title:'Changed'}}),/baseline/);
+  const store = fakeS3();
+  const key = 'record/views/' + name;
+  store.put('record/views/stories/story.json',{threadId:'story',entries:[{eventId:'step',title:story.title,at:story.time}]});
+  const write = () => publish(pairs,store.s3json,{write:true,previous});
+  await assert.rejects(write(),/differs/);
+  store.put(key,previous);
+  assert.equal(await publish(pairs,store.s3json,{previous}),1);
+  assert.equal(store.puts.length,0);
+  store.beforePut = () => store.put(key,{...previous,note:'Concurrent edit'});
+  await assert.rejects(write(),/Concurrent/);
+  assert.equal(store.json(key).note,'Concurrent edit');
+  await assert.rejects(write(),/differs/);
+  store.beforePut = null;
+  store.put(key,previous);
+  assert.equal(await write(),1);
+  assert.deepEqual(store.json(key),merged);
+  assert.equal(await write(),0);
 });
